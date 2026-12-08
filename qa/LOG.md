@@ -1,0 +1,12 @@
+# Build log — Dig → Plan → Prep → Play → Review
+
+Timestamped (UTC) record of how this run was worked: step starts/finishes, blockers, plan changes and judgment calls.
+
+## Phase 0 — Baseline audit and Krate teardown
+
+- 2026-12-08T23:46Z [phase-0] Started. Read README, app/, lib/, components/ (data layer + design tokens in detail).
+- 2026-12-08T23:46Z [phase-0] Baseline checks on `main` (7b8a93d): `pnpm install` OK; `pnpm build` OK (Turbopack, but `ignoreBuildErrors: true` skips type-checking); `npx tsc --noEmit` → 11 errors (compatibility-card.tsx ×3, audio-analysis.ts ×1, deezer.ts ×2, tracks-cache.ts ×5); `pnpm lint` → fails, `eslint: not found` (no ESLint dependency or config).
+- 2026-12-08T23:46Z [phase-0] Judgment call — PR stacking: phase N branches from phase N-1 and the PR's base is the previous phase branch, so each diff is reviewable on its own. Merge order 0 → 9.
+- 2026-12-08T23:46Z [phase-0] Judgment call — mock mode design: a server-side fetch interceptor (installed from `instrumentation.ts` when `MOCK_APIS=1`) returns fixtures shaped like each real provider API, so the real parsing code runs; plus an in-memory supabase-js–compatible DB in mock mode so per-visitor features work with no keys and production is never touched.
+- 2026-12-08T23:46Z [phase-0] Judgment call — the Krate bundle is studied from outside the repo and not committed (no minified code in the repo); the spec and screenshots are committed instead.
+- 2026-12-08T23:46Z [phase-0] Judgment call — screenshots and videos are committed under `qa/` because the brief asks for it explicitly; disclosed as a waiver in each PR.
