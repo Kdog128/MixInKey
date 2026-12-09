@@ -17,7 +17,7 @@ import { resolve } from "node:path";
 import { CLOCK, REPO_ROOT } from "../harness.mjs";
 
 /** Pages and API routes the e2e tests hit, compiled up front so the first test isn't racing `next dev`. */
-const WARM = ["/", "/setlist", "/favorites", "/recommendations", "/history", "/gigs", "/perform", "/api/gigs", "/api/setlists", "/api/dig/status", "/api/taste"];
+const WARM = ["/", "/setlist", "/favorites", "/recommendations", "/history", "/gigs", "/gigs/new", "/taste", "/perform", "/api/gigs", "/api/setlists", "/api/dig/status", "/api/taste"];
 
 let server;
 
