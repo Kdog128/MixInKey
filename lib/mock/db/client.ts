@@ -1,0 +1,707 @@
+/**
+ * In-memory supabase-js–compatible client for mock mode (`MOCK_APIS=1`).
+ * `createSupabaseServerClient()` (`lib/supabase.ts`) returns it instead of the
+ * real client, so every API route runs against `store.ts` and production is
+ * never touched — even when Supabase env vars are set.
+ *
+ * Supported PostgREST subset (what the app uses, plus CONVENTIONS.md's list):
+ * - `from(table)` → `select(columns, { count, head })`, `insert`, `update`,
+ *   `upsert(values, { onConflict, ignoreDuplicates })`, `delete`; `.select()`
+ *   after a write returns the affected rows. Writes are atomic.
+ * - Columns: `*`, `a, b`, `alias:col`, and embedded resources through schema
+ *   `references`: `child(count)`, `child(a, b)` (one-to-many) and
+ *   `parent(a)` (many-to-one).
+ * - Filters: `eq neq gt gte lt lte in is like ilike contains containedBy
+ *   overlaps`, `match({…})`, `not(col, op, value)`, `filter(col, op, value)`
+ *   and `or("a.eq.1,b.not.is.null,and(…)")` with PostgREST operators (incl.
+ *   regex `match`/`imatch`). SQL three-valued logic: a comparison with NULL
+ *   never matches, even under `not`.
+ * - Modifiers: `order` (asc nulls last / desc nulls first, `nullsFirst`),
+ *   `limit`, `range`, `single`, `maybeSingle`.
+ * - PostgREST-shaped errors (`{ message, code, details, hint }`): unknown
+ *   table 42P01, unknown column 42703, not-null 23502, unique 23505, foreign
+ *   key 23503 (`on delete cascade` honoured), bad `onConflict` 42P10,
+ *   `single()` on ≠ 1 row PGRST116, unfiltered update/delete 21000
+ *   (Supabase's safeupdate).
+ *
+ * Per-visitor tables trigger the lazy demo seed for every client_id the query
+ * names (an `eq`/`match` on `client_id`, or `client_id` in written rows).
+ * Unsupported syntax throws, so a gap fails loudly instead of silently
+ * returning wrong rows. To extend: add the method here and a test in
+ * `client.test.ts`.
+ *
+ * Key export: `createMockSupabaseClient`.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  MOCK_TABLES,
+  materializeRow,
+  tableSchema,
+  type MockTables,
+  type Row,
+  type TableName,
+  type TableSchema,
+} from "@/lib/mock/db/schema";
+import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
+
+interface MockResult {
+  data: unknown;
+  error: { message: string; code: string; details: string | null; hint: string | null } | null;
+  count: number | null;
+  status: number;
+  statusText: string;
+}
+
+const STATUS_TEXT: Record<number, string> = {
+  200: "OK",
+  201: "Created",
+  204: "No Content",
+  400: "Bad Request",
+  404: "Not Found",
+  406: "Not Acceptable",
+  409: "Conflict",
+};
+
+class DbError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details: string | null = null
+  ) {
+    super(message);
+  }
+}
+
+/** JSON round trip: what a value looks like after crossing the wire. */
+const wire = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+// ─── Values and predicates ───────────────────────────────────────────────────
+
+/** SQL three-valued logic: null = unknown (a comparison involving NULL). */
+type Tri = boolean | null;
+type Predicate = (row: Row) => Tri;
+
+const isNull = (value: unknown) => value === null || value === undefined;
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]/;
+
+const NUMERIC = /^\s*-?\d+(\.\d+)?\s*$/;
+const toNumber = (value: unknown) =>
+  typeof value === "number" ? value : typeof value === "string" && NUMERIC.test(value) ? Number(value) : NaN;
+
+/** Postgres-ish comparison of a stored value with a filter value (often a string). */
+function compare(a: unknown, b: unknown): number {
+  if (typeof a === "number" || typeof b === "number") {
+    const [x, y] = [toNumber(a), toNumber(b)];
+    if (!Number.isNaN(x) && !Number.isNaN(y)) return x - y;
+  }
+  if (typeof a === "string" && typeof b === "string" && TIMESTAMP.test(a) && TIMESTAMP.test(b)) {
+    const [x, y] = [Date.parse(a), Date.parse(b)];
+    if (Number.isFinite(x) && Number.isFinite(y)) return x - y;
+  }
+  const x = typeof a === "string" ? a : JSON.stringify(a);
+  const y = typeof b === "string" ? b : JSON.stringify(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/** Splits on commas outside quotes and brackets: `a.eq.1,and(b.gt.2,c.lt.3)`. */
+function splitTopLevel(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quoted = false;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"' && text[i - 1] !== "\\") quoted = !quoted;
+    else if (quoted) continue;
+    else if (c === "(" || c === "{") depth++;
+    else if (c === ")" || c === "}") depth--;
+    else if (c === "," && depth === 0) {
+      parts.push(text.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start).trim());
+  return parts.filter(Boolean);
+}
+
+const unquote = (text: string) => /^"([\s\S]*)"$/.exec(text)?.[1].replace(/\\"/g, '"') ?? text;
+
+/** A JS array, or a PostgREST list literal `(a,b)` / `{a,b}`. */
+function asList(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") return splitTopLevel(value.replace(/^[({]|[)}]$/g, "")).map(unquote);
+  return [value];
+}
+
+const has = (list: unknown[], item: unknown) => list.some((x) => compare(x, item) === 0);
+const isRecord = (value: unknown): value is Row =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function likePattern(pattern: string, flags: string): RegExp {
+  const body = pattern
+    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/[%*]/g, ".*")
+    .replace(/_/g, ".");
+  return new RegExp(`^${body}$`, `s${flags}`);
+}
+
+const OPERATORS: Record<string, (value: unknown, arg: unknown) => boolean> = {
+  eq: (v, a) => compare(v, a) === 0,
+  neq: (v, a) => compare(v, a) !== 0,
+  gt: (v, a) => compare(v, a) > 0,
+  gte: (v, a) => compare(v, a) >= 0,
+  lt: (v, a) => compare(v, a) < 0,
+  lte: (v, a) => compare(v, a) <= 0,
+  in: (v, a) => has(asList(a), v),
+  like: (v, a) => likePattern(String(a), "").test(String(v)),
+  ilike: (v, a) => likePattern(String(a), "i").test(String(v)),
+  match: (v, a) => new RegExp(String(a)).test(String(v)),
+  imatch: (v, a) => new RegExp(String(a), "i").test(String(v)),
+  cs: (v, a) =>
+    Array.isArray(v)
+      ? asList(a).every((x) => has(v, x))
+      : isRecord(v) && isRecord(a) && Object.entries(a).every(([k, x]) => compare(v[k], x) === 0),
+  cd: (v, a) => Array.isArray(v) && v.every((x) => has(asList(a), x)),
+  ov: (v, a) => Array.isArray(v) && asList(a).some((x) => has(v, x)),
+};
+
+const negate =
+  (predicate: Predicate): Predicate =>
+  (row) => {
+    const result = predicate(row);
+    return result === null ? null : !result;
+  };
+
+/** AND (`stop` = false) or OR (`stop` = true) over predicates, with SQL NULL semantics. */
+const combine =
+  (predicates: Predicate[], stop: boolean): Predicate =>
+  (row) => {
+    let result: Tri = !stop;
+    for (const predicate of predicates) {
+      const value = predicate(row);
+      if (value === stop) return stop;
+      if (value === null) result = null;
+    }
+    return result;
+  };
+
+/** `column <op> arg`, where op may be prefixed `not.` (PostgREST spelling). */
+function leaf(column: string, op: string, arg: unknown): Predicate {
+  if (op.startsWith("not.")) return negate(leaf(column, op.slice(4), arg));
+  if (op === "is") {
+    const want = arg === "null" ? null : arg === "true" ? true : arg === "false" ? false : arg;
+    return (row) => (want === null ? isNull(row[column]) : row[column] === want);
+  }
+  const test = OPERATORS[op];
+  if (!test) {
+    throw new Error(`[mock-db] Unsupported filter operator "${op}" — add it to lib/mock/db/client.ts`);
+  }
+  return (row) => (isNull(row[column]) ? null : test(row[column], arg));
+}
+
+/** One PostgREST logic-tree item: `col.[not.]op.value` or `[not.]and(…)` / `[not.]or(…)`. */
+function condition(expr: string, column: (name: string) => string): Predicate {
+  const group = /^(not\.)?(and|or)\(([\s\S]*)\)$/.exec(expr);
+  if (group) {
+    const combined = combine(
+      splitTopLevel(group[3]).map((part) => condition(part, column)),
+      group[2] === "or"
+    );
+    return group[1] ? negate(combined) : combined;
+  }
+  const match = /^([^.]+)\.((?:not\.)?\w+)\.([\s\S]*)$/.exec(expr);
+  if (!match) throw new Error(`[mock-db] Unparseable filter "${expr}"`);
+  return leaf(column(match[1]), match[2], unquote(match[3]));
+}
+
+// ─── Select lists and embedded resources ─────────────────────────────────────
+
+type SelectItem =
+  | { kind: "all" }
+  | { kind: "column"; name: string; alias: string }
+  | { kind: "embed"; table: TableName; alias: string; items: SelectItem[] | "count" };
+
+interface Relation {
+  many: boolean;
+  /** Column on this row and on the embedded row that must be equal. */
+  local: string;
+  foreign: string;
+}
+
+const noRelation = (table: string, child: string) =>
+  new DbError(
+    400,
+    "PGRST200",
+    `Could not find a relationship between '${table}' and '${child}' in the schema cache`
+  );
+
+/** How `child` is embedded under `table`: via a child → table or a table → child foreign key. */
+function relation(table: TableName, child: TableName): Relation {
+  for (const [column, fk] of Object.entries((MOCK_TABLES[child] as TableSchema).references ?? {})) {
+    if (fk.table === table) return { many: true, local: fk.column, foreign: column };
+  }
+  for (const [column, fk] of Object.entries((MOCK_TABLES[table] as TableSchema).references ?? {})) {
+    if (fk.table === child) return { many: false, local: column, foreign: fk.column };
+  }
+  throw noRelation(table, child);
+}
+
+function parseSelect(table: TableName, spec: string): SelectItem[] {
+  const schema = MOCK_TABLES[table] as TableSchema;
+  return splitTopLevel(spec.replace(/\s+/g, "")).map((part): SelectItem => {
+    if (part === "*") return { kind: "all" };
+    const match = /^(?:(\w+):)?(\w+)(?:\((.*)\))?$/.exec(part);
+    if (!match) throw new Error(`[mock-db] Unsupported select item "${part}"`);
+    const [, alias = match[2], name, inner] = match;
+    if (inner === undefined) {
+      if (!schema.columns.includes(name)) {
+        throw new DbError(400, "42703", `column ${table}.${name} does not exist`);
+      }
+      return { kind: "column", name, alias };
+    }
+    if (!tableSchema(name)) throw noRelation(table, name);
+    const child = name as TableName;
+    relation(table, child);
+    return {
+      kind: "embed",
+      table: child,
+      alias,
+      items: inner === "count" ? "count" : parseSelect(child, inner),
+    };
+  });
+}
+
+function project(tables: MockTables, table: TableName, row: Row, items: SelectItem[]): Row {
+  const out: Row = {};
+  for (const item of items) {
+    if (item.kind === "all") Object.assign(out, row);
+    else if (item.kind === "column") out[item.alias] = row[item.name];
+    else {
+      const { many, local, foreign } = relation(table, item.table);
+      const related = tables[item.table].filter(
+        (r) => !isNull(row[local]) && compare(r[foreign], row[local]) === 0
+      );
+      if (item.items === "count") out[item.alias] = [{ count: related.length }];
+      else {
+        const projected = related.map((r) => project(tables, item.table, r, item.items as SelectItem[]));
+        out[item.alias] = many ? projected : (projected[0] ?? null);
+      }
+    }
+  }
+  return out;
+}
+
+// ─── Constraints ─────────────────────────────────────────────────────────────
+
+/** Checks `changed` rows (already placed in `next`, the table's new contents). */
+function checkConstraints(tables: MockTables, table: TableName, next: Row[], changed: Row[]): void {
+  const schema = MOCK_TABLES[table] as TableSchema;
+  for (const row of changed) {
+    for (const column of [...schema.primaryKey, ...(schema.notNull ?? [])]) {
+      if (isNull(row[column])) {
+        throw new DbError(
+          400,
+          "23502",
+          `null value in column "${column}" of relation "${table}" violates not-null constraint`
+        );
+      }
+    }
+    for (const key of [schema.primaryKey, ...(schema.unique ?? [])]) {
+      if (key.some((column) => isNull(row[column]))) continue;
+      if (
+        next.some(
+          (other) => other !== row && key.every((column) => compare(other[column], row[column]) === 0)
+        )
+      ) {
+        const name = key === schema.primaryKey ? `${table}_pkey` : `${table}_${key.join("_")}_key`;
+        throw new DbError(
+          409,
+          "23505",
+          `duplicate key value violates unique constraint "${name}"`,
+          `Key (${key.join(", ")})=(${key.map((column) => row[column]).join(", ")}) already exists.`
+        );
+      }
+    }
+    for (const [column, fk] of Object.entries(schema.references ?? {})) {
+      if (isNull(row[column])) continue;
+      const parents = fk.table === table ? next : tables[fk.table as TableName];
+      if (!parents.some((parent) => compare(parent[fk.column], row[column]) === 0)) {
+        throw new DbError(
+          409,
+          "23503",
+          `insert or update on table "${table}" violates foreign key constraint "${table}_${column}_fkey"`,
+          `Key (${column})=(${row[column]}) is not present in table "${fk.table}".`
+        );
+      }
+    }
+  }
+}
+
+/** Deletes `doomed` from `tables[table]`, cascading (or refusing) per foreign keys. */
+function removeRows(tables: MockTables, table: TableName, doomed: Set<Row>): void {
+  for (const [child, schema] of Object.entries(MOCK_TABLES) as [TableName, TableSchema][]) {
+    for (const [column, fk] of Object.entries(schema.references ?? {})) {
+      if (fk.table !== table) continue;
+      const keys = [...doomed].map((row) => row[fk.column]).filter((key) => !isNull(key));
+      const children = tables[child].filter((row) => !isNull(row[column]) && has(keys, row[column]));
+      if (children.length === 0) continue;
+      if (fk.onDelete === "restrict") {
+        throw new DbError(
+          409,
+          "23503",
+          `update or delete on table "${table}" violates foreign key constraint "${child}_${column}_fkey" on table "${child}"`
+        );
+      }
+      removeRows(tables, child, new Set(children));
+    }
+  }
+  tables[table] = tables[table].filter((row) => !doomed.has(row));
+}
+
+function sortRows(rows: Row[], orders: { column: string; ascending: boolean; nullsFirst: boolean }[]): Row[] {
+  return [...rows].sort((a, b) => {
+    for (const { column, ascending, nullsFirst } of orders) {
+      const [x, y] = [a[column], b[column]];
+      if (isNull(x) || isNull(y)) {
+        if (isNull(x) && isNull(y)) continue;
+        return isNull(x) === nullsFirst ? -1 : 1;
+      }
+      const diff = compare(x, y);
+      if (diff !== 0) return ascending ? diff : -diff;
+    }
+    return 0;
+  });
+}
+
+// ─── Query builder ───────────────────────────────────────────────────────────
+
+type Action = "select" | "insert" | "update" | "upsert" | "delete";
+type CountOption = { count?: "exact" | "planned" | "estimated" };
+
+class MockQuery implements PromiseLike<MockResult> {
+  private action: Action = "select";
+  private columns = "*";
+  private returning = false;
+  private head = false;
+  private counting = false;
+  private values: Row[] = [];
+  private onConflict?: string;
+  private ignoreDuplicates = false;
+  private readonly filters: Predicate[] = [];
+  private readonly orders: { column: string; ascending: boolean; nullsFirst: boolean }[] = [];
+  private offset = 0;
+  private max = Infinity;
+  private cardinality: "single" | "maybeSingle" | null = null;
+  private readonly clientIds = new Set<string>();
+  private readonly unknownColumns: string[] = [];
+  private readonly schema: TableSchema | undefined;
+
+  constructor(private readonly table: string) {
+    this.schema = tableSchema(table);
+  }
+
+  select(columns = "*", options: CountOption & { head?: boolean } = {}): this {
+    if (this.action === "select") {
+      this.head = options.head ?? false;
+      this.counting = Boolean(options.count);
+    } else {
+      this.returning = true;
+    }
+    this.columns = columns;
+    return this;
+  }
+
+  insert(values: Row | Row[], options: CountOption = {}): this {
+    return this.write("insert", values, options);
+  }
+
+  upsert(
+    values: Row | Row[],
+    options: CountOption & { onConflict?: string; ignoreDuplicates?: boolean } = {}
+  ): this {
+    this.onConflict = options.onConflict;
+    this.ignoreDuplicates = options.ignoreDuplicates ?? false;
+    return this.write("upsert", values, options);
+  }
+
+  update(values: Row, options: CountOption = {}): this {
+    return this.write("update", values, options);
+  }
+
+  delete(options: CountOption = {}): this {
+    return this.write("delete", [], options);
+  }
+
+  eq(column: string, value: unknown): this {
+    if (column === "client_id" && typeof value === "string") this.clientIds.add(value);
+    return this.where(column, "eq", value);
+  }
+
+  neq(column: string, value: unknown): this {
+    return this.where(column, "neq", value);
+  }
+
+  gt(column: string, value: unknown): this {
+    return this.where(column, "gt", value);
+  }
+
+  gte(column: string, value: unknown): this {
+    return this.where(column, "gte", value);
+  }
+
+  lt(column: string, value: unknown): this {
+    return this.where(column, "lt", value);
+  }
+
+  lte(column: string, value: unknown): this {
+    return this.where(column, "lte", value);
+  }
+
+  in(column: string, values: readonly unknown[]): this {
+    return this.where(column, "in", values);
+  }
+
+  is(column: string, value: null | boolean): this {
+    return this.where(column, "is", value);
+  }
+
+  like(column: string, pattern: string): this {
+    return this.where(column, "like", pattern);
+  }
+
+  ilike(column: string, pattern: string): this {
+    return this.where(column, "ilike", pattern);
+  }
+
+  contains(column: string, value: unknown): this {
+    return this.where(column, "cs", value);
+  }
+
+  containedBy(column: string, value: unknown): this {
+    return this.where(column, "cd", value);
+  }
+
+  overlaps(column: string, value: unknown): this {
+    return this.where(column, "ov", value);
+  }
+
+  match(query: Row): this {
+    for (const [column, value] of Object.entries(query)) this.eq(column, value);
+    return this;
+  }
+
+  not(column: string, operator: string, value: unknown): this {
+    this.filters.push(
+      negate(leaf(this.column(column), operator, typeof value === "string" ? unquote(value) : value))
+    );
+    return this;
+  }
+
+  filter(column: string, operator: string, value: unknown): this {
+    return this.where(column, operator, typeof value === "string" ? unquote(value) : value);
+  }
+
+  or(filters: string): this {
+    const predicates = splitTopLevel(filters).map((expr) => condition(expr, (name) => this.column(name)));
+    this.filters.push(combine(predicates, true));
+    return this;
+  }
+
+  order(column: string, options: { ascending?: boolean; nullsFirst?: boolean } = {}): this {
+    const ascending = options.ascending ?? true;
+    this.orders.push({
+      column: this.column(column),
+      ascending,
+      nullsFirst: options.nullsFirst ?? !ascending,
+    });
+    return this;
+  }
+
+  limit(count: number): this {
+    this.max = count;
+    return this;
+  }
+
+  range(from: number, to: number): this {
+    this.offset = from;
+    this.max = to - from + 1;
+    return this;
+  }
+
+  single(): this {
+    this.cardinality = "single";
+    return this;
+  }
+
+  maybeSingle(): this {
+    this.cardinality = "maybeSingle";
+    return this;
+  }
+
+  then<A = MockResult, B = never>(
+    onfulfilled?: ((value: MockResult) => A | PromiseLike<A>) | null,
+    onrejected?: ((reason: unknown) => B | PromiseLike<B>) | null
+  ): Promise<A | B> {
+    return Promise.resolve()
+      .then(() => this.execute())
+      .then(onfulfilled, onrejected);
+  }
+
+  private write(action: Action, values: Row | Row[], options: CountOption): this {
+    this.action = action;
+    this.values = wire(Array.isArray(values) ? values : [values]);
+    this.counting = Boolean(options.count);
+    return this;
+  }
+
+  private where(column: string, op: string, value: unknown): this {
+    this.filters.push(leaf(this.column(column), op, value));
+    return this;
+  }
+
+  private column(name: string): string {
+    if (this.schema && !this.schema.columns.includes(name)) this.unknownColumns.push(name);
+    return name;
+  }
+
+  private execute(): MockResult {
+    try {
+      const { rows, count, tables, commit } = this.run();
+      const result = this.respond(rows, count, tables);
+      if (commit) {
+        commit();
+        markDirty();
+      }
+      return result;
+    } catch (err) {
+      if (!(err instanceof DbError)) throw err;
+      const error = { message: err.message, code: err.code, details: err.details, hint: null };
+      return { data: null, error, count: null, status: err.status, statusText: STATUS_TEXT[err.status] };
+    }
+  }
+
+  private run(): { rows: Row[]; count: number; tables: MockTables; commit?: () => void } {
+    const schema = this.schema;
+    if (!schema) throw new DbError(404, "42P01", `relation "public.${this.table}" does not exist`);
+    const table = this.table as TableName;
+    for (const value of this.values) Object.keys(value).forEach((key) => this.column(key));
+    if (this.unknownColumns.length > 0) {
+      throw new DbError(400, "42703", `column ${table}.${this.unknownColumns[0]} does not exist`);
+    }
+
+    if (schema.clientScoped) {
+      for (const value of this.values)
+        if (typeof value.client_id === "string") this.clientIds.add(value.client_id);
+      this.clientIds.forEach(ensureClientSeeded);
+    }
+
+    const db = mockDb();
+    const staged: MockTables = { ...db.tables };
+    const current = staged[table];
+    const matches = (row: Row) => this.filters.every((predicate) => predicate(row) === true);
+    const commit = () => {
+      db.tables = staged;
+    };
+
+    switch (this.action) {
+      case "select": {
+        const rows = sortRows(current.filter(matches), this.orders);
+        return { rows: rows.slice(this.offset, this.offset + this.max), count: rows.length, tables: staged };
+      }
+      case "insert": {
+        const rows = this.values.map((value) => materializeRow(schema, value));
+        staged[table] = [...current, ...rows];
+        checkConstraints(staged, table, staged[table], rows);
+        return { rows, count: rows.length, tables: staged, commit };
+      }
+      case "upsert": {
+        const target = this.onConflict?.split(",").map((column) => column.trim()) ?? [...schema.primaryKey];
+        const constraints = [schema.primaryKey, ...(schema.unique ?? [])];
+        if (
+          !constraints.some((key) => key.length === target.length && key.every((c) => target.includes(c)))
+        ) {
+          throw new DbError(
+            400,
+            "42P10",
+            "there is no unique or exclusion constraint matching the ON CONFLICT specification"
+          );
+        }
+        const next = [...current];
+        const rows: Row[] = [];
+        for (const value of this.values) {
+          const index = next.findIndex((row) =>
+            target.every((column) => !isNull(value[column]) && compare(row[column], value[column]) === 0)
+          );
+          if (index < 0) {
+            next.push(materializeRow(schema, value));
+            rows.push(next[next.length - 1]);
+          } else if (!this.ignoreDuplicates) {
+            next[index] = { ...next[index], ...value };
+            rows.push(next[index]);
+          }
+        }
+        staged[table] = next;
+        checkConstraints(staged, table, next, rows);
+        return { rows, count: rows.length, tables: staged, commit };
+      }
+      case "update": {
+        this.requireFilter();
+        const rows: Row[] = [];
+        staged[table] = current.map((row) => {
+          if (!matches(row)) return row;
+          rows.push({ ...row, ...this.values[0] });
+          return rows[rows.length - 1];
+        });
+        checkConstraints(staged, table, staged[table], rows);
+        return { rows, count: rows.length, tables: staged, commit };
+      }
+      case "delete": {
+        this.requireFilter();
+        const rows = current.filter(matches);
+        removeRows(staged, table, new Set(rows));
+        return { rows, count: rows.length, tables: staged, commit };
+      }
+    }
+  }
+
+  private requireFilter(): void {
+    if (this.filters.length === 0) {
+      throw new DbError(400, "21000", `${this.action.toUpperCase()} requires a WHERE clause`);
+    }
+  }
+
+  private respond(rows: Row[], count: number, tables: MockTables): MockResult {
+    const created = this.action === "insert" || this.action === "upsert";
+    const status = created ? 201 : this.action === "select" || this.returning ? 200 : 204;
+    const result = (data: unknown): MockResult => ({
+      data,
+      error: null,
+      count: this.counting ? count : null,
+      status,
+      statusText: STATUS_TEXT[status],
+    });
+
+    const table = this.table as TableName;
+    const items = parseSelect(table, this.columns);
+    if (this.head || (this.action !== "select" && !this.returning)) return result(null);
+
+    const data = wire(rows.map((row) => project(tables, table, row, items)));
+    if (!this.cardinality) return result(data);
+    if (data.length === 1) return result(data[0]);
+    if (data.length === 0 && this.cardinality === "maybeSingle") return result(null);
+    throw new DbError(
+      406,
+      "PGRST116",
+      "JSON object requested, multiple (or no) rows returned",
+      `The result contains ${data.length} rows`
+    );
+  }
+}
+
+const client = { from: (table: string) => new MockQuery(table) };
+
+/** The mock DB as a `SupabaseClient` (only `from()` is implemented). */
+export function createMockSupabaseClient(): SupabaseClient {
+  return client as unknown as SupabaseClient;
+}
