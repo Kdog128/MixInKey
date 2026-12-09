@@ -1811,6 +1811,110 @@ async function sharedPage(page, name, scope, mixUrl) {
   await page.getByRole("heading", { level: 1, name }).waitFor(QUICK).catch(() => undefined);
 }
 
+/** Connects Spotify through the mock consent page; false on a base without the Settings card (Phase 6). */
+async function connectSpotify(page) {
+  await page.goto("/settings");
+  const connect = page.getByTestId("spotify-connection").getByRole("link", { name: "Connect Spotify" });
+  if (!(await connect.waitFor({ timeout: 5000 }).then(() => true, () => false))) return false;
+  await connect.click(QUICK);
+  await page.getByRole("link", { name: "Agree" }).click(QUICK);
+  await page.waitForURL((url) => url.pathname === "/settings" && !url.search.includes("spotify="), QUICK);
+  await page.getByTestId("spotify-connected").waitFor(QUICK);
+  return true;
+}
+
+/** Syncs Last.fm "djkyn" (12 months) into the taste profile through the API (a 404 on Phase 6). */
+async function lastfmSync(page) {
+  const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+  await page.request.post("/api/taste/listening", { headers: { "x-client-id": clientId }, data: { source: "lastfm", username: "djkyn", period: "12month" } });
+}
+
+const PHASE_7A = {
+  labels: {
+    before: "Before — Phase 6 (mock mode)",
+    after: "After — Phase 7a (mock mode)",
+  },
+  scenes: [
+    {
+      id: "settings-connections",
+      title: "Settings gets listening connections: Spotify (authorization code + PKCE behind SPOTIFY_OAUTH; connected as the mock DJ, Update top artists, Disconnect, the Personal-tier allow-list note) and Last.fm (a username’s top artists for a period), above Backup & restore",
+      viewport: "desktop",
+      async steps(page) {
+        await connectSpotify(page);
+        const card = page.getByTestId("lastfm-connection");
+        if (await card.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+          await card.getByLabel("Last.fm username").fill("djkyn");
+          await card.getByRole("button", { name: "Save" }).click(QUICK);
+          await card.getByTestId("lastfm-synced").waitFor(QUICK);
+        }
+        await page.goto("/settings");
+        await page.getByTestId("spotify-connected").waitFor({ timeout: 5000 }).catch(() => undefined);
+      },
+    },
+    {
+      id: "search-recently-played",
+      keepScroll: true,
+      title: "Recently played fills the empty search box once Spotify is connected (before: the box asked /api/spotify/recently-played on every focus and got a 401 — nothing opened, one console error each time)",
+      viewport: "desktop",
+      async steps(page, h) {
+        await connectSpotify(page);
+        await page.goto("/");
+        await h.settle(page);
+        await page.getByRole("textbox", { name: /^Search for / }).first().click(QUICK);
+        await page.getByRole("listbox", { name: "Recently played tracks" }).waitFor({ timeout: 5000 }).catch(() => undefined);
+      },
+      clip: async (page) => {
+        const box = await page.getByRole("textbox", { name: /^Search for / }).first().boundingBox();
+        return box ? fitClip({ x: box.x - 72, y: box.y - 72, width: box.width + 144, height: 560 }) : undefined;
+      },
+    },
+    {
+      id: "export-spotify",
+      keepScroll: true,
+      title: "The export dialog gets a Spotify target: “Send to Spotify” makes the set a public playlist on the DJ’s account (step one of Spotify → Soundiiz → Beatport), 100 tracks per request, with an Open in Spotify link and the tracks that have no Spotify id listed",
+      viewport: "desktop",
+      async steps(page) {
+        await connectSpotify(page);
+        await seedPlannerSet(page, "eight");
+        await page.mouse.move(700, 5);
+        await page.getByRole("button", { name: "Export", exact: true }).click(QUICK);
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("heading", { name: /^Export / }).waitFor(QUICK);
+        const target = dialog.getByTestId("spotify-export");
+        if (await target.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
+          await target.getByRole("button", { name: /^Spotify playlist/ }).click(QUICK);
+          await target.getByTestId("spotify-export-result").waitFor(QUICK);
+        }
+        await dialog.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      },
+      clip: async (page) => {
+        const box = await page.getByRole("dialog").boundingBox();
+        return box ? fitClip({ x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 }) : undefined;
+      },
+    },
+    {
+      id: "taste-listening",
+      keepScroll: true,
+      title: "The Taste page’s learned signals get “From your listening”: Spotify top artists (synced on connect; genres from /me/top/artists, Last.fm tags where Spotify has none) and a Last.fm user’s top artists, each labelled with its source and period, removable; they lean research and the bench toward those artists and genres",
+      viewport: "desktop",
+      async steps(page) {
+        await seedTaste(page);
+        await connectSpotify(page);
+        await lastfmSync(page);
+        await page.goto("/taste");
+        const sets = page.getByRole("group", { name: "From your sets" });
+        await sets.waitFor(QUICK);
+        await page.getByTestId("listening-lastfm").waitFor({ timeout: 4000 }).catch(() => undefined);
+        await scrollTo(page, sets, 120);
+      },
+      clip: async (page) => {
+        const box = await page.locator("section[aria-labelledby=learned-title]").boundingBox();
+        return box ? fitClip({ x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 }) : undefined;
+      },
+    },
+  ],
+};
+
 const PHASE_6B = {
   labels: {
     before: "Before — Phase 5 (mock mode)",
@@ -1987,4 +2091,5 @@ export const PHASES = {
   "phase-5c-dj": PHASE_5C_DJ,
   "phase-6a": PHASE_6A,
   "phase-6b": PHASE_6B,
+  "phase-7a": PHASE_7A,
 };
