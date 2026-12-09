@@ -28,7 +28,9 @@
  * overrun gets `jump` to the first track past the end.
  *
  * Thresholds are the DJ's (`parseThresholds` reads the stored JSON, clamping
- * every value to a sane range). Used by `components/plan/pacing-alerts.tsx`.
+ * every value to a sane range). Used by `components/plan/pacing-alerts.tsx`,
+ * and live in Perform mode on the played tracks (`lib/perform/intel.ts`,
+ * which passes the whole set's `peakFrom` so a warm-up isn't its own peak).
  * Key exports: `pacingAlerts`, `PacingAlert`, `PacingFix`, `PacingKind`,
  * `PacingThresholds`, `DEFAULT_THRESHOLDS`, `THRESHOLD_LIMITS`,
  * `parseThresholds`, `GigTiming`, `PacingTrack`, `clockMinutes`,
@@ -218,12 +220,21 @@ const mins = (n: number) => `${Math.round(n)} min`;
 
 export function pacingAlerts(
   tracks: readonly PacingTrack[],
-  { thresholds = DEFAULT_THRESHOLDS, gig = null }: { thresholds?: PacingThresholds; gig?: GigTiming | null } = {}
+  {
+    thresholds = DEFAULT_THRESHOLDS,
+    gig = null,
+    peakFrom: peakOverride,
+  }: {
+    thresholds?: PacingThresholds;
+    gig?: GigTiming | null;
+    /** The tempo from which a track counts as peak, when `tracks` is only part of the set (Perform mode's played tracks); defaults to `peakThreshold` of `tracks`. */
+    peakFrom?: number | null;
+  } = {}
 ): PacingAlert[] {
   const alerts: PacingAlert[] = [];
   const bpms = tracks.map((t) => t.bpm ?? null);
 
-  const peakFrom = peakThreshold(bpms);
+  const peakFrom = peakOverride !== undefined ? peakOverride : peakThreshold(bpms);
   if (peakFrom != null) {
     const isPeak = (t: PacingTrack) => (t.bpm != null && t.bpm >= peakFrom ? true : null);
     const breather = (t: MixBadgeTrack) => t.bpm != null && t.bpm < peakFrom - 1;
