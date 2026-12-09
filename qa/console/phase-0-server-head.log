@@ -1,0 +1,535 @@
+=== pnpm build (5ef0e70 Add QA capture walker, before/after pair tool and run-capture orchestration) ===
+
+> my-project@0.1.0 build /home/murmur/workspace/MixInKey
+> next build
+
+▲ Next.js 16.2.6 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1739ms
+  Skipping validation of types
+  Finished TypeScript config validation in 4ms ...
+  Collecting page data using 17 workers ...
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+  Generating static pages using 17 workers (0/23) ...
+  Generating static pages using 17 workers (5/23) 
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+  Generating static pages using 17 workers (11/23) 
+  Generating static pages using 17 workers (17/23) 
+✓ Generating static pages using 17 workers (23/23) in 141ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /api/auth/callback/spotify
+├ ƒ /api/auth/spotify
+├ ƒ /api/deezer/preview
+├ ƒ /api/favorites
+├ ƒ /api/history
+├ ƒ /api/mock/artwork/[id]
+├ ƒ /api/mock/audio/[clip]
+├ ƒ /api/recommendations/bridge
+├ ƒ /api/recommendations/from-favorites
+├ ƒ /api/recommendations/next-track
+├ ƒ /api/setlists
+├ ƒ /api/setlists/[id]
+├ ƒ /api/spotify/features
+├ ƒ /api/spotify/recently-played
+├ ƒ /api/spotify/search
+├ ƒ /api/tracks/analysis
+├ ƒ /api/tracks/artwork-wall
+├ ƒ /api/tracks/essentia
+├ ƒ /api/tracks/metadata
+├ ƒ /favorites
+├ ƒ /history
+├ ƒ /recommendations
+└ ƒ /setlist
+
+
+ƒ Proxy (Middleware)
+
+ƒ  (Dynamic)  server-rendered on demand
+
+=== next start :3100 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 65ms
+[mock] MOCK_APIS=1: 10 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify/search] Incoming query: low tide
+[spotify-auth] Requesting new access token...
+[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=low%20tide&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[spotify/search] Incoming query: rubber floor
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=rubber%20floor&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[spotify/features] Tracks resolved for 2 of 2 ids
+[reccobeats] Match: {
+  spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  key: 'Dm',
+  camelot: '7A',
+  popularity: 64,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  key: 'Dm',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Rubber Floor artist:Ezra Holm',
+  body: '{"search":[{"id":"12es18o3","title":"Rubber Floor","uri":"https://getsongbpm.com/song/rubber-floor/12es18o3","artist":{"id":"lahznfsy","name":"Ezra Holm","uri":"https://getsongbpm.com/artist/ezra-holm/lahznfsy","img":null,"genres":["tech house","minimal tech house"],"from":"NL","mbid":"f56fd00a-f9d7-4fb2-bd26-956727359395"},"album":{"title":"Rubber Floor","uri":null,"year":"2023"},"tempo":"124","time_sig":"4/4","key_of":"Dm","open_key":"12m","danceability":77,"acousticness":5}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  key: 'Dm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'u2vvQ2NLwY4dzEkzZ6ar0q',
+  bpm: 127,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '2AFtEMFFu0s5dG2JH4yHca',
+  bpm: 126,
+  musical_key: 'Em',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'tyE1HYmZxm5JUsn7Ka1vzI',
+  bpm: 125,
+  musical_key: 'Bm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[soundnet] Match: {
+  spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  key: 'Dm',
+  camelot: '7A'
+}
+[reccobeats] Match: {
+  spotifyId: 'WmDxagfP6UcVhEyPHaMp4e',
+  bpm: 127,
+  key: 'Cm',
+  camelot: '5A',
+  popularity: 61,
+  genres: []
+}
+[reccobeats] No features returned for ids: [ 'g89NIUJpOEA3D8mpDKkNOi' ]
+[reccobeats] Match: {
+  spotifyId: 'kwrF0GlJWO8tLSyPxmqT6o',
+  bpm: 128,
+  key: 'F#m',
+  camelot: '11A',
+  popularity: 70,
+  genres: []
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] BPM/key catalog: 65
+[soundnet] Match: {
+  spotifyId: 'g89NIUJpOEA3D8mpDKkNOi',
+  bpm: 127,
+  key: 'C#m',
+  camelot: '12A'
+}
+[next-track] Cache saved: DwGdNcQx7afpOWZvEkX9tm
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[tracks-cache] BPM/key catalog: 65
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify-auth] Using cached token
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify/search] Incoming query: low tide
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=low%20tide&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[spotify/search] Incoming query: rubber floor
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=rubber%20floor&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  musical_key: 'Dm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  musical_key: 'Dm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[spotify/features] Tracks resolved for 2 of 2 ids
+[next-track] Cache hit: DwGdNcQx7afpOWZvEkX9tm
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] BPM/key catalog: 65
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[tracks-cache] BPM/key catalog: 65
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify-auth] Using cached token
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify/search] Incoming query: low tide
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=low%20tide&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[spotify/search] Incoming query: rubber floor
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=rubber%20floor&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  musical_key: 'Dm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  musical_key: 'Dm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[spotify/features] Tracks resolved for 2 of 2 ids
+[next-track] Cache hit: DwGdNcQx7afpOWZvEkX9tm
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify-auth] Using cached token
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] BPM/key catalog: 65
