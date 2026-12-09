@@ -8,6 +8,7 @@ import {
   getTransitionAnalysis,
   type CompatibilityType,
 } from "@/lib/camelot";
+import { computeYAxisRange } from "@/lib/energy-arc";
 import { cn } from "@/lib/utils";
 import { COHESIVE_INNER_CARD_CLASS, COHESIVE_SURFACE_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 
@@ -38,7 +39,6 @@ const ART_HIT_PADDING = 6;
 const LINE_STROKE = 3;
 const Y_AXIS_FONT_SIZE = 13;
 const TIGHT_BPM_SPAN = 5;
-const BPM_AXIS_PADDING = 10;
 const CURVE_TENSION = 0.45;
 
 const ENERGY_ARC_LEGEND: Array<{
@@ -177,20 +177,6 @@ function bpmTicks(yMin: number, yMax: number): number[] {
   if (ticks[0] !== Math.round(yMin)) ticks.unshift(Math.round(yMin));
   if (ticks[ticks.length - 1] !== Math.round(yMax)) ticks.push(Math.round(yMax));
   return [...new Set(ticks)];
-}
-
-function computeYAxisRange(rawMin: number, rawMax: number): { yMin: number; yMax: number } {
-  const spread = rawMax - rawMin;
-  if (spread <= TIGHT_BPM_SPAN) {
-    const center = (rawMin + rawMax) / 2;
-    const yMin = Math.max(1, Math.floor(center - TIGHT_BPM_SPAN / 2));
-    const yMax = yMin + TIGHT_BPM_SPAN;
-    return { yMin, yMax };
-  }
-  return {
-    yMin: Math.max(1, rawMin - BPM_AXIS_PADDING),
-    yMax: rawMax + BPM_AXIS_PADDING,
-  };
 }
 
 function clientToSvg(
