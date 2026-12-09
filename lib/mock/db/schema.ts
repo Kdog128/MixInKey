@@ -3,8 +3,11 @@
  * the Supabase tables the app uses: the pre-cycle tables (columns from the
  * `create table` comments in `lib/tracks-cache.ts` and the
  * favorites/history/setlists/bridge/next-track routes, also in
- * `qa/db/baseline-inferred.sql`) and the DJ set cycle tables from
- * `supabase/migrations/20261209020*_cycle_*.sql` (same columns, defaults,
+ * `qa/db/baseline-inferred.sql`), the DJ set cycle tables from
+ * `supabase/migrations/2026120902*_cycle_*.sql`, Phase 2's
+ * `20261209030500_dig_research_state.sql`, and the phases 10–18 track's
+ * public gigs feed (`20261209050000_gig_feed.sql`) and venues
+ * (`20261209060000_venues.sql`) (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -133,6 +136,8 @@ export const MOCK_TABLES = {
       "id", "client_id", "name", "brief", "brief_settings", "gig_date", "start_time", "end_time",
       "peak_time", "timezone", "venue_notes", "vibe_notes", "status", "pool_ordered", "refilling",
       "prep", "review_rating", "review_notes", "reviewed_at", "mix_url", "created_at", "updated_at",
+      // 20261209060000_venues.sql
+      "venue_id",
     ],
     primaryKey: ["id"],
     notNull: [
@@ -150,6 +155,7 @@ export const MOCK_TABLES = {
       created_at: now,
       updated_at: now,
     },
+    references: { venue_id: { table: "venues", column: "id", onDelete: "set null" } },
     clientScoped: true,
     touch: "updated_at",
   },
@@ -203,11 +209,13 @@ export const MOCK_TABLES = {
       "id", "client_id", "gig_id", "kind", "status", "stage", "log", "counts", "input", "brief_hash",
       "notes", "error_code", "error", "attempts", "lease_owner", "lease_expires_at", "heartbeat_at",
       "created_at", "started_at", "finished_at", "updated_at",
+      // 20261209030500_dig_research_state.sql
+      "candidates", "cursor", "searches", "cached_from",
     ],
     primaryKey: ["id"],
     notNull: [
       "client_id", "gig_id", "kind", "status", "stage", "log", "counts", "input", "attempts",
-      "created_at", "updated_at",
+      "created_at", "updated_at", "candidates", "cursor", "searches",
     ],
     defaults: {
       id: uuid,
@@ -220,8 +228,14 @@ export const MOCK_TABLES = {
       attempts: value(0),
       created_at: now,
       updated_at: now,
+      candidates: emptyArray,
+      cursor: value(0),
+      searches: value(0),
     },
-    references: { gig_id: gigRef("cascade") },
+    references: {
+      gig_id: gigRef("cascade"),
+      cached_from: { table: "research_runs", column: "id", onDelete: "set null" },
+    },
     clientScoped: true,
     touch: "updated_at",
   },
@@ -285,6 +299,40 @@ export const MOCK_TABLES = {
       session_id: { table: "perform_sessions", column: "id", onDelete: "cascade" },
     },
     clientScoped: true,
+  },
+
+  // ─── Public gigs feed (supabase/migrations/20261209050000_gig_feed.sql) ────
+  gig_feeds: {
+    columns: ["client_id", "token", "title", "created_at", "updated_at"],
+    primaryKey: ["client_id"],
+    unique: [["token"]],
+    notNull: ["token", "title", "created_at", "updated_at"],
+    defaults: { title: value(""), created_at: now, updated_at: now },
+    clientScoped: true,
+    touch: "updated_at",
+  },
+  gig_publications: {
+    columns: ["gig_id", "client_id", "venue", "show_times", "flyer_url", "tracklist_url", "created_at", "updated_at"],
+    primaryKey: ["gig_id"],
+    notNull: ["client_id", "show_times", "created_at", "updated_at"],
+    defaults: { show_times: value(true), created_at: now, updated_at: now },
+    references: { gig_id: gigRef("cascade") },
+    clientScoped: true,
+    touch: "updated_at",
+  },
+
+  // ─── Venue memory (supabase/migrations/20261209060000_venues.sql) ─────────
+  venues: {
+    columns: [
+      "id", "client_id", "name", "city", "room_size", "typical_crowd", "usual_start", "usual_end", "timezone",
+      "residency", "profile", "seed_key", "archived_at", "created_at", "updated_at",
+    ],
+    primaryKey: ["id"],
+    unique: [["client_id", "seed_key"]],
+    notNull: ["client_id", "name", "typical_crowd", "residency", "profile", "created_at", "updated_at"],
+    defaults: { id: uuid, typical_crowd: value(""), residency: value(false), profile: emptyObject, created_at: now, updated_at: now },
+    clientScoped: true,
+    touch: "updated_at",
   },
 } satisfies Record<string, TableSchema>;
 

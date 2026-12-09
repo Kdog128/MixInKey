@@ -1,0 +1,199 @@
+=== pnpm build (54e4c93 capture.mjs: guest requests (Perform mode opens requests, a guest's phone requests and taps, the DJ accepts) and Chill mode steps) ===
+
+> my-project@0.1.0 build /home/murmur/workspace/MixInKey
+> next build
+
+▲ Next.js 16.2.6 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 4.1s
+  Skipping validation of types
+  Finished TypeScript config validation in 5ms ...
+  Collecting page data using 17 workers ...
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+  Generating static pages using 17 workers (0/39) ...
+  Generating static pages using 17 workers (9/39) 
+  Generating static pages using 17 workers (19/39) 
+  Generating static pages using 17 workers (29/39) 
+✓ Generating static pages using 17 workers (39/39) in 222ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /api/auth/callback/spotify
+├ ƒ /api/auth/spotify
+├ ƒ /api/deezer/preview
+├ ƒ /api/dig/runs/[id]
+├ ƒ /api/dig/runs/[id]/tick
+├ ƒ /api/dig/status
+├ ƒ /api/export-settings
+├ ƒ /api/favorites
+├ ƒ /api/gigs
+├ ƒ /api/gigs/[id]
+├ ƒ /api/gigs/[id]/bench/[trackId]/promote
+├ ƒ /api/gigs/[id]/order
+├ ƒ /api/gigs/[id]/party
+├ ƒ /api/gigs/[id]/party/[requestId]
+├ ƒ /api/gigs/[id]/pool/[trackId]/lock
+├ ƒ /api/gigs/[id]/pool/[trackId]/react
+├ ƒ /api/gigs/[id]/pool/[trackId]/reading
+├ ƒ /api/gigs/[id]/pool/import
+├ ƒ /api/gigs/[id]/research
+├ ƒ /api/guest/[token]
+├ ƒ /api/guest/[token]/react
+├ ƒ /api/history
+├ ƒ /api/mock/artwork/[id]
+├ ƒ /api/mock/audio/[clip]
+├ ƒ /api/perform/crowd/[token]
+├ ƒ /api/perform/sessions
+├ ƒ /api/perform/sessions/[id]
+├ ƒ /api/perform/sessions/[id]/crowd
+├ ƒ /api/perform/sessions/[id]/crowd-token
+├ ƒ /api/perform/sessions/[id]/events
+├ ƒ /api/perform/sessions/[id]/requests
+├ ƒ /api/perform/sessions/[id]/requests/[requestId]
+├ ƒ /api/placeholders
+├ ƒ /api/plan/candidates
+├ ƒ /api/recommendations/bridge
+├ ƒ /api/recommendations/from-favorites
+├ ƒ /api/recommendations/next-track
+├ ƒ /api/setlists
+├ ƒ /api/setlists/[id]
+├ ƒ /api/spotify/features
+├ ƒ /api/spotify/recently-played
+├ ƒ /api/spotify/search
+├ ƒ /api/studio/suggest
+├ ƒ /api/taste
+├ ƒ /api/taste/reset
+├ ƒ /api/tracks/analysis
+├ ƒ /api/tracks/artwork-wall
+├ ƒ /api/tracks/essentia
+├ ƒ /api/tracks/metadata
+├ ƒ /crowd/[token]
+├ ƒ /favorites
+├ ƒ /gigs
+├ ƒ /gigs/[id]
+├ ƒ /gigs/new
+├ ƒ /history
+├ ƒ /party/[token]
+├ ƒ /perform
+├ ƒ /perform/crowd
+├ ƒ /prep
+├ ƒ /recommendations
+├ ƒ /request/[token]
+├ ƒ /setlist
+├ ƒ /studio
+└ ƒ /taste
+
+
+ƒ Proxy (Middleware)
+
+ƒ  (Dynamic)  server-rendered on demand
+
+=== next start :3100 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 72ms
+[mock] MOCK_APIS=1: 11 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer, perplexity), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+… 7039 routine lines trimmed by qa/run-capture.sh; 18 error/warning lines kept …
+[soundnet] Request failed: { spotifyId: 'C8JL8chBuEGJlegBZImH0y', status: 404 }
+[soundnet] Request failed: { spotifyId: 'pw4DXAwrvUZvWiThas5pfm', status: 404 }
+[soundnet] Request failed: { spotifyId: '3QqpNyULlqdxe85Rs4d9Ta', status: 404 }
+  body: '{"search":{"error":"no result"}}'
+[soundnet] Request failed: { spotifyId: 'BMqd3eszDcBFKM7HMCPlhW', status: 404 }
+  body: '{"search":{"error":"no result"}}'
+  body: '{"search":{"error":"no result"}}'
+[soundnet] Request failed: { spotifyId: 'Ou7Diadnc2qxfSgLdwipUO', status: 404 }
+  body: '{"search":{"error":"no result"}}'
+  body: '{"search":{"error":"no result"}}'
+[soundnet] Request failed: { spotifyId: 'pK0vdAK1BWvzW2fx6Udbh8', status: 404 }
+  body: '{"search":{"error":"no result"}}'
+  body: '{"search":{"error":"no result"}}'
+[soundnet] Request failed: { spotifyId: 'DaGRtMAtfqPpsgVPU6BtfC', status: 404 }
+  body: '{"search":{"error":"no result"}}'
+  body: '{"search":{"error":"no result"}}'
+[soundnet] Request failed: { spotifyId: '5A0BVsaJN8TDsIB1wi3Bna', status: 404 }
+  body: '{"search":{"error":"no result"}}'
+…
+}
+[deezer] Match accepted: {
+  query: 'Tension Wire Ezra Holm',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Tension Wire',
+  artist: 'Ezra Holm'
+}
+[deezer] Search: {
+  query: 'Pirate Radio Sunday Dex Carrow',
+  resultCount: 1,
+  titles: [ 'Pirate Radio Sunday' ]
+}
+[deezer] Match accepted: {
+  query: 'Pirate Radio Sunday Dex Carrow',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Pirate Radio Sunday',
+  artist: 'Dex Carrow'
+}
+[deezer] Preview audio: {
+  spotifyId: 'KOj50yzxIMAZzu8nDgiRS0',
+  deezerId: 512685348,
+  title: 'Tension Wire',
+  artist: 'Ezra Holm',
+  previewUrl: 'https://cdnt-preview.dzcdn.net/api/1/1/f/b/4/0/fb44de81d19a6c622f4b44e6e4c46ae5.mp3?hdnea=exp=1796818441~acl=/api/1/1/f/b/4/0/fb44de81d19a6c622f4b44e6e4c46ae5.mp3*~data=user_id=0,application_id=42~hmac=c8c45cb442e1167043561675e991d93dcaede550e209585089701e096975c24d',
+  byteLength: 2646044
+}
+[deezer] Preview audio: {
+  spotifyId: 'GIvVmm1teYqj5AqRBGANuG',
+  deezerId: 679119280,
+  title: 'Pirate Radio Sunday',
+  artist: 'Dex Carrow',
+  previewUrl: 'https://cdnt-preview.dzcdn.net/api/1/1/7/5/f/0/75ff90cfa7ed68c21be1bf0c9fd9ea09.mp3?hdnea=exp=1796818441~acl=/api/1/1/7/5/f/0/75ff90cfa7ed68c21be1bf0c9fd9ea09.mp3*~data=user_id=0,application_id=42~hmac=5c02cd0324aa7b5ae28130c801a3e799e27d80f3b3a7259e7f1e7808d3b4d625',
+  byteLength: 2646044
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 86,
+  duplicateArtworkRowsSkipped: 2,
+  uniqueArtworkUrls: 84,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 84 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 86,
+  duplicateArtworkRowsSkipped: 2,
+  uniqueArtworkUrls: 84,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 84 }
+[tracks-cache] BPM/key catalog: 81
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 86,
+  duplicateArtworkRowsSkipped: 2,
+  uniqueArtworkUrls: 84,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 84 }
+[spotify-auth] Using cached token

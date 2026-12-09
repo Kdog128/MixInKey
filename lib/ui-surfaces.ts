@@ -1,3 +1,15 @@
+/**
+ * The app's surface language: the purple-tinted dark card and field surfaces,
+ * page/section layout classes, shadows, buttons, fields, and the album-artwork
+ * card background (`artworkBackdrop`).
+ *
+ * Used by every page and card. Key exports: `COHESIVE_SURFACE_STYLE`,
+ * `cohesiveSurfaceStyle`, `cohesiveCardStyle`, `COHESIVE_CARD_CLASS`,
+ * `COHESIVE_INNER_CARD_CLASS`, `PAGE_CONTENT_CLASS`, `PAGE_SECTION_CARD_CLASS`,
+ * `ACCENT_BUTTON_CLASS`, `SECONDARY_BUTTON_CLASS`, `FIELD_CLASS`,
+ * `EYEBROW_CLASS`, `artworkBackdrop`.
+ */
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 /** Purple-tinted dark surface — app-wide panels, cards, and fields. */
@@ -100,3 +112,26 @@ export const FIELD_CLASS = cn(
 
 /** Small uppercase label above a list or field group. */
 export const EYEBROW_CLASS = "text-[10px] font-semibold uppercase tracking-widest text-muted-foreground";
+
+/**
+ * Album artwork as a faint card background (`.artwork-backdrop` in
+ * globals.css): spread `className` and `style` onto the card. Blurred on
+ * cards (gig cards, Dig pool rows, suggestions); `blur: 0` plus `scrim` for
+ * Set Planner rows (artwork across the row, a dark scrim behind the text).
+ * Nothing without a URL.
+ */
+export function artworkBackdrop(
+  url: string | null | undefined,
+  { blur = 22, opacity = 0.22, radius = "1.05rem", scrim = false }: { blur?: number; opacity?: number; radius?: string; scrim?: boolean } = {}
+): { className: string; style: CSSProperties } {
+  if (!url) return { className: "", style: {} };
+  return {
+    className: cn("artwork-backdrop", scrim && "artwork-backdrop-scrim"),
+    style: {
+      "--artwork": `url(${JSON.stringify(url)})`,
+      "--artwork-blur": `${blur}px`,
+      "--artwork-opacity": String(opacity),
+      "--artwork-radius": radius,
+    } as CSSProperties,
+  };
+}

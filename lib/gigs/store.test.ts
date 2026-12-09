@@ -90,6 +90,15 @@ describe("gig store (mock DB)", () => {
     expect(await rejection(updateGig(db, A, mine.id, { unlink_set_id: mySet }))).toBe("not_found");
   });
 
+  it("merges Prep state key by key, so saves from different parts of the page don't clobber each other", async () => {
+    const gig = await createGig(db, A, { name: "Prep me" });
+    expect(gig.prep).toEqual({ acknowledged: [], owned: [], scanned: null, exported: null });
+    await updateGig(db, A, gig.id, { prep: { owned: ["t1", "t2"], scanned: { folder: "Beatport", at: "2026-12-09T21:30:00.000Z", owned: 2, total: 3 } } });
+    const exported = await updateGig(db, A, gig.id, { prep: { exported: { format: "rekordbox", at: "2026-12-09T21:31:00.000Z" } } });
+    expect(exported.prep).toMatchObject({ owned: ["t1", "t2"], scanned: { folder: "Beatport" }, exported: { format: "rekordbox" } });
+    expect(exported.status).toBe("digging");
+  });
+
   it("deleting a gig keeps its sets saved and unlinks them", async () => {
     const blueLight = (await listGigs(db, A)).find((g) => g.name === "Blue Light Friday")!;
     await deleteGig(db, A, blueLight.id);

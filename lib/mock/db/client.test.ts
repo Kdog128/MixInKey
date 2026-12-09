@@ -608,11 +608,11 @@ describe("filters and modifiers", () => {
 
 describe("errors", () => {
   it("are PostgREST-shaped and leave the DB unchanged", async () => {
-    const missingTable = await db.from("venues").select("*");
+    const missingTable = await db.from("no_such_table").select("*");
     expect(missingTable).toMatchObject({
       data: null,
       status: 404,
-      error: { code: "42P01", message: 'relation "public.venues" does not exist' },
+      error: { code: "42P01", message: 'relation "public.no_such_table" does not exist' },
     });
 
     expect((await db.from("favorites").select("nope")).error).toMatchObject({
@@ -688,5 +688,74 @@ describe("persistence (MOCK_DB_FILE)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("rpc (research run claims)", () => {
+  async function run(extra: Record<string, unknown> = {}) {
+    const gig = ok(await db.from("gigs").insert({ client_id: A, name: "Friday" }).select("id").single());
+    return ok(await db.from("research_runs").insert({ client_id: A, gig_id: gig.id, ...extra }).select("*").single());
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it("research_runs has Phase 2's state columns and a self reference that is set null on delete", async () => {
+    const source = await run({ searches: 3, candidates: [{ title: "T" }] });
+    expect(source).toMatchObject({ candidates: [{ title: "T" }], cursor: 0, searches: 3, cached_from: null });
+    const cached = await run({ cached_from: source.id });
+    ok(await db.from("research_runs").delete().eq("id", source.id).select("id"));
+    expect(ok(await db.from("research_runs").select("cached_from").eq("id", cached.id).single())).toEqual({ cached_from: null });
+
+    // Deleting a gig removes a run and the run that cached from it together.
+    const again = await run();
+    const reuse = ok(
+      await db.from("research_runs").insert({ client_id: A, gig_id: again.gig_id, cached_from: again.id }).select("id").single()
+    );
+    ok(await db.from("gigs").delete().eq("id", again.gig_id).select("id"));
+    expect(ok(await db.from("research_runs").select("id").in("id", [again.id, reuse.id]))).toEqual([]);
+  });
+
+  it("claim_research_run: queued runs, then only expired leases, like the migration", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-09T21:30:00Z") });
+    const queued = await run();
+    const claim = (worker: string, runId?: string, lease?: number) =>
+      db.rpc("claim_research_run", { p_worker: worker, p_lease_seconds: lease, p_run_id: runId ?? null });
+
+    const first = ok(await claim("w1", queued.id, 60)) as Record<string, unknown>[];
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({
+      id: queued.id,
+      status: "running",
+      lease_owner: "w1",
+      attempts: 1,
+      lease_expires_at: "2026-12-09T21:31:00.000Z",
+      started_at: "2026-12-09T21:30:00.000Z",
+    });
+    expect(ok(await claim("w2", queued.id))).toEqual([]);
+    expect(ok(await db.rpc("heartbeat_research_run", { p_run_id: queued.id, p_worker: "w2" }))).toBe(false);
+    expect(ok(await db.rpc("heartbeat_research_run", { p_run_id: queued.id, p_worker: "w1", p_lease_seconds: 1 }))).toBe(true);
+    expect(ok(await db.from("research_runs").select("lease_expires_at").eq("id", queued.id).single())).toEqual({
+      lease_expires_at: "2026-12-09T21:30:05.000Z",
+    });
+
+    vi.setSystemTime(new Date("2026-12-09T21:30:06Z"));
+    const second = ok(await claim("w2", undefined, 5000)) as Record<string, unknown>[];
+    expect(second[0]).toMatchObject({
+      id: queued.id,
+      lease_owner: "w2",
+      attempts: 2,
+      started_at: "2026-12-09T21:30:00.000Z",
+      lease_expires_at: "2026-12-09T21:45:06.000Z",
+    });
+    expect(ok(await db.rpc("heartbeat_research_run", { p_run_id: queued.id, p_worker: "w1" }))).toBe(false);
+
+    ok(await db.from("research_runs").update({ status: "succeeded" }).eq("id", queued.id).select("id"));
+    expect(ok(await claim("w3"))).toEqual([]);
+  });
+
+  it("unknown functions fail like PostgREST before a migration", async () => {
+    const { data, error } = await db.rpc("shared_gig", { token: "x" });
+    expect(data).toBeNull();
+    expect(error).toMatchObject({ code: "PGRST202" });
   });
 });

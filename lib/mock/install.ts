@@ -8,7 +8,10 @@
  * - `lib/mock/fetch.ts` — server-side fetch interceptor; providers live in
  *   `lib/mock/providers/` (the registry there explains how to add one).
  * - `lib/mock/catalog.ts` — ~100 invented tracks every provider draws from,
- *   with deliberate gaps and disagreements.
+ *   with deliberate gaps and disagreements. Perplexity research answers come
+ *   from it too (`providers/perplexity.ts`), and the Dig worker paces
+ *   verification so a mock dig streams in over about 20 s
+ *   (`lib/dig/research.ts`).
  * - `lib/mock/db/` — in-memory supabase-js–compatible DB that
  *   `createSupabaseServerClient()` returns in mock mode (never the real one),
  *   seeded lazily per visitor `client_id`.
@@ -35,6 +38,7 @@ const PLACEHOLDER_KEYS = {
   RAPIDAPI_KEY: "mock-rapidapi-key",
   GETSONGBPM_API_KEY: "mock-getsongbpm-key",
   LASTFM_API_KEY: "mock-lastfm-key",
+  PERPLEXITY_API_KEY: "mock-perplexity-key",
 };
 
 export function installMockMode(): void {

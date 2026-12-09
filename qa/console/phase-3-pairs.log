@@ -1,0 +1,1824 @@
+# pairs phase-3 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 arc-y-axis [4 tracks, 122–127 BPM] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 1362b351-c9d9-48bb-9a96-c2c41aac64bf (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/01-arc-y-axis-1-before.png
+
+== 01 arc-y-axis [8 tracks, 121–128 BPM] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 1362b351-c9d9-48bb-9a96-c2c41aac64bf (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/01-arc-y-axis-2-before.png
+
+== 01 arc-y-axis [20 tracks, 115–132 BPM] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 1362b351-c9d9-48bb-9a96-c2c41aac64bf (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-3/01-arc-y-axis-3-before.png
+
+== 01 arc-y-axis [4 tracks, 122–127 BPM] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 1362b351-c9d9-48bb-9a96-c2c41aac64bf (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/01-arc-y-axis-1-after.png
+
+== 01 arc-y-axis [8 tracks, 121–128 BPM] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 1362b351-c9d9-48bb-9a96-c2c41aac64bf (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/01-arc-y-axis-2-after.png
+
+== 01 arc-y-axis [20 tracks, 115–132 BPM] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 1362b351-c9d9-48bb-9a96-c2c41aac64bf (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-3/01-arc-y-axis-3-after.png
+
+== 02 arc-scroll [6 tracks, at rest] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 5301f8ef-f905-4b32-97b2-eca6796a85e4 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/02-arc-scroll-1-before.png
+
+== 02 arc-scroll [20 tracks, scrolled to the end (whole card: the BPM axis stays)] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 5301f8ef-f905-4b32-97b2-eca6796a85e4 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/02-arc-scroll-2-before.png
+
+== 02 arc-scroll [6 tracks, at rest] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 5301f8ef-f905-4b32-97b2-eca6796a85e4 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/02-arc-scroll-1-after.png
+
+== 02 arc-scroll [20 tracks, scrolled to the end (whole card: the BPM axis stays)] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 5301f8ef-f905-4b32-97b2-eca6796a85e4 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/02-arc-scroll-2-after.png
+
+== 03 arc-rings-line [8 tracks, scrolled to the end (a key clash into track 8)] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 996b26ca-dbf5-451e-8956-a03f6c32eaca (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/03-arc-rings-line-1-before.png
+
+== 03 arc-rings-line [8 tracks, scrolled to the end (a key clash into track 8)] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 996b26ca-dbf5-451e-8956-a03f6c32eaca (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/03-arc-rings-line-1-after.png
+
+== 04 arc-colour-language [5 tracks: build 121 → 124, peak 128 / 127, comedown 115] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 03eb4265-f5aa-46df-b3be-f9326eb6d588 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/04-arc-colour-language-1-before.png
+
+== 04 arc-colour-language [5 tracks: build 121 → 124, peak 128 / 127, comedown 115] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 03eb4265-f5aa-46df-b3be-f9326eb6d588 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/04-arc-colour-language-1-after.png
+
+== 05 arc-maximize — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 16dd43a9-6823-46e4-9f8f-1e412996b890 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/05-arc-maximize-before.png
+
+== 05 arc-maximize — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 16dd43a9-6823-46e4-9f8f-1e412996b890 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/05-arc-maximize-after.png
+
+== 06 arc-node-card [8 tracks, hovering track 3] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 0f5b4dfd-155d-47b1-ade1-4fee3348b943 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/06-arc-node-card-1-before.png
+
+== 06 arc-node-card [8 tracks, hovering track 3] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 0f5b4dfd-155d-47b1-ade1-4fee3348b943 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/06-arc-node-card-1-after.png
+
+== 07 glowing-wheel — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 8011b1ff-8725-4c23-adcd-4b82bc9d5d68 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 6, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: FAILED — locator.tap: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/07-glowing-wheel-before.png
+
+== 07 glowing-wheel — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 8011b1ff-8725-4c23-adcd-4b82bc9d5d68 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 6, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/07-glowing-wheel-after.png
+
+== 08 arc-auto-scroll [After adding track 21] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id d45c6065-0af6-42c8-9390-00b6b311cce6 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [http 401] GET http://127.0.0.1:3200/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  steps: ok
+  shot: qa/screenshots/phase-3/08-arc-auto-scroll-1-before.png
+
+== 08 arc-auto-scroll [After adding track 21] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id d45c6065-0af6-42c8-9390-00b6b311cce6 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  steps: ok
+  shot: qa/screenshots/phase-3/08-arc-auto-scroll-1-after.png
+
+== 09 arc-live-reorder — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 36d28de3-5bda-4578-aaca-fe580620deed (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/09-arc-live-reorder-before.png
+
+== 09 arc-live-reorder — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 36d28de3-5bda-4578-aaca-fe580620deed (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/09-arc-live-reorder-after.png
+
+== 10 badges — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id bdb90d0d-6d60-46ec-a6de-f69bb13c0650 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/10-badges-before.png
+
+== 10 badges — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id bdb90d0d-6d60-46ec-a6de-f69bb13c0650 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/10-badges-after.png
+
+== 11 planner-rows — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id cfd15a7f-7b6c-496f-9f76-1997ec6a4c03 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/11-planner-rows-before.png
+
+== 11 planner-rows — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id cfd15a7f-7b6c-496f-9f76-1997ec6a4c03 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/11-planner-rows-after.png
+
+== 12 planner-feedback — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 2df9064c-2a59-48bf-8aea-0969f33e61dd (×3)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×3)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 6, maxRepeatCount: 2} (×3)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [requestfailed] GET http://127.0.0.1:3200/perform?set=local&_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/perform?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  [requestfailed] PUT http://127.0.0.1:3200/api/favorites — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-3/12-planner-feedback-before.png
+
+== 12 planner-feedback — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 2df9064c-2a59-48bf-8aea-0969f33e61dd (×3)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×3)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 6, maxRepeatCount: 2} (×3)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [requestfailed] GET http://127.0.0.1:3100/perform?set=local&_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  [requestfailed] PUT http://127.0.0.1:3100/api/favorites — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-3/12-planner-feedback-after.png
+
+== 13 card-artwork [/gigs, Blue Light Friday] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 2ba604e6-4006-4988-aaf0-e6ebb2297b5b
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  steps: ok
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-3/13-card-artwork-1-before.png
+
+== 13 card-artwork [/gigs, Blue Light Friday] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 2ba604e6-4006-4988-aaf0-e6ebb2297b5b
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  steps: ok
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-3/13-card-artwork-1-after.png
+
+== 14 dark-texture [/gigs/new, bottom of the screen] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id ccdfdc04-808c-4e2c-8d05-0290566aef82
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/14-dark-texture-1-before.png
+
+== 14 dark-texture [/gigs/new, bottom of the screen] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id ccdfdc04-808c-4e2c-8d05-0290566aef82
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/14-dark-texture-1-after.png
+
+== Summary ==
+pairs: 14
+console errors: 66, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 140
+
+Distinct errors and failed requests:
+  64× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  32× [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  32× [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  32× [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  32× [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  2× [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  1× [http 401] GET http://127.0.0.1:3200/api/spotify/recently-played
+  1× [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  1× [requestfailed] GET http://127.0.0.1:3200/perform?set=local&_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/perform?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  1× [requestfailed] PUT http://127.0.0.1:3200/api/favorites — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/perform?set=local&_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs?_rsc=q0R0sF8snvc7xnRh — net::ERR_ABORTED
+  1× [requestfailed] PUT http://127.0.0.1:3100/api/favorites — net::ERR_ABORTED
+
+# pairs phase-3 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 03 arc-rings-line [20 tracks, at rest (the start of the night)] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 996b26ca-dbf5-451e-8956-a03f6c32eaca (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-3/03-arc-rings-line-1-before.png
+
+== 03 arc-rings-line [20 tracks, at rest (the start of the night)] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 996b26ca-dbf5-451e-8956-a03f6c32eaca (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-3/03-arc-rings-line-1-after.png
+
+== 07 glowing-wheel [8 tracks, tapping track 4] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 8011b1ff-8725-4c23-adcd-4b82bc9d5d68 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 6, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: FAILED — locator.waitFor: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/07-glowing-wheel-1-before.png
+
+== 07 glowing-wheel [8 tracks, tapping track 4] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 8011b1ff-8725-4c23-adcd-4b82bc9d5d68 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 6, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/07-glowing-wheel-1-after.png
+
+== 08 arc-auto-scroll [After adding track 21] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id d45c6065-0af6-42c8-9390-00b6b311cce6 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [http 401] GET http://127.0.0.1:3200/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  steps: ok
+  shot: qa/screenshots/phase-3/08-arc-auto-scroll-1-before.png
+
+== 08 arc-auto-scroll [After adding track 21] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id d45c6065-0af6-42c8-9390-00b6b311cce6 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  steps: ok
+  shot: qa/screenshots/phase-3/08-arc-auto-scroll-1-after.png
+
+== 10 badges [20 tracks, rows 12–20 (track, BPM, key and mix columns)] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id bdb90d0d-6d60-46ec-a6de-f69bb13c0650 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/10-badges-1-before.png
+
+== 10 badges [20 tracks, rows 12–20 (track, BPM, key and mix columns)] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id bdb90d0d-6d60-46ec-a6de-f69bb13c0650 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 68, clientUniqueAfterDedupe: 68, rawFromApi: 68} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 68, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/10-badges-1-after.png
+
+== Summary ==
+pairs (--only=arc-rings-line,glowing-wheel,arc-auto-scroll,badges): 4
+console errors: 18, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 34
+
+Distinct errors and failed requests:
+  16× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  8× [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  8× [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  8× [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  8× [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  2× [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  1× [http 401] GET http://127.0.0.1:3200/api/spotify/recently-played
+  1× [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+
+# pairs phase-3 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 15 plan-arc-shapes [🌅 Slow burn] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-1-before.png
+
+== 15 plan-arc-shapes [🌅 Slow burn] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-1-after.png
+
+== 15 plan-arc-shapes [🔥 Bangers from minute one] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-2-after.png
+
+== 15 plan-arc-shapes [⛰️ Peak in the middle] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-3-after.png
+
+== 15 plan-arc-shapes [🎡 Around the Camelot wheel] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-4-after.png
+
+== 15 plan-arc-shapes [✏️ Custom: a V drawn high-low-high] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-5-after.png
+
+== 16 plan-build-card — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id b835bde5-da0b-414d-b71c-973d6e579c1f
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — window is not defined (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/16-plan-build-card-before.png
+
+== 16 plan-build-card — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id b835bde5-da0b-414d-b71c-973d6e579c1f
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — window is not defined (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/16-plan-build-card-after.png
+
+== 17 plan-pacing [Blue Light Friday (22:00–02:00, peak 00:30), a set that peaks early and stays there] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 743870c7-6a3c-4568-89a2-81d61b2892ad (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/PEwhhkuLZQznoS5fY4r3Hu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/17-plan-pacing-1-before.png
+
+== 17 plan-pacing [Blue Light Friday (22:00–02:00, peak 00:30), a set that peaks early and stays there] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 743870c7-6a3c-4568-89a2-81d61b2892ad (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/FgS9fYI5FM9Dgwpb8GB5D4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YCJJ8Q7tocgjxEANrW2tKI.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DIshlCSxjoTLcQhrWY1DvI.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pKcH122nnc1fg0nNyGRJnG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/fOAXToEnv6xT2kVlKuVvvC.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Ief5aGJTiegbhAU5LoOZsY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/LkIr1us5R6jd2CNnaEbjjy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/CEV9wEjjKwOx5wM51okBUs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/q8xJ6071q4g1RGirrEo76a.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Q2J96E3bEyoJz8EN1S8DUe.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lCmHXUUxjC710Slju8NZdK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OGTRMEHBGI0ZpAIbxayLow.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/WuNroGJBOccxFuuvZ6qHYi.svg?size=300 — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/17-plan-pacing-1-after.png
+
+== 18 plan-gap-fill — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 9f7ad737-3e54-44a9-993d-0c1d0eb953e8 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OGTRMEHBGI0ZpAIbxayLow.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/PEwhhkuLZQznoS5fY4r3Hu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/18-plan-gap-fill-before.png
+
+== 18 plan-gap-fill — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 9f7ad737-3e54-44a9-993d-0c1d0eb953e8 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/18-plan-gap-fill-after.png
+
+== 19 plan-fits — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 79e36133-fc68-402b-90e5-05528b9ee563 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.waitFor: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/19-plan-fits-before.png
+
+== 19 plan-fits — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 79e36133-fc68-402b-90e5-05528b9ee563 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/19-plan-fits-after.png
+
+== 20 plan-rekordbox — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 61c7ad27-9d73-4e9a-ba2e-bc96085770e4
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/20-plan-rekordbox-before.png
+
+== 20 plan-rekordbox — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 61c7ad27-9d73-4e9a-ba2e-bc96085770e4
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/20-plan-rekordbox-after.png
+
+== Summary ==
+pairs (--only=plan-arc-shapes,plan-build-card,plan-pacing,plan-gap-fill,plan-fits,plan-rekordbox): 6
+console errors: 17, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 225
+
+Distinct errors and failed requests:
+  17× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  13× [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  10× [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  10× [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  7× [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  3× [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/PEwhhkuLZQznoS5fY4r3Hu.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/FgS9fYI5FM9Dgwpb8GB5D4.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YCJJ8Q7tocgjxEANrW2tKI.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DIshlCSxjoTLcQhrWY1DvI.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pKcH122nnc1fg0nNyGRJnG.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/fOAXToEnv6xT2kVlKuVvvC.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Ief5aGJTiegbhAU5LoOZsY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/LkIr1us5R6jd2CNnaEbjjy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/CEV9wEjjKwOx5wM51okBUs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/q8xJ6071q4g1RGirrEo76a.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Q2J96E3bEyoJz8EN1S8DUe.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lCmHXUUxjC710Slju8NZdK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OGTRMEHBGI0ZpAIbxayLow.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/WuNroGJBOccxFuuvZ6qHYi.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OGTRMEHBGI0ZpAIbxayLow.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+
+# pairs phase-3 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 15 plan-arc-shapes [🌅 Slow burn] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js (×2)
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found) (×2)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information. (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-1-before.png
+
+== 15 plan-arc-shapes [🌅 Slow burn] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-1-after.png
+
+== 15 plan-arc-shapes [🔥 Bangers from minute one] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-2-after.png
+
+== 15 plan-arc-shapes [⛰️ Peak in the middle] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-3-after.png
+
+== 15 plan-arc-shapes [🎡 Around the Camelot wheel (keys under the track numbers walk clockwise)] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-4-after.png
+
+== 15 plan-arc-shapes [✏️ Custom: a V drawn high-low-high] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7660ed79-a999-4bf1-bdac-0ef293bb6208
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/15-plan-arc-shapes-5-after.png
+
+== 16 plan-build-card — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id b835bde5-da0b-414d-b71c-973d6e579c1f
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/16-plan-build-card-before.png
+
+== 16 plan-build-card — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id b835bde5-da0b-414d-b71c-973d6e579c1f
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/16-plan-build-card-after.png
+
+== 17 plan-pacing [Blue Light Friday (22:00–02:00, peak 00:30), a set that peaks early and stays there] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 743870c7-6a3c-4568-89a2-81d61b2892ad (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/17-plan-pacing-1-before.png
+
+== 17 plan-pacing [Blue Light Friday (22:00–02:00, peak 00:30), a set that peaks early and stays there] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 743870c7-6a3c-4568-89a2-81d61b2892ad (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/luENz2SjjsdHkWFpiMjzhw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/PEwhhkuLZQznoS5fY4r3Hu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/UUZ34oZdGkalVoMplioBio.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/52Q77my3ncVd0Yt9aM7ZNG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Q6vnsiJDoQSllI2xPqO7Yi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0adp4qRJCuuV54QBtaEVkC.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/BO2Zxsurl8zv8szHGYpnXi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/UkRvuC3ViOSnNcG3b8MN4O.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/FgS9fYI5FM9Dgwpb8GB5D4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YCJJ8Q7tocgjxEANrW2tKI.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/hs2TzauVB2JHEelBeIFBBS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DIshlCSxjoTLcQhrWY1DvI.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pKcH122nnc1fg0nNyGRJnG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/fOAXToEnv6xT2kVlKuVvvC.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Ief5aGJTiegbhAU5LoOZsY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/LkIr1us5R6jd2CNnaEbjjy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/CEV9wEjjKwOx5wM51okBUs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/q8xJ6071q4g1RGirrEo76a.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Q2J96E3bEyoJz8EN1S8DUe.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nYQZp2UBBIZlCupLkiBrXs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lCmHXUUxjC710Slju8NZdK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OGTRMEHBGI0ZpAIbxayLow.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/WuNroGJBOccxFuuvZ6qHYi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/17-plan-pacing-1-after.png
+
+== 18 plan-gap-fill — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 9f7ad737-3e54-44a9-993d-0c1d0eb953e8 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/PEwhhkuLZQznoS5fY4r3Hu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: ok
+  shot: qa/screenshots/phase-3/18-plan-gap-fill-before.png
+
+== 18 plan-gap-fill — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 9f7ad737-3e54-44a9-993d-0c1d0eb953e8 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OGTRMEHBGI0ZpAIbxayLow.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/WuNroGJBOccxFuuvZ6qHYi.svg?size=300 — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/18-plan-gap-fill-after.png
+
+== 19 plan-fits — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 79e36133-fc68-402b-90e5-05528b9ee563 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.waitFor: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/19-plan-fits-before.png
+
+== 19 plan-fits — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 79e36133-fc68-402b-90e5-05528b9ee563 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [requestfailed] GET http://127.0.0.1:3100/api/gigs — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/PEwhhkuLZQznoS5fY4r3Hu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/UUZ34oZdGkalVoMplioBio.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/52Q77my3ncVd0Yt9aM7ZNG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Q6vnsiJDoQSllI2xPqO7Yi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0adp4qRJCuuV54QBtaEVkC.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/BO2Zxsurl8zv8szHGYpnXi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/UkRvuC3ViOSnNcG3b8MN4O.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/FgS9fYI5FM9Dgwpb8GB5D4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YCJJ8Q7tocgjxEANrW2tKI.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/hs2TzauVB2JHEelBeIFBBS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DIshlCSxjoTLcQhrWY1DvI.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pKcH122nnc1fg0nNyGRJnG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/fOAXToEnv6xT2kVlKuVvvC.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Ief5aGJTiegbhAU5LoOZsY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/LkIr1us5R6jd2CNnaEbjjy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/CEV9wEjjKwOx5wM51okBUs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/q8xJ6071q4g1RGirrEo76a.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Q2J96E3bEyoJz8EN1S8DUe.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nYQZp2UBBIZlCupLkiBrXs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lCmHXUUxjC710Slju8NZdK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OGTRMEHBGI0ZpAIbxayLow.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/WuNroGJBOccxFuuvZ6qHYi.svg?size=300 — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/19-plan-fits-after.png
+
+== 20 plan-rekordbox — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 61c7ad27-9d73-4e9a-ba2e-bc96085770e4
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/20-plan-rekordbox-before.png
+
+== 20 plan-rekordbox — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 61c7ad27-9d73-4e9a-ba2e-bc96085770e4
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-3/20-plan-rekordbox-after.png
+
+== Summary ==
+pairs (--only=plan-arc-shapes,plan-build-card,plan-pacing,plan-gap-fill,plan-fits,plan-rekordbox): 6
+console errors: 7, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 307
+
+Distinct errors and failed requests:
+  10× [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  7× [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  7× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  3× [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OGTRMEHBGI0ZpAIbxayLow.svg?size=300 — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/WuNroGJBOccxFuuvZ6qHYi.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/PEwhhkuLZQznoS5fY4r3Hu.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/UUZ34oZdGkalVoMplioBio.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/52Q77my3ncVd0Yt9aM7ZNG.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Q6vnsiJDoQSllI2xPqO7Yi.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0adp4qRJCuuV54QBtaEVkC.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/BO2Zxsurl8zv8szHGYpnXi.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/UkRvuC3ViOSnNcG3b8MN4O.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/FgS9fYI5FM9Dgwpb8GB5D4.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YCJJ8Q7tocgjxEANrW2tKI.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/hs2TzauVB2JHEelBeIFBBS.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DIshlCSxjoTLcQhrWY1DvI.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pKcH122nnc1fg0nNyGRJnG.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/fOAXToEnv6xT2kVlKuVvvC.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Ief5aGJTiegbhAU5LoOZsY.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/LkIr1us5R6jd2CNnaEbjjy.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/CEV9wEjjKwOx5wM51okBUs.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/q8xJ6071q4g1RGirrEo76a.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Q2J96E3bEyoJz8EN1S8DUe.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nYQZp2UBBIZlCupLkiBrXs.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lCmHXUUxjC710Slju8NZdK.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/luENz2SjjsdHkWFpiMjzhw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pUwnhSuz3ONP8kXHym5Dr2.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uW3xcAxlQSUTlCUP3K6P8i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/PEwhhkuLZQznoS5fY4r3Hu.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/C0ZpMQbxMGo9vOSDtGOHO8.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/gigs — net::ERR_ABORTED
+
+# pairs phase-3 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 16 plan-build-card — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id b835bde5-da0b-414d-b71c-973d6e579c1f
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/16-plan-build-card-before.png
+
+== 16 plan-build-card — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id b835bde5-da0b-414d-b71c-973d6e579c1f
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-3/16-plan-build-card-after.png
+
+== 19 plan-fits — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 79e36133-fc68-402b-90e5-05528b9ee563 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED (×2)
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/35e85364-0d96-40cf-a576-56dac4676611?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/202a46da-8889-4d45-aef9-14b4ce4c0d7b?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  steps: FAILED — locator.waitFor: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-3/19-plan-fits-before.png
+
+== 19 plan-fits — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 79e36133-fc68-402b-90e5-05528b9ee563 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-3/19-plan-fits-after.png
+
+== Summary ==
+pairs (--only=plan-build-card,plan-fits): 2
+console errors: 2, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 78
+
+Distinct errors and failed requests:
+  3× [requestfailed] GET http://127.0.0.1:3200/_vercel/insights/script.js — net::ERR_ABORTED
+  2× [http 404] GET http://127.0.0.1:3200/_vercel/insights/script.js
+  2× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  1× [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/35e85364-0d96-40cf-a576-56dac4676611?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/202a46da-8889-4d45-aef9-14b4ce4c0d7b?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED

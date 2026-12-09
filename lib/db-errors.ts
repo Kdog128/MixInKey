@@ -8,7 +8,7 @@
  * PGRST202/PGRST204/PGRST205 (not in its schema cache); the mock DB uses the
  * Postgres codes.
  *
- * Used by `lib/gigs/store.ts`. Key exports: `isMissingSchemaError`,
+ * Used by `lib/gigs/store.ts` and `lib/dig/store.ts`. Key exports: `isMissingSchemaError`,
  * `warnMissingSchemaOnce`.
  */
 

@@ -20,7 +20,8 @@
 # Both servers run with every provider/Supabase key unset, and the script
 # refuses to run if a tree has a .env* file (Next.js would load it). Server and
 # build output go to qa/console/<phase>-server-head.log / -server-base.log
-# (committed; secret values from the caller's environment are redacted).
+# (committed; secret values from the caller's environment are redacted, and logs over
+# 400 lines are trimmed to the build/startup, error and warning lines, and the end).
 # A `next dev` on the same tree is fine; another build/start there is refused.
 # Exit status: the capture's, else the pairs'.
 set -euo pipefail
@@ -127,6 +128,17 @@ cleanup() {
       let text = fs.readFileSync(file, "utf8");
       for (const s of secrets) text = text.split(s).join("[redacted]");
       fs.writeFileSync(file, text);' "$log"
+    # The app logs every cache row in mock mode (~5000 lines a run): keep the build and
+    # startup, every error/warning line and the end, so the committed log stays small.
+    [ -f "$log" ] && node -e '
+      const fs = require("fs");
+      const file = process.argv[1];
+      const lines = fs.readFileSync(file, "utf8").split("\n");
+      if (lines.length <= 400) process.exit(0);
+      const head = lines.slice(0, 120), tail = lines.slice(-60), middle = lines.slice(120, -60);
+      const flagged = middle.filter((l) => /error|warn|fail|⨯|unhandled|exception/i.test(l)).slice(0, 150);
+      const note = `… ${middle.length - flagged.length} routine lines trimmed by qa/run-capture.sh; ${flagged.length} error/warning lines kept …`;
+      fs.writeFileSync(file, [...head, note, ...flagged, "…", ...tail].join("\n"));' "$log"
   done
   [ "${#PIDS[@]}" -gt 0 ] && say "servers stopped"
   exit "$status"

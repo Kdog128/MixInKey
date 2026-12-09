@@ -35,9 +35,17 @@ describe("/api/gigs (MOCK_APIS=1)", () => {
     const res = await listRoute(request("/api/gigs", { clientId: A }));
     expect(res.status).toBe(200);
     const { gigs } = await res.json();
-    expect(gigs.map((g: { name: string }) => g.name).sort()).toEqual(["Blue Light Friday", "Rooftop Day Party"]);
+    expect(gigs.map((g: { name: string }) => g.name).sort()).toEqual(["Blue Light Friday", "Question Mark Tavern Thursday", "Rooftop Day Party"]);
 
     expect(await (await listRoute(request("/api/gigs"))).json()).toEqual({ gigs: [] });
+  });
+
+  it("GET carries each gig's Dig summary (pool size, research running, the pool's first cover)", async () => {
+    const { gigs } = await (await listRoute(request("/api/gigs", { clientId: A }))).json();
+    const rooftop = gigs.find((g: { name: string }) => g.name === "Rooftop Day Party");
+    expect(rooftop.dig).toEqual({ pool_count: 0, researching: false, cover: null });
+    const friday = gigs.find((g: { name: string }) => g.name === "Blue Light Friday");
+    expect(friday.dig).toMatchObject({ pool_count: 50, researching: false, cover: expect.stringMatching(/^\/api\/mock\/artwork\//) });
   });
 
   it("POST validates with Zod and creates a gig", async () => {

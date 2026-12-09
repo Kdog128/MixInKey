@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Heart, Loader2, Music } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
+import { TapTempo } from "@/components/tap-tempo";
 import {
   enrichFavoritesWithAnalysis,
   enrichFavoritesWithImages,
@@ -49,7 +50,9 @@ function FavoriteRow({ track }: { track: FavoriteTrack }) {
 
       <div className="flex flex-shrink-0 items-center gap-4 text-sm">
         <span className="w-14 text-right tabular-nums text-foreground">
-          {track.bpm != null ? Math.round(track.bpm) : "—"}
+          <TapTempo bpm={track.bpm} title={track.name}>
+            {track.bpm != null ? Math.round(track.bpm) : "—"}
+          </TapTempo>
           {track.bpm != null && (
             <span className="ml-0.5 text-xs text-muted-foreground">BPM</span>
           )}

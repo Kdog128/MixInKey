@@ -16,6 +16,9 @@ interface FavoriteSeedInput extends CacheNextTrackInput {
   image?: string | null;
 }
 
+/** A recommendation plus its Spotify popularity from the cache (for the page's popularity slider). */
+type RecommendedTrack = CacheNextTrackResult & { popularity: number | null };
+
 interface RecommendationGroup {
   seed: {
     spotify_id: string;
@@ -25,7 +28,7 @@ interface RecommendationGroup {
     bpm: number;
     camelot: string;
   };
-  tracks: CacheNextTrackResult[];
+  tracks: RecommendedTrack[];
 }
 
 function parseSeeds(raw: unknown): FavoriteSeedInput[] {
@@ -64,6 +67,7 @@ export async function POST(request: NextRequest) {
     }
 
     const rows = await getCachedTracksWithBpmAndKey();
+    const popularityById = new Map(rows.map((row) => [row.spotify_id, row.popularity ?? null]));
     const excludeIds = new Set(seeds.map((seed) => seed.spotify_id));
     const groups: RecommendationGroup[] = [];
 
@@ -94,7 +98,7 @@ export async function POST(request: NextRequest) {
       for (const track of tracks) {
         excludeIds.add(track.spotify_id);
       }
-      groups.push({ seed: groupSeed, tracks });
+      groups.push({ seed: groupSeed, tracks: tracks.map((track) => ({ ...track, popularity: popularityById.get(track.spotify_id) ?? null })) });
     }
 
     return NextResponse.json({ groups });

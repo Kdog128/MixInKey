@@ -9,6 +9,8 @@
  */
 import { z } from "zod";
 import { GIG_STATUSES, type GigStatus } from "@/lib/cycle";
+import { briefSettingsSchema } from "@/lib/dig/brief";
+import { gigPrepPatchSchema, readPrep, type GigPrep } from "@/lib/prep/model";
 
 /** A saved set linked to the gig through `setlists.gig_id`. */
 export interface GigSet {
@@ -22,7 +24,7 @@ export interface Gig {
   id: string;
   name: string;
   brief: string;
-  /** Brief settings (Krate's keys plus popularity); shaped by Phase 2. */
+  /** Brief settings: Krate's keys plus popularity and wanted tracks (`lib/dig/brief.ts`). */
   brief_settings: Record<string, unknown>;
   /** `YYYY-MM-DD`. */
   gig_date: string | null;
@@ -35,15 +37,19 @@ export interface Gig {
   venue_notes: string;
   vibe_notes: string;
   status: GigStatus;
+  /** Prep checklist state: acknowledged transitions, owned tracks, last export (`lib/prep/model.ts`). */
+  prep: GigPrep;
   created_at: string;
   updated_at: string;
   /** Linked saved sets, newest first. */
   sets: GigSet[];
+  /** On `GET /api/gigs` only: pool size, whether research is running and the pool's first cover (null before the Dig migration). */
+  dig?: { pool_count: number; researching: boolean; cover: string | null } | null;
 }
 
 /** Columns read from `gigs` (never `client_id`). */
 export const GIG_COLUMNS =
-  "id, name, brief, brief_settings, gig_date, start_time, end_time, peak_time, timezone, venue_notes, vibe_notes, status, created_at, updated_at";
+  "id, name, brief, brief_settings, gig_date, start_time, end_time, peak_time, timezone, venue_notes, vibe_notes, status, prep, created_at, updated_at";
 
 const time = z.iso.time().transform((value) => value.slice(0, 5)).nullable();
 
@@ -64,6 +70,8 @@ const timezone = z
 const gigFields = z.object({
   name: z.string().trim().min(1, "Give the gig a name").max(200, "Keep the name under 200 characters"),
   brief: z.string().trim().max(4000),
+  /** Krate's optional settings plus popularity and wanted tracks (`lib/dig/brief.ts`). */
+  brief_settings: briefSettingsSchema,
   gig_date: z.iso.date().nullable(),
   start_time: time,
   end_time: time,
@@ -81,6 +89,8 @@ export const updateGigSchema = gigFields
     /** Link a saved set to the gig. Linking moves a digging gig to planned. */
     link_set_id: z.uuid(),
     unlink_set_id: z.uuid(),
+    /** Merged into the stored Prep state key by key. */
+    prep: gigPrepPatchSchema,
   })
   .partial()
   .strict()
@@ -109,6 +119,7 @@ export function toGig(row: Record<string, unknown>, sets: GigSet[] = []): Gig {
     venue_notes: text(row.venue_notes),
     vibe_notes: text(row.vibe_notes),
     status,
+    prep: readPrep(row.prep),
     created_at: text(row.created_at),
     updated_at: text(row.updated_at),
     sets,

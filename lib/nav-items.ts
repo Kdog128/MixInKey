@@ -1,7 +1,7 @@
 /**
  * App navigation, organised around the DJ set cycle (`lib/cycle.ts`): the
  * cycle stages that are built, in cycle order, then the tools (Compatibility,
- * Studio, Favorites, Recommendations, History).
+ * Studio, Favorites, Recommendations, History, Taste).
  *
  * Used by `components/app-sidebar.tsx` (desktop: two groups) and
  * `components/app-mobile-nav.tsx` (phone: `mobileNavLayout()` — a bottom bar
@@ -54,7 +54,7 @@ export const TOOL_NAV_ITEMS: readonly NavItem[] = [
     label: "Studio",
     mobileLabel: "Studio",
     icon: "audio-waveform",
-    description: "Mashups and re-edits in the browser",
+    description: "Stems, mashups and re-edits, in the browser",
     match: (path) => path.startsWith("/studio"),
   },
   {
@@ -81,6 +81,14 @@ export const TOOL_NAV_ITEMS: readonly NavItem[] = [
     description: "Pairs you've compared",
     match: (path) => path.startsWith("/history"),
   },
+  {
+    href: "/taste",
+    label: "Taste",
+    mobileLabel: "Taste",
+    icon: "sliders-horizontal",
+    description: "What MixInKey knows about your taste",
+    match: (path) => path.startsWith("/taste"),
+  },
 ];
 
 export const NAV_ITEMS: readonly NavItem[] = [...CYCLE_NAV_ITEMS, ...TOOL_NAV_ITEMS];
@@ -105,8 +113,9 @@ const MOBILE_BAR_SLOTS = 4;
 /**
  * Phone layout: every built cycle stage in the bar, then tools in their order
  * until the bar holds four items, then a Tools button whose sheet lists the
- * rest. Today that's Dig · Plan · Perform · Mix · Tools; with all five stages
- * built it becomes the five stages + Tools.
+ * rest. Today that's Dig · Plan · Prep · Perform · Tools (Compatibility is
+ * first in the sheet); with all five stages built it becomes the five stages
+ * + Tools.
  */
 export function mobileNavLayout(
   stages: readonly NavItem[] = CYCLE_NAV_ITEMS,

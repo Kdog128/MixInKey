@@ -1,6 +1,8 @@
 /**
- * Shared plumbing for the gig API routes (`app/api/gigs/**`): the database
- * client, JSON body validation with Zod, and mapping store errors to HTTP.
+ * Shared plumbing for the gig API routes (`app/api/gigs/**`) and the perform
+ * log's (`app/api/perform/**`, whose store throws the same `GigStoreError`):
+ * the database client, JSON body validation with Zod, and mapping store
+ * errors to HTTP.
  *
  * Responses: `{ error }` with 400 (invalid input), 404, 503 + `code:
  * "needs_migration" | "unconfigured"` (the database can't serve gigs yet) or

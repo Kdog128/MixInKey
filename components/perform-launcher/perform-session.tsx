@@ -1,12 +1,27 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Music, Pencil } from "lucide-react";
+import { MonitorUp, Music, Pencil, Play } from "lucide-react";
+import { ChillLauncher } from "@/components/chill-mode/chill-launcher";
+import { CrowdControls, CrowdStatus } from "@/components/crowd/crowd-controls";
+import { RemoteCrowdControls } from "@/components/crowd/remote-crowd";
+import { useCrowdLink } from "@/components/crowd/use-crowd-link";
+import { useRemoteCrowd } from "@/components/crowd/use-remote-crowd";
+import { useGuestRequests } from "@/components/requests/use-guest-requests";
 import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
-import { useControllerSync } from "@/lib/midi/use-controller-sync";
+import { PerformMode } from "@/components/perform-mode/perform-mode";
+import { TapTempo } from "@/components/tap-tempo";
+import { usePerformVisuals } from "@/components/visualizer/use-perform-visuals";
+import { formatGigTimes, type Gig } from "@/lib/gigs/model";
+import { snapshotTrack } from "@/lib/perform/model";
+import { playingIndex, upNextIndex, type PerformTrack } from "@/lib/perform/state";
+import { usePerformSession } from "@/lib/perform/use-perform-session";
+import { enterFullscreen } from "@/lib/perform/use-screen";
+import { parsePerformMode, type LaunchMode } from "@/lib/perform-pick";
 import { formatSetDuration, type SetlistTrack } from "@/lib/setlist";
 import {
+  ACCENT_BUTTON_CLASS,
   COHESIVE_INNER_CARD_CLASS,
   PAGE_SECTION_CARD_CLASS,
   SECONDARY_BUTTON_CLASS,
@@ -22,21 +37,88 @@ export interface PerformSet {
   tracks: SetlistTrack[];
   /** The working set can be edited in the Set Planner. */
   editable: boolean;
+  /** The gig the set belongs to (for its times), when this browser has it. */
+  gig: Gig | null;
+  /** The gig's id even when its details didn't load (the working set's link): its pool feeds off-plan picks. */
+  gigId: string | null;
+  /** The saved set, for the perform log. */
+  setlistId: string | null;
 }
 
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+
 /**
- * One set at the decks: the phases 10–18 track's Live sync panel (rendered
- * as-is) following it, and the running order with now playing and up next
- * marked. The launcher remounts this per set, so a new set starts a fresh
- * sync session.
+ * One set at the decks: its perform session (`usePerformSession` — the set
+ * state, the perform log and the controller), shown two ways on the same
+ * session. Here on the launcher: the phases 10–18 track's Live sync panel
+ * (rendered as is) and the running order with played / playing / up next
+ * marked. And full-screen Perform mode (`components/perform-mode/`), opened
+ * with "Start Perform mode" (in the browser's full screen) and kept in the
+ * URL (`mode=perform`) so the phone's back gesture returns here and a reload
+ * goes back in. The set's visuals (`usePerformVisuals`) and its crowd screen
+ * link (`useCrowdLink`, "Open crowd screen" here and in Perform mode) live
+ * here too, so a crowd screen stays paired while the DJ is on the launcher,
+ * and so do guest requests (`useGuestRequests`: the request page's link,
+ * what guests see playing, the queue and the crowd's taps).
+ * Chill mode on the same set is its own session (`ChillLauncher`).
+ * The launcher remounts this per set.
  */
-export function PerformSession({ set }: { set: PerformSet }) {
+export function PerformSession({
+  set,
+  pickKey,
+  startMode,
+  href,
+}: {
+  set: PerformSet;
+  pickKey: string;
+  startMode: LaunchMode | null;
+  href: (mode: LaunchMode | null) => string;
+}) {
   const { tracks } = set;
-  const liveSet = useMemo(
-    () => ({ length: tracks.length, durationAt: (position: number) => tracks[position]?.duration_ms || null }),
-    [tracks]
-  );
-  const controller = useControllerSync(liveSet);
+  const session = usePerformSession({ key: pickKey, tracks, gigId: set.gigId, setlistId: set.setlistId });
+  const { state, controller } = session;
+  const visuals = usePerformVisuals(state);
+  const [open, setOpen] = useState(startMode === "perform");
+  const pushed = useRef(false);
+  const playing = playingIndex(state);
+  const next = upNextIndex(state);
+  const live = playing != null && state.endedAt == null;
+  // Links to other devices (crowd screens, guests' phones) need the session on the server: the set started and its log saved.
+  const onServer = playing != null && session.log.status === "saved" && session.log.pending === 0;
+  const nowTrack = live ? state.order[playing] : null;
+  const requests = useGuestRequests({
+    sessionId: session.sessionId,
+    ready: onServer,
+    now: nowTrack ? { position: playing!, track: snapshotTrack(nowTrack), show: visuals.choice.showTrack } : null,
+    playingRequest: nowTrack?.request?.id ?? null,
+  });
+  const crowd = useCrowdLink({ link: pickKey, state, clock: visuals.clock, visuals: visuals.choice, showTrack: visuals.choice.showTrack, requestUrl: requests.url });
+  const remote = useRemoteCrowd({ sessionId: session.sessionId, ready: onServer, snapshot: crowd.snapshot, changeKey: crowd.changeKey });
+  const times = set.gig ? formatGigTimes(set.gig) : null;
+
+  useEffect(() => {
+    const onPop = () => setOpen(parsePerformMode(Object.fromEntries(new URLSearchParams(window.location.search))) === "perform");
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  function enter() {
+    enterFullscreen();
+    window.history.pushState(null, "", href("perform"));
+    pushed.current = true;
+    setOpen(true);
+  }
+
+  function exit() {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    setOpen(false);
+    if (pushed.current) {
+      pushed.current = false;
+      window.history.back();
+    } else {
+      window.history.replaceState(null, "", href(null));
+    }
+  }
 
   return (
     <>
@@ -49,6 +131,7 @@ export function PerformSession({ set }: { set: PerformSet }) {
             </h2>
             <p className="text-xs text-muted-foreground">
               {tracks.length} {tracks.length === 1 ? "track" : "tracks"} · about {formatSetDuration(tracks.length)}
+              {times && ` · ${times}`}
             </p>
           </div>
           {set.editable && (
@@ -58,8 +141,30 @@ export function PerformSession({ set }: { set: PerformSet }) {
             </Link>
           )}
         </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <button type="button" onClick={enter} className={cn(ACCENT_BUTTON_CLASS, "h-12 px-5 text-base")}>
+            <Play className="size-4" />
+            {live ? "Resume Perform mode" : "Start Perform mode"}
+          </button>
+          <p className="text-xs text-muted-foreground" role="status">
+            {live
+              ? `Live since ${timeFormat.format(state.starts[0])} · track ${playing + 1} of ${state.order.length}`
+              : "Full screen, big type, the mix cue and live pacing. Keeps the screen awake."}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <button type="button" onClick={crowd.openScreen} className={cn(SECONDARY_BUTTON_CLASS, "h-10 px-4")} style={cohesiveSurfaceStyle()}>
+            <MonitorUp className="size-4" />
+            Open crowd screen
+          </button>
+          <p className="text-xs text-muted-foreground">
+            <CrowdStatus screens={crowd.screens} className="mr-1.5 text-foreground/80" />
+            The live visualizer for the room, in a second window.
+          </p>
+        </div>
+        <ChillLauncher set={set} pickKey={pickKey} startOpen={startMode === "chill"} href={href} />
         <div className="border-t border-border/50 pt-5">
-          <LiveSyncPanel controller={controller} tracks={tracks} />
+          <LiveSyncPanel controller={controller} tracks={state.order} />
         </div>
       </section>
 
@@ -68,28 +173,52 @@ export function PerformSession({ set }: { set: PerformSet }) {
           Running order
         </h2>
         <ol className="flex flex-col gap-1.5 p-3 sm:p-4">
-          {tracks.map((track, position) => (
+          {state.order.map((track, position) => (
             <RunningOrderRow
-              key={`${track.spotify_id}-${position}`}
+              key={track.key}
               track={track}
               position={position}
-              mark={position === controller.now ? "Playing" : position === controller.next ? "Next" : null}
+              mark={position === playing ? "Playing" : position === next ? "Next" : playing != null && position < playing ? "Played" : null}
             />
           ))}
         </ol>
       </section>
+
+      <PerformMode
+        open={open}
+        onExit={exit}
+        title={set.title}
+        source={set.source}
+        session={session}
+        gigId={set.gigId}
+        gig={set.gig}
+        visuals={visuals}
+        crowd={
+          <CrowdControls
+            screens={crowd.screens}
+            onOpen={crowd.openScreen}
+            showTrack={visuals.choice.showTrack}
+            onShowTrack={(showTrack) => visuals.update({ showTrack })}
+            remote={<RemoteCrowdControls remote={remote} ready={onServer} />}
+          />
+        }
+        crowdScreens={{ local: crowd.screens, remote: remote.screens }}
+        requests={requests}
+        requestsReady={onServer}
+      />
     </>
   );
 }
 
-function RunningOrderRow({ track, position, mark }: { track: SetlistTrack; position: number; mark: string | null }) {
+function RunningOrderRow({ track, position, mark }: { track: PerformTrack; position: number; mark: "Playing" | "Next" | "Played" | null }) {
   const live = mark === "Playing";
   return (
     <li
       className={cn(
         COHESIVE_INNER_CARD_CLASS,
         "flex min-w-0 items-center gap-3 px-3 py-2",
-        live && "border-[#a855f7]/60 shadow-[0_0_18px_rgba(168,85,247,0.25)]"
+        live && "border-[#a855f7]/60 shadow-[0_0_18px_rgba(168,85,247,0.25)]",
+        mark === "Played" && "opacity-60"
       )}
       style={cohesiveSurfaceStyle()}
       aria-current={live ? "true" : undefined}
@@ -105,7 +234,10 @@ function RunningOrderRow({ track, position, mark }: { track: SetlistTrack; posit
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">{track.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{track.artist}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {track.artist}
+          {track.off_plan && " · off-plan"}
+        </span>
       </span>
       {mark && (
         <span
@@ -118,7 +250,9 @@ function RunningOrderRow({ track, position, mark }: { track: SetlistTrack; posit
         </span>
       )}
       <span className="w-14 flex-shrink-0 text-right font-mono text-xs text-foreground/90">
-        {track.bpm != null ? `${Math.round(track.bpm)} BPM` : "—"}
+        <TapTempo bpm={track.bpm} title={track.name}>
+          {track.bpm != null ? `${Math.round(track.bpm)} BPM` : "—"}
+        </TapTempo>
       </span>
       <span className="w-8 flex-shrink-0 text-center font-mono text-xs font-semibold text-foreground">{track.camelot_label ?? "—"}</span>
     </li>

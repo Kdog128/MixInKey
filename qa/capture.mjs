@@ -6,8 +6,10 @@
  *                       [--viewport=desktop|mobile|both] [--no-screenshots] [--strict]
  *
  * Walks today's pages (Compatibility empty → one track → two-track report),
- * then the DJ set cycle gigs → gig page → brief → pool → reactions → set →
- * exports → perform → review, then Favorites, Recommendations and History. Cycle stages that don't
+ * then the DJ set cycle gigs → gig page → brief → research → pool →
+ * reactions → taste → seed track → set → prep (library scan, export) → perform (Perform mode, guest
+ * requests from a second page as the guest's phone, Chill mode) → review, then
+ * Favorites, Recommendations and History. Cycle stages that don't
  * exist yet (route 404s or its landmark is missing) are skipped with a log line
  * naming the phase that adds them; that phase replaces the stage's `path`,
  * `landmark` and `run` below with the real ones.
@@ -30,6 +32,7 @@ import {
   CLOCK,
   ConsoleLog,
   REPO_ROOT,
+  VIEWPORTS,
   clientIdFor,
   ensureDir,
   loadLargestSavedSet,
@@ -40,6 +43,7 @@ import {
   settle,
   waitForCompatibility,
 } from "./harness.mjs";
+import { musicFolder } from "./prep-fixture.mjs";
 
 const args = parseArgs();
 const phase = args.phase ?? "phase-0";
@@ -81,9 +85,113 @@ const STEPS = [
       await page.getByRole("heading", { level: 1, name: "Blue Light Friday" }).waitFor();
     },
   },
-  { id: "brief", title: "Dig — gig brief", addedIn: "Phase 2 (Dig)", path: "/dig", landmark: /describe the night/i },
-  { id: "pool", title: "Dig — research pool", addedIn: "Phase 2 (Dig)", path: "/dig/pool", landmark: /pool/i },
-  { id: "reactions", title: "Dig — reactions + bench", addedIn: "Phase 2 (Dig)", path: "/dig/bench", landmark: /bench/i },
+  {
+    id: "brief",
+    title: "Dig — brief composer with the rooftop example",
+    addedIn: "Phase 2 (Dig)",
+    path: "/gigs/new",
+    landmark: "New gig",
+    fullPage: true,
+    run: (page) => page.getByRole("form", { name: "Describe the night" }).getByRole("button", { name: "Rooftop day party" }).click(),
+  },
+  {
+    id: "research",
+    title: "Dig — research streaming into the pool",
+    addedIn: "Phase 2 (Dig)",
+    async run(page) {
+      await page.getByRole("button", { name: "Build the 50" }).click();
+      await page.waitForURL(/\/gigs\/[0-9a-f-]{36}$/);
+      await page.getByText(/Your gig is safe; research keeps running on the server\.|Pool ready/).first().waitFor();
+    },
+  },
+  {
+    id: "pool",
+    title: "Dig — finished pool of 50 and the bench",
+    addedIn: "Phase 2 (Dig)",
+    async run(page) {
+      await page.getByRole("region", { name: "Research" }).getByText("Pool ready", { exact: true }).first().waitFor({ timeout: 120000 });
+    },
+  },
+  {
+    id: "reactions",
+    title: "Dig — 🔥 and 🧊 with their toasts; the bench refills and the pool stays at 50",
+    addedIn: "Phase 2 (Dig)",
+    async run(page) {
+      const rows = page.getByRole("list", { name: "Track pool" }).locator(":scope > li");
+      await rows.nth(0).getByRole("button", { name: /^Fire:/ }).click();
+      await page.getByRole("dialog").filter({ hasText: "Fire. Finding more like this for the bench." }).first().waitFor();
+      await rows.nth(1).getByRole("button", { name: /^Ice:/ }).click();
+      await page.getByRole("dialog").filter({ hasText: /^Iced\.|Removed\./ }).first().waitFor();
+      await page.waitForFunction(() => document.querySelectorAll('[aria-label="Track pool"] > li[data-rfd-draggable-id]').length === 50);
+    },
+  },
+  {
+    id: "taste",
+    title: "Dig — taste quiz, then what MixInKey knows about you",
+    addedIn: "Phase 2 (Dig)",
+    path: "/taste",
+    landmark: /^(Taste quiz|What MixInKey knows about you)$/,
+    fullPage: true,
+    async run(page) {
+      if (await page.getByRole("heading", { level: 1, name: "Taste quiz" }).isVisible()) {
+        for (let i = 1; i <= 10; i++) {
+          await page.getByText(`Taste profile · ${i} / 10`).waitFor();
+          await page.getByRole("button", { name: i % 2 ? /^This/ : /^Or that/ }).click();
+        }
+      }
+      await page.getByRole("heading", { level: 1, name: "What MixInKey knows about you" }).waitFor();
+    },
+  },
+  {
+    id: "seed",
+    title: "Dig — seed one track and answer the vibe questions",
+    addedIn: "Phase 2 (Dig)",
+    path: "/gigs/new?from=track",
+    landmark: "New gig",
+    async run(page) {
+      const flow = page.getByRole("region", { name: "Seed one track" });
+      await flow.getByLabel("Search for 1 · Pick one track").fill("rubber floor");
+      await flow.getByRole("option", { name: /Rubber Floor/ }).click();
+      for (const answer of ["Club", "Peak time", "Mixed crowd", "Build it up", "A bit of both", "Mix of eras"]) {
+        await flow.getByRole("button", { name: answer }).click();
+      }
+      await flow.getByText(/^Build a pool around "Rubber Floor"/).waitFor();
+    },
+  },
+  {
+    id: "plan-build",
+    title: "Plan — build a set from the Blue Light Friday pool (Peak in the middle), open it in the Set Planner: pacing chips, gap filling, tracks that would fit",
+    addedIn: "Phase 3 (Plan)",
+    path: "/gigs",
+    landmark: "Gigs",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+      const card = page.getByRole("region", { name: /Build a set/ });
+      await card.getByRole("radio", { name: /Peak in the middle/ }).click();
+      await card.getByRole("button", { name: "Build the set" }).click();
+      await card.getByRole("button", { name: "Open in the Set Planner" }).click();
+      await page.waitForURL(/\/setlist$/);
+      await page.getByRole("region", { name: "Pacing" }).waitFor();
+      await page.getByRole("list", { name: "Tracks that would fit your set" }).getByRole("listitem").first().waitFor();
+    },
+  },
+  {
+    id: "plan-rekordbox",
+    title: "Plan — import a Rekordbox playlist into the working set",
+    addedIn: "Phase 3 (Plan)",
+    path: "/setlist",
+    landmark: "Energy Arc",
+    async run(page) {
+      await page.getByRole("button", { name: "Import from Rekordbox" }).click();
+      const dialog = page.getByRole("dialog", { name: "Import from Rekordbox" });
+      const xml = `<DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="2"><TRACK TrackID="1" Name="Umoya" Artist="Amani Sol" AverageBpm="122.00" Tonality="Am" TotalTime="421"/><TRACK TrackID="2" Name="Pager" Artist="Dex Carrow" AverageBpm="132.00" Tonality="Dm" TotalTime="312"/></COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT"><NODE Type="1" Name="Capture" KeyType="0"><TRACK Key="1"/><TRACK Key="2"/></NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>`;
+      await dialog.getByLabel("Rekordbox XML file").setInputFiles({ name: "rekordbox.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
+      await dialog.getByRole("radio", { name: /Add to the set/ }).click();
+      await dialog.getByRole("button", { name: /^Import 2 tracks$/ }).click();
+      await dialog.getByText("Imported “Capture”").waitFor({ timeout: 30000 });
+    },
+  },
   {
     id: "set",
     title: "Plan — Set Planner with the largest saved set",
@@ -93,7 +201,30 @@ const STEPS = [
     fullPage: true,
     run: loadLargestSavedSet,
   },
-  { id: "exports", title: "Prep — exports", addedIn: "Phase 4 (Prep)", path: "/prep", landmark: /export/i },
+  {
+    id: "prep",
+    title: "Prep — /prep → Blue Light Friday's checklist: scan a music folder (synthetic tagged files), export Rekordbox XML",
+    addedIn: "Phase 4 (Prep)",
+    path: "/prep",
+    landmark: "Prep",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+      const prep = page.locator("#prep");
+      await prep.locator('[aria-label="Prep checklist"][aria-busy=false]').waitFor();
+      const music = musicFolder();
+      try {
+        await prep.locator("input[type=file][webkitdirectory]").setInputFiles(music.dir);
+        await prep.locator("[data-library-summary]").waitFor();
+      } finally {
+        music.remove();
+      }
+      await prep.getByRole("button", { name: "Export", exact: true }).click();
+      await Promise.all([page.waitForEvent("download"), page.getByRole("dialog").getByRole("button", { name: /^Rekordbox XML/ }).click()]);
+      await page.keyboard.press("Escape");
+      await prep.locator("[data-prep-item=exported][data-done=true]").waitFor();
+    },
+  },
   {
     id: "perform",
     title: "Perform — launcher with the working set and Live sync",
@@ -102,6 +233,65 @@ const STEPS = [
     landmark: "Perform",
     fullPage: true,
     run: (page) => page.getByRole("button", { name: "Connect controller" }).waitFor(),
+  },
+  {
+    id: "perform-mode",
+    title: "Perform mode — full screen on the working set: start, next, the off-plan picks",
+    addedIn: "Phase 5 (Perform mode)",
+    path: "/perform?set=local",
+    landmark: "Perform",
+    async run(page) {
+      await page.getByRole("button", { name: "Start Perform mode" }).click();
+      const mode = page.getByRole("dialog", { name: /^Perform mode/ });
+      await mode.getByRole("button", { name: "Start set" }).click();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("o");
+      await page.getByRole("dialog", { name: /^Off-plan/ }).getByText(/Play next|Stay on the plan/).first().waitFor();
+      await page.getByRole("button", { name: "Close off-plan" }).click();
+    },
+  },
+  {
+    id: "perform-requests",
+    title: "Guest requests — Perform mode on Blue Light Friday opens requests, a guest's phone requests a track and taps 🔥, the DJ accepts it",
+    addedIn: "Phase 5c (guest requests)",
+    path: "/perform",
+    landmark: "Perform",
+    async run(page) {
+      await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
+      await page.getByRole("button", { name: "Start Perform mode" }).click();
+      const mode = page.getByRole("dialog", { name: /^Perform mode/ });
+      await mode.getByRole("button", { name: "Start set" }).click();
+      await mode.locator("[data-testid=log-status][data-log=saved]").waitFor();
+      await page.keyboard.press("r");
+      await page.getByRole("button", { name: "Open requests" }).click();
+      const url = new URL(await page.getByTestId("request-url").textContent());
+      const guest = await page.context().newPage();
+      log.attach(guest);
+      await guest.setViewportSize(VIEWPORTS.mobile.viewport);
+      await guest.goto(url.pathname);
+      await guest.getByTestId("guest-search").fill("Quay Lights");
+      await guest.getByTestId("guest-results").getByRole("button", { name: /Quay Lights/ }).first().click();
+      await guest.getByRole("button", { name: "Send request" }).click();
+      await guest.getByTestId("guest-sent").waitFor();
+      await guest.getByRole("button", { name: "Fire", exact: true }).click();
+      await page.getByRole("button", { name: "Accept Quay Lights" }).click();
+      await guest.getByTestId("guest-mine").locator("[data-status=accepted]").waitFor();
+      await guest.close();
+    },
+  },
+  {
+    id: "chill-mode",
+    title: "Chill mode — Blue Light Friday's previews with the visualizer, the queue and rolling recommendations",
+    addedIn: "Phase 5c (Chill mode)",
+    path: "/perform",
+    landmark: "Perform",
+    async run(page) {
+      await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
+      await page.getByRole("button", { name: "Start Chill mode" }).click();
+      const mode = page.getByRole("dialog", { name: /^Chill mode/ });
+      await mode.locator("[data-testid=chill-now-playing]").waitFor();
+      await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20000 });
+    },
   },
   { id: "review", title: "Review — post-set review", addedIn: "Phase 6 (Review)", path: "/review", landmark: /review/i },
   { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },

@@ -1,0 +1,86 @@
+# pairs phase-5c — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 guest-pages-phone [/request/<token> 19 min into the set: the DJ shows now playing (Overtime), the room tapped 🔥 18 · ❄️ 1 · 🙌 7 on it, Ana’s request was accepted (In the set), the search is ready for the next one] — before (http://127.0.0.1:3200) ==
+  [http 404] GET http://127.0.0.1:3200/request/no-request-links-on-phase-4-0000
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  steps: ok
+  [console.info] [mixinkey] visitor client_id 46d54be2-2c6c-488a-9b98-a19aedd41441
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  shot: qa/screenshots/phase-5c/01-guest-pages-phone-1-before.png
+
+== 01 guest-pages-phone [/request/<token> 19 min into the set: the DJ shows now playing (Overtime), the room tapped 🔥 18 · ❄️ 1 · 🙌 7 on it, Ana’s request was accepted (In the set), the search is ready for the next one] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 46d54be2-2c6c-488a-9b98-a19aedd41441
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5c/01-guest-pages-phone-1-after.png
+
+== 01 guest-pages-phone [/party/<token> before the gig (Blue Light Friday, Fri Dec 11): search to suggest, and Sam’s suggestions — one in the pool, one turned down, one waiting for the DJ] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 46d54be2-2c6c-488a-9b98-a19aedd41441
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 64, clientUniqueAfterDedupe: 64, rawFromApi: 64}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 64, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: FAILED — locator.waitFor: Timeout 10000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-5c/01-guest-pages-phone-2-after.png
+
+== 02 party-section — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 808e62b8-b425-4150-a5ac-1e6a1b252d87
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5c/02-party-section-before.png
+
+== 02 party-section — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 808e62b8-b425-4150-a5ac-1e6a1b252d87 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 65, clientUniqueAfterDedupe: 65, rawFromApi: 65}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 65, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 66, clientUniqueAfterDedupe: 66, rawFromApi: 66}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 66, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5c/02-party-section-after.png
+
+== Summary ==
+pairs: 2
+console errors: 1, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 1
+
+Distinct errors and failed requests:
+  1× [http 404] GET http://127.0.0.1:3200/request/no-request-links-on-phase-4-0000
+  1× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+
+# pairs phase-5c — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 guest-pages-phone [/request/<token> 19 min into the set: the DJ shows now playing (Overtime), the room tapped 🔥 18 · ❄️ 1 · 🙌 7 on it, Ana’s request was accepted (In the set), the search is ready for the next one] — before (http://127.0.0.1:3200) ==
+  [http 404] GET http://127.0.0.1:3200/request/no-request-links-on-phase-4-0000
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  steps: ok
+  [console.info] [mixinkey] visitor client_id 46d54be2-2c6c-488a-9b98-a19aedd41441
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  shot: qa/screenshots/phase-5c/01-guest-pages-phone-1-before.png
+
+== 01 guest-pages-phone [/request/<token> 19 min into the set: the DJ shows now playing (Overtime), the room tapped 🔥 18 · ❄️ 1 · 🙌 7 on it, Ana’s request was accepted (In the set), the search is ready for the next one] — after (http://127.0.0.1:3100) ==
+  steps: ok
+  [console.info] [mixinkey] visitor client_id 46d54be2-2c6c-488a-9b98-a19aedd41441
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3100/api/guest/no-request-links-on-phase-4-0000
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  shot: qa/screenshots/phase-5c/01-guest-pages-phone-1-after.png
+
+== 01 guest-pages-phone [/party/<token> before the gig (Blue Light Friday, Fri Dec 11): search to suggest, and Sam’s suggestions — one added by the DJ, one turned down, one waiting] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 46d54be2-2c6c-488a-9b98-a19aedd41441
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5c/01-guest-pages-phone-2-after.png
+
+== Summary ==
+pairs (--only=guest-pages-phone): 1
+console errors: 2, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 2
+
+Distinct errors and failed requests:
+  2× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  1× [http 404] GET http://127.0.0.1:3200/request/no-request-links-on-phase-4-0000
+  1× [http 404] GET http://127.0.0.1:3100/api/guest/no-request-links-on-phase-4-0000
