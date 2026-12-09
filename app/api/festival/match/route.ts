@@ -9,6 +9,7 @@ import { artistFacts, factNames, loadFestivalTaste, lookupFestival } from "@/lib
 import type { MatchResponse } from "@/lib/festival/client";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { readVisitor } from "@/lib/account/visitor";
+import { limitRoute } from "@/lib/rate-limit";
 
 /** A festival lookup waits on one Perplexity search (≤ 50 s) and Last.fm. */
 export const maxDuration = 60;
@@ -36,6 +37,8 @@ export async function POST(request: NextRequest) {
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;
   const { lineup: text, url } = parsed.data;
+  const limited = limitRoute(request, "festival");
+  if (limited) return limited;
 
   return withDigDb(async (db) => {
     try {

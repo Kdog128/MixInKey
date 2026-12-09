@@ -11,6 +11,7 @@ import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { MOCK_FESTIVAL_EXAMPLE } from "@/lib/mock/festival";
 import { installMockMode } from "@/lib/mock/install";
+import { resetRouteLimits } from "@/lib/rate-limit";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -48,6 +49,7 @@ beforeEach(() => {
   vi.stubEnv("MOCK_DB_FILE", "");
   resetMockDb();
   clearArtistFacts();
+  resetRouteLimits(); // every test matches from the same "IP"
 });
 
 afterEach(() => {

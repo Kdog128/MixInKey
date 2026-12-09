@@ -1,3 +1,16 @@
+/**
+ * The anonymous visitor id (`client_id`) that scopes history, setlists,
+ * favorites and every Phase 1+ table: a UUID kept in localStorage
+ * (`dj-companion-client-id`) and sent as `x-client-id`.
+ *
+ * Browser: `getVisitorClientId`, `setVisitorClientId` (accounts switch it),
+ * `visitorRequestHeaders`, `visitorFetch` (adds the header, and fires
+ * `ACCOUNT_REQUIRED_EVENT` once per page when an API refuses an account's
+ * claimed id). Server: `readVisitorClientId` parses the id from the header,
+ * `?client_id=` or a legacy body field — routes call it through
+ * `readVisitor` (`lib/account/visitor.ts`), which binds claimed ids to their
+ * account. `isMissingClientIdColumnError` spots the pre-migration schema.
+ */
 export const VISITOR_ID_STORAGE_KEY = "dj-companion-client-id";
 export const VISITOR_ID_HEADER = "x-client-id";
 

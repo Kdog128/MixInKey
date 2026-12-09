@@ -23,11 +23,17 @@
  * error other than a missing table fails closed (503).
  *
  * Exceptions: `/api/account` (status) and `/api/account/claim` keep their own
- * rules (the claim function answers `taken` for another account's id).
+ * rules (the claim function answers `taken` for another account's id). The
+ * app's own server-to-server calls carry no cookie, so they prove themselves
+ * instead: `workerProof(clientId, scope)` is an HMAC (keyed by
+ * `ACCOUNT_SESSION_SECRET`, which exists whenever the binding is on) sent as
+ * `WORKER_HEADER`, and a route that expects it passes the same `scope` (the
+ * Dig worker's tick: `dig-run:<id>`).
  *
- * Server only. Key exports: `readVisitor`, `rememberClaim`,
- * `ACCOUNT_REQUIRED_CODE`, `forgetClaimCache`.
+ * Server only. Key exports: `readVisitor`, `rememberClaim`, `workerProof`,
+ * `WORKER_HEADER`, `ACCOUNT_REQUIRED_CODE`, `forgetClaimCache`.
  */
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { readAccountSession } from "@/lib/account/session";
 import { accountsConfig } from "@/lib/account/supabase-auth";
@@ -87,20 +93,40 @@ async function claimOwner(clientId: string, now: number): Promise<Owner> {
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
+export const WORKER_HEADER = "x-mixinkey-worker";
+
+const hmac = (secret: string, clientId: string, scope: string) => createHmac("sha256", secret).update(`${scope}\u0000${clientId}`).digest("base64url");
+
+/** The proof the app's own worker sends for `clientId` on `scope`, or null while the binding is off. */
+export function workerProof(clientId: string, scope: string): string | null {
+  const config = accountsConfig();
+  return config.enabled && config.missing.length === 0 ? hmac(config.secret, clientId, scope) : null;
+}
+
+function isWorker(request: { headers: { get(name: string): string | null } }, secret: string, clientId: string, scope: string | undefined): boolean {
+  const sent = scope ? request.headers.get(WORKER_HEADER) : null;
+  if (!scope || !sent) return false;
+  const expected = Buffer.from(hmac(secret, clientId, scope));
+  const given = Buffer.from(sent);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 /**
  * The request's visitor id (as `readVisitorClientId`: header, query, then
  * `bodyClientId`), or null when it sent none — or `denied`, the response to
  * send instead, when the id belongs to an account this request isn't signed
- * in as.
+ * in as. `workerScope`: this route also accepts the app's own worker for
+ * that scope (`workerProof`).
  */
 export async function readVisitor(
   request: Parameters<typeof readVisitorClientId>[0],
   bodyClientId?: unknown,
-  now = Date.now()
+  { workerScope, now = Date.now() }: { workerScope?: string; now?: number } = {}
 ): Promise<{ clientId: string | null; denied: Response | null }> {
   const clientId = readVisitorClientId(request, bodyClientId);
   const config = accountsConfig();
   if (!clientId || !config.enabled || config.missing.length > 0) return { clientId, denied: null };
+  if (isWorker(request, config.secret, clientId, workerScope)) return { clientId, denied: null };
   const owner = await claimOwner(clientId, now);
   if (!owner.ok) {
     return { clientId: null, denied: NextResponse.json({ error: "Couldn't check this browser's data. Try again." }, { status: 503, headers: NO_STORE }) };

@@ -1179,3 +1179,13 @@ select qa.denied('phase 8: no client id, no session on any set',
 reset role;
 select qa.scalar_is('phase 8: the service role (the API) is not limited by the policies',
   $sql$select count(*) from public.perform_sessions where id in ('a8000000-0000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000002') and setlist_id is null$sql$, '2');
+
+-- Catch-all: every table the migrations add to public has RLS on (the
+-- baseline tables predate this schema; see docs/SECRETS.md "Anon key and
+-- legacy tables").
+select qa.scalar_is('phase 8: every table the migrations add has RLS enabled',
+  $sql$select coalesce(string_agg(c.relname, ',' order by c.relname), 'none')
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+          and c.relname not in ('tracks_cache', 'bridge_cache', 'next_track_cache', 'favorites', 'setlists', 'setlist_tracks', 'comparison_history', 'sf7x7_guard')$sql$,
+  'none');

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { exportPlaylist, spotifyErrorResponse } from "@/lib/spotify-user";
+import { limitRoute } from "@/lib/rate-limit";
 
 const bodySchema = z
   .object({
@@ -18,6 +19,8 @@ const bodySchema = z
 export async function POST(request: NextRequest) {
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;
+  const limited = limitRoute(request, "playlist");
+  if (limited) return limited;
   try {
     return NextResponse.json(await exportPlaylist(parsed.data));
   } catch (err) {

@@ -50,6 +50,8 @@ export async function globalSetup() {
       MOCK_NOW: CLOCK,
       MOCK_LATENCY: process.env.MOCK_LATENCY ?? "0",
       MOCK_DB_FILE: "",
+      // Every e2e request comes from 127.0.0.1: scale the route rate limits (mock mode only, lib/rate-limit.ts).
+      RATE_LIMIT_SCALE: process.env.RATE_LIMIT_SCALE ?? "20",
       NEXT_TELEMETRY_DISABLED: "1",
     },
   });
