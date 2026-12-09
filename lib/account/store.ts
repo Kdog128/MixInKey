@@ -1,7 +1,7 @@
 /**
  * Accounts, the database half: the claim preview and the claim, through the
  * migration's security-definer functions (`account_claim_preview`,
- * `claim_client_data` in `20261209050000_accounts_claim.sql`), called with
+ * `claim_client_data` in `20261209046000_accounts_claim.sql`), called with
  * the service key after the route verified the user. Mock mode answers from
  * `lib/mock/db/claim.ts` with the same rules. Server only.
  *

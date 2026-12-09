@@ -586,7 +586,7 @@ delete from public.setlists where id = '0d000000-0000-4000-8000-000000000001';
 select qa.ok('fk: deleting a saved set keeps its perform session (setlist_id set null)',
   (select setlist_id from public.perform_sessions where id = 'a5000000-0000-4000-8000-000000000002') is null);
 
--- ─── 10. Phase 2: research state (20261209030000_dig_research_state) ───────
+-- ─── 10. Phase 2: research state (20261209030500_dig_research_state) ───────
 
 reset role;
 select qa.headers('{}');
@@ -836,7 +836,7 @@ select qa.row_count('shared_tracklist: holding the token, anon can''t un-revoke 
 reset role;
 select qa.headers('{}');
 
--- ─── 12. Phase 7b: accounts and the client_id claim (20261209050000_accounts_claim) ──
+-- ─── 12. Phase 7b: accounts and the client_id claim (20261209046000_accounts_claim) ──
 --
 -- Users U1 = aaaaaaaa-…-01, U2 = …-02. Visitors C = 33333333-… (claimed first
 -- by U1, becomes U1's canonical id), D = 44444444-… (U1's second device,

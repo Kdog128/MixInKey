@@ -9,7 +9,7 @@
  * either **adopts** the canonical id (that device's guest data stays where
  * it was, and comes back on sign-out) or **merges** the device's guest data
  * into the account. The claim itself runs in Postgres
- * (`supabase/migrations/20261209050000_accounts_claim.sql`, emulated in mock
+ * (`supabase/migrations/20261209046000_accounts_claim.sql`, emulated in mock
  * mode by `lib/mock/db/claim.ts`); this module only describes it.
  *
  * Key exports: `CLAIM_TABLES`, `ClaimCounts`, `ClaimMode`, `ClaimResult`,
