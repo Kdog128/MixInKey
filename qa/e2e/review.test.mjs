@@ -82,11 +82,15 @@ test("perform → end → played → review (timelines, transitions, key journey
     await panel.getByRole("button", { name: "Accept Say It Twice" }).click();
     await page.getByText("Say It Twice is in").waitFor();
     await panel.getByRole("button", { name: "Close the panel" }).click();
+    await panel.waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-perform-mode")), true, "closing the side panel hands focus back to Perform mode");
 
-    // Play on (the buttons: closing the panel leaves keyboard focus outside Perform mode), end.
+    // Play on from the keyboard (focus is back on Perform mode), end.
     for (const minute of [12, 18, 24]) {
       await at(minute);
-      await mode.getByRole("button", { name: "Next", exact: true }).click();
+      const playing = await mode.getByTestId("now-playing-title").textContent();
+      await page.keyboard.press("Space");
+      await eventually(async () => (await mode.getByTestId("now-playing-title").textContent()) !== playing);
     }
     await at(30);
     await mode.getByRole("button", { name: "End set" }).click();

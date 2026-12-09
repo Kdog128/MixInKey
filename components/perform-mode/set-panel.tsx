@@ -52,13 +52,13 @@ export function SetPanel({
   returnFocus: RefObject<HTMLElement | null>;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    // Base UI hands focus back to the first control under it (a status chip, where Space would press it); put it on the dashboard once the panel has gone.
+    <Dialog.Root open={open} onOpenChange={onOpenChange} onOpenChangeComplete={(isOpen) => !isOpen && returnFocus.current?.focus({ preventScroll: true })}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[150] bg-black/60" />
         <Dialog.Popup
           className={cn(COHESIVE_CARD_CLASS, "fixed inset-y-0 right-0 z-[160] flex w-[min(30rem,100vw)] flex-col gap-4 overflow-y-auto rounded-none rounded-l-2xl bg-popover p-4 shadow-2xl outline-none sm:p-5")}
           style={cohesiveCardStyle()}
-          finalFocus={returnFocus}
         >
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title className="text-base font-semibold text-foreground">The set</Dialog.Title>
