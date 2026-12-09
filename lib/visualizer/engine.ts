@@ -254,7 +254,8 @@ export class VisualizerEngine {
   private mount(id: PresetId) {
     const wanted = this.presets[id];
     const build = (definition: PresetDefinition) => {
-      if (!this.canvas || this.kind !== definition.kind) {
+      // A WebGL preset always gets a fresh canvas: the last one's context is released on dispose (browsers cap live contexts).
+      if (!this.canvas || this.kind !== definition.kind || definition.kind === "webgl") {
         this.preset?.dispose();
         this.preset = null;
         this.canvas?.remove();

@@ -67,6 +67,7 @@ export const tunnel: PresetDefinition = {
       dispose() {
         gl.deleteBuffer(triangle);
         gl.deleteProgram(p);
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
       },
     };
   },

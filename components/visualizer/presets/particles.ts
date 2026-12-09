@@ -128,6 +128,7 @@ export const particles: PresetDefinition = {
         gl.deleteBuffer(triangle);
         gl.deleteProgram(points);
         gl.deleteProgram(back);
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
       },
     };
   },

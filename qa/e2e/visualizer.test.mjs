@@ -52,13 +52,14 @@ async function performWith(key, visuals) {
   return { context, page, errors };
 }
 
-/** The visualizer's stats once they match `want` (attribute → value or predicate). */
+/** The visualizer's stats once they match `want` (attribute → value, ">n" above n, "~n" within 1.5 of n). */
 async function stats(page, want, timeout = 20000) {
   const handle = await page.waitForFunction(
     (want) => {
       const d = document.querySelector("[data-testid=visualizer-panel] [data-visualizer]")?.dataset;
       if (!d?.fps) return null;
-      for (const [k, v] of Object.entries(want)) if (v.startsWith(">") ? !(Number(d[k]) > Number(v.slice(1))) : d[k] !== v) return null;
+      const ok = (k, v) => (v.startsWith(">") ? Number(d[k]) > Number(v.slice(1)) : v.startsWith("~") ? Math.abs(Number(d[k]) - Number(v.slice(1))) < 1.5 : d[k] === v);
+      for (const [k, v] of Object.entries(want)) if (!ok(k, v)) return null;
       return { ...d };
     },
     want,
@@ -96,22 +97,26 @@ test("BPM clock: no audio, the beat on the playing track's BPM; every preset ren
   }
 });
 
-test("tap on the now-playing BPM: steady taps at 126 move the beat to 126", async () => {
+test("tap on the now-playing BPM: steady taps move the beat to the tapped tempo", async () => {
   const { context, page, errors } = await performWith("tap", {});
   try {
     await stats(page, { bpm: "130" });
     await page.getByRole("button", { name: /Tap tempo for Pirate Radio Sunday/ }).click();
     await page.getByRole("button", { name: /Tap along/ }).waitFor();
-    // Taps timed in the page (a round trip per tap from here would drift).
-    await page.evaluate(async () => {
+    // Eight taps aimed at 126 BPM, timed in the page; a busy page fires timers late, so the tempo to expect is
+    // the one actually tapped (the tap pad's own reading), not the aim.
+    const tapped = await page.evaluate(async () => {
       const pad = [...document.querySelectorAll("button")].find((b) => /Tap along/.test(b.textContent ?? ""));
+      const at = [];
       for (let i = 0; i < 8; i++) {
+        at.push(performance.now());
         pad.dispatchEvent(new PointerEvent("pointerdown", { button: 0, bubbles: true }));
         await new Promise((r) => setTimeout(r, 60000 / 126));
       }
+      return 60000 / ((at[7] - at[0]) / 7);
     });
-    const tapped = await stats(page, { beatSource: "clock" });
-    assert.ok(Math.abs(Number(tapped.bpm) - 126) < 1.5, `beat at ${tapped.bpm} BPM`);
+    assert.ok(Math.abs(tapped - 126) < 8, `tapped at ${tapped.toFixed(1)} BPM`);
+    await stats(page, { beatSource: "clock", bpm: `~${tapped}` });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -134,15 +139,14 @@ test("preview playback: the playing track's preview drives the analyser", async 
   }
 });
 
-test("microphone / line-in (Chromium's fake capture playing a 122 BPM groove): listening, and its kicks take the beat over from the clock", async () => {
+test("microphone / line-in (Chromium's fake capture playing a 122 BPM groove): listening, and its kicks take the beat over from the clock, at 122", async () => {
   const { context, page, errors } = await performWith("mic", { source: "mic" });
   try {
     await page.getByRole("button", { name: "Visuals and crowd screen" }).click();
     await page.locator("[data-testid=audio-status][data-status=on]").waitFor();
     await page.getByRole("combobox", { name: "Input" }).waitFor();
-    const s = await stats(page, { audio: "true", beatSource: "audio" }, 30000);
-    // The groove is 122 BPM; the track is listed at 130 — the audio wins.
-    assert.ok(Math.abs(Number(s.bpm) - 122) < 2, `locked at ${s.bpm} BPM`);
+    // The groove is 122 BPM; the track is listed at 130 — the audio wins, in tempo too (steady kicks re-tempo the clock).
+    await stats(page, { audio: "true", beatSource: "audio", bpm: "~122" }, 30000);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
