@@ -267,7 +267,7 @@ Console (`qa/console/phase-7b-pairs.log`): the base logged the `/festival` 404 (
 | tsc | 3 (compatibility-card) | 3 (compatibility-card) |
 | Secrets in `.next/static` (after `pnpm build`) | 0 | 0. No file mentions `SUPABASE_SECRET_KEY`, `ACCOUNT_SESSION_SECRET`, `mik_account`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_TOKEN_SECRET`, `client_secret`, `LASTFM_API_KEY`, `PERPLEXITY_API_KEY`, `service_role`, the mock cookie/signing keys or `aes-256-gcm` |
 | Console errors in the pairs run (head) | 0 | 0 |
-| `qa/run-capture.sh --phase=phase-7` | — | CAPTURE_RESULT |
+| `qa/run-capture.sh --phase=phase-7` (`qa/console/phase-7.log`) | — (Phase 6: 54 ok; 6 console errors, all the recently-played 401) | 56 ok, 0 failed, 0 skipped (+ Festival Match on both viewports; Settings now signs in and claims). 0 console errors, 0 page errors. 6 warnings, the same Canvas2D `willReadFrequently` hint from Phase 5's visualizer as in Phase 6. 1 failed request: an in-flight `GET /api/gigs/<id>/party` that the walker's own navigation from the gig page to Taste aborted (`net::ERR_ABORTED`). The run before it, orphaned by the crashed session, had none |
 
 ### Limits (7b)
 
