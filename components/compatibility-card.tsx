@@ -23,6 +23,7 @@ import {
   resolveCamelotKey,
 } from "@/lib/compatibility-score";
 import { CamelotWheel } from "@/components/camelot-wheel";
+import { KeyShiftCard } from "@/components/key-shift";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -1183,6 +1184,15 @@ export function CompatibilityCard({
           {mixingTip ?? "BPM and key data needed for a mixing tip."}
         </p>
       </div>
+
+      {camelotA && camelotB && (
+        <KeyShiftCard
+          from={camelotA}
+          to={camelotB}
+          fromBpm={featuresA.bpm}
+          toBpm={featuresB.bpm}
+        />
+      )}
 
       {(keyCompat?.type === "incompatible" || keyCompat?.type === "adjacent") &&
         camelotA &&
