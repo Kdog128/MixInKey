@@ -5,7 +5,7 @@
  * favorites/history/setlists/bridge/next-track routes, also in
  * `qa/db/baseline-inferred.sql`) and the DJ set cycle tables from
  * `supabase/migrations/2026120902*_cycle_*.sql` and Phase 2's
- * `20261209030000_dig_research_state.sql` (same columns, defaults,
+ * `20261209030500_dig_research_state.sql` (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -204,7 +204,7 @@ export const MOCK_TABLES = {
       "id", "client_id", "gig_id", "kind", "status", "stage", "log", "counts", "input", "brief_hash",
       "notes", "error_code", "error", "attempts", "lease_owner", "lease_expires_at", "heartbeat_at",
       "created_at", "started_at", "finished_at", "updated_at",
-      // 20261209030000_dig_research_state.sql
+      // 20261209030500_dig_research_state.sql
       "candidates", "cursor", "searches", "cached_from",
     ],
     primaryKey: ["id"],
