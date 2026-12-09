@@ -1,0 +1,85 @@
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as getArchive, POST as bringBack } from "@/app/api/graveyard/archive/route";
+import { GET as getLists, PUT as putMark } from "@/app/api/graveyard/route";
+import { resetMockDb } from "@/lib/mock/db/store";
+import type { GraveyardArchive } from "@/lib/graveyard/archive";
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+
+function request(path: string, { clientId, method = "GET", body }: { clientId?: string; method?: string; body?: unknown } = {}) {
+  return new NextRequest(`http://localhost${path}`, {
+    method,
+    headers: { ...(clientId && { "x-client-id": clientId }), "content-type": "application/json" },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
+}
+
+const archive = async (clientId = A): Promise<GraveyardArchive> => (await getArchive(request("/api/graveyard/archive", { clientId }))).json();
+
+beforeEach(() => {
+  vi.stubEnv("MOCK_APIS", "1");
+  vi.stubEnv("MOCK_DB_FILE", "");
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  resetMockDb();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  resetMockDb();
+});
+
+describe("/api/graveyard/archive", () => {
+  it("lays out the demo's iced, skipped and never-played tracks, with the upcoming gigs to bring them back into", async () => {
+    const { graves, lists, targets } = await archive();
+    const reasons = new Set(graves.map((g) => g.reason));
+    expect(reasons).toEqual(new Set(["iced", "skipped", "never_played"]));
+    const iced = graves.find((g) => g.reason === "iced");
+    expect(iced?.track.title).toBe("Somebody Like You Tonight");
+    expect(iced?.track.artwork_url).toBeTruthy();
+    expect(lists).toEqual({ never: [], always: [] });
+    expect(targets.length).toBeGreaterThan(0);
+    expect(targets.map((t) => t.name)).not.toContain("Halloween Warehouse");
+  });
+
+  it("marking a buried track always-play brings it back; never-play moves it to the list", async () => {
+    const [first, second] = (await archive()).graves.filter((g) => g.reason === "never_played");
+    const mark = (track: unknown, list: string | null) => putMark(request("/api/graveyard", { clientId: A, method: "PUT", body: { track, list, context: "graveyard" } }));
+    expect((await mark(first.track, "always")).status).toBe(200);
+    expect((await mark(second.track, "never")).status).toBe(200);
+    const after = await archive();
+    expect(after.graves.map((g) => g.track.spotify_id)).not.toContain(first.track.spotify_id);
+    expect(after.graves.map((g) => g.track.spotify_id)).not.toContain(second.track.spotify_id);
+    expect(after.lists.always.map((m) => m.title)).toEqual([first.track.title]);
+    expect(after.lists.never.map((m) => m.title)).toEqual([second.track.title]);
+    expect((await (await getLists(request("/api/graveyard", { clientId: A }))).json()).always[0].track.artwork_url).toBe(first.track.artwork_url);
+    expect((await archive(B)).lists.always).toEqual([]);
+  });
+
+  it("thaws a Dig ice and adds a track to an upcoming gig's pool", async () => {
+    const before = await archive();
+    const iced = before.graves.find((g) => g.reason === "iced")!;
+    const thaw = await bringBack(request("/api/graveyard/archive", { clientId: A, method: "POST", body: { action: "thaw", spotify_id: iced.track.spotify_id } }));
+    const thawed = await thaw.json();
+    expect(thawed.thawed).toBe(1);
+    expect(thawed.archive.graves.find((g: { reason: string; track: { spotify_id: string } }) => g.reason === "iced" && g.track.spotify_id === iced.track.spotify_id)).toBeUndefined();
+
+    const skipped = before.graves.find((g) => g.reason === "skipped")!;
+    const target = before.targets[0];
+    const res = await bringBack(request("/api/graveyard/archive", { clientId: A, method: "POST", body: { action: "pool", gig_id: target.id, track: skipped.track } }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.added + body.benched).toBe(1);
+    const risen = body.archive.graves.find((g: { track: { spotify_id: string } }) => g.track.spotify_id === skipped.track.spotify_id);
+    expect(risen.back_in).toContain(target.id);
+  });
+
+  it("scopes to the visitor and validates", async () => {
+    const { graves, targets } = await archive();
+    const other = await bringBack(request("/api/graveyard/archive", { clientId: B, method: "POST", body: { action: "pool", gig_id: targets[0].id, track: graves[0].track } }));
+    expect(other.status).toBe(404);
+    expect((await getArchive(request("/api/graveyard/archive"))).status).toBe(400);
+    expect((await bringBack(request("/api/graveyard/archive", { clientId: A, method: "POST", body: { action: "bury" } }))).status).toBe(400);
+  });
+});

@@ -385,7 +385,8 @@ export function seedPastNights(
     });
     for (const title of night.iced ?? []) {
       const track = catalogTrack(title);
-      push("track_reactions", { client_id: clientId, gig_id: gigId, context: "dig", reaction: "ice", spotify_id: track.id, title: track.title, artist: artistLine(track), created_at: iso(created + 2 * HOUR) });
+      const { log: _log, ...snapshot } = trackRow(track, false);
+      push("track_reactions", { client_id: clientId, gig_id: gigId, context: "dig", reaction: "ice", spotify_id: track.id, title: track.title, artist: artistLine(track), track: snapshot, created_at: iso(created + 2 * HOUR) });
     }
   }
 }

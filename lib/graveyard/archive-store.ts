@@ -1,0 +1,142 @@
+/**
+ * The graveyard on the server: gathers what `buildArchive`
+ * (`lib/graveyard/archive.ts`) lays out, and the two ways back that aren't a
+ * list mark — thawing a Dig 🧊 and adding a track to an upcoming gig's pool.
+ * Every query is filtered by the visitor's client_id (the route uses the
+ * service key).
+ *
+ * - `loadArchive`: played sets (`playedSets`), their pools, standing Dig
+ *   🧊s across every gig, the never/always lists, and the upcoming gigs
+ *   (digging, planned, prepped) with what's back in their pools and
+ *   benches. Before the Dig tables exist it answers what it can (no ices,
+ *   pools or lists) rather than failing.
+ * - `thawTrack`: deletes the track's standing Dig 🧊s (every gig) and takes
+ *   them back out of the learned taste, so research stops steering away.
+ * - `reviveToPool`: `importToPool` with "Brought back from the graveyard"
+ *   (into the pool, or onto the bench when the pool is full).
+ *
+ * Used by `app/api/graveyard/archive`. Key exports: `loadArchive`,
+ * `thawTrack`, `reviveToPool`.
+ */
+import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
+import { importToPool } from "@/lib/dig/pool";
+import { fail, getTaste, saveTaste, type Db } from "@/lib/dig/store";
+import { learnFromReaction } from "@/lib/dig/taste";
+import { buildArchive, type GraveTrack, type GraveyardArchive } from "@/lib/graveyard/archive";
+import { loadGraveyard } from "@/lib/graveyard/store";
+import { listGigs } from "@/lib/gigs/store";
+import { playedSets } from "@/lib/review/patterns-store";
+
+type Row = Record<string, unknown>;
+type ArchiveDb = Db & Parameters<typeof playedSets>[0];
+
+const UPCOMING = new Set(["digging", "planned", "prepped"]);
+const TRACK_COLUMNS = "spotify_id, title, artist, mix, artwork_url, bpm, camelot, preview_url, duration_ms";
+
+const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+const str = (value: unknown) => (typeof value === "string" && value ? value : null);
+
+export function graveTrack(row: Row): GraveTrack {
+  return {
+    spotify_id: String(row.spotify_id ?? ""),
+    title: String(row.title ?? ""),
+    artist: String(row.artist ?? ""),
+    mix: str(row.mix),
+    artwork_url: str(row.artwork_url),
+    bpm: num(row.bpm),
+    camelot: str(row.camelot),
+    preview_url: str(row.preview_url),
+    duration_ms: num(row.duration_ms),
+  };
+}
+
+/** Rows of a Dig table for these gigs (oldest first), or none when the table isn't there yet. */
+async function rowsFor(db: Db, table: string, columns: string, clientId: string, gigIds: string[], context?: string): Promise<Row[]> {
+  if (gigIds.length === 0) return [];
+  const query = db.from(table).select(columns).eq("client_id", clientId).in("gig_id", gigIds);
+  const { data, error } = await (context ? query.eq("context", context) : query).order("created_at", { ascending: true });
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      warnMissingSchemaOnce("dig", error);
+      return [];
+    }
+    fail(error, `load ${table}`);
+  }
+  return (data ?? []) as unknown as Row[];
+}
+
+export async function loadArchive(db: ArchiveDb, clientId: string): Promise<GraveyardArchive> {
+  const [gigs, { sets }, lists] = await Promise.all([listGigs(db, clientId), playedSets(db, clientId), loadGraveyard(db, clientId)]);
+  const names = new Map(gigs.map((gig) => [gig.id, gig.name]));
+  const upcoming = gigs.filter((gig) => UPCOMING.has(gig.status));
+  const upcomingIds = upcoming.map((gig) => gig.id);
+  const [poolRows, reactionRows, revivedPool, revivedBench] = await Promise.all([
+    rowsFor(db, "gig_pool_tracks", `gig_id, ${TRACK_COLUMNS}`, clientId, sets.map((set) => set.gig_id)),
+    rowsFor(db, "track_reactions", "gig_id, spotify_id, reaction, title, artist, track, created_at", clientId, [...names.keys()], "dig"),
+    rowsFor(db, "gig_pool_tracks", "gig_id, spotify_id", clientId, upcomingIds),
+    rowsFor(db, "gig_bench_tracks", "gig_id, spotify_id", clientId, upcomingIds),
+  ]);
+
+  const pools = new Map<string, GraveTrack[]>();
+  for (const row of poolRows) pools.set(String(row.gig_id), [...(pools.get(String(row.gig_id)) ?? []), graveTrack(row)]);
+
+  const latest = new Map<string, Row>();
+  for (const row of reactionRows) if (row.spotify_id) latest.set(`${row.gig_id}\u0000${row.spotify_id}`, row);
+  const iced = [...latest.values()]
+    .filter((row) => row.reaction === "ice")
+    .map((row) => ({
+      gig: names.get(String(row.gig_id)) ?? "A gig",
+      at: String(row.created_at),
+      track: graveTrack({ ...(row.track as Row | null), spotify_id: row.spotify_id, title: row.title, artist: row.artist }),
+    }));
+
+  const revived = new Map<string, string[]>();
+  for (const row of [...revivedPool, ...revivedBench]) {
+    const ids = revived.get(String(row.spotify_id)) ?? [];
+    if (!ids.includes(String(row.gig_id))) revived.set(String(row.spotify_id), [...ids, String(row.gig_id)]);
+  }
+  return buildArchive({
+    sets,
+    pools,
+    iced,
+    lists,
+    revived,
+    targets: upcoming.map((gig) => ({ id: gig.id, name: gig.name, gig_date: gig.gig_date })),
+  });
+}
+
+/** Deletes the track's Dig 🧊s and undoes what they taught the taste profile; answers how many it thawed. */
+export async function thawTrack(db: Db, clientId: string, spotifyId: string): Promise<number> {
+  const { data, error } = await db
+    .from("track_reactions")
+    .delete()
+    .eq("client_id", clientId)
+    .eq("context", "dig")
+    .eq("reaction", "ice")
+    .eq("spotify_id", spotifyId)
+    .select("title, artist, track");
+  if (error) fail(error, "thaw the track");
+  const thawed = (data ?? []) as Row[];
+  if (thawed.length > 0) {
+    const taste = await getTaste(db, clientId);
+    let learned = taste.learned;
+    for (const row of thawed) {
+      const genres = Array.isArray((row.track as Row | null)?.genres) ? ((row.track as Row).genres as string[]) : [];
+      learned = learnFromReaction(learned, { artist: String(row.artist), title: String(row.title), genres }, "ice", { undo: true });
+    }
+    await saveTaste(db, clientId, { learned });
+  }
+  return thawed.length;
+}
+
+/** Adds the track to an upcoming gig's pool (or bench when the pool is full). */
+export async function reviveToPool(db: Db, clientId: string, gigId: string, track: GraveTrack) {
+  const { added, benched } = await importToPool(
+    db,
+    clientId,
+    gigId,
+    [{ ...track, album: "", musical_key: null, genres: [], popularity: null, release_date: null, isrc: null, sources: [], duration_ms: track.duration_ms }],
+    "Brought back from the graveyard"
+  );
+  return { added, benched };
+}
