@@ -4,6 +4,27 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 1 — Foundations
+
+Kdog128/MixInKey#PHASE1.
+
+#### Added
+
+- **Navigation around the DJ set cycle.** The sidebar now leads with the cycle (**Dig**, **Plan**, **Perform**), then the tools (Compatibility, Favorites, Recommendations, History). On phones the bar holds Dig · Plan · Perform · Mix plus a **Tools** sheet with the rest. Prep and Review join the nav when they're built.
+- **Gigs** (`/gigs`). Name a gig, give it a date, start/peak/end times, venue and vibe notes and a brief, and link one of your saved sets as its set. Each gig shows where it is in **Dig → Plan → Prep → Perform → Review**; linking a set moves it from Dig to Plan, and you can set the stage by hand. Gigs need a database update (see Migrations in the PR); until it's applied the page says so and everything else keeps working.
+- **Perform** (`/perform`). Pick your working set, a gig or a saved set, connect your controller, and **Live sync** follows the set, with the running order showing what's playing and what's next. Full-screen Perform mode will open from here later.
+- **A real 404 page** in the app's style, with links back into the app. The old one was black text on the dark background.
+
+#### Changed
+
+- **Live sync moved from the Set Planner to Perform.** The Set Planner has a **Perform this set →** button instead, which opens Perform with the set you're working on.
+
+#### For developers
+
+- Database migrations for gigs and the tables later phases need (pool, bench, reactions, taste profile, research runs, perform sessions and events, guest requests, share tokens), with row-level security per visitor; `pnpm test:db` checks them on a throwaway local Postgres.
+- One shared track type and normalizer (`lib/track.ts`) behind favorites, the Set Planner and search; saved favorites and sets load exactly as before.
+- `pnpm test:e2e` starts the app in mock mode by itself; `pnpm typecheck` and `pnpm test:coverage` are new.
+
 ### Compatibility dashboard
 
 - **Compatibility:** the two-track result is now a dashboard that fits about one screen instead of one long column. At 1440×900 a compatible pair is 1132 px tall (was 2409) and a clashing pair 1221 px (was 2988).

@@ -11,12 +11,20 @@ Other tracks in this repo (don't take them over from this file):
 | Phase | Branch | PR | Status |
 | --- | --- | --- | --- |
 | 0 Baseline, mock mode, QA tooling, Krate teardown | `murmur/phase-0-baseline` (from `main`) | Kdog128/MixInKey#2 (merged by the owner at 2026-12-09 01:12Z as 22da4f2, PR head 56fec10); wrap-up docs in Kdog128/MixInKey#8 from the same branch | Done. Mock mode, in-memory DB, capture/pairs tooling, `BASELINE.md` and `KRATE_SPEC.md` are in `main`. `ROADMAP_COVERAGE.md` (111 rows: 10 shipped, 101 planned), `IDEAS.md` entries, `qa/reports/phase-0.md` and the Phase 0 CHANGELOG entry landed after the merge and ride the follow-up PR. `origin/main` (with Phase 10 and recs-2) was merged back into the branch at 9e824d1. Waiting on the recs agent's `getRecommendations()` interface (requested on Kdog128/MixInKey#2). |
-| 1 Foundations | `murmur/phase-1-foundations` | — | Next |
+| 1 Foundations | `murmur/phase-1-foundations` (from `murmur/phase-0-baseline`, `origin/main` merged in) | Kdog128/MixInKey#PHASE1 (base `main`) | Done, PR open. Cycle nav (Dig → `/gigs`, Plan, Perform → `/perform`; Prep/Review hidden until built) + cycle indicator; `/perform` launcher hosting the phases 10–18 Live sync panel (moved out of the Set Planner, which has "Perform this set →"); gigs (4 migrations, 10 tables + `setlists.gig_id`, RLS, `pnpm test:db` 178/178; `lib/gigs/`, `/api/gigs`, `/gigs`, `/gigs/[id]`); shared track model `lib/track.ts`; e2e 13 in mock mode with its own server; tsc 11 → 3 (rest in compatibility-card); styled 404. Report: `qa/reports/phase-1.md`. |
 | 2–9 | — | — | Not started |
 
 ## Next action
 
-Start Phase 1 from `murmur/phase-0-baseline` (it is `origin/main` plus the Phase 0 wrap-up docs): branch `murmur/phase-1-foundations`. Open its PR against `murmur/phase-0-baseline` while the wrap-up PR (Kdog128/MixInKey#8) is open, and retarget it to `main` once that merges. Before building anything that calls the recs engine, check Kdog128/MixInKey#2's comments for the posted `getRecommendations()` interface. `pnpm test:e2e` already exists (Phase 10, Kdog128/MixInKey#7, `node --test` over `qa/e2e/`), so extend it rather than adding a second runner. At the end of the phase, update `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md`, this Status table and `qa/LOG.md`.
+Phase 2 (Dig) on `murmur/phase-2-dig`: branch from `murmur/phase-1-foundations` if Kdog128/MixInKey#PHASE1 is still open (then merge `origin/main` in), else from `main`. Build on Phase 1's pieces rather than beside them:
+- **Gigs:** `lib/gigs/` (model, store, routes) and `/gigs`, `/gigs/[id]`. The brief composer creates or edits a gig (`brief`, `brief_settings` incl. `popularity` 0–100). Point the Dig stage at `/dig` in `lib/cycle.ts` if the composer gets its own route; the gig list stays at `/gigs` (Phase 2.6 adds pool size to its cards).
+- **Tables already exist** (`supabase/migrations/2026120902*_cycle_*.sql`): `research_runs` (lease/heartbeat + service-role `claim_research_run`/`heartbeat_research_run`), `gig_pool_tracks`, `gig_bench_tracks`, `track_reactions`, `taste_profiles`, `share_tokens` + `shared_gig()`. Add columns with a new add-only migration if needed, extend `qa/db/assertions.sql`, keep `pnpm test:db` green. The mock DB mirrors them (`lib/mock/db/schema.ts`); add `rpc()` to the mock client when Phase 2 calls `shared_gig`/`claim_research_run`.
+- **Tracks:** store and read pool/bench rows through `lib/track.ts` (`normalizeTrack` accepts pool rows; give rows uuid ids so `id` isn't mistaken for a Spotify id).
+- **Graceful degradation:** reuse `lib/db-errors.ts` (`isMissingSchemaError`, `warnMissingSchemaOnce`) and the 503 `needs_migration` pattern in `lib/gigs/http.ts`.
+- **Recs:** check Kdog128/MixInKey#2 and the open phase PRs for the posted `getRecommendations()` interface before building bench ranking/refill; isolate it in `lib/recs-client.ts`.
+- **Tests:** `pnpm test:e2e` starts its own mock server (`qa/e2e/server.mjs`); add Dig suites there. Pairs: `qa/run-capture.sh --phase=phase-2 --pairs --base-mock --base-dir=/home/murmur/wt-phase2-before --base-ref=origin/main` (or the Phase 1 branch if it's unmerged) after adding a `phase-2` entry to `qa/scenes.mjs`.
+
+At the end of the phase, update `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md`, this Status table and `qa/LOG.md`.
 
 ---
 
@@ -43,7 +51,7 @@ Read this together with `qa/CYCLE_BRIEF.md` (the requester's verbatim brief, wit
   - Keep existing saved data loading (setlists, favorites, history).
 - Branching: start each phase from the latest `main` (or from the previous phase's branch if its PR is still open, then merge `origin/main` in). Base the PR on `main` unless it depends on an unmerged phase PR, in which case stack it on that branch and say so. Before opening the PR, `git fetch origin && git merge origin/main` (never rebase) and resolve conflicts, keeping other tracks' work.
 - Other tracks also add to `main` while you work (the phases 10–18 track added `components/perform/` + `lib/midi/` and a Live sync panel in the Set Planner; the recs track keeps changing `lib/recs/`, What's Next and `lib/lastfm.ts`). Read what's new on `main` before building on top of it, and integrate rather than duplicate (e.g. Phase 5 Perform mode must host the phases 10–18 track's deck strip / live sync and Phase 11's `KeyShiftNote` for up-next).
-- E2E: Phase 10 added `pnpm test:e2e` (`qa/e2e/*.test.mjs`). Extend that runner; don't add a second one.
+- E2E: Phase 10 added `pnpm test:e2e` (`qa/e2e/*.test.mjs`). Extend that runner; don't add a second one. Since Phase 1 it starts the app in mock mode itself (`qa/e2e/server.mjs`, `next dev` on :3300, or `E2E_SERVER=start` on a build) unless `BASE_URL` is set; `qa/harness.mjs` hides `next dev`'s dev-tools button so phone-bar taps work.
 
 ## Branches + PRs
 
