@@ -1281,4 +1281,54 @@ const PHASE_5B = {
   ],
 };
 
-export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2, "phase-3": PHASE_3, "phase-4": PHASE_4, "phase-5": PHASE_5, "phase-5b": PHASE_5B };
+/**
+ * Phase 5c, Chill mode (brand new: the "before" half is the Phase 5b launcher
+ * on the same gig, which has no Chill mode). One desktop still
+ * mid-track: the visualizer full screen on the playing preview, now playing
+ * with its progress, the queue with each blend, the fits for what's playing
+ * and rolling on, and the request QR when the request link is on.
+ */
+const PHASE_5C_CHILL = {
+  labels: {
+    before: "Before — Phase 5b (mock mode)",
+    after: "After — Phase 5c (mock mode)",
+  },
+  scenes: [
+    {
+      id: "chill-mode",
+      title: "Chill mode, new on the /perform launcher (Start Chill mode on Blue Light Friday): the visualizer full screen on the playing preview, now playing with its progress, Play/Pause and Skip, the queue with each blend, the fits for what’s playing with Play next, rolling recommendations on, the request QR for guests",
+      viewport: "desktop",
+      beforeOnce: "Phase 5b: the /perform launcher on Blue Light Friday has no Chill mode (no Start Chill mode; ?mode=chill is ignored)",
+      async steps(page) {
+        await performPage(page);
+        await launcherOnGig(page);
+        const start = page.getByRole("button", { name: "Start Chill mode" });
+        if (!(await start.isVisible().catch(() => false))) return;
+        await start.click(QUICK);
+        const mode = page.getByRole("dialog", { name: /^Chill mode/ });
+        await mode.locator("[data-testid=chill-now-playing][data-status=playing]").waitFor({ timeout: 20_000 });
+        await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20_000 });
+        await mode.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
+        // The request link (QR on screen for guests), when this build has it.
+        const share = mode.getByRole("button", { name: /^(Open|Turn on) (the )?request/i }).first();
+        if (await share.isVisible().catch(() => false)) {
+          await share.click(QUICK);
+          await mode.locator("[data-qr]").first().waitFor(QUICK);
+        }
+        // A few seconds into the preview: the progress bar and the visuals have moved.
+        await page.waitForTimeout(3000);
+      },
+    },
+  ],
+};
+
+export const PHASES = {
+  "phase-0": PHASE_0,
+  "phase-1": PHASE_1,
+  "phase-2": PHASE_2,
+  "phase-3": PHASE_3,
+  "phase-4": PHASE_4,
+  "phase-5": PHASE_5,
+  "phase-5b": PHASE_5B,
+  "phase-5c-chill": PHASE_5C_CHILL,
+};
