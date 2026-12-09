@@ -27,7 +27,8 @@
  * `readLearned`, `learnFromReaction`, `tasteFragments`, `tasteWeights`,
  * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`,
  * `tasteBody`, `ListeningSource`, `LISTENING_SOURCES`, `ListeningSignals`,
- * `listeningSignals`, `applyListening`.
+ * `listeningSignals`, `applyListening`, `LASTFM_PERIODS`, `LastfmPeriod`,
+ * `periodLabel`.
  */
 import { z } from "zod";
 import { foldText } from "@/lib/dig/text";
@@ -175,6 +176,10 @@ export function readLearned(value: unknown): LearnedSignals {
   };
 }
 
+/** Last.fm `user.getTopArtists` periods, shortest first. */
+export const LASTFM_PERIODS = ["7day", "1month", "3month", "6month", "12month", "overall"] as const;
+export type LastfmPeriod = (typeof LASTFM_PERIODS)[number];
+
 const PERIODS: Record<string, string> = {
   "7day": "last 7 days",
   "1month": "last month",
@@ -186,6 +191,9 @@ const PERIODS: Record<string, string> = {
   medium_term: "last 6 months",
   long_term: "last year",
 };
+
+/** "last 12 months" for `12month`, "last 4 weeks" for Spotify's `short_term`; unknown periods as given. */
+export const periodLabel = (period: string) => PERIODS[period] ?? period;
 
 export interface ListeningArtist {
   name: string;
@@ -215,7 +223,7 @@ export function listeningSignals(
     .map(([genre, n]) => [genre, Math.min(MAX_LISTENING_GENRE, n * GENRE_PER_ARTIST)] as const)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, MAX_LISTENING_GENRES);
-  const when = PERIODS[period] ?? period;
+  const when = periodLabel(period);
   const label = source === "spotify" ? `Spotify top artists · ${when}` : `Last.fm${username ? ` · ${username}` : ""} · ${when}`;
   return {
     label,

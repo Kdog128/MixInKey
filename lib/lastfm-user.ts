@@ -11,18 +11,17 @@
  * Last.fm error 6) or `failed` (network, rate limit, private profile …).
  * Messages are ready to show.
  *
- * Key exports: `LASTFM_PERIODS`, `LastfmPeriod`, `parseTopArtists`,
- * `fetchLastfmTopArtists`, `LastfmTopArtist`, `LastfmTopArtistsResult`.
+ * Periods (`7day` … `overall`) are `LASTFM_PERIODS` in `lib/dig/taste.ts`
+ * (client-safe). Key exports: `parseTopArtists`, `fetchLastfmTopArtists`,
+ * `LastfmTopArtist`, `LastfmTopArtistsResult`.
  */
+import type { LastfmPeriod } from "@/lib/dig/taste";
 import { fetchLastFmArtistGenres } from "@/lib/lastfm";
 
 const API_BASE = "https://ws.audioscrobbler.com/2.0/";
 const REQUEST_TIMEOUT_MS = 8000;
 const TOP_LIMIT = 12;
 const GENRE_ARTISTS = 8;
-
-export const LASTFM_PERIODS = ["7day", "1month", "3month", "6month", "12month", "overall"] as const;
-export type LastfmPeriod = (typeof LASTFM_PERIODS)[number];
 
 export interface LastfmTopArtist {
   name: string;
