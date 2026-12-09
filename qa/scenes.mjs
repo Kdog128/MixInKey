@@ -46,7 +46,7 @@ const PHASE_0 = {
     },
     {
       id: "set-planner-saved-set",
-      title: "Set Planner loads a seeded 8-track saved set: track list + Energy Arc",
+      title: "Set Planner loads a seeded saved set (UKG Peak Hour: 8 tracks, 48 min) and draws its Energy Arc",
       viewport: "desktop",
       async steps(page, h) {
         await page.goto("/setlist");
