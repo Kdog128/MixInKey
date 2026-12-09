@@ -51,3 +51,17 @@ describe("RateLimiter", () => {
     expect(limiter.take(["k999"], 1000).ok).toBe(false);
   });
 });
+
+describe("RateLimiter.takeAll", () => {
+  it("records on every limiter only when all allow", () => {
+    const guest = new RateLimiter([{ limit: 2, windowMs: 60_000 }]);
+    const room = new RateLimiter([{ limit: 3, windowMs: 60_000 }]);
+    expect(RateLimiter.takeAll([[guest, ["a"]], [room, ["r"]]], 0).ok).toBe(true);
+    expect(RateLimiter.takeAll([[guest, ["a"]], [room, ["r"]]], 1).ok).toBe(true);
+    const refused = RateLimiter.takeAll([[guest, ["a"]], [room, ["r"]]], 2);
+    expect(refused).toEqual({ ok: false, retryAfterMs: 59_998 });
+    // The room only spent two of its three: guest b still gets in.
+    expect(RateLimiter.takeAll([[guest, ["b"]], [room, ["r"]]], 3).ok).toBe(true);
+    expect(room.check(["r"], 4).ok).toBe(false);
+  });
+});

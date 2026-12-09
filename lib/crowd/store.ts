@@ -15,7 +15,8 @@
  *
  * The routes use the service key, so every query here filters by the
  * caller's client_id (owner paths) or by the token's own client_id (the
- * public read). A token opens nothing else; it can't write.
+ * public read). A token opens nothing else; it can't write. The token
+ * plumbing is `lib/share-tokens.ts`.
  *
  * Errors are `GigStoreError`s (`needs_migration` when the tables aren't in
  * the database yet, `not_found`, `db`), mapped by `withGigsDb`.
@@ -25,11 +26,11 @@
  * `revokeCrowdTokens`, `publishCrowdState`, `readCrowd`, `isCrowdToken`,
  * `CrowdRead`, `CROWD_NEEDS_MIGRATION_MESSAGE`.
  */
-import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseCrowdState, type CrowdState } from "@/lib/crowd/protocol";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { GigStoreError } from "@/lib/gigs/store";
+import { isShareToken, liveShareToken, resolveShareToken, revokeShareTokens } from "@/lib/share-tokens";
 
 type Db = Pick<SupabaseClient, "from">;
 type DbError = { code?: string; message: string };
@@ -46,11 +47,8 @@ function fail(error: DbError, context: string): never {
   throw new GigStoreError("db", error.message);
 }
 
-/** URL-safe, 144 random bits (the table wants at least 22 characters). */
-const newToken = () => randomBytes(18).toString("base64url");
-
 /** Tokens we make: base64url, 22–64 characters. Anything else is not worth a query. */
-export const isCrowdToken = (token: string | undefined): token is string => typeof token === "string" && /^[A-Za-z0-9_-]{22,64}$/.test(token);
+export const isCrowdToken = isShareToken;
 
 async function ownSession(db: Db, clientId: string, sessionId: string): Promise<{ settings: Record<string, unknown> | null }> {
   const { data, error } = await db.from("perform_sessions").select("id, settings").eq("id", sessionId).eq("client_id", clientId).maybeSingle();
@@ -59,41 +57,14 @@ async function ownSession(db: Db, clientId: string, sessionId: string): Promise<
   return data as { settings: Record<string, unknown> | null };
 }
 
-function live(row: { revoked_at: string | null; expires_at: string | null }, now: Date): boolean {
-  return row.revoked_at == null && (row.expires_at == null || new Date(row.expires_at) > now);
-}
-
 export async function revokeCrowdTokens(db: Db, clientId: string, sessionId: string, now = new Date()): Promise<void> {
   await ownSession(db, clientId, sessionId);
-  const { error } = await db
-    .from("share_tokens")
-    .update({ revoked_at: now.toISOString() })
-    .eq("client_id", clientId)
-    .eq("session_id", sessionId)
-    .eq("scope", "crowd")
-    .is("revoked_at", null);
-  if (error) fail(error, "revoke tokens");
+  await revokeShareTokens(db, clientId, { session_id: sessionId }, "crowd", fail, now);
 }
 
 export async function crowdToken(db: Db, clientId: string, sessionId: string, { rotate = false, now = new Date() } = {}): Promise<string> {
   await ownSession(db, clientId, sessionId);
-  if (rotate) await revokeCrowdTokens(db, clientId, sessionId, now);
-  else {
-    const { data, error } = await db
-      .from("share_tokens")
-      .select("token, revoked_at, expires_at, created_at")
-      .eq("client_id", clientId)
-      .eq("session_id", sessionId)
-      .eq("scope", "crowd")
-      .order("created_at", { ascending: false });
-    if (error) fail(error, "load tokens");
-    const current = ((data ?? []) as { token: string; revoked_at: string | null; expires_at: string | null }[]).find((row) => live(row, now));
-    if (current) return current.token;
-  }
-  const token = newToken();
-  const { error } = await db.from("share_tokens").insert({ token, client_id: clientId, session_id: sessionId, scope: "crowd" });
-  if (error) fail(error, "mint token");
-  return token;
+  return liveShareToken(db, clientId, { session_id: sessionId }, "crowd", fail, { rotate, now });
 }
 
 export async function publishCrowdState(db: Db, clientId: string, sessionId: string, state: CrowdState, now = new Date()): Promise<void> {
@@ -113,10 +84,8 @@ export interface CrowdRead {
 }
 
 export async function readCrowd(db: Db, token: string, now = new Date()): Promise<CrowdRead | null> {
-  const { data: row, error } = await db.from("share_tokens").select("client_id, session_id, scope, revoked_at, expires_at").eq("token", token).maybeSingle();
-  if (error) fail(error, "read token");
-  const t = row as { client_id: string; session_id: string | null; scope: string; revoked_at: string | null; expires_at: string | null } | null;
-  if (!t || t.scope !== "crowd" || !t.session_id || !live(t, now)) return null;
+  const t = await resolveShareToken(db, token, ["crowd"], fail, now);
+  if (!t?.session_id) return null;
   const { data, error: sessionError } = await db.from("perform_sessions").select("settings, status").eq("id", t.session_id).eq("client_id", t.client_id).maybeSingle();
   if (sessionError) fail(sessionError, "read session");
   if (!data) return null;

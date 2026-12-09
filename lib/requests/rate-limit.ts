@@ -10,6 +10,9 @@
  * on `guest_requests` on top. Memory is bounded: past `maxKeys` the least
  * recently used keys are dropped.
  *
+ * `RateLimiter.takeAll` combines limiters with different rules (a guest, a
+ * shared IP, the room) the same way.
+ *
  * Key exports: `RateLimiter`, `RateRule`, `RateDecision`.
  */
 
@@ -31,8 +34,8 @@ export class RateLimiter {
     this.span = Math.max(...rules.map((rule) => rule.windowMs));
   }
 
-  /** Checks `keys` (each against every rule) and records one hit on each when all allow it. */
-  take(keys: readonly string[], now: number): RateDecision {
+  /** Whether one more hit on each of `keys` fits every rule; records nothing. */
+  check(keys: readonly string[], now: number): RateDecision {
     let retryAfterMs = 0;
     for (const key of keys) {
       const recent = this.recent(key, now);
@@ -41,7 +44,11 @@ export class RateLimiter {
         if (inWindow.length >= limit) retryAfterMs = Math.max(retryAfterMs, inWindow[inWindow.length - limit] + windowMs - now);
       }
     }
-    if (retryAfterMs > 0) return { ok: false, retryAfterMs };
+    return retryAfterMs > 0 ? { ok: false, retryAfterMs } : { ok: true };
+  }
+
+  /** Records one hit on each of `keys`. */
+  record(keys: readonly string[], now: number): void {
     for (const key of keys) {
       const recent = this.recent(key, now);
       // Re-inserted, so the map's order is least recently used first.
@@ -49,6 +56,20 @@ export class RateLimiter {
       this.hits.set(key, [...recent, now]);
     }
     this.trim();
+  }
+
+  /** `check`, then `record` when it allows. */
+  take(keys: readonly string[], now: number): RateDecision {
+    const decision = this.check(keys, now);
+    if (decision.ok) this.record(keys, now);
+    return decision;
+  }
+
+  /** Several limiters as one: checks all, records on all only when every one allows. */
+  static takeAll(entries: readonly [RateLimiter, readonly string[]][], now: number): RateDecision {
+    const refused = entries.map(([limiter, keys]) => limiter.check(keys, now)).filter((d): d is Extract<RateDecision, { ok: false }> => !d.ok);
+    if (refused.length > 0) return { ok: false, retryAfterMs: Math.max(...refused.map((d) => d.retryAfterMs)) };
+    for (const [limiter, keys] of entries) limiter.record(keys, now);
     return { ok: true };
   }
 
