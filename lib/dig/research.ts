@@ -184,8 +184,10 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
   return { run: toRunView(row), created: true, cached: false };
 }
 
+/** Stops a run (its worker loses the lease at its next write); a cancelled refill clears the gig's refilling flag. */
 async function cancelRun(db: Db, run: Row): Promise<void> {
   await updateRun(db, String(run.id), { status: "cancelled", finished_at: now(), lease_owner: null, lease_expires_at: null, stage: "Superseded by new research" }, null);
+  if (run.kind === "refill") await db.from("gigs").update({ refilling: false }).eq("id", String(run.gig_id)).eq("client_id", String(run.client_id));
 }
 
 /**

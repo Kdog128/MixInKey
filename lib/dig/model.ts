@@ -195,7 +195,7 @@ const EMPTY_COUNTS: RunCounts = { candidates: 0, verified: 0, rejected: 0, pool:
 export function toRunView(row: Row): ResearchRunView {
   const status = (["queued", "running", "succeeded", "failed", "cancelled"].includes(String(row.status)) ? row.status : "failed") as RunStatus;
   const counts = { ...EMPTY_COUNTS, ...record(row.counts) } as RunCounts;
-  const candidates = Array.isArray(row.candidates) ? row.candidates.length : counts.candidates;
+  const candidates = Array.isArray(row.candidates) && row.candidates.length > 0 ? row.candidates.length : counts.candidates;
   return {
     id: String(row.id),
     kind: String(row.kind ?? "dig"),

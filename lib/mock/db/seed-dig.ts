@@ -56,7 +56,9 @@ function trackRow(track: MockTrack, wildcard: boolean) {
       ...links.map((link) => ({ kind: "web", label: link.label, url: link.url, ...(link.label === "Beatport" && { bpm: web.bpm, camelot: web.key }) })),
       ...readings.filter((r) => r.kind === "provider").map((r) => ({ kind: "provider", label: r.label, bpm: r.bpm, camelot: r.camelot })),
     ],
-    provider_data: { checks: confidence.checks, angles: ["underground"], label: `${track.artists[0].name.split(" ")[0]} Records`, energy_source: "reccobeats" },
+    provider_data: {
+      pipeline: readings[0]?.kind === "provider" ? { source: readings[0].label.toLowerCase(), bpm: readings[0].bpm, camelot: readings[0].camelot } : null,
+      checks: confidence.checks, angles: ["underground"], label: `${track.artists[0].name.split(" ")[0]} Records`, energy_source: "reccobeats" },
     confidence: confidence.level,
     confidence_score: confidence.score,
     reason: wildcard
