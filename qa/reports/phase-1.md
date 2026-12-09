@@ -1,6 +1,6 @@
 # Phase 1 report — foundations
 
-Branch `murmur/phase-1-foundations` (from `murmur/phase-0-baseline`, `origin/main` merged in), PR Kdog128/MixInKey#PHASE1, base `main`. Every number was measured in this VM on 2026-12-09; the "before" column is `origin/main` (7437eae) in the throwaway worktree `/home/murmur/wt-phase1-before` unless noted.
+Branch `murmur/phase-1-foundations` (from `murmur/phase-0-baseline`, `origin/main` merged in), PR Kdog128/MixInKey#12, base `main`. Every number was measured in this VM on 2026-12-09; the "before" column is `origin/main` (7437eae) in the throwaway worktree `/home/murmur/wt-phase1-before` unless noted.
 
 ## What changed, and why
 

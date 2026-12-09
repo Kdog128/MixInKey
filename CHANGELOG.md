@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 1 — Foundations
 
-Kdog128/MixInKey#PHASE1.
+Kdog128/MixInKey#12.
 
 #### Added
 
