@@ -24,3 +24,5 @@ qa/screenshots/
 qa/videos/
 qa/**/*.webm
 .mock-db.json
+# Vitest coverage reports (pnpm test:coverage)
+coverage/
