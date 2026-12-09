@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { snapshotTrack, type PerformLogEvent } from "@/lib/perform/model";
 import { initialPerformState, perform, toPerformTrack, type PerformAction, type PerformTrack } from "@/lib/perform/state";
-import { readSetLog, type LogEvent } from "@/lib/review/log";
+import { readSetLog, readSnapshot, type LogEvent } from "@/lib/review/log";
 import { buildSetReview, summarizeSet, wheelSteps } from "@/lib/review/review";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import type { SetlistTrack } from "@/lib/setlist";
@@ -218,5 +218,21 @@ describe("summarizeSet", () => {
     const log = readSetLog(session, [...events, crowd(1, { fire: 3, ice: 1 }, "2026-12-05T22:06:00Z")]);
     expect(summarizeSet(log)).toEqual({ played: 3, planned: 5, played_ms: 15 * MIN, off_plan: 1, requests: 1, taps: 4 });
     expect(summarizeSet(readSetLog({ plan: [] }, []))).toEqual({ played: 0, planned: 0, played_ms: 0, off_plan: 0, requests: 0, taps: 0 });
+  });
+});
+
+describe("readSnapshot", () => {
+  it("reads other writers' track shapes (title / camelot) as snapshots", () => {
+    expect(readSnapshot({ spotify_id: "x", title: "Umoya", artist: "Lagos Heat", bpm: 124, camelot: "9A" })).toEqual({
+      spotify_id: "x",
+      name: "Umoya",
+      artist: "Lagos Heat",
+      image: null,
+      bpm: 124,
+      camelot_label: "9A",
+      duration_ms: null,
+    });
+    expect(readSnapshot({ title: "no id" })).toBeNull();
+    expect(readSnapshot(null)).toBeNull();
   });
 });

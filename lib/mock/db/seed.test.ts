@@ -111,15 +111,19 @@ describe("MOCK_SEED=demo (default)", () => {
   });
 });
 
+/** Venue memory's reviewed residency night (seed-venues.ts, the phases 10–18 track). */
+const VENUE_NIGHT = "Question Mark Tavern Thursday";
+
 describe("demo gigs", () => {
-  it("gives each visitor Blue Light Friday (planned, in 2 days) and Rooftop Day Party (digging, 17 days out)", async () => {
+  it("gives each visitor a reviewed Thursday last week, Blue Light Friday (planned, in 2 days) and Rooftop Day Party (digging, 17 days out)", async () => {
     const { data } = await db
       .from("gigs")
       .select("name, status, gig_date, start_time, end_time, peak_time, timezone, brief, brief_settings, venue_notes")
       .eq("client_id", A)
-      .gte("gig_date", "2026-12-09")
+      .in("name", [VENUE_NIGHT, "Blue Light Friday", "Rooftop Day Party"])
       .order("gig_date");
     expect(data).toEqual([
+      expect.objectContaining({ name: "Question Mark Tavern Thursday", status: "reviewed", gig_date: "2026-12-03", peak_time: "23:30:00" }),
       expect.objectContaining({
         name: "Blue Light Friday",
         status: "planned",
@@ -141,7 +145,7 @@ describe("demo gigs", () => {
         venue_notes: null,
       }),
     ]);
-    expect(data?.[1].brief.split(". ")).toHaveLength(2);
+    expect(data?.[2].brief.split(". ")).toHaveLength(2);
   });
 
   it("links UKG Peak Hour to Blue Light Friday and leaves the other set unlinked", async () => {
@@ -152,7 +156,7 @@ describe("demo gigs", () => {
     ]);
     const { data: gigs } = await db.from("gigs").select("name, setlists(name)").eq("client_id", A).order("name");
     expect(gigs).toEqual(
-      ["Blue Light Friday", "Cellar Sessions", "Garage Nation Warm-up", "Halloween Warehouse", "Loft Party", "Rooftop Day Party", "Sunset Terrace"].map((name) => ({
+      ["Blue Light Friday", "Cellar Sessions", "Garage Nation Warm-up", "Halloween Warehouse", "Loft Party", VENUE_NIGHT, "Rooftop Day Party", "Sunset Terrace"].map((name) => ({
         name,
         setlists: name === "Blue Light Friday" ? [{ name: "UKG Peak Hour" }] : [],
       }))
@@ -163,7 +167,7 @@ describe("demo gigs", () => {
     await db.from("gigs").select("id").eq("client_id", A);
     await db.from("gigs").select("id").eq("client_id", B);
     const rows = mockDb().tables.gigs;
-    expect(rows.map((r) => r.client_id).sort()).toEqual([...Array(7).fill(A), ...Array(7).fill(B)]);
+    expect(rows.map((r) => r.client_id).sort()).toEqual([...Array(8).fill(A), ...Array(8).fill(B)]);
     const [a, b] = rows.filter((r) => r.name === "Blue Light Friday");
     expect(a.id).not.toBe(b.id);
     expect(a.brief_settings).not.toBe(b.brief_settings);
@@ -213,7 +217,7 @@ describe("demo dug pool (seed-dig.ts)", () => {
 describe("demo past nights (seed-review.ts)", () => {
   async function reviewedSets(clientId: string) {
     const { readSetLog } = await import("@/lib/review/log");
-    const { data: gigs } = await db.from("gigs").select("id, name, gig_date, status, review_rating").eq("client_id", clientId).in("status", ["played", "reviewed"]);
+    const { data: gigs } = await db.from("gigs").select("id, name, gig_date, status, review_rating").eq("client_id", clientId).in("status", ["played", "reviewed"]).neq("name", VENUE_NIGHT);
     return Promise.all(
       (gigs as unknown as Record<string, never>[]).map(async (gig) => {
         const { data: sessions } = await db.from("perform_sessions").select("*").eq("client_id", clientId).eq("gig_id", gig.id);
@@ -239,7 +243,7 @@ describe("demo past nights (seed-review.ts)", () => {
   }
 
   it("gives each visitor five past gigs: four reviewed with notes, the latest played and waiting for its review", async () => {
-    const { data } = await db.from("gigs").select("name, status, gig_date, review_rating, review_notes, reviewed_at").eq("client_id", A).lt("gig_date", "2026-12-09").order("gig_date");
+    const { data } = await db.from("gigs").select("name, status, gig_date, review_rating, review_notes, reviewed_at").eq("client_id", A).lt("gig_date", "2026-12-09").neq("name", VENUE_NIGHT).order("gig_date");
     expect((data as Record<string, unknown>[]).map((g) => [g.name, g.status, g.gig_date, g.review_rating])).toEqual([
       ["Cellar Sessions", "reviewed", "2026-10-06", 2],
       ["Sunset Terrace", "reviewed", "2026-10-18", 5],

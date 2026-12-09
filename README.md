@@ -14,6 +14,8 @@ Live at [mixinkey.vercel.app](https://mixinkey.vercel.app)
 - **Bridge paths** — when keys do not mix directly, search `tracks_cache` for intermediate tracks within a BPM window.
 - **What's Next** — tracks that mix out of Track 2: neighbours in your own Spotify playlists and in public playlists, then Last.fm similar tracks, then similar artists' top tracks, then the cache. Every pick is checked on Spotify for BPM and key, and an empty result says why. See `lib/recs/`.
 - **Set planner** — ordered setlist with mix labels between adjacent tracks, plus a recommended next track from the cache (Camelot, BPM, genre overlap, release-year proximity).
+- **Public gigs feed** — tick which gigs are public and your DJ site reads them as JSON, with a calendar (iCal) fans can subscribe to; past gigs carry their tracklist link. Ships with a ready-to-paste Lovable prompt. See `docs/DJ_SITE_SYNC.md`.
+- **Venue memory** — every room you play, with what its reviewed gigs taught: when it peaks, at what tempo, what landed and what got iced. Your own read of the room wins; gig briefs and recommendations start from it. The Blue Light and Question Mark Tavern come seeded.
 - **RMX this set** — on the Set Planner: the moments where a key shift, an edit or a mashup would make the set better (clash rescues, energy lifts, radio edits to extend, long tracks to trim, mashup drops), ranked, with a prep checklist and one click into the Studio. See `docs/RMX_PROPOSAL.md`.
 
 ## Architecture

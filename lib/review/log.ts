@@ -103,12 +103,36 @@ const ms = (at: string | number | null | undefined): number | null => {
 
 const text = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 
+const num = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+/**
+ * A logged track as a `TrackSnapshot`. Perform mode writes snapshots; other
+ * writers of `perform_events` (e.g. the phases 10–18 track's venue seed) use
+ * `title` / `camelot`, so those are read as aliases. Null when there's no id.
+ */
+export function readSnapshot(raw: unknown): TrackSnapshot | null {
+  if (!raw || typeof raw !== "object") return null;
+  const t = raw as Record<string, unknown>;
+  const spotifyId = text(t.spotify_id);
+  if (!spotifyId) return null;
+  return {
+    spotify_id: spotifyId,
+    name: text(t.name) ?? text(t.title) ?? "",
+    artist: text(t.artist) ?? "",
+    image: text(t.image) ?? text(t.artwork_url),
+    bpm: num(t.bpm),
+    camelot_label: text(t.camelot_label) ?? text(t.camelot),
+    duration_ms: num(t.duration_ms),
+  };
+}
+
 /** The set as it was played, from the session's plan snapshot and its events (any order). */
 export function readSetLog(
   session: { plan?: readonly TrackSnapshot[] | null; ended_at?: string | number | null },
-  events: readonly LogEvent[]
+  rawEvents: readonly LogEvent[]
 ): SetLog {
-  const plan = [...(session.plan ?? [])];
+  const plan = (session.plan ?? []).map(readSnapshot).filter((t): t is TrackSnapshot => t != null);
+  const events = rawEvents.map((event) => (event.track ? { ...event, track: readSnapshot(event.track) } : event));
   const timed = events
     .map((event, i) => ({ event, at: ms(event.at), i }))
     .filter((e): e is { event: LogEvent; at: number; i: number } => e.at != null)

@@ -59,11 +59,12 @@ describe("POST /api/festival/match — a pasted lineup", () => {
   it("scores the demo visitor's example lineup against their played sets and Last.fm", async () => {
     const body = await ok({ lineup: MOCK_FESTIVAL_EXAMPLE });
     expect(body).toMatchObject({ source: "paste", festival: null, lineup: { acts: 15, truncated: 0 }, lastfm: { used: true } });
-    expect(body.basis).toMatchObject({ sets: 5, quiz: 0, thin: true });
+    // Five demo nights (seed-review.ts) plus venue memory's reviewed Thursday (seed-venues.ts).
+    expect(body.basis).toMatchObject({ sets: 6, quiz: 0, thin: true });
     expect(names(body.match.must_see)).toEqual(expect.arrayContaining(["Amani Sol b2b Zuri Nkosana", "Kayla Strand", "Dex Carrow", "Kito Reyes"]));
     const kayla = all(body).find((a) => a.name === "Kayla Strand")!;
     expect(kayla).toMatchObject({ day: "Friday", stage: "Main Stage", confidence: "high" });
-    expect(kayla.reasons[0].text).toBe("You've played 4 of their tracks in all 5 of your sets");
+    expect(kayla.reasons[0].text).toBe("You've played 4 of their tracks in all 6 of your sets");
     const unknown = all(body).find((a) => a.name === "Kaleo Drift")!;
     expect(unknown).toMatchObject({ tier: "maybe", unknown: true, confidence: "low" });
     expect(body.match.skip).toEqual([]); // nothing to clash with before the quiz

@@ -2,6 +2,12 @@
 
 Ideas that came up during the build but aren't part of any phase. Newest first.
 
+- **Profiles per night at a venue** (Phase 13; noticed in the residency seed). A residency's Thursday and Friday crowds can differ more than two venues do. Group the learned profile by weekday (or by promoter night) when a venue has enough reviewed gigs, and let the brief start from the matching night.
+
+- **Ticket links and sold-out flags in the gigs feed** (Phase 14). The brief's optional fields are venue, date, time and a flyer link; a `ticket_url` and a `sold_out` flag per publication would let the DJ site show "Get tickets" or "Sold out" without editing the site. Additive to the feed (`version` stays 1).
+
+- **A hosted public gigs page** (Phase 14). `/feeds/<token>` could render the same feed as a page in the app's style, for DJs without their own site, linkable from a bio. The JSON and iCal already carry everything it needs.
+
 - **Pro DJ Link bridge for the XDJ-XZ** (Phase 10). Playing from USB sticks, the XDJ-XZ reports which deck is on air, the loaded track, BPM and beat position over Pro DJ Link (Ethernet), not USB-MIDI. A small companion app on the laptop, on the same network as the unit, could read it with an open-source Pro DJ Link library (Beat Link, prolink-connect) and relay it to MixInKey over a local WebSocket. Then Live sync would follow club sets exactly, using track IDs instead of LOAD guesses. Out of scope: it needs a native app, and the protocol is reverse-engineered and undocumented.
 
 - **A "Mock data" badge in mock mode** (Phase 0; noticed in BASELINE). Replace the "Live APIs" footer badges (`components/source-badges-footer.tsx`) in mock mode: screenshots and demos run on fixtures shouldn't claim live providers.

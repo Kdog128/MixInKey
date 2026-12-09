@@ -95,8 +95,10 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
     hue: 190,
   }),
   // Originals inside the Track 1 mashup.
+  // In the cache, like production: the remix inside Track 1 must never come back as a pick.
   track("witch-doctor-hs82", "Witch Doctor (Hot Since 82 Remix)", ["John Summit", "Nic Fanciulli", "Hot Since 82"], 125, "9A", {
     release_date: "2024-05-03",
+    cached: true,
   }),
   track("u-wont-c-me", "U Won't C Me", ["Mystic Bill"], 124, "9A", { release_date: "1999-01-01", genres: ["house"] }),
   // Top tracks of artists Last.fm calls similar to John Summit.
@@ -107,8 +109,22 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
   track("fever-logic", "Fever Logic", ["Mara Vey", "Duskline"], 126, "8B", { hue: 150 }),
   track("hold-the-floor", "Hold The Floor", ["Duskline"], 124, "7A", { hue: 45 }),
   track("basement-weather", "Basement Weather", ["Duskline"], 100, "8A"),
-  track("pressure-point", "Pressure Point", ["Oto Ferro"], 128, "9B", { hue: 95 }),
+  // Spotify only has a radio-stream upload of this one; Beatport has the real release.
+  track("pressure-point", "PRESSURE POINT (Radio 1 Rip)", ["Oto Ferro"], 128, "9B", { hue: 95 }),
   track("second-wind", "Second Wind", ["Low Tide Club"], 126, "10A", { hue: 5 }),
+  // Production regression (2026-12-09): cache rows that mix by key but are wrong picks.
+  track("radiohead-right-place", "Everything In Its Right Place", ["Radiohead"], 126, "8A", {
+    cached: true,
+    genres: ["alternative rock", "electronic", "art rock"],
+    hue: 10,
+  }),
+  track("lost-frequencies-stream", "Reality (Armada Stream) [ANR039]", ["Lost Frequencies"], 125, "8B", {
+    cached: true,
+    genres: ["deep house", "tropical house"],
+    album: "A State Of Trance Episode 1200",
+  }),
+  track("untagged-tool", "Untitled Tool", ["Unknown Producer"], 126, "8A", { cached: true, genres: [] }),
+  track("sin-retorno", "Sin Retorno", ["Rey De Reyes"], 126, "8A", { genres: ["latin", "reggaeton"] }),
   // Cache-only tracks (the "Your cache" pool).
   track("concrete-bloom", "Concrete Bloom", ["Mara Vey"], 125, "8A", { cached: true, hue: 280 }),
   track("paper-satellites", "Paper Satellites", ["Duskline"], 124, "9B", {
@@ -175,6 +191,30 @@ type PlaylistFixture = { id: string; name: string; tracks: Array<[title: string,
  * so seed matching goes through normalization.
  */
 export const PUBLIC_PLAYLISTS: PlaylistFixture[] = [
+  // Junk co-occurrence, like production's random public playlists: wrong genres,
+  // a stream upload, and the remix inside Track 1, all right after the seed.
+  {
+    id: "mock-pl-gym-mix",
+    name: "Gym Motivation 2026",
+    tracks: [
+      ["DON'T BELIEVE IT", "John Summit"],
+      ["Sin Retorno", "Rey De Reyes"],
+      ["Everything In Its Right Place", "Radiohead"],
+      ["Reality (Armada Stream) [ANR039]", "Lost Frequencies"],
+      ["Witch Doctor (Hot Since 82 Remix)", "John Summit, Nic Fanciulli, Hot Since 82"],
+    ],
+  },
+  {
+    id: "mock-pl-late-drive",
+    name: "late night drive",
+    tracks: [
+      ["DON'T BELIEVE IT", "John Summit, Absolutely"],
+      ["Everything In Its Right Place", "Radiohead"],
+      ["Sin Retorno", "Rey De Reyes"],
+      ["Witch Doctor (Hot Since 82 Remix)", "John Summit, Nic Fanciulli, Hot Since 82"],
+      ["Reality (Armada Stream) [ANR039]", "Lost Frequencies"],
+    ],
+  },
   {
     id: "mock-pl-tech-house-weekly",
     name: "Tech House Weekly",
@@ -220,4 +260,113 @@ export const OWN_PLAYLISTS: Array<{ id: string; name: string; trackIds: string[]
     name: "Closing sets",
     trackIds: [TRACK_2_ID, "mock-warehouse-prayer", "mock-second-wind"],
   },
+];
+
+type SetLine = [title: string, artist: string];
+const set = (url: string, title: string, dj: string, date: string, notability: number, tracks: SetLine[]) => ({
+  url: `https://tracklists.example/${url}`,
+  title,
+  dj,
+  date,
+  notability,
+  origin: "research" as const,
+  tracks: tracks.map(([title, artist]) => ({ title, artist })),
+});
+
+/**
+ * DJ-set tracklists containing Track 2 (fictional sets and DJs). Static Bloom
+ * follows it in three of them, so it should lead "Played in sets".
+ */
+export const DJ_SETS = [
+  set("defected-ibiza-2026", "Defected Ibiza 2026", "Marta Spins", "2026-10-04", 1, [
+    ["Concrete Bloom", "Mara Vey"],
+    ["Pressure Point", "Oto Ferro"],
+    ["DON'T BELIEVE IT", "John Summit & Absolutely"],
+    ["Static Bloom", "Kilo Harbor"],
+    ["Fever Logic", "Mara Vey"],
+    ["Hold The Floor", "Duskline"],
+  ]),
+  set("warehouse-opening-2026", "Warehouse Project Opening Night", "Kofi Lane", "2026-09-20", 0.8, [
+    ["Hold The Floor", "Duskline"],
+    ["Don't Believe It (Extended Mix)", "John Summit, Absolutely"],
+    ["Static Bloom (Extended Mix)", "Kilo Harbor"],
+    ["Second Wind", "Low Tide Club"],
+  ]),
+  set("kilo-harbor-b2b-duskline", "Kilo Harbor b2b Duskline", "Kilo Harbor", "2026-07-12", 0.6, [
+    ["Late Checkout", "Kilo Harbor"],
+    ["DON’T BELIEVE IT", "John Summit"],
+    ["Static Bloom", "Kilo Harbor"],
+    ["Glass Hours", "Mara Vey"],
+  ]),
+  set("leo-b-studio-mix", "Studio mix", "Leo B", "2026-05-02", 0.3, [
+    ["Glass Hours", "Mara Vey"],
+    ["DON'T BELIEVE IT", "John Summit"],
+    ["Basement Weather", "Duskline"],
+    ["Concrete Bloom", "Mara Vey"],
+  ]),
+];
+
+/**
+ * Beatport charts (fictional curators): two with Track 2 (a DJ chart and a
+ * genre chart) and one with the Witch Doctor remix inside Track 1.
+ */
+export const BEATPORT_CHARTS = [
+  {
+    url: "https://beatport.example/chart/duskline-ibiza-tools",
+    name: "Ibiza Tools",
+    curator: "Duskline",
+    genre: "Tech House",
+    date: "2026-06-30",
+    tracks: [
+      { title: "Witch Doctor (Hot Since 82 Remix)", artist: "John Summit, Nic Fanciulli, Hot Since 82", mix: "Hot Since 82 Remix" },
+      { title: "Static Bloom", artist: "Kilo Harbor", mix: "Extended Mix" },
+      { title: "Pressure Point", artist: "Oto Ferro", mix: "Extended Mix" },
+      { title: "Hold The Floor", artist: "Duskline", mix: "Extended Mix" },
+    ],
+  },
+  {
+    url: "https://beatport.example/chart/mara-vey-april-picks",
+    name: "April Picks",
+    curator: "Mara Vey",
+    genre: "Tech House",
+    date: "2026-04-28",
+    tracks: [
+      { title: "DON'T BELIEVE IT", artist: "John Summit, Absolutely", mix: "Extended Mix" },
+      { title: "Late Checkout", artist: "Kilo Harbor", mix: "Original Mix" },
+      { title: "Second Wind", artist: "Low Tide Club", mix: "Extended Mix" },
+      { title: "Night Bus Theory", artist: "Oto Ferro", mix: "Original Mix" },
+    ],
+  },
+  {
+    url: "https://beatport.example/genre/tech-house/top-100",
+    name: "Tech House Top 100",
+    curator: null,
+    genre: "Tech House",
+    date: "2026-12-01",
+    tracks: [
+      { title: "Concrete Bloom", artist: "Mara Vey", mix: "Original Mix" },
+      { title: "DON'T BELIEVE IT", artist: "John Summit, Absolutely", mix: "Extended Mix" },
+      { title: "Pressure Point", artist: "Oto Ferro", mix: "Extended Mix" },
+    ],
+  },
+];
+
+const release = (slug: string, title: string, mix: string, artists: string[], label: string, bpm: number, key: string) => ({
+  url: `https://beatport.example/track/${slug}`,
+  title,
+  mix,
+  artists,
+  label,
+  bpm,
+  key,
+  release_date: "2026-03-13",
+});
+
+/** Canonical releases (fictional labels). Pressure Point fixes the radio-rip title. */
+export const BEATPORT_RELEASES = [
+  release("dont-believe-it", "DON'T BELIEVE IT", "Extended Mix", ["John Summit", "Absolutely"], "Fixture Records", 126, "A Minor"),
+  release("static-bloom", "Static Bloom", "Extended Mix", ["Kilo Harbor"], "Harbor Sound", 126, "E Minor"),
+  release("late-checkout", "Late Checkout", "Original Mix", ["Kilo Harbor"], "Harbor Sound", 127, "A Minor"),
+  release("pressure-point", "Pressure Point", "Extended Mix", ["Oto Ferro"], "Ferro Tone", 128, "G Major"),
+  release("hold-the-floor", "Hold The Floor", "Extended Mix", ["Duskline"], "Dusk Audio", 124, "D Minor"),
 ];

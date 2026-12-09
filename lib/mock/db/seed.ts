@@ -4,9 +4,10 @@
  *
  * - `demo` (default): `tracks_cache` from the fixture catalog, plus a lazy
  *   per-visitor seed — `DEMO_SEED`'s gigs, favorites, setlists and
- *   comparison history, a dug pool for the planned gig (`seed-dig.ts`) and
- *   five past nights with perform logs and reviews (`seed-review.ts`) —
- *   given to each client_id the first time it touches a
+ *   comparison history, a dug pool for the planned gig (`seed-dig.ts`), five
+ *   past nights with perform logs and reviews (`seed-review.ts`), and the two
+ *   residencies with a reviewed past gig at Question Mark Tavern
+ *   (`seed-venues.ts`) — given to each client_id the first time it touches a
  *   per-visitor table (`ensureClientSeeded` in `store.ts`). Any fresh browser
  *   therefore lands on populated Gigs, Favorites, Set Planner and History
  *   pages. Gig dates are local dates in the gig's time zone, counted from
@@ -19,7 +20,8 @@
  * to every provider (empty `missing`) so their BPM/key are cached.
  *
  * Used by `store.ts`. Key exports: `seedGlobalTables`, `seedClientTables`,
- * `DEMO_SEED`, `DEMO_GIG_TIMEZONE`, `localDate`.
+ * `DEMO_SEED`, `DEMO_GIG_TIMEZONE`, `localDate`, `seedTrack`,
+ * `cachedReading`.
  */
 import { mockArtworkUrl } from "@/lib/mock/artwork";
 import {
@@ -35,6 +37,7 @@ import { mockNow, mockSeed } from "@/lib/mock/env";
 import { seedDemoPool } from "@/lib/mock/db/seed-dig";
 import { seedPastNights } from "@/lib/mock/db/seed-review";
 import { computeOverallCompatibility } from "@/lib/compatibility-score";
+import { seedDemoVenues } from "@/lib/mock/db/seed-venues";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -128,7 +131,7 @@ export function localDate(ms: number, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
 }
 
-function seedTrack(title: string): MockTrack {
+export function seedTrack(title: string): MockTrack {
   const track = MOCK_TRACKS.find((t) => t.title === title);
   if (!track || track.missing.size > 0) {
     throw new Error(`[mock-db] Seed track "${title}" must be in the catalog and known to every provider`);
@@ -137,7 +140,7 @@ function seedTrack(title: string): MockTrack {
 }
 
 /** What a provider pass would cache: the first fast provider that knows the track. */
-function cachedReading(track: MockTrack): { reading: ProviderReading; source: MockProviderName } {
+export function cachedReading(track: MockTrack): { reading: ProviderReading; source: MockProviderName } {
   for (const source of CACHE_PROVIDERS) {
     const reading = providerView(track, source);
     if (reading) return { reading, source };
@@ -222,6 +225,8 @@ export function seedClientTables(tables: MockTables, clientId: string): void {
     if (gig.dug) seedDemoPool(tables, clientId, id, Date.parse(created) + HOUR);
   }
   seedPastNights(tables, clientId, { now, timeZone: DEMO_GIG_TIMEZONE, localDate });
+
+  seedDemoVenues(tables, clientId, now, gigIdForSetlist.get("UKG Peak Hour")!);
 
   DEMO_SEED.favorites.map(seedTrack).forEach((track, i) => {
     const { reading } = cachedReading(track);
