@@ -2,10 +2,11 @@
  * Turbopack vs webpack on this repo — the measurements and stress runs behind
  * `docs/BUNDLER.md`. Plain Node ESM; servers run in mock mode (`MOCK_APIS=1`)
  * on 127.0.0.1, each in its own process group so stopping one stops its
- * workers. Results append to `qa/bench/out/<command>.jsonl` (gitignored) with
- * the 1-minute load average next to every number; `report` prints medians.
+ * workers. Results and server logs go to `qa/bench/out/` (gitignored; or
+ * `BENCH_OUT=<dir>`, which keeps the logs out of the watched tree) with the
+ * 1-minute load average next to every number; `report` prints medians.
  *
- *   node qa/bench/bundler.mjs build  [--runs=3]             clean `next build`, bundlers interleaved
+ *   node qa/bench/bundler.mjs build  [--runs=3] [--cache=warm] clean (or .next/cache kept) `next build`, interleaved
  *   node qa/bench/bundler.mjs dev    [--runs=3]             dev cold start (no .next/dev), then warm
  *   node qa/bench/bundler.mjs hmr    [--runs=3] [--edits=3] edit `/`'s heading; time server log + browser
  *   node qa/bench/bundler.mjs stress <scenario> [--cycles=10] [--bundler=turbopack|webpack]
@@ -32,7 +33,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const NEXT = join(ROOT, "node_modules/.bin/next");
-const OUT = join(ROOT, "qa/bench/out");
+const OUT = process.env.BENCH_OUT ? resolve(process.env.BENCH_OUT) : join(ROOT, "qa/bench/out");
 const DIST = join(ROOT, ".next");
 const PAGE = join(ROOT, "app/page.tsx");
 const CONFIG = join(ROOT, "next.config.mjs");
@@ -153,6 +154,18 @@ async function stop(server, signal = "SIGTERM") {
   return server.exited;
 }
 
+/** Waits (≤ 30 s) until `.next/dev/cache` stops growing: both bundlers persist their dev cache when idle, not on exit. */
+async function settleCache() {
+  const dir = join(DIST, "dev/cache");
+  let last = -1;
+  for (let i = 0; i < 30; i++) {
+    await delay(1000);
+    const now = sizeMb(dir);
+    if (now === last && i >= 2) return;
+    last = now;
+  }
+}
+
 /** Syntax errors in `.next/dev/types/*.ts` (the truncated-validator symptom), as file names. */
 function brokenTypes() {
   const dir = join(DIST, "dev/types");
@@ -176,12 +189,14 @@ function panics(server, before) {
 async function build() {
   for (let run = 1; run <= RUNS; run++) {
     for (const bundler of run % 2 ? BUNDLERS : [...BUNDLERS].reverse()) {
-      rmSync(DIST, { recursive: true, force: true });
+      // Warm keeps .next/cache (what Vercel restores between deploys); `next build` clears the rest itself.
+      const cache = opts.cache === "warm" ? "warm" : "clean";
+      if (cache === "clean") rmSync(DIST, { recursive: true, force: true });
       const loadBefore = load();
       const server = startNext("build", bundler, { logFile: join(OUT, `build-${bundler}.log`) });
       const { code } = await server.done;
       const ms = Math.round(server.exited.at - server.t0);
-      record("build", { bundler, run, ms, code, load: loadBefore, loadAfter: load(), distMb: sizeMb(DIST), staticMb: sizeMb(join(DIST, "static")), panic: panics(server, new Set()).lines });
+      record("build", { bundler, cache, run, ms, code, load: loadBefore, loadAfter: load(), distMb: sizeMb(DIST), staticMb: sizeMb(join(DIST, "static")), panic: panics(server, new Set()).lines });
     }
   }
 }
@@ -196,6 +211,7 @@ async function devStart(bundler, cache, run) {
   const first = await get(PORT, "/");
   const gigs = await get(PORT, "/gigs");
   const again = await get(PORT, "/");
+  await settleCache();
   await stop(server);
   record("dev", {
     bundler,
@@ -239,6 +255,8 @@ async function hmr() {
         const page = await browser.newPage();
         await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: "load", timeout: 180_000 });
         await page.locator("h1", { hasText: "Compatibility" }).first().waitFor({ timeout: 120_000 });
+        // Let the HMR socket connect and the first paint settle, as for a developer with the page open.
+        await delay(3000);
         for (let edit = 1; edit <= Number(opts.edits ?? 3); edit++) {
           const marker = `Compatibility ${bundler} ${run}.${edit}`;
           const loadBefore = load();
@@ -295,9 +313,10 @@ async function serve() {
 
 // ─── Stress ─────────────────────────────────────────────────────────────────
 
+/** Statuses of `paths`, one after another; a page that takes over a minute counts as 0 (a hang). */
 async function loadPages(port, paths = PAGES) {
   const results = [];
-  for (const path of paths) results.push(await get(port, path));
+  for (const path of paths) results.push(await get(port, path, 60_000));
   return results.map((r) => r.status);
 }
 
@@ -503,8 +522,9 @@ function report() {
     console.log(`| ${label} | ${bundlers.map((b) => summary(list.filter((r) => r.bundler === b).map(pick))).join(" | ")} |`);
   console.log("| Measure | Turbopack | webpack |\n| --- | --- | --- |");
   const builds = rows("build");
-  line("`next build`, clean .next", (r) => r.ms, builds);
-  line(".next after build (MB)", (r) => r.distMb * 1000, builds);
+  line("`next build`, clean .next", (r) => r.ms, builds.filter((r) => r.cache !== "warm"));
+  line("`next build`, .next/cache kept", (r) => r.ms, builds.filter((r) => r.cache === "warm"));
+  line(".next after build (MB, shown as ms/1000)", (r) => r.distMb * 1000, builds.filter((r) => r.cache !== "warm"));
   const devs = rows("dev").filter((r) => r.fsCache !== false);
   for (const cache of ["cold", "warm"]) {
     const list = devs.filter((r) => r.cache === cache);
