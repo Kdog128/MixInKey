@@ -4,6 +4,15 @@ User-facing changes, newest first. Each entry names the phase and its PR. Nothin
 
 ## Unreleased
 
+### Phase 10 — Controller sync (Live sync)
+
+- **Live sync** in the Set Planner (a new header button): connect a DJ controller over Web MIDI (Chrome/Edge), and now playing and up next follow the decks. Back and Next always override it.
+- **DDJ-400 built in**, from Pioneer's MIDI message list: PLAY, CUE, LOAD, channel faders and crossfader. **Read positions** asks the DDJ-400 for its fader positions over SysEx.
+- **Learn mode** for any other controller (including the XDJ-XZ in controller mode): nine controls, saved in the browser, with a live MIDI monitor.
+- **Deck strip:** both decks with a LIVE badge, play state and level; the crossfader position; and a confidence score that drops mid-blend, with unread faders, or when a deck overruns its track.
+- **Session log** with exact times for loads, track starts and stops, blend start and end, and now-playing changes, as `PerformEvent`s ready for `perform_events`.
+- `docs/CONTROLLERS.md` covers browser and OS limits, the DDJ-400 map, and what works on the XDJ-XZ and what needs Pro DJ Link.
+
 ### Phase 11 — Key-shift suggestions
 
 - **Compatibility:** a new **Key Shift** card under the Mixing Tip. When two keys clash, it names the smallest pitch shift (key lock on) that makes them mix, e.g. "Shift Track 2 +1 semitone, then 4A → 5A is an energy boost." It also shows what the same move costs on the pitch fader with key lock off (percent, resulting BPM and the DDJ-400/XDJ-XZ tempo range it needs) and how far a key-lock-off beatmatch drags the key on its own.
