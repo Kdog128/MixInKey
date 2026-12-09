@@ -25,7 +25,7 @@ Most of 8a is invisible, so its evidence is numbers (owner rule: "If a change ha
 
 ### RLS and share tokens
 
-`supabase/migrations/20261209060000_share_scope_set_owner.sql` is additive. It replaces one function body and adds a helper and two policies:
+`supabase/migrations/20261209047000_share_scope_set_owner.sql` is additive. It replaces one function body and adds a helper and two policies:
 
 - **`shared_gig(p_token)`** keeps the same signature, `returns jsonb`, `stable security definer`, fixed `search_path` and grants (anon + authenticated, not PUBLIC). It now answers only a live **pool** token. Before, Phase 1's version also accepted `tracklist` tokens, so anyone holding a tracklist link could call it directly with the anon key and get the gig's pool. Our API never did that: `lib/review/share-store.ts` reads a tracklist token through `shared_tracklist()`, which already checked its scope. The mock DB's `shared_gig` matches.
 - **`perform_sessions.setlist_id`.** `setlists` predates RLS, and its policies in production are unknown, so a policy can't read it as anon. Phase 1 therefore checked the set only in the route (`lib/perform/store.ts`, tested in `perform-routes.test.ts`). The migration adds `mixinkey_owns_setlist(uuid)` (security definer, fixed search_path) and two **restrictive** policies (insert and update) on `perform_sessions`. Through the anon or authenticated key, a session may only name the caller's own saved set. The Phase 1 permissive policy is untouched. The restrictive ones AND with it, and the service role isn't affected.

@@ -430,7 +430,7 @@ select qa.ok('shared_gig: no bench, private notes or row ids',
   and public.shared_gig('tok-a1-pool-0123456789abcdef')::text not like '%a1000000-0000%'
   and not (public.shared_gig('tok-a1-pool-0123456789abcdef') -> 'pool' -> 0 ? 'id'));
 -- tok-a2-pool-… is a tracklist-scope token (despite its name): since
--- 20261209060000_share_scope_set_owner it no longer opens the pool. Section 13
+-- 20261209047000_share_scope_set_owner it no longer opens the pool. Section 13
 -- checks another gig's pool token returns only that gig.
 select qa.ok('shared_gig: a tracklist token returns null (pool scope only)',
   public.shared_gig('tok-a2-pool-0123456789abcdef') is null);
@@ -1099,7 +1099,7 @@ exception when check_violation then
 end
 $$;
 
--- ─── 13. Phase 8: share scope + saved-set owner (20261209060000_share_scope_set_owner) ─
+-- ─── 13. Phase 8: share scope + saved-set owner (20261209047000_share_scope_set_owner) ─
 
 reset role;
 select qa.headers('{}');
