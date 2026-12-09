@@ -13,7 +13,7 @@ import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { installMockMode } from "@/lib/mock/install";
 
-vi.mock("@/lib/dig/schedule", () => ({ runInBackground: vi.fn(), requestNextStep: vi.fn() }));
+vi.mock("@/lib/dig/schedule", () => ({ runInBackground: vi.fn(), requestNextStep: vi.fn(), digRunScope: (id: string) => `dig-run:${id}` }));
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";

@@ -7,15 +7,18 @@ import { GET as callback } from "@/app/api/auth/callback/account/route";
 import { GET as verify } from "@/app/api/mock/account/verify/route";
 import { GET as listGigs, POST as createGig } from "@/app/api/gigs/route";
 import { GET as listFavorites } from "@/app/api/favorites/route";
-import { forgetClaimCache } from "@/lib/account/visitor";
+import { POST as tick } from "@/app/api/dig/runs/[id]/tick/route";
+import { forgetClaimCache, WORKER_HEADER, workerProof } from "@/lib/account/visitor";
 import type { AccountStatus } from "@/lib/account/model";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { installMockMode } from "@/lib/mock/install";
 import { mockUserId } from "@/lib/mock/providers/supabase-auth";
+import { resetRouteLimits } from "@/lib/rate-limit";
 
 /** The cookie jar of the browser making the request (`device` swaps it). */
 let jar = new Map<string, string>();
+vi.mock("@/lib/dig/schedule", async (actual) => ({ ...(await actual<typeof import("@/lib/dig/schedule")>()), runInBackground: vi.fn() }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
@@ -71,6 +74,8 @@ beforeEach(async () => {
   vi.stubEnv("MOCK_FAIL", "");
   resetMockDb();
   forgetClaimCache();
+  resetRouteLimits(); // every test signs in from the same "IP"
+
   jars.clear();
   device(LAPTOP);
   await createMockSupabaseClient().from("gigs").insert([
@@ -241,6 +246,22 @@ describe("claimed visitor ids are bound to their account (Phase 8)", () => {
     expect((await account()).locked).toBe(false);
     await signIn("someone-else@example.com");
     expect((await status(req("/api/account", { headers: { "x-client-id": LAPTOP } })).then((r) => r.json())).locked).toBe(true);
+  });
+
+  it("lets the Dig worker's own self-call through with its proof for that run only", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    jar.clear(); // the self-fetch carries no cookie
+    const RUN = "c1000000-0000-4000-8000-000000000001";
+    const tickWith = async (proof: string | null, run = RUN) =>
+      (await tick(req(`/api/dig/runs/${run}/tick`, { method: "POST", headers: proof ? { [WORKER_HEADER]: proof } : {} }), { params: Promise.resolve({ id: run }) })).status;
+    expect(await tickWith(null)).toBe(401);
+    expect(await tickWith(workerProof(LAPTOP, "dig-run:c1000000-0000-4000-8000-000000000002"))).toBe(401);
+    expect(await tickWith(workerProof(PHONE, `dig-run:${RUN}`))).toBe(401);
+    expect(await tickWith("forged")).toBe(401);
+    expect(await tickWith(workerProof(LAPTOP, `dig-run:${RUN}`))).toBe(404); // through the binding: the run doesn't exist
+    vi.stubEnv("ACCOUNTS", "0");
+    expect(workerProof(LAPTOP, `dig-run:${RUN}`)).toBeNull();
   });
 
   it("guest ids are unchanged, with or without anyone's session", async () => {

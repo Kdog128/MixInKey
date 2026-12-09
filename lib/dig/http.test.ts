@@ -5,7 +5,7 @@ import { GET as statusRoute } from "@/app/api/dig/status/route";
 import type { Db } from "@/lib/dig/store";
 import * as supabase from "@/lib/supabase";
 
-vi.mock("@/lib/dig/schedule", () => ({ runInBackground: vi.fn(), requestNextStep: vi.fn() }));
+vi.mock("@/lib/dig/schedule", () => ({ runInBackground: vi.fn(), requestNextStep: vi.fn(), digRunScope: (id: string) => `dig-run:${id}` }));
 
 const A = "11111111-1111-4111-8111-111111111111";
 
