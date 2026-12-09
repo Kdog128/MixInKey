@@ -13,7 +13,7 @@ Most of 8a is invisible, so its evidence is numbers (owner rule: "If a change ha
 
 | Check | Before (Phase 7 head) | After (8a) |
 | --- | --- | --- |
-| `pnpm test:db` (RLS + share-token assertions on local Postgres) | 265 | 286 (section 13 + updated sections 1, 6, 11) |
+| `pnpm test:db` (RLS + share-token assertions on local Postgres) | 265 | 287 (section 13 + updated sections 1, 6, 11, and a catch-all: every table the migrations add has RLS on) |
 | Share tokens: `shared_gig()` answers a **tracklist** token through the anon key | yes (the pool leaks) | no (`null`); pool tokens unchanged |
 | Anon/authenticated insert or update of `perform_sessions` naming **another visitor's** saved set | allowed by RLS (only the route checked) | refused by RLS (restrictive policy) and by the route |
 | A claimed `client_id` sent without its account's session (stranger replay) | full read/write | 401 `account_required`, no data, no write |
@@ -30,7 +30,7 @@ Most of 8a is invisible, so its evidence is numbers (owner rule: "If a change ha
 - **`shared_gig(p_token)`** keeps the same signature, `returns jsonb`, `stable security definer`, fixed `search_path` and grants (anon + authenticated, not PUBLIC). It now answers only a live **pool** token. Before, Phase 1's version also accepted `tracklist` tokens, so anyone holding a tracklist link could call it directly with the anon key and get the gig's pool. Our API never did that: `lib/review/share-store.ts` reads a tracklist token through `shared_tracklist()`, which already checked its scope. The mock DB's `shared_gig` matches.
 - **`perform_sessions.setlist_id`.** `setlists` predates RLS, and its policies in production are unknown, so a policy can't read it as anon. Phase 1 therefore checked the set only in the route (`lib/perform/store.ts`, tested in `perform-routes.test.ts`). The migration adds `mixinkey_owns_setlist(uuid)` (security definer, fixed search_path) and two **restrictive** policies (insert and update) on `perform_sessions`. Through the anon or authenticated key, a session may only name the caller's own saved set. The Phase 1 permissive policy is untouched. The restrictive ones AND with it, and the service role isn't affected.
 
-`qa/db/assertions.sql` section 13 adds 21 checks:
+`qa/db/assertions.sql` section 13 adds 22 checks, the last a catch-all that fails if any table the migrations add has RLS off:
 - A pool token still opens its gig's pool (`scope: pool`).
 - A live, revoked or expired tracklist token, a revoked or expired pool token, and backup, crowd or unknown tokens all get `null` from `shared_gig`.
 - A pool token gets `null` from `shared_tracklist`.
