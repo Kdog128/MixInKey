@@ -4,6 +4,7 @@ import { withBackupDb } from "@/lib/backup/http";
 import { backupToken, currentBackupToken, revokeBackupToken } from "@/lib/backup/store";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { readVisitor } from "@/lib/account/visitor";
+import { limitRoute } from "@/lib/rate-limit";
 
 /**
  * The visitor's backup link (a read-only `backup` share token): GET the
@@ -25,6 +26,8 @@ export async function POST(request: NextRequest) {
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, postSchema);
   if ("response" in parsed) return parsed.response;
+  const limited = limitRoute(request, "backupToken");
+  if (limited) return limited;
   return withBackupDb(async (db) => NextResponse.json({ token: await backupToken(db, clientId, parsed.data.rotate === true) }));
 }
 
@@ -32,6 +35,8 @@ export async function DELETE(request: NextRequest) {
   const { clientId, denied } = await readVisitor(request);
   if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
+  const limited = limitRoute(request, "backupToken");
+  if (limited) return limited;
   return withBackupDb(async (db) => {
     await revokeBackupToken(db, clientId);
     return NextResponse.json({ token: null });

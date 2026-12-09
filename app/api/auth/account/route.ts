@@ -3,6 +3,7 @@ import { z } from "zod";
 import { beginAccountLogin } from "@/lib/account/session";
 import { accountsConfig, AuthError } from "@/lib/account/supabase-auth";
 import { requestOrigin } from "@/lib/spotify-oauth";
+import { limitRoute } from "@/lib/rate-limit";
 
 /**
  * Starts account sign-in (Supabase Auth, PKCE). `POST { email, return_to? }`
@@ -34,6 +35,8 @@ export async function POST(request: NextRequest) {
   if (!config) return error;
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  const limited = limitRoute(request, "signInEmail", { key: parsed.data.email });
+  if (limited) return limited;
   try {
     const start = await beginAccountLogin(config, requestOrigin(request), { email: parsed.data.email }, parsed.data.return_to ?? null);
     return NextResponse.json({ sent: true, mock_link: start.kind === "sent" ? start.mockLink : null });

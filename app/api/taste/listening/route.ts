@@ -8,6 +8,7 @@ import { parseJsonBody } from "@/lib/gigs/http";
 import { fetchLastfmTopArtists } from "@/lib/lastfm-user";
 import { getTopArtists, spotifyErrorResponse } from "@/lib/spotify-user";
 import { readVisitor } from "@/lib/account/visitor";
+import { limitRoute } from "@/lib/rate-limit";
 
 const bodySchema = z.discriminatedUnion("source", [
   z
@@ -56,6 +57,8 @@ export async function POST(request: NextRequest) {
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;
+  const limited = limitRoute(request, "listening");
+  if (limited) return limited;
   const synced = await sync(parsed.data);
   if ("response" in synced) return synced.response;
   const { signals } = synced;
