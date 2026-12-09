@@ -1,6 +1,6 @@
 # Phase 0 report — baseline audit, mock mode and QA tooling
 
-Branch `murmur/phase-0-baseline` (from `main`), PR Kdog128/MixInKey#2. Every number here was measured in this VM on 2026-12-09; how is noted beside it.
+Branch `murmur/phase-0-baseline` (from `main`), PR Kdog128/MixInKey#2, merged by the owner on 2026-12-09 at 01:12Z (22da4f2, PR head 56fec10). This report, `qa/ROADMAP_COVERAGE.md`, the Phase 0 `qa/IDEAS.md` entries and the CHANGELOG entry were written after that merge and ship in a follow-up PR from the same branch. Every number here was measured in this VM on 2026-12-09 against `main` as it was before the merge (e22ff42); how is noted beside it.
 
 ## What changed, and why
 

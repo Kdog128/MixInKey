@@ -10,13 +10,13 @@ Other tracks in this repo (don't take them over from this file):
 
 | Phase | Branch | PR | Status |
 | --- | --- | --- | --- |
-| 0 Baseline, mock mode, QA tooling, Krate teardown | `murmur/phase-0-baseline` (from `main`; `main` merged back in at 9cb5236; also carries Phase 11, Kdog128/MixInKey#4) | Kdog128/MixInKey#2 | Done, PR ready for review. Mock mode, in-memory DB, capture/pairs tooling, `BASELINE.md`, `KRATE_SPEC.md`, `ROADMAP_COVERAGE.md` (111 rows: 10 shipped, 101 planned), `IDEAS.md` and `qa/reports/phase-0.md` are in. Waiting on the recs agent's `getRecommendations()` interface (requested on Kdog128/MixInKey#2). |
+| 0 Baseline, mock mode, QA tooling, Krate teardown | `murmur/phase-0-baseline` (from `main`) | Kdog128/MixInKey#2 (merged by the owner at 2026-12-09 01:12Z as 22da4f2, PR head 56fec10); wrap-up docs in a follow-up PR from the same branch | Done. Mock mode, in-memory DB, capture/pairs tooling, `BASELINE.md` and `KRATE_SPEC.md` are in `main`. `ROADMAP_COVERAGE.md` (111 rows: 10 shipped, 101 planned), `IDEAS.md` entries, `qa/reports/phase-0.md` and the Phase 0 CHANGELOG entry landed after the merge and ride the follow-up PR. `origin/main` (with Phase 10 and recs-2) was merged back into the branch at 9e824d1. Waiting on the recs agent's `getRecommendations()` interface (requested on Kdog128/MixInKey#2). |
 | 1 Foundations | `murmur/phase-1-foundations` | — | Next |
 | 2–9 | — | — | Not started |
 
 ## Next action
 
-Start Phase 1 from `murmur/phase-0-baseline`: branch `murmur/phase-1-foundations`, open its PR against `murmur/phase-0-baseline`. Before building anything that calls the recs engine, check Kdog128/MixInKey#2's comments for the posted `getRecommendations()` interface. At the end of the phase, update `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md`, this Status table and `qa/LOG.md`.
+Start Phase 1 from `murmur/phase-0-baseline` (it is `origin/main` plus the Phase 0 wrap-up docs): branch `murmur/phase-1-foundations`. Open its PR against `murmur/phase-0-baseline` while the wrap-up PR is open, and retarget it to `main` once that merges. Before building anything that calls the recs engine, check Kdog128/MixInKey#2's comments for the posted `getRecommendations()` interface. `pnpm test:e2e` already exists (Phase 10, Kdog128/MixInKey#7, `node --test` over `qa/e2e/`), so extend it rather than adding a second runner. At the end of the phase, update `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md`, this Status table and `qa/LOG.md`.
 
 ---
 
