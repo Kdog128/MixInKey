@@ -24,4 +24,4 @@ A festival page lookup is one Perplexity search and counts against the Dig daily
 
 ## Database
 
-Migration `supabase/migrations/20261209050500_festival_lookups.sql`: the lookup ledger + URL cache (RLS on; visitors may read their own rows and write none — the server writes with the service key). Before it's applied, festival-page lookups answer `needs_migration` and pasting still works; every other source (taste, sets, lists) degrades to empty when its own tables are missing, so production without the cycle migrations still matches on favorites.
+Migration `supabase/migrations/20261209045000_festival_lookups.sql` (applies before the accounts migration, whose claim moves these rows too): the lookup ledger + URL cache (RLS on; visitors may read their own rows and write none — the server writes with the service key). Before it's applied, festival-page lookups answer `needs_migration` and pasting still works; every other source (taste, sets, lists) degrades to empty when its own tables are missing, so production without the cycle migrations still matches on favorites.
