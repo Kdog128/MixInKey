@@ -139,7 +139,7 @@ function ChecklistSummary({ gig, pool }: { gig: Gig; pool: PoolTrack[] }) {
         {" · "}
         {subject.kind === "set" ? `the set, ${subject.tracks.length} tracks` : subject.tracks.length > 0 ? `the pool, ${subject.tracks.length} tracks` : "nothing to check yet"}
       </p>
-      <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2" aria-label={`${gig.name} Prep checklist`}>
+      <ul className="flex flex-col gap-1" aria-label={`${gig.name} Prep checklist`}>
         {checklist.items.map((item) => (
           <li key={item.id} className="flex min-w-0 items-center gap-1.5 text-xs">
             {item.done ? <Check className="size-3.5 flex-shrink-0 text-emerald-300" strokeWidth={3} /> : <Circle className="size-3.5 flex-shrink-0 text-muted-foreground/50" />}

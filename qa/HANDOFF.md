@@ -8,7 +8,7 @@
 
 ---
 
-## Status (updated 2026-12-09 07:30Z)
+## Status (updated 2026-12-09 07:40Z)
 
 | Phase | Branch | PR | Status |
 | --- | --- | --- | --- |
@@ -25,20 +25,24 @@ Merge order for this track: Kdog128/MixInKey#12 → #15 → #21 → (Phase 4 PR)
 
 **Phase 4 — Prep**, branch `murmur/phase-4-prep` (from `murmur/phase-3-plan`). No PR yet. Phase 1's migrations already carry `gigs.prep jsonb` and `taste_profiles.export_settings jsonb`, so Prep needs no migration.
 
-Done and pushed (see `git log murmur/phase-3-plan..murmur/phase-4-prep`):
-- `0bf7dc4` export model, settings and file paths (+ tests)
-- `77cdbbb` Prep in the nav (`/prep`), planner deep links (`?set`, `?gig`, `?at`), export settings per visitor, Prep hook with RMX clash fixes, file-analysis control
-- `b75a09b` CSV and M3U8 writers + parsers; `6c919ff` Rekordbox XML, M3U8, CSV and Beatport buy-list exports behind `exportList`, with parse-back tests
-- `5ef2823` library tag readers (ID3v2/v1, MP4, FLAC, WAV, AIFF) with synthetic-byte + ffmpeg tests; `ed91f84` filename parsing, tags-then-filename merge, folder scan with reuse, the library matcher
-- `ee94e95` **WIP, recovered after an orchestrator crash, not yet verified:** `app/prep/`, `components/prep/` (export dialog, library panel, planner export, prep overview/section, `use-export-settings`, `use-library-match`), `lib/library/store.ts`, edits to `app/setlist/page.tsx` and `components/gigs/gig-detail.tsx`. It may not compile or pass lint — check first.
+Built and pushed (see `git log origin/murmur/phase-3-plan..origin/murmur/phase-4-prep`), all six brief items have code:
+- **Exports** (`lib/export/`, `lib/rekordbox/serialize.ts`): Rekordbox XML (checked against AlphaTheta's format list in `lib/rekordbox/format.fixture.ts`), M3U8, CSV with every field, Beatport buy list as HTML + CSV, library path + filename pattern settings (`/api/export-settings`, `taste_profiles.export_settings`, localStorage fallback); every format parsed back in tests. UI: `components/prep/export-dialog.tsx` on the gig page's Prep section and the Set Planner (`planner-export.tsx`).
+- **Local library match** (`lib/library/`: ID3v2/v1, MP4, FLAC, WAV, AIFF tag readers, filename fallback, folder scan with reuse, matcher; `lib/library/store.ts` IndexedDB cache): File System Access picker + `<input webkitdirectory>` fallback, "You own N of M; K to buy", buy list of only the missing (`components/prep/library-panel.tsx`, `use-library-match.ts`).
+- **Key/BPM from a file**: `analyzeFile` in `lib/essentia-client.ts` (worker progress stages) + `components/prep/file-analysis.tsx` (confirm to replace; saves to the track cache and the pool row via `POST /api/gigs/[id]/pool/[trackId]/reading`).
+- **Tap tempo** (`lib/tap-tempo.ts`, `components/tap-tempo.tsx`) on the BPM in pool/bench rows, set rows, What's Next / fits cards and Prep.
+- **Waveform on hover** (`lib/waveform.ts` memory + IndexedDB cache, `components/waveform-peek.tsx`) on pool/bench rows, set rows and track cards.
+- **Prep checklist** (`lib/prep/`, `components/prep/prep-section.tsx` on the gig page, `/prep` overview): owned, BPM/key, red transitions acknowledged, export done → gig moves to **prepped**.
 
-Not done yet (Phase 4 items from the brief): finish/verify the export dialog + library panel UI; **key/BPM from an uploaded file** (Essentia worker with progress + confirm-to-replace a low-confidence value); **BPM tap tempo** anywhere a BPM is shown (`lib/tap-tempo.ts`); **waveform preview on hover** (client-side, cached); **prep checklist per gig** → status **prepped**; e2e (`qa/e2e/`), before/after pairs, `qa/reports/phase-4.md`, coverage rows, CHANGELOG entry, PR.
+Step log for this phase (newest last):
+- `ee94e95` was a WIP recovered after a crash; **verified 2026-12-09 07:40Z**: lint 0 errors, Vitest 1098 + 2 todo, build passes, tsc only the 3 known errors. Browser check found and fixed: export dialog overflowed sideways on phones (fieldset `min-w-0`), an empty gig showed "2 of 4 ready" (empty subject now ticks nothing but the export), `/prep` cards truncated the checklist labels (one column).
+
+Still to do: e2e for Prep (`qa/e2e/prep.test.mjs`: checklist → library scan with synthetic tagged files → acknowledge → file analysis → export parse-back → prepped; tap tempo; waveform; planner export; `/prep`), evidence pairs (phase-4 scenes in `qa/scenes.mjs`; base worktree `/home/murmur/wt-phase4-before` at `origin/murmur/phase-3-plan`), `qa/reports/phase-4.md`, `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md` (`#### Phase 4 — Prep`), this file, `qa/LOG.md`, final checks, merge, PR.
 
 ## Exact next action
 
-1. `git fetch origin && git switch murmur/phase-4-prep && git pull`. Run `pnpm install`, `pnpm lint`, `pnpm test`, `pnpm build`; fix whatever the WIP commit `ee94e95` broke.
-2. Finish Phase 4 exactly as specified in the brief below (Phase 4) and in "Working agreement": the remaining items listed above, then e2e, evidence (one labeled before/after pair per visible change; base worktree at `origin/murmur/phase-3-plan`), `qa/reports/phase-4.md`, `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md` (`### Phase 4 — Prep`), this file, `qa/LOG.md`.
-3. Checks: `pnpm lint` (0 errors), `pnpm test`, `pnpm test:db`, `pnpm test:e2e`, `pnpm build`, media check (below). Merge `origin/main` and `origin/murmur/phase-3-plan` (no rebase). Open the PR: base `murmur/phase-3-plan` while Kdog128/MixInKey#21 is open, title `Phase 4 — Prep: … [murmur:mixinkey/dj-set-cycle-build]`.
+1. `git fetch origin && git switch murmur/phase-4-prep && git pull`, `pnpm install`. Continue from "Still to do" above (check `git log` and `qa/LOG.md` for anything newer first).
+2. Finish Phase 4 exactly as specified in the brief below (Phase 4) and in "Working agreement": e2e, evidence (one labeled before/after pair per visible change; base worktree at `origin/murmur/phase-3-plan`), `qa/reports/phase-4.md`, `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md`, this file, `qa/LOG.md`.
+3. Checks: `pnpm lint` (0 errors), `pnpm test`, `pnpm test:db`, `pnpm test:e2e`, `pnpm build`, media check (below). Merge `origin/main` and `origin/murmur/phase-3-plan` (no rebase). Open the PR: base `murmur/phase-3-plan` while Kdog128/MixInKey#21 is open, title `Phase 4 — Prep: exports, library match, buy list, file analysis, tap tempo, waveforms, prep checklist [murmur:mixinkey/dj-set-cycle-build]`.
 4. Then Phase 5 (Perform mode + live visualizer) on `murmur/phase-5-perform` from `murmur/phase-4-prep`, then 6, 7, 8, 9 — each per the brief and the rule changes below.
 
 ## Open problems

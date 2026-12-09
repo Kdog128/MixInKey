@@ -14,6 +14,9 @@
  *   dismissed on the planner).
  * - Export: any export was downloaded.
  *
+ * With no tracks (no set, nothing dug yet) the first three aren't done: an
+ * empty gig has nothing to prep.
+ *
  * Key exports: `prepChecklist`, `PrepChecklist`, `PrepItem`, `PrepItemId`,
  * `HardTransition`, `PREP_ITEM_LABELS`.
  */
@@ -60,14 +63,19 @@ export interface PrepChecklist {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+const NO_TRACKS = "No tracks to check yet.";
+
 function ownedItem(tracks: PrepTrack[], prep: GigPrep, toBuy: PrepTrack[]): PrepItem {
   const owned = tracks.length - toBuy.length;
-  const detail = !prep.scanned
-    ? "Scan your music folder to see what you already own."
-    : toBuy.length === 0
-      ? `You own all ${tracks.length}.`
-      : `You own ${owned} of ${tracks.length}; ${toBuy.length} to buy.`;
-  return { id: "owned", label: PREP_ITEM_LABELS.owned, done: Boolean(prep.scanned) && toBuy.length === 0, detail };
+  const detail =
+    tracks.length === 0
+      ? NO_TRACKS
+      : !prep.scanned
+        ? "Scan your music folder to see what you already own."
+        : toBuy.length === 0
+          ? `You own all ${tracks.length}.`
+          : `You own ${owned} of ${tracks.length}; ${toBuy.length} to buy.`;
+  return { id: "owned", label: PREP_ITEM_LABELS.owned, done: tracks.length > 0 && Boolean(prep.scanned) && toBuy.length === 0, detail };
 }
 
 export function prepChecklist(subject: PrepSubject, prep: GigPrep, handled: ReadonlySet<string> = new Set()): PrepChecklist {
@@ -85,15 +93,17 @@ export function prepChecklist(subject: PrepSubject, prep: GigPrep, handled: Read
     return [{ key, index: i, from, to, badge, acknowledged: acknowledged.has(key) || handled.has(key) }];
   });
   const open = hard.filter((t) => !t.acknowledged).length;
+  const none = tracks.length === 0;
 
   const items: PrepItem[] = [
     ownedItem(tracks, prep, toBuy),
     {
       id: "analysed",
       label: PREP_ITEM_LABELS.analysed,
-      done: missingBpmKey.length === 0,
-      detail:
-        missingBpmKey.length > 0
+      done: !none && missingBpmKey.length === 0,
+      detail: none
+        ? NO_TRACKS
+        : missingBpmKey.length > 0
           ? `${plural(missingBpmKey.length, "track")} without a BPM or key.`
           : lowConfidence.length > 0
             ? `Every track has both; ${plural(lowConfidence.length, "low-confidence reading")} worth a check.`
@@ -102,9 +112,10 @@ export function prepChecklist(subject: PrepSubject, prep: GigPrep, handled: Read
     {
       id: "transitions",
       label: PREP_ITEM_LABELS.transitions,
-      done: open === 0,
-      detail:
-        hard.length === 0
+      done: !none && open === 0,
+      detail: none
+        ? NO_TRACKS
+        : hard.length === 0
           ? "No hard transitions."
           : open === 0
             ? `${plural(hard.length, "hard transition")}, all acknowledged.`
@@ -117,5 +128,5 @@ export function prepChecklist(subject: PrepSubject, prep: GigPrep, handled: Read
       detail: prep.exported ? "Downloaded." : "Export for Rekordbox, a playlist or a buy list.",
     },
   ];
-  return { items, complete: tracks.length > 0 && items.every((item) => item.done), toBuy, missingBpmKey, lowConfidence, hard };
+  return { items, complete: items.every((item) => item.done), toBuy, missingBpmKey, lowConfidence, hard };
 }

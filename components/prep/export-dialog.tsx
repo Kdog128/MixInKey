@@ -192,7 +192,7 @@ function SettingsFields({ state, preview }: { state: ReturnType<typeof useExport
     </label>
   );
   return (
-    <fieldset className="flex flex-col gap-3">
+    <fieldset className="flex min-w-0 flex-col gap-3">
       <legend className="mb-2 flex w-full items-baseline justify-between gap-3">
         <span className={EYEBROW_CLASS}>Rekordbox settings</span>
         <span className="text-[11px] text-muted-foreground">{saved === "saving" ? "Saving…" : saved === "server" ? "Saved for you" : "Saved in this browser"}</span>

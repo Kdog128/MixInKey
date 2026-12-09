@@ -117,7 +117,10 @@ describe("prepChecklist", () => {
     expect(list.lowConfidence.map((t) => t.key)).toEqual(["b"]);
   });
 
-  it("is never complete without tracks", () => {
-    expect(prepChecklist(prepSubject(null, []), { ...EMPTY, scanned: { folder: "M", at: AT, owned: 0, total: 0 }, exported: { format: "csv", at: AT } }).complete).toBe(false);
+  it("ticks nothing but the export without tracks, and is never complete", () => {
+    const list = prepChecklist(prepSubject(null, []), { ...EMPTY, scanned: { folder: "M", at: AT, owned: 0, total: 0 }, exported: { format: "csv", at: AT } });
+    expect(list.items.map((i) => [i.id, i.done])).toEqual([["owned", false], ["analysed", false], ["transitions", false], ["exported", true]]);
+    expect(list.items[1].detail).toBe("No tracks to check yet.");
+    expect(list.complete).toBe(false);
   });
 });
