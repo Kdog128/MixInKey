@@ -66,7 +66,7 @@ One migration: `supabase/migrations/20261209040000_review_share.sql` (`shared_tr
 
 ### What changed, and why
 
-1. **Never play again / always play** (brief items 3 + 7; `lib/graveyard/`, README there). A track sits on at most one list (a `track_reactions` row, reaction `never` / `always`, no gig, latest wins; no migration). **Editable from every track card in our territory** through one list menu (`components/graveyard/track-mark-menu.tsx`: ⋮ when unmarked, ∞ always, ⃠ never): pool rows (on phones on the title line — the bottom bar has no room beside the 44 px reactions), bench rows, set rows in the planner, Perform mode's now playing and up next, the review's transitions, and the graveyard page. One shared copy of the lists per page (`useGraveyard`), so a mark shows everywhere at once; a toast says what changed.
+1. **Never play again / always play** (brief items 3 + 7; `lib/graveyard/`, README there). A track sits on at most one list (a `track_reactions` row, reaction `never` / `always`, no gig, latest wins; no migration). **Editable from every track card in our territory** through one list menu (`components/graveyard/track-mark-menu.tsx`: ⋮ when unmarked, ∞ always, ⊘ never): pool rows (on phones on the title line — the bottom bar has no room beside the 44 px reactions), bench rows, set rows in the planner, Perform mode's now playing and up next, the review's transitions, and the graveyard page. One shared copy of the lists per page (`useGraveyard`), so a mark shows everywhere at once; a toast says what changed.
    - **Effects:** research prompts get "Always-play staples …" / "Never play again …" lines and never-play tracks join the don't-suggest lists (the brief cache key includes the lists, so a cached dig can't bring one back); the research and refill logs say "Your lists: leaving out …; leaning toward …"; **bench ranking** sinks never-play (−10, last) and lifts always-play (+3) and their artists (+1), dropping never-play candidates; **recommendations** — on our side of the boundary, in `lib/recs-client.ts` (`lib/recs/` untouched) — drop never-play picks and put always-play ones first; plan candidates carry the lists.
 2. **The track graveyard** `/review/graveyard` (linked from `/review`): the two lists (marks editable in place), then every track **iced** in Dig, **skipped** at the decks or **never played** from a played gig's pool, as headstones in three plots (`lib/graveyard/archive.ts`: one plot per track, most repeated first; tracks on a list leave the plots). Covers stay faded until hover or focus; a slow ground fog drifts behind each plot and holds still with `prefers-reduced-motion`. **Bring back**: clear the ice (deletes the Dig 🧊s and undoes what they taught the taste profile), always play, add to an upcoming gig's pool (`importToPool`, the bench when the pool is full), or lay it to rest on the never-play list. A headstone whose track is in an upcoming gig's pool says so ("In Blue Light Friday's pool").
 3. **Share a played set** (brief item 4, 1001Tracklists-style): the review's "Share the tracklist" card (get / copy / open / new link / turn off, and the SoundCloud or Mixcloud mix link, checked as you type) → `/t/<token>`: the night, the recording behind a play button (the provider's official player loads only on press; `lib/mix-embed.ts` takes strict https SoundCloud track/set and Mixcloud show URLs only), numbered rows with timestamp, cover, BPM, Camelot + key, the mix badge into each, off-plan / request marks (no guest names). `GET /api/share/<token>` is the JSON. **Phase 14 links `/t/<token>`** from its public feed (`lib/review/README.md`).
@@ -83,11 +83,27 @@ Judgment calls (also in `qa/LOG.md`):
 
 ### Before/after pairs
 
-PAIRS_6B
+Both sides in mock mode with the same clock (2026-12-09 21:30 PT), seed and per-scene visitor (`qa/run-capture.sh --phase=phase-6b --pairs --base-mock --no-build --base-dir=/home/murmur/wt-phase6-before --base-ref=origin/murmur/phase-5-perform`; scenes `phase-6b` in `qa/scenes.mjs`). Base = Phase 5 (99cdc0b), as for 6a. 6a already spent the 404 "before" on new routes, so each new page here is paired with what stood in for it on Phase 5, and the before's label says so.
+
+| # | Change | Viewport | Upload |
+| --- | --- | --- | --- |
+| 01 | **New track graveyard** `/review/graveyard`: the lists and the plots (a Blue Light Friday track iced for the shot + the demo's past nights), and Bring back open on it (clear the ice, always play, into Rooftop Day Party's or Blue Light Friday's pool, never play again). Before: Phase 5's only trace of an iced track — a "🧊 Less like …" line in the Taste page's learned signals | desktop 1440×900 | [01-graveyard](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/7c4457ad-60c7-4024-934e-6ed1ed867151) |
+| 02 | **The list menu on track cards**, same scenes both sides: Blue Light Friday's pool rows (Low Tide Signals marked ⊘, the menu open on Glasshouse) and Perform mode's now playing (∞) and up next (⋮ beside Skip it) | desktop 1440×900 | [02-list-menus](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/4b12357c-8d99-4139-a917-fc2ba95ebcb6) |
+| 03 | **Sharing with other DJs:** one before (Phase 5's pool toolbar: Sort and Transitions, no Share) against the toolbar's Share popover with a link, `/s/<token>` (the pool as a stranger sees it), `/t/<token>` (Sunset Terrace's set with its SoundCloud mix) and `/t/<token>` on a phone (one column — its own layout) | desktop 1440×900 + phone 390×844 | [03-share-pages](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/34bc1e53-97c4-49d6-b763-d8cc56f12d2c) |
+| 04 | **Backup & restore:** the phone's Tools sheet gains Settings (before: it ends at Taste), and `/settings` with a backup link made | phone 390×844 + desktop 1440×900 | [04-settings-backup](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/e9789338-277c-4f34-a868-763de96a87c8) |
+
+Inspected before upload: every composite (`qa/screenshots/phase-6b/`, gitignored). Not shot separately (no look-alikes): the list menu on bench rows, set rows and the review's transitions (the same control as 02; the review didn't exist on the base), the review's "Share the tracklist" card (a 6a page, so its before would be Phase 5's 404 again), the desktop sidebar's Settings entry (the same nav change as 04). Console (`qa/console/phase-6b-pairs.log`): no page errors; the failed requests are aborted Next prefetches and cover loads when a scene's context closes.
 
 ### Numbers
 
-NUMBERS_6B
+| Check | 6a | 6b |
+| --- | --- | --- |
+| Vitest | 1349 + 2 todo | 1429 + 2 todo (graveyard model/store/archive, archive routes, share, mix embed, backup format/plan/store/routes, share tokens) |
+| `pnpm test:db` | 189 | 210 (the `shared_tracklist` migration) |
+| E2E | 69 | 76/76 in one full run (`E2E_SERVER=start`, production build in mock mode): new `graveyard` (2), `share-pages` (3), `backup` (2); `review` now plays on from the keyboard after closing the side panel and asserts focus |
+| Lint | 0 errors / 19 warnings | 0 errors / 19 warnings |
+| tsc | 3 (compatibility-card) | 3 (compatibility-card) |
+| Focus after closing Perform mode's side panel | the first status chip (Space pressed it) | Perform mode's dashboard (Space / → play on) |
 
 ### Limits
 

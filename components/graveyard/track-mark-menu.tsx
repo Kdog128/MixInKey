@@ -25,7 +25,7 @@ const TRIGGER_CLASS =
 
 /**
  * The never-play / always-play control on a track card (Phase 6 graveyard
- * lists): a small button that shows the track's list (∞ always, ⃠ never, ⋮
+ * lists): a small button that shows the track's list (∞ always, ⊘ never, ⋮
  * neither) and opens a menu to change it. Every card on the page shares the
  * lists (`useGraveyard`), so marking a track anywhere updates it everywhere.
  * `className` sizes the trigger to its row's other icon buttons.

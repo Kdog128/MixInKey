@@ -1771,9 +1771,18 @@ async function iceOnePoolTrack(page) {
   if (track) await page.request.post(`/api/gigs/${id}/pool/${track.id}/react`, { headers, data: { reaction: "ice" } });
 }
 
-/** /review/graveyard, or on Phase 5 (a 404 there) the Taste page's learned signals. */
+/** A clip kept inside the 1440 × 900 viewport. */
+const fitClip = ({ x, y, width, height }) => {
+  const [left, top] = [Math.max(0, x), Math.max(0, y)];
+  const clip = { x: left, y: top, width: Math.min(width - (left - x), 1440 - left), height: Math.min(height - (top - y), 900 - top) };
+  return clip.width > 0 && clip.height > 0 ? clip : undefined;
+};
+
+/** /review/graveyard, or on Phase 5 (a 404 there) the Taste page's learned signals — after the quiz, so the page shows them. */
 async function graveyardOrTrace(page) {
   await iceOnePoolTrack(page);
+  const answers = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`q${i + 1}`, i % 2 ? "b" : "a"]));
+  await page.request.put("/api/taste", { headers: await visitorHeaders(page), data: { answers } });
   const res = await page.goto("/review/graveyard");
   if (res?.status() === 404) {
     await page.goto("/taste");
@@ -1822,11 +1831,11 @@ const PHASE_6B = {
           clip: async (page) => ((await page.locator("[data-plot]").count()) > 0 ? undefined : sectionClip("section[aria-labelledby=learned-title]")(page)),
         },
         {
-          label: "“Bring back” on a skipped track: clear the ice (iced tracks only), always play, into an upcoming gig’s pool, or lay it to rest on the never-play list",
+          label: "“Bring back” on the track iced for this shot: clear the ice, always play, into an upcoming gig’s pool, or lay it to rest on the never-play list",
           async steps(page) {
-            await graveyardOrTrace(page);
-            const plot = page.locator("[data-plot=skipped]");
-            await scrollTo(page, plot, 24);
+            // Same visitor as the first row: the track is already iced.
+            await page.goto("/review/graveyard");
+            const plot = page.locator("[data-plot=iced]");
             await plot.getByRole("button", { name: /^Bring back/ }).first().click(QUICK);
             await page.getByRole("menu").waitFor(QUICK);
           },
@@ -1835,20 +1844,26 @@ const PHASE_6B = {
     },
     {
       id: "list-menus",
-      title: "Never-play / always-play on the track cards: a list menu (⋮, or the list’s ∞ / ⃠ once marked) on pool and bench rows, set rows, Perform mode’s now playing and up next, and the review’s transitions — one shared list, so a mark anywhere shows everywhere; research, the bench and recommendations steer by it",
+      keepScroll: true,
+      title: "Never-play / always-play on the track cards: a list menu (⋮, or the list’s ∞ / ⊘ once marked) on pool and bench rows, set rows, Perform mode’s now playing and up next, and the review’s transitions — one shared list, so a mark anywhere shows everywhere; research, the bench and recommendations steer by it",
       viewport: "desktop",
       rows: [
         {
-          label: "Blue Light Friday’s pool: the list menu open on a row (the first row already marked never-play)",
+          label: "Blue Light Friday’s pool rows (after: a list menu on every row — open on Glasshouse; Low Tide Signals marked never-play ⊘)",
           async steps(page) {
             await poolToolbar(page);
             const rows = page.locator("[data-track-id]");
             await rows.first().waitFor(QUICK);
             const menu = (i) => rows.nth(i).getByRole("button", { name: /^Track lists for/ }).filter({ visible: true });
-            if ((await menu(0).count()) > 0) {
+            const marking = (await menu(0).count()) > 0;
+            if (marking) {
               await menu(0).click(QUICK);
               await page.getByRole("menuitemradio", { name: /Never play again/ }).click(QUICK);
+              await rows.first().locator("[data-mark=never]").filter({ visible: true }).waitFor(QUICK);
               await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
+            }
+            await scrollTo(page, rows.first(), 140);
+            if (marking) {
               await menu(1).click(QUICK);
               await page.getByRole("menu").waitFor(QUICK);
             }
@@ -1857,11 +1872,11 @@ const PHASE_6B = {
             const rows = page.locator("[data-track-id]");
             const [first, fourth] = [await rows.nth(0).boundingBox(), await rows.nth(3).boundingBox()];
             if (!first || !fourth) return undefined;
-            return { x: Math.max(0, first.x - 260), y: first.y - 16, width: first.width + 276, height: fourth.y + fourth.height - first.y + 32 };
+            return fitClip({ x: first.x - 260, y: first.y - 16, width: first.width + 276, height: fourth.y + fourth.height - first.y + 32 });
           },
         },
         {
-          label: "Perform mode: now playing marked always-play (∞), the list menu next to “Skip it” on up next",
+          label: "Perform mode’s now playing and up next (after: now playing marked always-play ∞; the list menu ⋮ next to “Skip it”)",
           async steps(page) {
             const mode = await performSet(page, [0]);
             const marker = mode.getByRole("region", { name: "Now playing" }).getByRole("button", { name: /^Track lists for/ });
@@ -1876,13 +1891,14 @@ const PHASE_6B = {
             if (!now || !next) return undefined;
             const x = Math.min(now.x, next.x) - 12;
             const y = Math.min(now.y, next.y) - 12;
-            return { x, y, width: Math.max(now.x + now.width, next.x + next.width) - x + 12, height: Math.max(now.y + now.height, next.y + next.height) - y + 12 };
+            return fitClip({ x, y, width: Math.max(now.x + now.width, next.x + next.width) - x + 12, height: Math.max(now.y + now.height, next.y + next.height) - y + 12 });
           },
         },
       ],
     },
     {
       id: "share-pages",
+      keepScroll: true,
       title: "Sharing with other DJs: a Share button on the pool toolbar (the read-only pool link) and the review’s “Share the tracklist” card — new public pages /s/<token> (the pool, no brief) and /t/<token> (the played set 1001Tracklists-style: timestamps, covers, BPM, Camelot + key, the mix badge into each track, the SoundCloud/Mixcloud player loaded only on press), one column on a phone",
       viewport: "desktop",
       beforeOnce: "Phase 5: the pool toolbar has Sort and Transitions but no Share, and a played set has no page of its own — nothing to send another DJ",
@@ -1902,7 +1918,7 @@ const PHASE_6B = {
           clip: async (page) => {
             const head = await page.getByRole("heading", { name: /Track pool/ }).boundingBox();
             if (!head) return undefined;
-            return { x: head.x - 24, y: head.y - 24, width: 900, height: 360 };
+            return fitClip({ x: head.x - 24, y: head.y - 24, width: 900, height: 360 });
           },
         },
         {
@@ -1924,28 +1940,34 @@ const PHASE_6B = {
     },
     {
       id: "settings-backup",
-      title: "Backup & restore: Settings joins the Tools (sidebar and the phone’s Tools sheet) with a Backup & restore card — download everything as one file, restore a file or a backup link (merge, or replace after a confirmation), and a rotatable backup link for another browser",
+      title: "Backup & restore: Settings joins the Tools (the phone’s Tools sheet and the sidebar) with a Backup & restore card — download everything as one file, restore a file or a backup link (merge, or replace after a confirmation), and a rotatable backup link for another browser",
       viewport: "desktop",
-      beforeOnce: "Phase 5: the sidebar’s Tools end at Taste — no Settings, no backup; a visitor’s gigs, sets, logs and taste lived in one browser’s id",
+      beforeOnce: "Phase 5: the phone’s Tools sheet ends at Taste — no Settings, no backup; a visitor’s gigs, sets, logs and taste lived in one browser’s id",
       rows: [
         {
-          label: "The sidebar’s Tools gain Settings",
+          label: "The phone’s Tools sheet (390 × 844) gains Settings",
           async steps(page) {
+            await page.setViewportSize({ width: 390, height: 844 });
             await page.goto("/gigs");
             await page.getByRole("heading", { level: 1, name: "Gigs" }).waitFor(QUICK).catch(() => undefined);
+            await page.getByRole("button", { name: "Tools" }).click(QUICK);
+            await page.getByRole("dialog", { name: "Tools" }).waitFor(QUICK);
           },
           clip: async (page) => {
-            const tools = await page.locator("aside, nav").filter({ has: page.getByRole("link", { name: "Taste" }) }).first().boundingBox();
-            return tools ? { x: tools.x, y: tools.y + 400, width: tools.width, height: Math.min(500, tools.height - 400) } : undefined;
+            const sheet = await page.getByRole("dialog", { name: "Tools" }).boundingBox();
+            return sheet ? { x: sheet.x - 12, y: sheet.y - 12, width: sheet.width + 24, height: sheet.height + 24 } : undefined;
           },
         },
         {
           label: "/settings: Backup & restore with a backup link made",
           async steps(page) {
             await page.goto("/settings");
-            const make = page.getByRole("button", { name: /Make a backup link/ });
-            if (await make.isVisible({ timeout: 4000 }).catch(() => false)) await make.click(QUICK);
-            await page.waitForTimeout(500);
+            const make = page.getByRole("button", { name: "Make a backup link" });
+            await make.waitFor(QUICK).catch(() => undefined);
+            if (await make.isVisible().catch(() => false)) {
+              await make.click(QUICK);
+              await page.getByTestId("backup-url").waitFor(QUICK).catch(() => undefined);
+            }
           },
         },
       ],
