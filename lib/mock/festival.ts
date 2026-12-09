@@ -44,7 +44,7 @@ export const MOCK_FESTIVAL = {
 
 /** Perplexity's answer to a festival lookup prompt, or null for any other prompt. */
 export function mockFestivalAnswer(prompt: string): { answer: object; citations: string[] } | null {
-  if (prompt.split("\n")[0]?.trim() !== FESTIVAL_PROMPT_MARKER) return null;
+  if (!new RegExp(`^${FESTIVAL_PROMPT_MARKER}$`, "m").test(prompt)) return null;
   const page = /^Page: (\S+)/m.exec(prompt)?.[1] ?? "https://goldenhourweekender.com/lineup";
   if (/no-lineup/i.test(page)) {
     return { answer: { festival: { name: null, dates: null, location: null }, acts: [], notes: "The page doesn't list a lineup yet." }, citations: [page] };

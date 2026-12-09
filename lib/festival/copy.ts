@@ -4,7 +4,8 @@
  * page then shows the message on the festival-page field and keeps the
  * paste box working). Pure; client and server.
  *
- * Key exports: `FESTIVAL_ERRORS`, `FestivalErrorCode`, `FestivalError`.
+ * Key exports: `FESTIVAL_ERRORS`, `FestivalErrorCode`, `FestivalError`,
+ * `ResearchStatus`.
  */
 
 const PASTE = "Paste the lineup instead: that always works.";
@@ -32,4 +33,11 @@ export class FestivalError extends Error {
     super(message);
     this.name = "FestivalError";
   }
+}
+
+/** Whether festival pages can be looked up right now (pasting always works). */
+export interface ResearchStatus {
+  paused: boolean;
+  code: FestivalErrorCode | null;
+  reason: string | null;
 }

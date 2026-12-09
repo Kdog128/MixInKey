@@ -22,7 +22,7 @@
  *
  * Used by `app/api/festival/**`. Key exports: `loadFestivalTaste`,
  * `artistFacts`, `factNames`, `lookupFestival`, `researchStatus`,
- * `ResearchStatus`, `MAX_LOOKUPS`.
+ * `clearArtistFacts`, `MAX_LOOKUPS`.
  */
 import { createHash } from "node:crypto";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
@@ -32,7 +32,7 @@ import { DigError, getTaste, type Db } from "@/lib/dig/store";
 import { emptyLearned } from "@/lib/dig/taste";
 import { foldText } from "@/lib/dig/text";
 import type { FestivalTaste } from "@/lib/festival/affinity";
-import { FESTIVAL_ERRORS, FestivalError, type FestivalErrorCode } from "@/lib/festival/copy";
+import { FESTIVAL_ERRORS, FestivalError, type FestivalErrorCode, type ResearchStatus } from "@/lib/festival/copy";
 import { ampersandSides, type LineupAct } from "@/lib/festival/lineup";
 import type { ArtistFacts } from "@/lib/festival/match";
 import { festivalSearch, readFestivalAnswer, type FestivalPage } from "@/lib/festival/research";
@@ -218,13 +218,6 @@ export async function lookupFestival(db: Db, clientId: string, page: { url: stri
   }
   await record(db, { ...row, status: "succeeded", festival: stored(found) });
   return { page: found, cached: false };
-}
-
-export interface ResearchStatus {
-  /** Festival pages can't be looked up right now (pasting still works). */
-  paused: boolean;
-  code: FestivalErrorCode | null;
-  reason: string | null;
 }
 
 /** Whether the festival-page field works right now, and why not. */
