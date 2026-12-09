@@ -563,3 +563,81 @@ select qa.ok('fk: the backup token and taste profile survive gig deletion',
 delete from public.setlists where id = '0d000000-0000-4000-8000-000000000001';
 select qa.ok('fk: deleting a saved set keeps its perform session (setlist_id set null)',
   (select setlist_id from public.perform_sessions where id = 'a5000000-0000-4000-8000-000000000002') is null);
+
+-- ─── 10. Phase 2: research state (20261209030000_dig_research_state) ───────
+
+reset role;
+select qa.headers('{}');
+
+select qa.scalar_is('research state: new research_runs columns, types, defaults and nullability',
+  $sql$select string_agg(format('%s %s %s %s', column_name, data_type, is_nullable, coalesce(column_default, '-')), '; ' order by column_name)
+         from information_schema.columns
+        where table_schema = 'public' and table_name = 'research_runs'
+          and column_name in ('candidates', 'cursor', 'searches', 'cached_from')$sql$,
+  'cached_from uuid YES -; candidates jsonb NO ''[]''::jsonb; cursor integer NO 0; searches smallint NO 0');
+
+select qa.ok('research state: partial index for the global daily cap',
+  exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'research_runs_spent_created_at_idx'
+          and indexdef like '%WHERE (searches > 0)%'));
+
+insert into public.gigs (id, client_id, name)
+values ('a8000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Phase 2 gig');
+insert into public.research_runs (id, client_id, gig_id, searches, candidates, created_at)
+values ('a8100000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111',
+        'a8000000-0000-4000-8000-000000000001', 3, '[{"artist": "A", "title": "T"}]', now() - interval '1 minute');
+insert into public.research_runs (id, client_id, gig_id, cached_from)
+values ('a8100000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111',
+        'a8000000-0000-4000-8000-000000000001', 'a8100000-0000-4000-8000-000000000001');
+
+do $$
+declare
+  stmt text;
+  label text;
+begin
+  for label, stmt in
+    select * from (values
+      ('a negative cursor', $sql$update public.research_runs set cursor = -1 where id = 'a8100000-0000-4000-8000-000000000001'$sql$),
+      ('negative searches', $sql$update public.research_runs set searches = -1 where id = 'a8100000-0000-4000-8000-000000000001'$sql$),
+      ('null candidates', $sql$update public.research_runs set candidates = null where id = 'a8100000-0000-4000-8000-000000000001'$sql$)
+    ) v(label, stmt)
+  loop
+    begin
+      execute stmt;
+      perform qa.ok(format('research state: rejects %s', label), false, 'statement succeeded');
+    exception
+      when check_violation or not_null_violation then
+        perform qa.ok(format('research state: rejects %s', label), true, sqlstate);
+      when others then
+        perform qa.ok(format('research state: rejects %s', label), false, format('unexpected %s: %s', sqlstate, sqlerrm));
+    end;
+  end loop;
+end
+$$;
+
+set role anon;
+select qa.visitor('11111111-1111-4111-8111-111111111111');
+select qa.row_count('research state: a visitor can move the cursor of their own run (RLS covers the new columns)',
+  $sql$update public.research_runs set cursor = 1 where id = 'a8100000-0000-4000-8000-000000000001'$sql$, 1);
+select qa.visitor('22222222-2222-4222-8222-222222222222');
+select qa.row_count('research state: another visitor can''t see or change it',
+  $sql$update public.research_runs set cursor = 0 where id = 'a8100000-0000-4000-8000-000000000001'$sql$, 0);
+
+set role service_role;
+select qa.headers('{}');
+do $$
+declare
+  r public.research_runs;
+begin
+  select * into r from public.claim_research_run('worker-p2', 60, 'a8100000-0000-4000-8000-000000000001');
+  perform qa.ok('research state: claim_research_run returns the new columns',
+    r.id = 'a8100000-0000-4000-8000-000000000001' and r.cursor = 1 and r.searches = 3
+    and r.candidates = '[{"artist": "A", "title": "T"}]'::jsonb and r.cached_from is null,
+    format('cursor=%s searches=%s candidates=%s', r.cursor, r.searches, r.candidates));
+end
+$$;
+
+reset role;
+select qa.headers('{}');
+delete from public.research_runs where id = 'a8100000-0000-4000-8000-000000000001';
+select qa.ok('research state: deleting the source run keeps the cached run (cached_from set null)',
+  (select cached_from from public.research_runs where id = 'a8100000-0000-4000-8000-000000000002') is null);
