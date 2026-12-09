@@ -18,6 +18,9 @@ node_modules
 public/essentia/essentia-wasm.web.js
 public/essentia/essentia-wasm.web.wasm
 public/essentia/essentia.js-core.umd.js
+# Copied from node_modules/onnxruntime-web and signalsmith-stretch at Next startup
+public/ort/
+public/studio/
 # Mock mode + QA media are generated locally and shared via PR uploads, never committed
 public/mock/audio/
 qa/screenshots/

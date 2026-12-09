@@ -18,6 +18,13 @@ export const NAV_ITEMS = [
     match: (path: string) => path.startsWith("/setlist"),
   },
   {
+    href: "/studio",
+    label: "Studio",
+    mobileLabel: "Studio",
+    icon: "audio-waveform" as GradientFlowIconName,
+    match: (path: string) => path.startsWith("/studio"),
+  },
+  {
     href: "/favorites",
     label: "Favorites",
     mobileLabel: "Favs",
