@@ -11,7 +11,11 @@
  * Attribute values are entity-decoded (`&amp;`, `&lt;`, `&gt;`, `&quot;`,
  * `&apos;`, `&#…;`, `&#x…;`).
  *
- * Used by `lib/rekordbox/parse.ts`. Key exports: `scanXml`, `decodeEntities`,
+ * `escapeXml` is the writing side: attribute-safe text for `serialize.ts`
+ * and the export's HTML buy list.
+ *
+ * Used by `lib/rekordbox/parse.ts`, `lib/rekordbox/serialize.ts` and
+ * `lib/export/`. Key exports: `scanXml`, `decodeEntities`, `escapeXml`,
  * `XmlError`, `XmlHandlers`.
  */
 
@@ -36,6 +40,20 @@ export function decodeEntities(value: string): string {
     const code = body[1] === "x" || body[1] === "X" ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
     return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
   });
+}
+
+const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;", "\t": "&#9;", "\n": "&#10;", "\r": "&#13;" };
+
+/**
+ * Text safe inside a quoted attribute (and element content): `& < > " '` as
+ * entities; tab, LF and CR as character references, so attribute-value
+ * normalisation doesn't turn them into spaces; characters XML 1.0 forbids
+ * (C0 controls, lone surrogates, U+FFFE/U+FFFF) removed.
+ */
+export function escapeXml(value: string): string {
+  return value.replace(/[&<>"'\t\n\r]|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/g, (c) =>
+    c.length === 2 ? c : (ESCAPES[c] ?? "")
+  );
 }
 
 /** One token: a tag (open/close/self-closing) or something to skip. Attribute values may hold ">" when quoted. */
