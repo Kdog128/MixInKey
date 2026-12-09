@@ -23,8 +23,10 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     "next-env.d.ts",
-    // Copied from node_modules/essentia.js at build time.
+    // Copied from node_modules at build time (essentia.js, onnxruntime-web, signalsmith-stretch).
     "public/essentia/**",
+    "public/ort/**",
+    "public/studio/**",
     "qa/screenshots/**",
     "qa/console/**",
   ]),

@@ -50,6 +50,14 @@ export const TOOL_NAV_ITEMS: readonly NavItem[] = [
     match: (path) => path === "/",
   },
   {
+    href: "/studio",
+    label: "Studio",
+    mobileLabel: "Studio",
+    icon: "audio-waveform",
+    description: "Stems, mashups and re-edits, in the browser",
+    match: (path) => path.startsWith("/studio"),
+  },
+  {
     href: "/favorites",
     label: "Favorites",
     mobileLabel: "Favs",
