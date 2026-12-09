@@ -123,6 +123,17 @@ describe("interceptor", () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining("example.com"));
   });
 
+  it("survives fetch being reassigned (next dev restores its startup fetch on hot reload)", async () => {
+    const before = globalThis.fetch;
+    globalThis.fetch = () => Promise.reject(new Error("real network used after reset"));
+    try {
+      const res = await fetch("https://api.reccobeats.com/v1/track?ids=" + track("Umoya").id);
+      expect((await res.json()).content).toHaveLength(1);
+    } finally {
+      globalThis.fetch = before;
+    }
+  });
+
   it("forced timeouts honour the caller's AbortSignal", async () => {
     vi.stubEnv("MOCK_FAIL", "reccobeats:timeout");
     await expect(

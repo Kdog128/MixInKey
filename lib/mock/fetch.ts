@@ -95,11 +95,27 @@ export function createMockFetch(realFetch: Fetch): Fetch {
     log(`${response.status}${failure != null ? " (forced)" : ""}`);
     return response;
   };
-  return Object.assign(mockFetch, { [INSTALLED]: true });
+  // Keep markers other wrappers hang on fetch (e.g. Next's `_nextOriginalFetch`).
+  return Object.assign(mockFetch, realFetch, { [INSTALLED]: true });
 }
 
-/** Wraps `globalThis.fetch` with the interceptor; idempotent. */
+const isMockFetch = (fn: unknown) => typeof fn === "function" && INSTALLED in fn;
+
+/**
+ * Makes `globalThis.fetch` an accessor that wraps whatever is assigned to it,
+ * so the interceptor survives code that swaps fetch out — notably `next dev`,
+ * which restores its startup fetch after every server-side hot reload, and
+ * Next's own fetch patching. Idempotent.
+ */
 export function installMockFetch(): void {
-  if ((globalThis.fetch as Fetch & { [INSTALLED]?: boolean })[INSTALLED]) return;
-  globalThis.fetch = createMockFetch(globalThis.fetch);
+  if (isMockFetch(globalThis.fetch)) return;
+  let current = createMockFetch(globalThis.fetch);
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    enumerable: true,
+    get: () => current,
+    set: (next: Fetch) => {
+      current = isMockFetch(next) ? next : createMockFetch(next);
+    },
+  });
 }
