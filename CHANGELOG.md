@@ -4,6 +4,32 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 7 — Integrations
+
+Branch `murmur/phase-7-integrations` (stacked on Kdog128/MixInKey#24). Pass 7a: Spotify sign-in and listening-based personalization. Pass 7b: optional accounts with a one-time claim of your data, SoundCloud/Hypeddit links and Festival Match. Everything new that talks to an outside account is behind a flag and verified in mock mode only.
+
+#### Added
+
+- **Connect Spotify** (Settings, behind `SPOTIFY_OAUTH`): sign in with Spotify (authorization code + PKCE; the login stays on the server in a sealed cookie). Once connected, **recently played** fills the empty search box, your **top artists and their genres** join your taste profile (Taste → "From your listening"), your recent and top tracks seed Plan and Dig suggestions, and the export dialog can **send a set or pool to a Spotify playlist** — step one of Spotify → Soundiiz → Beatport. Tracks without a Spotify id are listed so you can find them yourself.
+- **Last.fm top artists** (Settings): enter your Last.fm username and a period; your most-scrobbled artists and their tags lean every new dig toward what you actually listen to. Read-only.
+- **Optional accounts** (Settings → Account, behind `ACCOUNTS`): guest mode stays the default and keeps working. Sign in with an emailed link (or Google and other providers if enabled), then **claim this browser's data** once — with a preview of what it holds and a confirm. On another device, sign in and either **use your account's data there** or **merge that device's guest data into it**. Signing out puts the browser back in guest mode.
+- **SoundCloud and Hypeddit links** on pool and bench rows, Set Planner rows of a gig's set, the review's transitions and the shared pool page, wherever research found the track's page there. Link out only — MixInKey never downloads.
+- **Festival Match** (Tools → Festival Match): paste a festival lineup — names on lines or separated by commas, with "b2b", day and stage headers and set times all understood — or give the festival's page and MixInKey researches the lineup (public pages only, never behind a login; it counts toward the day's research like a dig). Every act lands in **must-see**, **maybe** or **skip**, each with plain-English reasons ("Your #1 Last.fm artist", "You've played 2 of their tracks in all 5 of your sets", "Your crowds iced them", "On your never-play list", "Similar to …") and a confidence. Artists nobody knows anything about stay a low-confidence maybe rather than a skip.
+
+#### Changed
+
+- The buy list says why it's search links: Beatport has no public API that lets other apps add tracks to your cart or wishlist (export dialog, Prep's library panel, the buy-list page). A Beatport cart / exact-release list is the phases 10–18 track's Phase 15.
+
+#### Fixed
+
+- **Recently played no longer fails with a 401** every time you click into an empty search box: it's only asked for once Spotify is connected, and a connected session refreshes its token instead of losing it after an hour.
+
+#### For developers
+
+- 7a: `lib/spotify-oauth.ts`, `lib/sealed-cookie.ts`, `lib/spotify-session.ts` (`getUserAccessToken` kept for What's Next), `lib/spotify-user.ts`, `lib/spotify-playlist.ts`, `lib/spotify-client.ts`, `lib/lastfm-user.ts`; `learned.listening` in `lib/dig/taste.ts`; routes `/api/auth/spotify`, `/api/auth/callback/spotify`, `/api/me/spotify` (+ `/seeds`, `/playlist`), `/api/taste/listening`; personal seeds through `lib/recs-client.ts`; mock Spotify consent page, PKCE-checked token endpoint and user endpoints; `docs/SPOTIFY_SETUP.md`. No migration.
+- 7b: migration `supabase/migrations/20261209050000_accounts_claim.sql` (`account_links`, `client_claims`, security-definer `claim_client_data` / `account_claim_preview` / `client_data_counts` — serialised by advisory locks, idempotent, exclusive; `pnpm test:db` runs concurrent claims from two sessions); `lib/account/`, routes `/api/account`, `/api/account/claim`, `/api/auth/account`, `/api/auth/callback/account`; mock Supabase Auth and the mock DB's claim emulation; `docs/ACCOUNTS_SETUP.md`. `lib/track-links.ts` (strict SoundCloud/Hypeddit host checks; links live in the existing `sources` jsonb). Festival Match: `lib/festival/` (+ README; lineup parser, affinity, scoring, festival-page research), routes `GET /api/festival` and `POST /api/festival/match`, migration `20261209045000_festival_lookups.sql` (the lookup ledger + per-URL cache; the Dig caps count it), mock Last.fm `artist.getsimilar` and a mock festival page.
+- New env vars: `SPOTIFY_OAUTH`, `SPOTIFY_TOKEN_SECRET`, `SPOTIFY_REDIRECT_URI` (optional), `ACCOUNTS`, `ACCOUNT_SESSION_SECRET`, `ACCOUNT_OAUTH_PROVIDERS` (optional).
+
 ### Phase 6 — Review
 
 Kdog128/MixInKey#24, branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey#23). Pass 6a: the post-set review, pattern recognition and the gig's last two stages. Pass 6b: the graveyard, sharing a set or a pool, and backup & restore.

@@ -128,3 +128,130 @@ Console (`qa/console/phase-7a-pairs.log`): the base logged the recently-played 4
 - **Disconnect** forgets the connection in this browser only. Spotify has no revoke endpoint, so the DJ removes the app on Spotify's Manage apps page.
 - **Chill mode's Web Playback SDK seam** (`NEXT_PUBLIC_SPOTIFY_PLAYBACK`) is still unwired. It needs the `streaming` scope and a token in the browser, which this design keeps out.
 - **Personalized bridges** are partial. The seeds are exposed, and our own candidates use them, but the bridge cards are the recs agent's to wire.
+
+## 7b — Accounts with a one-time data claim, SoundCloud/Hypeddit links, Festival Match
+
+Two migrations, in apply order:
+
+1. `supabase/migrations/20261209045000_festival_lookups.sql`: the Festival Match lookup ledger and URL cache.
+2. `supabase/migrations/20261209050000_accounts_claim.sql`: accounts and the claim.
+
+ No new dependency: Supabase Auth is called over REST with `fetch`, and the session is sealed with 7a's `lib/sealed-cookie.ts`. Accounts are behind **`ACCOUNTS=1`**, which is off in production and on by default in mock mode. Setup for the owner is in `docs/ACCOUNTS_SETUP.md`.
+
+### Accounts and the claim
+
+**Design.** Guest mode is unchanged: a visitor's data lives under the browser's random `client_id`. Signing in (Supabase Auth with PKCE: an emailed magic link, or OAuth providers from `ACCOUNT_OAUTH_PROVIDERS`) stores the session in one sealed httpOnly cookie, `mik_account`. The server verifies it on every account route by asking Supabase who the access token belongs to (`GET /auth/v1/user`), after refreshing it when it's within a minute of expiry. The claim then works like this:
+
+- **First device:** "Claim this browser's data". The browser's `client_id` becomes the account's **canonical id** (`account_links`). Nothing moves.
+- **Any later device** sees both sides' counts and chooses:
+  - **Use my account's data here** (adopt). The browser switches to the canonical id, with no database write. Its own guest id is remembered and comes back on sign-out.
+  - **Merge into my account.** `claim_client_data(…, 'merge')` rewrites `client_id` on every per-visitor table. Row ids and the links between rows stay the same, so share links keep resolving. Where both sides have the same favorite, or both have a taste profile, the account's copy wins and the device's stays behind under the old id, reported as "kept". Nothing is deleted.
+- **Every choice** shows a preview of counts and needs an explicit confirm. When the RPC is missing (production before the migration), the card says "needs this site's database update" and the browser stays in guest mode.
+
+**Guarantees** (the function is `security definer`, `search_path ''`, and only `service_role` can execute it. `POST /api/account/claim` validates its body with Zod, takes the visitor id from `x-client-id` and the user id from the verified session):
+
+| Guarantee | Mechanism | Evidence |
+| --- | --- | --- |
+| Atomic | one function call = one transaction | `pnpm test:db` |
+| Race-safe | `pg_advisory_xact_lock` on the account, then on the visitor id, always in that order | three two-session races in `qa/db/test-migrations.sh`. A holder keeps its claim's transaction open for 1 s; the contender waits for it, then answers `taken` (two accounts, one id), `needs_merge` (one account's two devices claiming first at once) or `already` with the rows moved once (two tabs merging the same device) |
+| Idempotent | a repeat answers `already` with the recorded result (same counts, same `claimed_at`) | `pnpm test:db`, Vitest (mock emulation + routes), e2e |
+| Exclusive | primary key on `client_claims.client_id` (one claim per visitor id, ever); unique keys on `account_links` | `pnpm test:db` (a refused claim writes nothing; the keys hold without the locks) |
+| Complete | every `public` table with a `client_id` column is counted and moved (`setlist_tracks` follow their set) | `pnpm test:db` asserts it against the schema |
+| Private | RLS on both tables (own rows for `authenticated`, nothing for `anon`, no write policies); the preview never shows another account's counts; anon/authenticated can't execute the functions | `pnpm test:db` |
+
+Mock mode emulates the same three functions in `lib/mock/db/claim.ts`. Each call runs to the end synchronously, which stands in for the locks. Its tests fire concurrent `Promise.all` claims.
+
+**Judgment calls:**
+- The session lives in our own sealed cookie, not `@supabase/ssr`. That means no new dependency, the tokens never sit in browser storage, and it matches 7a's Spotify session.
+- Adopting needs no database write, so a device can switch without claiming anything.
+- Signing out returns the browser to its remembered guest id, or to a fresh, empty one when its data now lives in the account. A shared computer therefore stops showing the account's data.
+- **Known limit:** a claimed `client_id` stays a bearer id, exactly as in guest mode. Accounts add sync across devices, not a lock on the data. Binding claimed ids to their session on every route is listed for Phase 8's security pass.
+
+### SoundCloud and Hypeddit links
+
+Built in a helper worktree and merged (`phase-7b-links`).
+
+- **Research:** it keeps the first SoundCloud and Hypeddit page it finds among a candidate's web sources when it trims them (4 per search, 6 merged), and the prompt asks for official pages. The links live in the existing `sources` jsonb, so there's no migration.
+- **Host checks:** `lib/track-links.ts` re-checks every link each time it's shown. Allowed: https on `soundcloud.com` / `www.` / `m.` / `on.soundcloud.com` and `hypeddit.com` / `www.`. http is upgraded and the fragment is dropped. Rejected: look-alike domains, logins in the URL, ports, trailing dots, `javascript:`/`data:`, bare home pages and anything over 500 characters.
+- **Where the pills show:** 20 px pills on the title line ("Listen on SoundCloud: <title>" / "Open on Hypeddit: <title>", new tab, `noopener noreferrer`, never a download) on:
+  - pool and bench rows;
+  - Set Planner rows of a gig's set (through the gig's pool and bench, because set rows store only a Spotify id);
+  - the review's transitions;
+  - the `/s/<token>` pool page, which exposes only the checked links.
+- **Where they don't:**
+  - `/t/<token>`: `shared_tracklist()` returns no sources, and changing it needs a migration.
+  - The Spotify export's "missing" list: those tracks never came through research.
+- **Mock data:** mock research cites SoundCloud on about 21 and Hypeddit on about 11 of the 101 catalog tracks.
+
+### Beatport wishlist — coordinated with Phase 15
+
+Not built here. The owner gave the Beatport cart and wishlist to the phases 10–18 track's Phase 15 (01:28Z). What this track provides:
+
+- Phase 4's buy list (Beatport search links as HTML/CSV, only what the library scan didn't find).
+- `toBuy` / `beatportSearchUrl` and the library match, for Phase 15 to build on.
+- Since 7b, the plain explanation wherever the buy list is offered: "Beatport has no public API that lets other apps add tracks to your cart or wishlist, so MixInKey can't do it for you: each track links to a Beatport search, and you add it from there." It appears in the export dialog, Prep's library panel and the buy-list page's footer.
+
+### Festival Match
+
+Built in a helper worktree and merged (`phase-7b-festival`). The page is `/festival`, in Tools. Code: `lib/festival/` (README), `app/api/festival/**`, `components/festival/`.
+
+- **Lineup in.** You can paste a lineup or give a festival page.
+  - `parseLineup` splits acts on lines, commas, semicolons, bullets, pipes and spaced dashes.
+  - "b2b", "b3b", "vs" and lower-case "x" split an act into the artists who play it. "&" never splits, because of duos and "& Friends" billings; scoring tries each side only when nobody knows the whole name.
+  - Day, date and stage headers become each act's day and stage. Set times, bracketed notes and filler ("+ many more", "TBA") are dropped.
+  - Acts are deduped by folded name, at most 150.
+  - **Festival page:** the URL must be http(s), on a public host, without credentials, and not login-walled (Facebook, Instagram, Threads and X are refused). Then one Perplexity search reads the public lineup. MixInKey never fetches the page itself.
+- **Score per artist** (`affinity.ts` + `match.ts`, pure, documented weights):
+  - **The DJ's own data**, within ±6:
+    - Spotify/Last.fm top artists: 3 / 2.5 / 2 by rank (`learned.listening`).
+    - 🔥/🧊 in Dig: 0.6 × score.
+    - Played sets from the perform logs: 0.5 + 0.5 per set, at most 3.
+    - Crowd taps: +1 / −1.5.
+    - Review ratings: ±0.5.
+    - Never / always lists: ∓/± (1.5 + 0.5 per track), at most 3.
+    - Favorites: 0.5 each, at most 1.5.
+  - **Last.fm similar artists the DJ knows** (`artist.getSimilar`, through our `lib/lastfm.ts`): 0.35 × match × affinity. At most +1.5 (+1 when the DJ's own data already speaks about the artist), at least −1.
+  - **Their sound:** Last.fm tags against the taste profile's style weights (quiz, learned styles, listening genres), 0.75 × the sum, between −1.5 and +2.
+  - An act scores as its best artist.
+- **Tiers:**
+  - **must-see** at 2.5 or more;
+  - **skip** at −1 or less, or when nothing ties the artist to the DJ and their known sound scores 0 or less;
+  - **maybe** otherwise. That includes every artist nobody knows anything about: a low-confidence "No data on them yet", never a skip.
+- **Confidence:** 1 per kind of direct signal, + 0.5 per similar artist that moved the score (at most 1), + 0.5 for a known sound. High at 2.5 or more, medium at 1 or more, else low.
+- **Costs:**
+  - **The Dig caps:** a festival-page lookup is one Perplexity search, recorded in `festival_lookups`, and `lib/dig/caps.ts` counts those rows next to research runs (`DIG_DAILY_CAP_PER_VISITOR`, `DIG_DAILY_CAP_GLOBAL`).
+  - **The cache:** a looked-up page (normalized URL) is reused for any visitor for `DIG_CACHE_TTL_HOURS` without searching.
+  - **When lookups pause:** no key, a hit cap or the missing migration shows the existing "research is paused" box.
+  - **Pasting is free:** it never spends anything and always works.
+  - **Last.fm** looks up the first 60 artists, 6 at a time, cached for a day.
+- **Degrades:** before the migrations every source reads as empty, so production still matches on favorites. Without `LASTFM_API_KEY` the match uses only the DJ's own data.
+- **Judgment calls:**
+  - The festival lookup needed its own small table: a dig's research run needs a gig, and the caps need a durable ledger.
+  - The helper named it `20261209050500`; it's renamed to `20261209045000` so it applies before the accounts migration, whose claim also moves its rows.
+  - Similar-artist evidence alone gives a maybe, never a must-see.
+  - The DJ's top listening artists weigh more here than in Dig's ranking.
+
+### Before/after pairs (7b)
+
+Both sides ran in mock mode with the same clock (2026-12-09 21:30 PT), seed and per-scene visitor. The command was `qa/run-capture.sh --phase=phase-7b --pairs --skip-capture --base-mock --base-dir=/home/murmur/wt-phase7-before`, with scenes `phase-7b` in `qa/scenes.mjs`. The base is Phase 6 (`origin/murmur/phase-6-review` at 589d844). None of them looks like a 7a pair:
+
+- the account pair is the phone layout of the Account card (7a's Settings pair was the desktop page top);
+- the buy-list pair is a tight crop of the export dialog's format list (7a's was the Spotify target at the dialog's foot).
+
+| # | Change | Viewport | Upload |
+| --- | --- | --- | --- |
+| 01 | **Settings → Account: claim with preview + confirm.** Signed in through the mock magic link; the card previews this browser's 7 gigs, 2 sets, 134 pool tracks, 10 bench tracks, 6 favorites… and asks "Claim … for dj.kyn@example.com? This is a one-time move" before anything happens. Before: Phase 6 Settings (Backup & restore only) | phone 390×844, scrolled to the card | [01-account-claim-preview](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/08f1f129-b6c8-41bb-a7cf-e979b3857d0a) |
+| 02 | **SoundCloud / Hypeddit link-outs on pool rows** (Blue Light Friday, rows 27–30: SoundCloud on Two Step Romance and Pager, Hypeddit on Flip the Script). Before: the same rows without them | desktop 1440×900, clipped to the rows | [02-pool-link-outs](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/100648d7-0963-483b-868f-c1531a1c0705) |
+| 03 | **The buy list explains Beatport's limit** ("Beatport has no public API that lets other apps add tracks to your cart or wishlist…"). Before: only "No library scan yet…" | desktop 1440×900, clipped to the export formats | [03-buy-list-limit](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/cf05e596-c100-4181-92d3-77efe0b5b79f) |
+| 04 | **Festival Match** (`/festival`): the example lineup against the quiz, Last.fm djkyn, 5 played sets, 🔥/🧊 and favorites — 10 must-see (Kito Reyes, Dex Carrow, Hollis & Grey… each with reasons and "High confidence"), 5 maybe (Odessa Kline "Your crowds iced them", Nova Reyes "No data on them yet", low confidence), 0 skip ("Nothing to skip"). Before: `/festival` was the 404 page | desktop 1440×900, scrolled to the results | [04-festival-match](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/8522c431-7f71-4161-99d2-ff47b6df1ce7) |
+
+I inspected every composite before uploading it. The raw halves are in `qa/screenshots/phase-7b/`, which is gitignored.
+
+- **Reshot after the first run:**
+  - pair 01 had a half-cut description line at the top, and the preview labels were title case;
+  - pair 02 showed rows 41–44, where only one row had icons;
+  - pair 03's crop cut the note text, and later the "Download" eyebrow.
+- **Not a separate pair:** the claim's second-device screens (choose / adopt / merge) look like pair 01's card. The e2e covers them instead.
+
+Console (`qa/console/phase-7b-pairs.log`): the base logged the `/festival` 404 (its only console error); the head logged no console errors.
+

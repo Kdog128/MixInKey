@@ -1987,7 +1987,7 @@ const PHASE_7B = {
         const box = await dialog.boundingBox();
         const list = await dialog.getByRole("button", { name: /^Buy list/ }).first().locator("xpath=ancestor::ul[1]").boundingBox();
         const note = await dialog.getByText(/No library scan yet/).boundingBox();
-        return box && list && note ? fitClip({ x: box.x, y: list.y - 16, width: box.width, height: note.y + note.height - list.y + 32 }) : undefined;
+        return box && list && note ? fitClip({ x: box.x, y: list.y - 6, width: box.width, height: note.y + note.height - list.y + 22 }) : undefined;
       },
     },
     {
