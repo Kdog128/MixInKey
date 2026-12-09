@@ -129,6 +129,8 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
   - The venue page's two-column grids overflowed on phones; they stack now.
   - The venue list subtitles wrap on phones instead of being cut off.
   - Mid-session, the dev server's env reload dropped the mock placeholder keys, and Spotify search answered 500. Restarting `pnpm dev:mock` fixed it; it isn't a code issue.
+- 2026-12-09T05:45Z [phase-13] Checks: 540 unit tests (17 new), `pnpm test:db` 219/219, `pnpm test:e2e` 20/20 (new: venues ×3), lint 0 errors / 20 warnings, `tsc` 3 (unchanged), build passes. `pnpm test:e2e` needs its own server: Next 16 refuses a second `next dev` in the same directory, and pointing `BASE_URL` at a long-running preview fails tests whose fixed visitors already ran there. Stop the preview first.
+- 2026-12-09T05:50Z [phase-13] PR open: Kdog128/MixInKey#19 (base `murmur/phase-14-gig-feed`, stacked on #18). Evidence: 14 screenshots and 2 recordings through Murmur uploads; live preview in mock mode on :3000.
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 
