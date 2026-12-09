@@ -11,8 +11,7 @@
  * Key exports: `useGuestView`, `sendRequest`, `sendReactions`, `GuestSend`.
  */
 import { useCallback, useEffect, useState } from "react";
-import type { GuestSubmitInput, ReactionCounts } from "@/lib/requests/model";
-import type { GuestView } from "@/lib/requests/store";
+import type { GuestSubmitInput, GuestView, ReactionCounts } from "@/lib/requests/model";
 
 const DEVICE_KEY = "mixinkey:guest-device";
 const VIEW_POLL_MS = 5000;

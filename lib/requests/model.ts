@@ -12,7 +12,7 @@
  * Key exports: `GuestTrack`, `GuestRequest`, `GuestKind`, `RequestStatus`,
  * `guestSubmitSchema`, `GuestSubmit`, `GuestSubmitInput`, `reactSchema`, `decideSchema`, `nowPlayingSchema`,
  * `REACTIONS`, `ReactionKind`, `ReactionCounts`, `EMPTY_COUNTS`,
- * `REQUEST_COLUMNS`, `toGuestRequest`, `GUEST_NAME_MAX`, `MESSAGE_MAX`.
+ * `GuestView`, `REQUEST_COLUMNS`, `toGuestRequest`, `GUEST_NAME_MAX`, `MESSAGE_MAX`.
  */
 import { z } from "zod";
 import { trackSnapshotSchema } from "@/lib/perform/model";
@@ -95,6 +95,19 @@ export const nowPlayingSchema = z
   .strict();
 
 export type NowPlaying = NonNullable<z.infer<typeof nowPlayingSchema>["now"]>;
+
+/** What a guest's page shows. Never ids, client ids, other guests' names or the plan. */
+export interface GuestView {
+  kind: GuestKind;
+  /** The gig's name, when the set belongs to one. */
+  title: string | null;
+  gig_date: string | null;
+  /** The set is running (requests) — reactions and "now playing" make sense. */
+  live: boolean;
+  now: { name: string; artist: string; image: string | null } | null;
+  /** This guest's own requests, newest first. */
+  mine: { id: string; name: string; artist: string; status: GuestRequest["status"]; created_at: string }[];
+}
 
 /** Columns read from `guest_requests` (never `client_id` or the guest fingerprint). */
 export const REQUEST_COLUMNS = "id, kind, status, spotify_id, title, artist, track, guest_name, message, score, created_at, decided_at";

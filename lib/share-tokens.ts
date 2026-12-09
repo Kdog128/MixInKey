@@ -15,8 +15,9 @@
  * feature has its own "needs the database update" message).
  *
  * Used by `lib/crowd/store.ts` and `lib/requests/store.ts`. Key exports:
- * `liveShareToken`, `revokeShareTokens`, `resolveShareToken`, `isShareToken`,
- * `ShareScope`, `ShareOwner`, `ResolvedShareToken`.
+ * `liveShareToken`, `currentShareToken`, `revokeShareTokens`,
+ * `resolveShareToken`, `isShareToken`, `ShareScope`, `ShareOwner`,
+ * `ResolvedShareToken`, `DbFail`.
  */
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";

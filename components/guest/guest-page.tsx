@@ -8,8 +8,7 @@ import { GuestReactions } from "@/components/guest/guest-reactions";
 import { GuestSearch, type GuestPick } from "@/components/guest/guest-search";
 import { sendRequest, useGuestView } from "@/components/guest/use-guest-api";
 import { formatGigDate } from "@/lib/gigs/model";
-import { GUEST_NAME_MAX, MESSAGE_MAX, type GuestKind, type RequestStatus } from "@/lib/requests/model";
-import type { GuestView } from "@/lib/requests/store";
+import { GUEST_NAME_MAX, MESSAGE_MAX, type GuestKind, type GuestView, type RequestStatus } from "@/lib/requests/model";
 import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, FIELD_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 

@@ -46,6 +46,7 @@ import {
   type GuestRequest,
   type GuestSubmit,
   type GuestTrack,
+  type GuestView,
   type NowPlaying,
   type ReactionCounts,
 } from "@/lib/requests/model";
@@ -337,19 +338,6 @@ async function guestScope(db: Db, token: string): Promise<GuestScope> {
 
 const scopeColumn = (scope: GuestScope): ["session_id" | "gig_id", string] => (scope.kind === "request" ? ["session_id", scope.session!.id] : ["gig_id", scope.gig!.id]);
 
-/** What a guest's page shows. Never ids, client ids, other guests' names or the plan. */
-export interface GuestView {
-  kind: GuestKind;
-  /** The gig's name, when the set belongs to one. */
-  title: string | null;
-  gig_date: string | null;
-  /** The set is running (requests) — reactions and "now playing" make sense. */
-  live: boolean;
-  now: { name: string; artist: string; image: string | null } | null;
-  /** This guest's own requests, newest first. */
-  mine: { id: string; name: string; artist: string; status: GuestRequest["status"]; created_at: string }[];
-}
-
 export async function guestView(db: Db, token: string, guest: GuestIdentity): Promise<GuestView> {
   const scope = await guestScope(db, token);
   const [column, id] = scopeColumn(scope);
@@ -410,10 +398,21 @@ export async function submitGuest(
   if (scope.kind === "request" && scope.session?.status === "ended") throw new GuestError(409, "The set has ended — thanks for coming!");
   const [column, id] = scopeColumn(scope);
   const durable = scope.kind === "request" ? DURABLE_REQUESTS : DURABLE_COLLAB;
+  const what = scope.kind === "request" ? "the DJ has your requests" : "that's a lot of suggestions";
+  // The in-memory limits first: they cost nothing, and they also cover repeats of a track already listed.
+  limit(scope.kind === "request" ? REQUEST_LIMITS : COLLAB_LIMITS, token, guest, now, what);
 
-  // Already on the list (pending or taken)? Say so instead of adding it twice.
+  // Already on this list (pending or taken)? Say so instead of adding it twice. A gig's set requests carry its gig_id too, hence the kind.
   const existing = await rows(
-    db.from("guest_requests").select(REQUEST_COLUMNS).eq("client_id", scope.t.client_id).eq(column, id).eq("spotify_id", input.track.id).in("status", ["pending", "accepted"]).limit(1),
+    db
+      .from("guest_requests")
+      .select(REQUEST_COLUMNS)
+      .eq("client_id", scope.t.client_id)
+      .eq(column, id)
+      .eq("kind", scope.kind)
+      .eq("spotify_id", input.track.id)
+      .in("status", ["pending", "accepted"])
+      .limit(1),
     "check duplicates"
   );
   const first = (existing ?? []) as Record<string, unknown>[];
@@ -430,12 +429,10 @@ export async function submitGuest(
     "count guest requests"
   );
   const times = ((recent ?? []) as { created_at: string }[]).map((r) => Date.parse(r.created_at)).sort((a, b) => a - b);
-  const what = scope.kind === "request" ? "the DJ has your requests" : "that's a lot of suggestions";
   if (times.length >= durable.limit) {
     const retryAfterMs = Math.max(1000, times[times.length - durable.limit] + durable.windowMs - now.getTime());
     throw new GuestError(429, tooFast(what, retryAfterMs), retryAfterMs);
   }
-  limit(scope.kind === "request" ? REQUEST_LIMITS : COLLAB_LIMITS, token, guest, now, what);
 
   const reading = await enrich(input.track);
   const track: GuestTrack = {
