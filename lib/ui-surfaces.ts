@@ -74,3 +74,29 @@ export function cohesiveCardStyle(
 ): typeof COHESIVE_SURFACE_STYLE & Record<string, string> {
   return { ...COHESIVE_SURFACE_STYLE, ...shadow };
 }
+
+/** Purple call-to-action button (Load, Save name, Perform this set). */
+export const ACCENT_BUTTON_CLASS = cn(
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-[#a855f7]/40 bg-[#a855f7]/15 px-3 py-2 text-sm font-semibold text-[#c084fc] transition-colors",
+  "hover:border-[#a855f7]/60 hover:bg-[#a855f7]/25",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
+  "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#a855f7]/15"
+);
+
+/** Quiet bordered button on the cohesive surface; pair with `cohesiveSurfaceStyle()`. */
+export const SECONDARY_BUTTON_CLASS = cn(
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors",
+  "hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10 hover:text-[#c084fc]",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
+  "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-inherit"
+);
+
+/** Text input, select or textarea on a neutral field surface. */
+export const FIELD_CLASS = cn(
+  "w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none transition-colors",
+  NEUTRAL_FIELD_SURFACE_CLASS,
+  "focus:border-[#a855f7]/60 focus:ring-2 focus:ring-[#a855f7]/20 disabled:opacity-60"
+);
+
+/** Small uppercase label above a list or field group. */
+export const EYEBROW_CLASS = "text-[10px] font-semibold uppercase tracking-widest text-muted-foreground";
