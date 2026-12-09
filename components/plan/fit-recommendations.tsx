@@ -131,7 +131,7 @@ export function FitRecommendations({
       )}
       {loadingRecs && ranked.length > 0 && (
         <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
-          <Loader2 className="size-3 animate-spin" /> Adding the recs engine&apos;s picks…
+          <Loader2 className="size-3 animate-spin" /> Adding the recs engine’s picks…
         </p>
       )}
     </section>

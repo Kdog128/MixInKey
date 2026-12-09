@@ -50,10 +50,13 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
   const prep = useGigPrep(gig, pool);
   const library = useLibraryMatch(gig, prep.subject.all, onSave);
   const { checklist, subject } = prep;
-  const firstOpen = checklist.items.find((item) => !item.done)?.id ?? null;
-  /** Null until the DJ opens or closes an item: then the first item still to do is open. */
+  /**
+   * The first item still to do opens once the checklist has loaded; after
+   * that only the DJ opens and closes items, so a panel they're working in
+   * doesn't fold away the moment its item is done.
+   */
   const [open, setOpen] = useState<PrepItemId | "none" | null>(null);
-  const shown = open ?? (prep.loading ? null : firstOpen);
+  if (open === null && !prep.loading) setOpen(checklist.items.find((item) => !item.done)?.id ?? "none");
   const set = gig.sets[0] ?? null;
 
   const sources: ExportSource[] = [
@@ -154,7 +157,7 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
 
       <ul className="flex flex-col gap-2" aria-label="Prep checklist" aria-busy={prep.loading}>
         {checklist.items.map((item) => (
-          <ChecklistRow key={item.id} item={item} loading={prep.loading} open={shown === item.id} onToggle={() => setOpen(shown === item.id ? "none" : item.id)}>
+          <ChecklistRow key={item.id} item={item} loading={prep.loading} open={open === item.id} onToggle={() => setOpen(open === item.id ? "none" : item.id)}>
             {fixes[item.id]}
           </ChecklistRow>
         ))}

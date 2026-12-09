@@ -166,7 +166,7 @@ function ExportPanel({ name, sources, onExported }: { name: string; sources: Exp
       <div className="mt-5 flex gap-3 rounded-xl border border-border/70 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground" style={cohesiveSurfaceStyle()}>
         <Usb className="mt-0.5 size-4 flex-shrink-0 text-[#c084fc]" />
         <p>
-          <span className="font-semibold text-foreground">Getting it onto the XDJ-XZ:</span> in Rekordbox, load the XML through its rekordbox xml view (Preferences → Advanced → Database → rekordbox xml, or File → Import; names vary by version), import the playlist, then export it to your USB drive. The XDJ-XZ reads Rekordbox&apos;s USB database, not M3U files. Rekordbox finds tracks by file path: if a path doesn&apos;t match, it shows the track as missing until you relocate it.
+          <span className="font-semibold text-foreground">Getting it onto the XDJ-XZ:</span> in Rekordbox, load the XML through its rekordbox xml view (Preferences → Advanced → Database → rekordbox xml, or File → Import; names vary by version), import the playlist, then export it to your USB drive. The XDJ-XZ reads Rekordbox’s USB database, not M3U files. Rekordbox finds tracks by file path: if a path doesn’t match, it shows the track as missing until you relocate it.
         </p>
       </div>
     </>

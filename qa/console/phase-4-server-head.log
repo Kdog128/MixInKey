@@ -1,0 +1,209 @@
+=== next start :3100 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 69ms
+[mock] MOCK_APIS=1: 11 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer, perplexity), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Requesting new access token...
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'lEMRJ8KbH2Hzcs3500B7rS',
+  bpm: 123,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'yMF1KaFRQM0RxCGHTMkhiw',
+  bpm: 131,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'lEMRJ8KbH2Hzcs3500B7rS',
+  bpm: 123,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'yMF1KaFRQM0RxCGHTMkhiw',
+  bpm: 131,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'lEMRJ8KbH2Hzcs3500B7rS',
+  bpm: 123,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'yMF1KaFRQM0RxCGHTMkhiw',
+  bpm: 131,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'lEMRJ8KbH2Hzcs3500B7rS',
+  bpm: 123,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'yMF1KaFRQM0RxCGHTMkhiw',
+  bpm: 131,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'lEMRJ8KbH2Hzcs3500B7rS',
+  bpm: 123,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'yMF1KaFRQM0RxCGHTMkhiw',
+  bpm: 131,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }

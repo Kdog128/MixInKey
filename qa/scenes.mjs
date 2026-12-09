@@ -887,9 +887,9 @@ const PHASE_4 = {
     },
     {
       id: "phone-nav",
-      title: "Phone bar: Prep joins Dig · Plan · Perform (it was hidden until built)",
+      title: "Phone bar: Prep joins Dig · Plan · Perform (hidden until built); Mix (Compatibility) moves into the Tools sheet, first in its list",
       viewport: "mobile",
-      clip: () => ({ x: 0, y: 844 - 96, width: 390, height: 96 }),
+      clip: async () => ({ x: 0, y: 844 - 96, width: 390, height: 96 }),
       async steps(page, h) {
         await page.goto("/gigs");
         await h.settle(page, { timeout: 4000 });
