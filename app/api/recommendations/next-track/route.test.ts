@@ -1,0 +1,70 @@
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST } from "@/app/api/recommendations/next-track/route";
+import { TRACK_2 } from "@/lib/recs/mock/fixtures";
+
+const post = (body: unknown) =>
+  POST(
+    new NextRequest("http://localhost/api/recommendations/next-track", {
+      method: "POST",
+      body: JSON.stringify(body),
+    })
+  );
+
+const track2 = {
+  spotify_id: TRACK_2.id,
+  camelot: TRACK_2.camelot,
+  bpm: TRACK_2.bpm,
+  name: TRACK_2.name,
+  artist: TRACK_2.artists.join(", "),
+};
+
+beforeEach(() => {
+  vi.stubEnv("MOCK_APIS", "1");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
+  it("returns verified suggestions for DON'T BELIEVE IT with sources and reasons", async () => {
+    const res = await post({ track2 });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.empty).toBeNull();
+    expect(data.sources_used).toEqual(["lastfm_artist"]);
+    expect(data.tracks).toHaveLength(3);
+    expect(data.tracks[0]).toMatchObject({
+      name: "Late Checkout",
+      artist: "Kilo Harbor",
+      bpm: 127,
+      camelot: "8A",
+      compatibility: { type: "perfect" },
+      source: "lastfm_artist",
+      reason: "Kilo Harbor is similar to John Summit on Last.fm",
+    });
+  });
+
+  it("re-rolls with exclusions to new tracks", async () => {
+    const first = await (await post({ track2 })).json();
+    const shown = first.tracks.map((t: { spotify_id: string }) => t.spotify_id);
+    const second = await (await post({ track2, widen: true, exclude_spotify_ids: shown })).json();
+    expect(second.tracks.length).toBeGreaterThan(0);
+    for (const track of second.tracks) expect(shown).not.toContain(track.spotify_id);
+  });
+
+  it("keeps the Set Planner cache-pool contract", async () => {
+    const data = await (await post({ track2, pool: "tracks_cache", limit: 2 })).json();
+    expect(Object.keys(data)).toEqual(["tracks"]);
+    expect(data.tracks.map((t: { name: string }) => t.name)).toEqual(["Late Checkout", "Concrete Bloom"]);
+  });
+
+  it("rejects bad input", async () => {
+    expect((await post({ track2: { ...track2, camelot: "nope" } })).status).toBe(400);
+    expect((await post({ track2: { name: "x" } })).status).toBe(400);
+  });
+});

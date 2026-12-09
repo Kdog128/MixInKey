@@ -1,0 +1,103 @@
+/**
+ * `RecsProviders` backed by the fixture catalog, used when `MOCK_APIS=1` so
+ * the whole engine runs with no API keys, network, or database.
+ */
+import { parseMusicalKeyString } from "@/lib/camelot";
+import { foldText, splitArtists, trackKey } from "@/lib/recs/normalize";
+import { pickSearchMatch } from "@/lib/recs/spotify";
+import type { RecsProviders, TrackAnalysis } from "@/lib/recs/providers";
+import type { SpotifyApiTrack } from "@/lib/spotify-track";
+import type { TracksCacheRow } from "@/lib/tracks-cache";
+import {
+  FIXTURE_TRACKS,
+  SIMILAR_ARTISTS,
+  SIMILAR_TRACKS,
+  TOP_TRACKS,
+  fixtureArtwork,
+  type FixtureTrack,
+} from "@/lib/recs/mock/fixtures";
+
+export function isMockMode(): boolean {
+  return process.env.MOCK_APIS === "1";
+}
+
+const byId = new Map(FIXTURE_TRACKS.map((track) => [track.id, track]));
+
+function analysisOf(track: FixtureTrack): TrackAnalysis {
+  return { bpm: track.bpm, camelot: track.camelot ? parseMusicalKeyString(track.camelot) : null };
+}
+
+/** Spotify API shape, so mock search goes through the real `pickSearchMatch`. */
+export function toSpotifyApiTrack(track: FixtureTrack): SpotifyApiTrack {
+  return {
+    id: track.id,
+    name: track.name,
+    popularity: 50,
+    artists: track.artists.map((name) => ({ id: `mock-artist-${foldText(name)}`, name })),
+    album: {
+      name: track.album,
+      release_date: track.release_date,
+      images: [{ url: fixtureArtwork(track.hue) }],
+    },
+    duration_ms: 372_000,
+  };
+}
+
+export function toCacheRow(track: FixtureTrack): TracksCacheRow {
+  return {
+    spotify_id: track.id,
+    artist: track.artists.join(", "),
+    title: track.name,
+    bpm: track.bpm,
+    musical_key: null,
+    camelot_label: track.camelot,
+    source: "reccobeats",
+    popularity: 50,
+    genres: track.genres,
+    artwork_url: fixtureArtwork(track.hue),
+    release_date: track.release_date,
+    cached_at: null,
+    lookup_attempted_at: null,
+    essentia_attempted_at: null,
+  };
+}
+
+export const mockProviders: RecsProviders = {
+  async trackMetadata(spotifyId) {
+    const track = byId.get(spotifyId);
+    return track
+      ? { name: track.name, artist: track.artists.join(", "), album: track.album, release_date: track.release_date }
+      : null;
+  },
+  async similarTracks(title, artist, limit) {
+    return (SIMILAR_TRACKS[trackKey(title, artist)] ?? []).slice(0, limit);
+  },
+  async similarArtists(artist, limit) {
+    return (SIMILAR_ARTISTS[foldText(splitArtists(artist)[0] ?? "")] ?? []).slice(0, limit);
+  },
+  async artistTopTracks(artist, limit) {
+    const lead = splitArtists(artist)[0] ?? "";
+    return (TOP_TRACKS[foldText(lead)] ?? []).slice(0, limit).map((name) => ({ name, artist: lead }));
+  },
+  async searchTrack(title, artist) {
+    const wanted = trackKey(title, artist).split("::")[0];
+    const items = FIXTURE_TRACKS.filter((track) => trackKey(track.name, "").split("::")[0] === wanted);
+    return pickSearchMatch(items.map(toSpotifyApiTrack), artist);
+  },
+  async cachedAnalysis(spotifyIds) {
+    return new Map(
+      spotifyIds.flatMap((id) => {
+        const track = byId.get(id);
+        return track?.cached ? [[id, analysisOf(track)] as const] : [];
+      })
+    );
+  },
+  async lookupAnalysis(spotifyId) {
+    const track = byId.get(spotifyId);
+    return track ? analysisOf(track) : { bpm: null, camelot: null };
+  },
+  async cachePool() {
+    return FIXTURE_TRACKS.filter((track) => track.cached && track.bpm != null).map(toCacheRow);
+  },
+  rateLimited: () => false,
+};

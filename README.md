@@ -10,6 +10,7 @@ Live at [mixinkey.vercel.app](https://mixinkey.vercel.app)
 - **Camelot wheel** — visual key relationship between the pair.
 - **Key shift** — when two keys clash, the smallest pitch shift (key lock on) that makes them mix, its pitch-fader cost with key lock off, and optional energy moves (+1, +2, +7, −1, −2). Shown on Compatibility and on clashing Set Planner transitions.
 - **Bridge paths** — when keys do not mix directly, search `tracks_cache` for intermediate tracks within a BPM window.
+- **What's Next** — tracks that mix out of Track 2: Last.fm similar tracks, then similar artists' top tracks, then the cache. Every pick is checked on Spotify for BPM and key, and an empty result says why. See `lib/recs/`.
 - **Set planner** — ordered setlist with mix labels between adjacent tracks, plus a recommended next track from the cache (Camelot, BPM, genre overlap, release-year proximity).
 
 ## Architecture
@@ -22,8 +23,18 @@ Live at [mixinkey.vercel.app](https://mixinkey.vercel.app)
 
 Spotify deprecated third-party access to `/v1/audio-features`, so MixInKey cannot read BPM or key from Spotify. External providers are incomplete and rate-limited; the Deezer preview + Essentia path exists for tracks those APIs do not cover. Essentia is local analysis of a 30-second preview, not a substitute for a full-file key/BPM scan.
 
+## Development
+
+```bash
+pnpm install
+pnpm dev        # live APIs (needs keys)
+pnpm dev:mock   # MOCK_APIS=1: whole app on fixtures, no keys, no network, no Supabase
+pnpm test       # Vitest
+pnpm lint       # ESLint
+```
+
 ## Mock mode
 
-`pnpm dev:mock` (or `pnpm build && pnpm start:mock`) runs the whole app with no API keys, no network and no Supabase project: a server-side fetch interceptor answers every provider with API-shaped fixtures from a ~100-track invented catalog, an in-memory database stands in for Supabase (each new visitor gets demo favorites, setlists and history), and covers and 30-second previews are generated at runtime. Switches: `MOCK_SEED=demo|cache|0`, `MOCK_FAIL=<provider>[:status|timeout],…|all`, `MOCK_LATENCY=<factor>`, `MOCK_LOG=1`, `MOCK_DB_FILE=<path>`, `MOCK_NOW=<ISO time>`. Architecture and how to add a provider: `lib/mock/install.ts` and `lib/mock/providers/index.ts`.
+`pnpm dev:mock` (or `pnpm build && pnpm start:mock`) runs the whole app with no API keys, no network and no Supabase project: a server-side fetch interceptor answers every provider with API-shaped fixtures from a ~100-track invented catalog, an in-memory database stands in for Supabase (each new visitor gets demo favorites, setlists and history), and covers and 30-second previews are generated at runtime. The recommendation engine (`lib/recs/`) uses its own fixtures in mock mode. Switches: `MOCK_SEED=demo|cache|0`, `MOCK_FAIL=<provider>[:status|timeout],…|all`, `MOCK_LATENCY=<factor>`, `MOCK_LOG=1`, `MOCK_DB_FILE=<path>`, `MOCK_NOW=<ISO time>`. Architecture and how to add a provider: `lib/mock/install.ts` and `lib/mock/providers/index.ts`.
 
-Checks: `pnpm lint`, `pnpm test` (Vitest), `qa/run-capture.sh --phase=<phase> [--pairs]` (Playwright walk of the app in mock mode; console log in `qa/console/`).
+QA: `qa/run-capture.sh --phase=<phase> [--pairs]` (Playwright walk of the app in mock mode; console log in `qa/console/`).
