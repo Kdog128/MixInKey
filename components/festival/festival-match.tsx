@@ -34,8 +34,12 @@ export function FestivalMatch() {
     fetchFestivalSetup().then(setSetup, () => undefined);
   }, []);
 
+  // Bring the results up (they open below the form) and move focus to them.
   useEffect(() => {
-    if (result) heading.current?.focus();
+    if (!result || !heading.current) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    heading.current.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
+    heading.current.focus({ preventScroll: true });
   }, [result]);
 
   const found = useMemo(() => parseLineup(lineup), [lineup]);
