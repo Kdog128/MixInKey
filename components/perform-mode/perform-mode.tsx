@@ -204,7 +204,15 @@ export function PerformMode({
                 <h1 className="gradient-flow-text truncate text-lg font-bold tracking-tight md:text-2xl">{title}</h1>
               </div>
               <div className="order-last w-full md:order-none md:w-auto">
-                <StatusChips wake={wake} log={log} started={playing != null} controller={controller} onController={() => setPanel({ open: true, tab: "controller" })} />
+                <StatusChips
+                  wake={wake}
+                  log={log}
+                  started={playing != null}
+                  controller={controller}
+                  onController={() => setPanel({ open: true, tab: "controller" })}
+                  crowdScreens={crowdScreens}
+                  onCrowd={() => setPanel({ open: true, tab: "visuals" })}
+                />
               </div>
               <div className="flex items-center gap-1.5 md:gap-2">
                 <HeaderButton label="Running order" onClick={() => setPanel({ open: true, tab: "order" })}>

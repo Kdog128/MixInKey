@@ -65,6 +65,12 @@ export interface CrowdState {
   arc: { color: string; from: number; to: number }[];
   here: number;
   visuals: Omit<VisualizerSettings, "deviceId">;
+  /**
+   * The playing track's preview, only while the source is preview playback
+   * (the preview is audible then, so it hides nothing): the crowd screen
+   * plays it itself.
+   */
+  preview: { id: string; title: string; artist: string; duration_ms: number | null } | null;
   /** The guest request page (5c), shown as a QR code. */
   requestUrl: string | null;
   /** The set has started and not ended. */
@@ -104,6 +110,10 @@ export function crowdState(
     arc: timeline.tracks.map((t) => ({ color: t.color, from: t.startMs / total, to: t.endMs / total })),
     here: timeline.here,
     visuals,
+    preview:
+      track && visuals.source === "preview"
+        ? { id: track.spotify_id || track.key, title: track.name, artist: track.artist, duration_ms: track.duration_ms || null }
+        : null,
     requestUrl: options.requestUrl ?? null,
     live: playing != null && state.endedAt == null,
   };
@@ -138,9 +148,17 @@ export function parseCrowdState(value: unknown): CrowdState | null {
     arc: (s.arc as CrowdState["arc"]).filter((a) => a && typeof a.color === "string" && typeof a.from === "number" && typeof a.to === "number"),
     here: typeof s.here === "number" ? s.here : 0,
     visuals: (({ deviceId: _d, ...rest }) => rest)(parseVisualizerSettings(s.visuals)),
+    preview: parsePreview(s.preview),
     requestUrl: typeof s.requestUrl === "string" ? s.requestUrl : null,
     live: s.live === true,
   };
+}
+
+function parsePreview(value: unknown): CrowdState["preview"] {
+  if (!value || typeof value !== "object") return null;
+  const p = value as Record<string, unknown>;
+  if (typeof p.id !== "string" || typeof p.title !== "string" || typeof p.artist !== "string") return null;
+  return { id: p.id, title: p.title, artist: p.artist, duration_ms: typeof p.duration_ms === "number" ? p.duration_ms : null };
 }
 
 // ─── The crowd screen's side ─────────────────────────────────────────────────

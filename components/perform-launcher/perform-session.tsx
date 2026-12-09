@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Music, Pencil, Play } from "lucide-react";
+import { MonitorUp, Music, Pencil, Play } from "lucide-react";
+import { CrowdControls, CrowdStatus } from "@/components/crowd/crowd-controls";
+import { useCrowdLink } from "@/components/crowd/use-crowd-link";
 import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
 import { PerformMode } from "@/components/perform-mode/perform-mode";
 import { TapTempo } from "@/components/tap-tempo";
@@ -47,7 +49,10 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute:
  * marked. And full-screen Perform mode (`components/perform-mode/`), opened
  * with "Start Perform mode" (in the browser's full screen) and kept in the
  * URL (`mode=perform`) so the phone's back gesture returns here and a reload
- * goes back in. The launcher remounts this per set.
+ * goes back in. The set's visuals (`usePerformVisuals`) and its crowd screen
+ * link (`useCrowdLink`, "Open crowd screen" here and in Perform mode) live
+ * here too, so a crowd screen stays paired while the DJ is on the launcher.
+ * The launcher remounts this per set.
  */
 export function PerformSession({
   set,
@@ -64,6 +69,7 @@ export function PerformSession({
   const session = usePerformSession({ key: pickKey, tracks, gigId: set.gigId, setlistId: set.setlistId });
   const { state, controller } = session;
   const visuals = usePerformVisuals(state);
+  const crowd = useCrowdLink({ link: pickKey, state, clock: visuals.clock, visuals: visuals.choice, showTrack: visuals.choice.showTrack });
   const [open, setOpen] = useState(startOpen);
   const pushed = useRef(false);
   const playing = playingIndex(state);
@@ -127,6 +133,16 @@ export function PerformSession({
               : "Full screen, big type, the mix cue and live pacing. Keeps the screen awake."}
           </p>
         </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <button type="button" onClick={crowd.openScreen} className={cn(SECONDARY_BUTTON_CLASS, "h-10 px-4")} style={cohesiveSurfaceStyle()}>
+            <MonitorUp className="size-4" />
+            Open crowd screen
+          </button>
+          <p className="text-xs text-muted-foreground">
+            <CrowdStatus screens={crowd.screens} className="mr-1.5 text-foreground/80" />
+            The live visualizer for the room, in a second window.
+          </p>
+        </div>
         <div className="border-t border-border/50 pt-5">
           <LiveSyncPanel controller={controller} tracks={state.order} />
         </div>
@@ -157,8 +173,8 @@ export function PerformSession({
         gigId={set.gigId}
         gig={set.gig}
         visuals={visuals}
-        crowd={null}
-        crowdScreens={0}
+        crowd={<CrowdControls screens={crowd.screens} onOpen={crowd.openScreen} showTrack={visuals.choice.showTrack} onShowTrack={(showTrack) => visuals.update({ showTrack })} />}
+        crowdScreens={crowd.screens}
       />
     </>
   );

@@ -59,7 +59,7 @@ const LOG: Record<LogStatus, { tone: Tone; short: string; label: (pending: numbe
 /**
  * Perform mode's status line: whether the screen is kept awake (with the
  * fallback advice when the browser can't), whether the perform log is saved,
- * and the controller (opens its panel).
+ * the controller (opens its panel) and the crowd screen (opens Visuals).
  */
 export function StatusChips({
   wake,
@@ -67,6 +67,8 @@ export function StatusChips({
   started,
   controller,
   onController,
+  crowdScreens,
+  onCrowd,
 }: {
   wake: WakeLockStatus;
   log: PerformLogState;
@@ -74,6 +76,9 @@ export function StatusChips({
   started: boolean;
   controller: ControllerSync;
   onController: () => void;
+  /** Crowd screens connected on this device. */
+  crowdScreens: number;
+  onCrowd: () => void;
 }) {
   const logInfo = started || log.pending > 0 ? LOG[log.status] : { tone: "idle" as const, short: "Log", label: () => "Log starts with the set", title: "Every step is logged with its time from the first track." };
   const connected = controller.status === "ready" && controller.input != null;
@@ -98,6 +103,11 @@ export function StatusChips({
       </Chip>
       <Chip tone={connected ? "ok" : "idle"} onClick={onController} title="Connect or check the controller">
         {connected ? controller.input!.name : <Short short="No MIDI" long="No controller" />}
+      </Chip>
+      <Chip tone={crowdScreens > 0 ? "ok" : "idle"} onClick={onCrowd} title="Open or check the crowd screen">
+        <span data-testid="crowd-chip" data-screens={crowdScreens}>
+          {crowdScreens > 0 ? <Short short="Crowd ✓" long={crowdScreens === 1 ? "Crowd screen connected" : `${crowdScreens} crowd screens`} /> : <Short short="No crowd" long="No crowd screen" />}
+        </span>
       </Chip>
     </div>
   );

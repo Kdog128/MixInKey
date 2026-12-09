@@ -68,7 +68,14 @@ describe("crowdState", () => {
     expect(state.track).toBeNull();
     expect(state.camelot).toBe("8A");
     expect(state.visuals).toEqual({ preset: "wheel", source: "clock", safe: true });
+    expect(state.preview).toBeNull();
     expect(JSON.stringify(state)).not.toContain("my-mic");
+  });
+
+  it("names the preview only while the source is preview playback (it is audible then anyway)", () => {
+    const state = crowdState(playing([0]), MIN, { ...options, showTrack: false, visuals: { ...options.visuals, source: "preview" } });
+    expect(state.preview).toEqual({ id: "id-W1", title: "W1", artist: "W1 artist", duration_ms: 5 * MIN });
+    expect(parseCrowdState(JSON.parse(JSON.stringify(state)))?.preview).toEqual(state.preview);
   });
 
   it("before the set and after it, nothing plays and the beat is off", () => {
