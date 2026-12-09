@@ -3,7 +3,8 @@
  * (`dj-companion-setlist`), built from the shared track model (`lib/track.ts`).
  *
  * Used by the Set Planner, Compatibility and Recommendations ("Add to set"),
- * the Energy Arc and the track list. Key exports: `SetlistTrack`,
+ * the Energy Arc, the track list and the `/perform` launcher. Key exports:
+ * `SetlistTrack`, `SETLIST_STORAGE_KEY`, `parseSetlistTracks`,
  * `normalizeSetlistTrack`, `buildSetlistTrack`, `getSetlistTracks`,
  * `setSetlistTracks`, `addTrackToSetlist`, `removeTrackFromSetlist`,
  * `reorderSetlistTracks`, `clearSetlistTracks`, `formatSetDuration`.
@@ -25,7 +26,8 @@ export interface SetlistTrack {
   duration_ms: number;
 }
 
-const STORAGE_KEY = "dj-companion-setlist";
+export const SETLIST_STORAGE_KEY = "dj-companion-setlist";
+const STORAGE_KEY = SETLIST_STORAGE_KEY;
 
 function toSetlistTrack(
   track: Track,
@@ -55,15 +57,21 @@ export function normalizeSetlistTrack(raw: SetlistTrack): SetlistTrack {
   });
 }
 
+/** The stored JSON as normalized rows (missing or unreadable → empty). */
+export function parseSetlistTracks(raw: string | null): SetlistTrack[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SetlistTrack[]).map(normalizeSetlistTrack) : [];
+  } catch {
+    return [];
+  }
+}
+
 function readTracks(): SetlistTrack[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? (parsed as SetlistTrack[]).map(normalizeSetlistTrack)
-      : [];
+    return parseSetlistTracks(localStorage.getItem(STORAGE_KEY));
   } catch {
     return [];
   }

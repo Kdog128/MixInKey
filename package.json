@@ -10,7 +10,7 @@
     "start:mock": "MOCK_APIS=1 next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"qa/e2e/*.test.mjs\"",
+    "test:e2e": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-global-setup=qa/e2e/server.mjs --test-concurrency=1 \"qa/e2e/*.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "test:coverage": "vitest run --coverage",
     "test:db": "bash qa/db/test-migrations.sh"

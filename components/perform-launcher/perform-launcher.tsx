@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { PerformSession, type PerformSet } from "@/components/perform-launcher/perform-session";
@@ -8,12 +8,23 @@ import { SetPicker, type SavedSetOption } from "@/components/perform-launcher/se
 import { fetchGigs } from "@/lib/gigs/client";
 import { localIsoDate, splitGigsByDate, type Gig } from "@/lib/gigs/model";
 import { performHref, performPickKey, type PerformPick } from "@/lib/perform-pick";
-import { getSetlistTracks, normalizeSetlistTrack, type SetlistTrack } from "@/lib/setlist";
+import { normalizeSetlistTrack, parseSetlistTracks, SETLIST_STORAGE_KEY, type SetlistTrack } from "@/lib/setlist";
 import { visitorFetch } from "@/lib/visitor-id";
 import { PAGE_CONTENT_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 type Loaded = { key: string } & ({ set: PerformSet } | { error: string });
+
+function subscribeToStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+/** The Set Planner's working set, kept current across tabs; null until the browser has read it. */
+function useWorkingSet(): SetlistTrack[] | null {
+  const raw = useSyncExternalStore(subscribeToStorage, () => localStorage.getItem(SETLIST_STORAGE_KEY), () => undefined);
+  return useMemo(() => (raw === undefined ? null : parseSetlistTracks(raw)), [raw]);
+}
 
 async function fetchSavedSet(id: string): Promise<{ name: string; tracks: SetlistTrack[] }> {
   const res = await visitorFetch(`/api/setlists/${encodeURIComponent(id)}`);
@@ -30,14 +41,13 @@ async function fetchSavedSet(id: string): Promise<{ name: string; tracks: Setlis
  */
 export function PerformLauncher({ initialPick, workingSetName }: { initialPick: PerformPick | null; workingSetName: string | null }) {
   const [pick, setPick] = useState(initialPick);
-  const [workingSet, setWorkingSet] = useState<SetlistTrack[] | null>(null);
+  const workingSet = useWorkingSet();
   const [gigs, setGigs] = useState<Gig[] | null>(null);
   const [savedSets, setSavedSets] = useState<SavedSetOption[] | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
     document.title = "Perform | MixInKey";
-    setWorkingSet(getSetlistTracks());
     // Gigs and saved sets are optional extras here: if the database can't serve them, the group just doesn't show.
     fetchGigs()
       .then((list) => {

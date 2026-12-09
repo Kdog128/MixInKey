@@ -12,7 +12,7 @@ import {
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
 import { getVisitorClientId } from "@/lib/visitor-id";
-import { COHESIVE_PANEL_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
+import { COHESIVE_PANEL_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const NAV_ICON_WRAPPER_CLASS =
@@ -82,8 +82,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
           id={sheetId}
           role="dialog"
           aria-label="Tools"
-          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-2xl border border-border p-2 shadow-2xl backdrop-blur-md"
-          style={cohesiveCardStyle()}
+          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-2xl border border-border bg-popover p-2 shadow-2xl"
         >
           <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
             Tools

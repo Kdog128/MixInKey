@@ -63,7 +63,7 @@ export function PerformSession({ set }: { set: PerformSet }) {
         </div>
       </section>
 
-      <section className={cn(PAGE_SECTION_CARD_CLASS, "p-0")} style={cohesiveCardStyle()} aria-labelledby="running-order-title">
+      <section className={cn(PAGE_SECTION_CARD_CLASS, "p-0 md:p-0")} style={cohesiveCardStyle()} aria-labelledby="running-order-title">
         <h2 id="running-order-title" className="border-b border-border/50 px-5 pt-5 pb-3 text-sm font-semibold tracking-wide text-foreground md:px-6">
           Running order
         </h2>

@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic, Cable } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic, ArrowRight } from "lucide-react";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import { SetlistTrackList } from "@/components/setlist-track-list";
 import { SetlistRecommendedNext, type RecommendedNextTrack } from "@/components/setlist-recommended-next";
 import { EnergyArc } from "@/components/energy-arc";
-import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
-import { useControllerSync } from "@/lib/midi/use-controller-sync";
 import { PageHeader } from "@/components/page-header";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
 import {
@@ -23,15 +22,16 @@ import {
   type SetlistTrack,
 } from "@/lib/setlist";
 import type { TrackFeatures } from "@/components/compatibility-card";
-import { parseMusicalKeyString } from "@/lib/camelot";
 import {
   DEFAULT_EXAMPLE_TRACK,
   pickExampleTrack,
   type ExampleTrackPlaceholder,
 } from "@/lib/example-track-placeholders";
 import { PLACEHOLDER_ROTATE_MS } from "@/lib/example-artist-placeholders";
+import { performHref } from "@/lib/perform-pick";
 import { visitorFetch, visitorRequestHeaders } from "@/lib/visitor-id";
 import {
+  ACCENT_BUTTON_CLASS,
   COHESIVE_CARD_CLASS,
   COHESIVE_CONTROL_SURFACE_CLASS,
   COHESIVE_ENERGY_SHADOW,
@@ -129,12 +129,6 @@ export default function SetlistPage() {
     useState<ExampleTrackPlaceholder>(DEFAULT_EXAMPLE_TRACK);
   const documentVisible = useDocumentVisible();
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<Set<string>>(new Set());
-  const [liveSyncOpen, setLiveSyncOpen] = useState(false);
-  const liveSet = useMemo(
-    () => ({ length: tracks.length, durationAt: (position: number) => tracks[position]?.duration_ms || null }),
-    [tracks]
-  );
-  const controller = useControllerSync(liveSet);
 
   useEffect(() => {
     setExampleTrack((current) => pickExampleTrack(current));
@@ -304,34 +298,10 @@ export default function SetlistPage() {
   const handleAddRecommended = useCallback((track: RecommendedNextTrack) => {
     setError(null);
     setMessage(null);
-    const camelot = parseMusicalKeyString(track.camelot);
-    const entry = buildSetlistTrack(
-      {
-        id: track.spotify_id,
-        name: track.name,
-        artist: track.artist,
-        artist_id: null,
-        album: "",
-        image: track.image,
-        preview_url: null,
-        duration_ms: 0,
-        popularity: 0,
-        explicit: false,
-        release_date: null,
-      },
-      {
-        bpm: track.bpm,
-        musical_key: camelot?.musicalKey ?? null,
-        camelot,
-      }
-    );
-    const { tracks: updated, added } = addTrackToSetlist(entry);
+    const { tracks: updated, added } = addTrackToSetlist(buildSetlistTrack(track));
     persistTracks(updated);
-    if (added) {
-      setMessage(`Added "${track.name}" to set`);
-    } else {
-      setError(`"${track.name}" is already in the set`);
-    }
+    if (added) setMessage(`Added "${track.name}" to set`);
+    else setError(`"${track.name}" is already in the set`);
   }, [persistTracks]);
 
   async function handleLoadSet(id: string, name: string) {
@@ -759,34 +729,20 @@ export default function SetlistPage() {
                 New Set
               </button>
 
-              <button
-                type="button"
-                onClick={() => setLiveSyncOpen((open) => !open)}
-                aria-expanded={liveSyncOpen}
-                aria-controls="live-sync"
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
-                  liveSyncOpen
-                    ? "border-[#a855f7]/40 bg-[#a855f7]/10 text-[#c084fc]"
-                    : cn(COHESIVE_CONTROL_SURFACE_CLASS, "hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10 hover:text-[#c084fc]")
-                )}
-                style={liveSyncOpen ? undefined : cohesiveSurfaceStyle()}
-              >
-                <Cable className="size-4" />
-                Live sync
-                {controller.input && (
-                  <span className="size-1.5 rounded-full bg-emerald-400" aria-label="Controller connected" />
-                )}
-              </button>
+              {tracks.length > 0 ? (
+                <Link href={performHref({ kind: "local" }, setlistName)} className={ACCENT_BUTTON_CLASS}>
+                  Perform this set
+                  <ArrowRight className="size-4" />
+                </Link>
+              ) : (
+                <button type="button" disabled className={ACCENT_BUTTON_CLASS}>
+                  Perform this set
+                  <ArrowRight className="size-4" />
+                </button>
+              )}
             </div>
           </div>
         </header>
-
-        {liveSyncOpen && (
-          <section id="live-sync" className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()}>
-            <LiveSyncPanel controller={controller} tracks={tracks} />
-          </section>
-        )}
 
         <section
           className={cn(
