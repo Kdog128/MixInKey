@@ -255,3 +255,24 @@ I inspected every composite before uploading it. The raw halves are in `qa/scree
 
 Console (`qa/console/phase-7b-pairs.log`): the base logged the `/festival` 404 (its only console error); the head logged no console errors.
 
+
+### Numbers (7b)
+
+| Check | 7a | 7b (the PR) |
+| --- | --- | --- |
+| Vitest | 1468 + 2 todo (128 files) | 1588 + 2 todo (137 files) |
+| `pnpm test:db` | 210 | 265: +11 for `festival_lookups`, +44 for accounts, including three two-session races |
+| E2E (`E2E_SERVER=start`, production build in mock mode) | 78/78 | 84/84 (+`accounts`, +3 `track-links`, +2 `festival`) |
+| Lint | 0 errors / 19 warnings | 0 errors / 19 warnings |
+| tsc | 3 (compatibility-card) | 3 (compatibility-card) |
+| Secrets in `.next/static` (after `pnpm build`) | 0 | 0. No file mentions `SUPABASE_SECRET_KEY`, `ACCOUNT_SESSION_SECRET`, `mik_account`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_TOKEN_SECRET`, `client_secret`, `LASTFM_API_KEY`, `PERPLEXITY_API_KEY`, `service_role`, the mock cookie/signing keys or `aes-256-gcm` |
+| Console errors in the pairs run (head) | 0 | 0 |
+| `qa/run-capture.sh --phase=phase-7` | — | CAPTURE_RESULT |
+
+### Limits (7b)
+
+- **Mock mode only.** Supabase Auth, Perplexity festival research and Last.fm similar artists haven't run against real credentials. The claim function itself is tested on a real local Postgres 15, concurrency included. Migrations are files only.
+- **A claimed `client_id` is still a bearer id,** as in guest mode. Accounts add sync across devices, not a lock on the data. Binding claimed ids to the session on every route is Phase 8's security pass.
+- **Merges keep the account's copy where both sides have one** (favorites of the same track, the taste profile). The device's copy stays behind under its old id; nothing is merged key by key.
+- **Link-outs** don't show on `/t/<token>`: `shared_tracklist()` returns no sources, and adding them needs a migration.
+- **Festival Match** only knows what Perplexity can read on public pages. An artist with no data stays a low-confidence maybe.
