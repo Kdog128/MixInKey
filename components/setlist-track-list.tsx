@@ -12,11 +12,13 @@ import {
 import { GripVertical, Trash2, Heart, Music, Loader2 } from "lucide-react";
 import type { SetlistTrack } from "@/lib/setlist";
 import { CamelotBadge, MixBadge } from "@/components/mix-badges";
+import { KeyShiftChip, KeyShiftNote } from "@/components/key-shift";
 import {
   getTransitionAnalysis,
   parseMusicalKeyString,
   type TransitionAnalysis,
 } from "@/lib/camelot";
+import { transitionKeyShift } from "@/lib/key-shift";
 import { hydrateFavoritesFromServer, isFavorite, toggleFavorite } from "@/lib/favorites";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -78,6 +80,8 @@ interface SetlistTrackRowProps {
   onFavoriteToggle: (track: SetlistTrack) => void;
   onRemove: (spotifyId: string) => void;
   outgoingTransition: TransitionAnalysis | null;
+  keyShift: ReturnType<typeof transitionKeyShift>;
+  nextBpm: number | null;
   camelotLabel: string | null;
   audioAnalyzing?: boolean;
 }
@@ -92,6 +96,8 @@ function SetlistTrackRow({
   onFavoriteToggle,
   onRemove,
   outgoingTransition,
+  keyShift,
+  nextBpm,
   camelotLabel,
   audioAnalyzing = false,
 }: SetlistTrackRowProps) {
@@ -109,7 +115,7 @@ function SetlistTrackRow({
         className={cn(
           COHESIVE_INNER_CARD_CLASS,
           "h-full w-full px-3 py-4 min-w-0",
-          "flex items-center gap-2 sm:gap-0",
+          "flex flex-wrap items-center gap-2 sm:gap-0",
           SETLIST_TRACK_GRID_CLASS,
           isDraggingVisual && "shadow-lg ring-1 ring-white/10"
         )}
@@ -178,8 +184,11 @@ function SetlistTrackRow({
             )}
         </div>
 
-        <div className="hidden sm:flex justify-end min-w-0">
+        <div className="hidden sm:flex flex-col items-end gap-0.5 min-w-0">
           {outgoingTransition ? <MixBadge transition={outgoingTransition} /> : null}
+          {keyShift && (
+            <KeyShiftChip from={keyShift.from} shift={keyShift.shift} bpm={nextBpm} />
+          )}
         </div>
 
         <button
@@ -209,6 +218,10 @@ function SetlistTrackRow({
         >
           <Trash2 className="size-4" />
         </button>
+
+        {keyShift && (
+          <KeyShiftNote from={keyShift.from} shift={keyShift.shift} className="basis-full pl-6 sm:hidden" />
+        )}
       </div>
     </div>
   );
@@ -218,9 +231,10 @@ function getTrackRowContext(tracks: SetlistTrack[], index: number) {
   const track = tracks[index];
   const nextTrack = tracks[index + 1];
   const outgoingTransition = nextTrack ? getTransitionAnalysis(track, nextTrack) : null;
+  const keyShift = nextTrack ? transitionKeyShift(track, nextTrack) : null;
   const camelotLabel = displayCamelotLabel(track);
 
-  return { track, outgoingTransition, camelotLabel };
+  return { track, outgoingTransition, keyShift, nextBpm: nextTrack?.bpm ?? null, camelotLabel };
 }
 
 export function SetlistTrackList({
@@ -290,14 +304,11 @@ export function SetlistTrackList({
             droppableId="setlist"
             getContainerForClone={() => document.body}
             renderClone={(provided, snapshot, rubric) => {
-              const { track, outgoingTransition, camelotLabel } = getTrackRowContext(
-                tracks,
-                rubric.source.index
-              );
+              const context = getTrackRowContext(tracks, rubric.source.index);
 
               return (
                 <SetlistTrackRow
-                  track={track}
+                  {...context}
                   index={rubric.source.index}
                   trackCount={tracks.length}
                   dragProvided={provided}
@@ -305,9 +316,7 @@ export function SetlistTrackList({
                   favoriteIds={favoriteIds}
                   onFavoriteToggle={handleFavoriteToggle}
                   onRemove={onRemove}
-                  outgoingTransition={outgoingTransition}
-                  camelotLabel={camelotLabel}
-                  audioAnalyzing={audioAnalyzingIds?.has(track.spotify_id) ?? false}
+                  audioAnalyzing={audioAnalyzingIds?.has(context.track.spotify_id) ?? false}
                 />
               );
             }}
@@ -319,7 +328,7 @@ export function SetlistTrackList({
                 className="flex flex-col p-3 sm:p-4"
               >
                 {tracks.map((track, index) => {
-                  const { outgoingTransition, camelotLabel } = getTrackRowContext(tracks, index);
+                  const context = getTrackRowContext(tracks, index);
 
                   return (
                     <Draggable
@@ -329,7 +338,7 @@ export function SetlistTrackList({
                     >
                       {(dragProvided, snapshot) => (
                         <SetlistTrackRow
-                          track={track}
+                          {...context}
                           index={index}
                           trackCount={tracks.length}
                           dragProvided={dragProvided}
@@ -337,8 +346,6 @@ export function SetlistTrackList({
                           favoriteIds={favoriteIds}
                           onFavoriteToggle={handleFavoriteToggle}
                           onRemove={onRemove}
-                          outgoingTransition={outgoingTransition}
-                          camelotLabel={camelotLabel}
                           audioAnalyzing={audioAnalyzingIds?.has(track.spotify_id) ?? false}
                         />
                       )}

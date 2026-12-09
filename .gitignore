@@ -18,3 +18,9 @@ node_modules
 public/essentia/essentia-wasm.web.js
 public/essentia/essentia-wasm.web.wasm
 public/essentia/essentia.js-core.umd.js
+# Mock mode + QA media are generated locally and shared via PR uploads, never committed
+public/mock/audio/
+qa/screenshots/
+qa/videos/
+qa/**/*.webm
+.mock-db.json

@@ -1,0 +1,125 @@
+# Handoff — MixInKey phases 10–18 (parallel track)
+
+This file is a complete prompt for any coding agent taking over **phases 10–18**. Read it top to bottom, then do "Next action". Keep it current at the end of every step, together with `qa/LOG.md` and `CHANGELOG.md`.
+
+Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-set-cycle-build` on `murmur/phase-N-*` branches (N = 0–9). Phase 0 is Kdog128/MixInKey#2, still open and in progress. If that track has its own handoff, it lives in the same file name on the newest `murmur/phase-[0-9]-*` branch; don't take over that track from this file.
+
+## Repo and runtime
+
+- Repo: `Kdog128/MixInKey` (Next.js 16 App Router, TypeScript, Tailwind 4, shadcn, Supabase, Vercel). Package manager: pnpm (`pnpm-lock.yaml`).
+- Checks: `pnpm lint` (0 errors expected; 20 pre-existing warnings), `pnpm test` (Vitest, `**/*.test.ts`), `npx tsc --noEmit` (11 pre-existing errors on the Phase 0 base, so don't add any), `pnpm build`.
+- Run: `pnpm dev`. `MOCK_APIS=1` is planned by Phase 0 but not wired yet, so evidence captures intercept `/api/*` in Playwright with Phase 0 mock-catalog tracks. The driver lives outside the repo; the approach is described in the Phase 11 PR.
+
+## Ground rules (inherited from the phases 0–9 brief, plus owner changes since)
+
+1. **Branches and PRs.** One branch and one PR per phase, named `murmur/phase-<N>-<slug>`. A phase that needs an earlier one branches from that phase's branch, and its PR's base is that branch; say so in the PR. Don't merge anything, don't force-push, and don't touch other agents' branches.
+2. **Database.** Every schema change is a SQL file in `supabase/migrations/` that only adds tables, columns and indexes, with RLS on and policies scoped to `client_id` (or share tokens for read-only views). Never drop or alter existing columns, and never touch `sf7x7_*` tables. Never apply migrations to production; test against a local Postgres or Supabase in the VM.
+3. **Secrets** come from env. Never commit keys or `.env` files, and never print secret values.
+4. **Mock mode** for every external service: everything must work and be screenshot-able with no keys.
+5. **Audio:** only 30-second previews and audio the user provides (mic/line-in, or local files they pick). Never download or store full tracks on the server. Local files stay in the browser.
+6. **Keep what works.** Compatibility, Bridge tracks, What's Next, Set Planner, Favorites and History keep working, and saved data still loads. Keep the visual language: dark zinc cards, the purple-to-blue gradient, the artwork mosaic.
+7. **Stay in scope.** Put other ideas in `qa/IDEAS.md`.
+8. **Owner changes since (from `qa/LOG.md`):**
+   - No media in the repo. Screenshots, videos and audio go to gitignored `qa/screenshots/` and `qa/videos/` and are shared through Murmur PR uploads.
+   - Screenshots show only what the phase changed, as labeled before/after pairs of the same scene. New states are after-only. No duplicates.
+   - A separate agent builds the recommendation engine in `lib/recs/` on `murmur/recs-*` branches and owns What's Next and Bridge tracks. Call its `getRecommendations()`; don't build a second engine.
+   - Keep `qa/LOG.md`, `CHANGELOG.md` and this file current.
+
+## Status
+
+| Phase | Branch | PR | Status |
+| --- | --- | --- | --- |
+| 11 Key-shift suggestions | `murmur/phase-11-key-shift` (from `murmur/phase-0-baseline`) | being opened | Shipped for Compatibility and Set Planner. Perform up-next waits for Phase 5 (see open items). |
+| 18 RMX proposal | — | — | Next: post the proposal early so the owner can answer before Phase 17 ends. |
+| 10 Web MIDI controller sync | — | — | Engine, DDJ-400 map, learn mode and deck inference can start now. The Perform-mode deck strip needs Phase 5. |
+| 17 Studio | — | — | Independent of phases 1–9; can start now. |
+| 12, 13, 14, 15, 16 | — | — | Wait for phases 1 (gigs, `perform_events`), 2 (Dig), 4 (library match), 5 (Perform) and 6 (review), plus `lib/recs`. |
+
+## Open items
+
+- **Phase 11 → Perform mode up-next:** when Phase 5 lands, render `KeyShiftNote` (or `KeyShiftChip`) from `components/key-shift.tsx` for now-playing → up-next, using `transitionKeyShift(nowPlaying, upNext)` from `lib/key-shift.ts`.
+- `lib/recs` isn't published yet. Phase 16 needs it; until then use a single adapter, the way the 0–9 track does with `lib/recs-client.ts`.
+
+## Next action
+
+Open the Phase 11 PR, then write the Phase 18 RMX proposal as its own PR (`murmur/phase-18-rmx`, proposal only). After that, start Phase 10's engine.
+
+---
+
+## The brief for this track (verbatim)
+
+### MixInKey — additional phases (append after Phase 9)
+
+Add these phases after Phase 9. Same ground rules as before: own branch and PR per phase; migrations as files only (add-only, RLS), never applied to production; secrets from env; mock mode for every external service; screenshots through Murmur's evidence flow, only what changed (before/after, no duplicates); `qa/LOG.md`, `CHANGELOG.md` and `qa/HANDOFF.md` kept current; nothing merged. Recommendations come from the `lib/recs` engine the separate recs agent is building, so call it and don't build a second one.
+
+Context: I DJ as DJ KYN in SF (house, UKG, Afro house), on a **Pioneer DDJ-400** at home and an **XDJ-XZ** at the club, with Rekordbox. Residencies at The Blue Light and Question Mark Tavern. My DJ site is kyn-gigs.lovable.app.
+
+#### Phase 10 — Controller sync through Web MIDI
+
+1. In Perform mode, connect a DJ controller through the **Web MIDI API** (Chrome/Edge). Ship a mapping for the **DDJ-400** (check its MIDI implementation from Pioneer's published docs), plus a "learn" mode to map any controller.
+2. Use deck play/cue, track load, crossfader position and channel faders to work out **which deck is live**, then automatically advance now-playing and up-next, and log exact start, stop and transition times in `perform_events`.
+3. Show a small live deck strip in Perform mode (which deck is live, the crossfader position) and a confidence indicator. Manual controls stay as the override.
+4. The XDJ-XZ can also act as a USB MIDI controller. Document what works with it and what would need Pro DJ Link (out of scope, note it in `qa/IDEAS.md`).
+5. Test with a simulated MIDI input in Playwright. I'll test on the real DDJ-400.
+
+#### Phase 11 — Key-shift suggestions
+
+1. When 2 tracks clash, compute the smallest **pitch shift (in semitones, with key lock)** that makes them compatible, and show it: "Shift Track 2 +1 semitone, then 4A → 5A is a perfect match." Include the tempo change that pitch fader moves cause when key lock is off.
+2. Show this in Compatibility, in Set Planner transitions, and in Perform mode's up-next.
+3. Optionally suggest **energy moves**, like a +2 Camelot jump as an energy boost.
+4. Unit-test every Camelot or semitone case.
+
+#### Phase 12 — Rekordbox history import
+
+1. Import Rekordbox **history playlists** (from the XML export, plus the history M3U/TXT if available) after a gig. Match each track through the pipeline, attach it to a gig (create one if needed), and **generate the post-set review automatically**, with timestamps where the file has them.
+2. If a Perform-mode log also exists for that gig, merge the two and flag any differences.
+
+#### Phase 13 — Venue memory
+
+1. Venues are first-class: name, room size, typical crowd, set times. Seed **The Blue Light** and **Question Mark Tavern**.
+2. After each reviewed gig, update the venue's profile: peak BPM range, the genres and tracks that got the best crowd reactions, the time of night energy peaked, and what got iced.
+3. New Dig briefs for that venue start from its profile, which is shown and editable. Recommendations use it as context.
+
+#### Phase 14 — Gig sync to the DJ site
+
+1. Gigs created in MixInKey can be published to a public **gigs feed** (JSON and iCal) with optional fields (venue, date, time, flyer link). After a show, the shareable tracklist link is attached.
+2. My DJ site (kyn-gigs.lovable.app) can read that feed. Write `docs/DJ_SITE_SYNC.md` with a ready-to-paste prompt for Lovable to show upcoming gigs and past tracklists from the feed.
+3. Only gigs marked public appear in the feed.
+
+#### Phase 15 — Beatport cart and buy list
+
+**Rules:** never complete a purchase automatically, never store my Beatport password, and never scrape behind a login on the server. The final checkout click is always mine.
+
+1. From a gig pool or set, build the **missing-tracks list** (tracks I don't own, from the Phase 4 library match). For each one, find the exact Beatport release (right mix version, BPM and key verified through research) and show the price and the link.
+2. **One click to Beatport:**
+   - **Default:** open Beatport with the tracks ready, by creating a Beatport playlist or cart through my own logged-in browser session. A small browser helper (a bookmarklet or Chrome extension, documented in `docs/BEATPORT.md`) runs on beatport.com while I'm logged in and adds each track to the cart or a named playlist. Show a progress list and a summary of what was added, what failed and why.
+   - **Fallback:** a checklist of Beatport links, opened in batches.
+3. Note in the docs that Beatport's API is undocumented and may change. Keep the integration isolated, so if it breaks only this feature breaks.
+4. Test against a mocked Beatport page in Playwright. Don't hit the real Beatport from your VM.
+
+#### Phase 16 — Mashup and acapella finder
+
+1. Pick an instrumental (or any track) and find **acapellas or vocal tracks** in a compatible key and within ±3 BPM (or the reverse), ranked by key fit, BPM, genre and energy, with key-shift suggestions from Phase 11 when they get closer.
+2. Use the recs engine plus research for "acapella", "vocal mix" and "tool" versions on Beatport.
+3. Save mashup ideas to a gig or set, shown as a combined card with both tracks.
+
+#### Phase 17 — Mashup and re-edit studio (AI-assisted, in the browser)
+
+For my own use with files I own. **All audio processing runs in the browser on files I pick. Nothing is uploaded or stored on the server, and nothing is shared publicly.**
+
+1. **Stem separation in the browser:** use an open-source model (a Demucs-family ONNX/WASM build or similar; check licences and pick one that runs in a Web Worker with WebGPU or a WASM fallback). Split vocals, drums, bass and other, with progress shown and a cache in IndexedDB.
+2. **Mashup maker:** take vocals from track A and the instrumental from track B. Auto-match the tempo (time-stretch) and the key (pitch-shift with formant care) using a WASM time-stretch library, and line up to the beat grid. Show a 2-lane editor to nudge the offset, set loop points and pick the section.
+3. **Re-edit tools:** extend an intro or outro by looping bars, cut a long breakdown, make a radio-to-extended edit, add a drum-only intro for mixing in.
+4. **AI assist:** Claude suggests which sections to pair and where the vocal should land ("drop the hook on bar 33 of the instrumental"), based on the detected song structure. Suggestions only. The user confirms every edit.
+5. **Export** a WAV for my own DJ use, named with its BPM and key, and ready for Rekordbox import.
+6. Test with royalty-free clips committed as fixtures. Report realistic processing times in the VM, and note that a real laptop with WebGPU will be faster.
+
+#### Phase 18 — RMX (confirm scope with me in the PR)
+
+I want an "RMX" feature connected to all of this. **First write a 1-page proposal in the PR** covering 2–3 interpretations, for example:
+
+- an RMX mode in the studio for live-style remix effects and loop rolls on stems
+- an "RMX this set" button that suggests where to drop edits or mashups in a planned set
+- a remix-request flow where guests request remixes or edits
+
+Recommend one. Build your recommendation unless I've replied with a different choice by the time you finish Phase 17.

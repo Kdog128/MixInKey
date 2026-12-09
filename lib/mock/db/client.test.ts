@@ -1,0 +1,530 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMockSupabaseClient } from "@/lib/mock/db/client";
+import { flushMockDb, mockDb, resetMockDb } from "@/lib/mock/db/store";
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+const db = createMockSupabaseClient();
+
+beforeEach(() => {
+  vi.stubEnv("MOCK_SEED", "0");
+  vi.stubEnv("MOCK_DB_FILE", "");
+  resetMockDb();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  resetMockDb();
+});
+
+/** A successful result's data (fails the test on error). */
+function ok<T>(result: { data: T; error: unknown }): NonNullable<T> {
+  expect(result.error).toBeNull();
+  return result.data as NonNullable<T>;
+}
+
+function cacheRow(spotify_id: string, extra: Record<string, unknown> = {}) {
+  return {
+    spotify_id,
+    artist: "Artist",
+    title: "Title",
+    bpm: 124,
+    musical_key: "Am",
+    camelot_label: "8A",
+    ...extra,
+  };
+}
+
+describe("insert + select", () => {
+  it("applies defaults, keeps explicit nulls and returns rows only with .select()", async () => {
+    const plain = await db.from("favorites").insert({ client_id: A, spotify_id: "t1" });
+    expect(plain).toMatchObject({ data: null, error: null, status: 201, statusText: "Created" });
+
+    const data = ok(await db.from("favorites").select("*").eq("client_id", A).single());
+    expect(data.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(Date.parse(data.saved_at)).not.toBeNaN();
+    expect(data.name).toBeNull();
+
+    await db.from("tracks_cache").insert([cacheRow("a"), cacheRow("b", { genres: null })]);
+    const { data: rows } = await db.from("tracks_cache").select("spotify_id, genres").order("spotify_id");
+    expect(rows).toEqual([
+      { spotify_id: "a", genres: [] },
+      { spotify_id: "b", genres: null },
+    ]);
+  });
+
+  it("returns deep copies, never live rows", async () => {
+    await db.from("bridge_cache").insert({ cache_key: "k", result: { path: [{ id: 1 }], message: "m" } });
+    const data = ok(await db.from("bridge_cache").select("result").eq("cache_key", "k").single());
+    data.result.path.push({ id: 2 });
+    const again = ok(await db.from("bridge_cache").select("result").eq("cache_key", "k").single());
+    expect(again.result.path).toHaveLength(1);
+  });
+});
+
+describe("app call chains", () => {
+  it("favorites GET/PUT: scoped delete + insert, newest first, unique per client", async () => {
+    await db.from("favorites").insert([
+      { client_id: A, spotify_id: "old", saved_at: "2026-12-01T10:00:00.000Z" },
+      { client_id: A, spotify_id: "new", saved_at: "2026-12-08T10:00:00.000Z" },
+      { client_id: B, spotify_id: "other" },
+    ]);
+    const data = ok(
+      await db
+        .from("favorites")
+        .select("spotify_id, name, artist, bpm, musical_key, camelot, image, saved_at")
+        .eq("client_id", A)
+        .order("saved_at", { ascending: false })
+    );
+    expect(data.map((r: { spotify_id: string }) => r.spotify_id)).toEqual(["new", "old"]);
+
+    const deleted = await db.from("favorites").delete().eq("client_id", A);
+    expect(deleted).toMatchObject({ data: null, error: null, status: 204 });
+
+    const dup = await db.from("favorites").insert([
+      { client_id: A, spotify_id: "x" },
+      { client_id: A, spotify_id: "x" },
+    ]);
+    expect(dup.error).toMatchObject({
+      code: "23505",
+      message: 'duplicate key value violates unique constraint "favorites_client_id_spotify_id_key"',
+    });
+    expect(dup.status).toBe(409);
+    const { data: left } = await db.from("favorites").select("spotify_id, client_id");
+    expect(left).toEqual([{ spotify_id: "other", client_id: B }]);
+  });
+
+  it("history POST: recent-row lookup then dedupe update scoped by id + client", async () => {
+    await db.from("comparison_history").insert([
+      { track1_spotify_id: "a", track2_spotify_id: "b", score: 70, client_id: A },
+      { track1_spotify_id: "c", track2_spotify_id: "d", score: 50, client_id: B },
+    ]);
+    const recent = ok(
+      await db
+        .from("comparison_history")
+        .select("id, track1_spotify_id, track2_spotify_id, compared_at")
+        .eq("client_id", A)
+        .order("compared_at", { ascending: false })
+        .limit(40)
+    );
+    expect(recent).toHaveLength(1);
+
+    const update = await db
+      .from("comparison_history")
+      .update({ score: 91, compared_at: new Date().toISOString() })
+      .eq("id", recent[0].id)
+      .eq("client_id", A);
+    expect(update).toMatchObject({ error: null, status: 204 });
+    const wrongClient = await db
+      .from("comparison_history")
+      .update({ score: 1 })
+      .eq("id", recent[0].id)
+      .eq("client_id", B)
+      .select();
+    expect(wrongClient.data).toEqual([]);
+    const data = ok(await db.from("comparison_history").select("score").eq("client_id", A).single());
+    expect(data.score).toBe(91);
+  });
+
+  it("setlists POST + GET with setlist_tracks(count)", async () => {
+    const setlist = ok(
+      await db
+        .from("setlists")
+        .insert({ name: "Warm-up", created_at: "2026-12-08T20:00:00.000Z", client_id: A })
+        .select("id")
+        .single()
+    );
+    expect(Object.keys(setlist)).toEqual(["id"]);
+    await db
+      .from("setlist_tracks")
+      .insert(
+        ["a", "b", "c"].map((spotify_id, position) => ({ setlist_id: setlist.id, spotify_id, position }))
+      );
+    await db.from("setlists").insert({ name: "Empty", created_at: "2026-12-09T20:00:00.000Z", client_id: A });
+
+    const data = ok(
+      await db
+        .from("setlists")
+        .select("id, name, created_at, setlist_tracks(count)")
+        .eq("client_id", A)
+        .order("created_at", { ascending: false })
+    );
+    expect(data.map((r: { name: string; setlist_tracks: unknown }) => [r.name, r.setlist_tracks])).toEqual([
+      ["Empty", [{ count: 0 }]],
+      ["Warm-up", [{ count: 3 }]],
+    ]);
+
+    const embedded = ok(
+      await db
+        .from("setlists")
+        .select("name, tracks:setlist_tracks(spotify_id, position)")
+        .eq("id", setlist.id)
+        .single()
+    );
+    expect(embedded.tracks).toHaveLength(3);
+    const { data: parent } = await db
+      .from("setlist_tracks")
+      .select("position, setlists(name)")
+      .eq("spotify_id", "b")
+      .single();
+    expect(parent).toEqual({ position: 1, setlists: { name: "Warm-up" } });
+  });
+
+  it("setlists/[id] GET/PUT/DELETE: maybeSingle, replace tracks, delete with .select(), cascade", async () => {
+    const setlist = ok(await db.from("setlists").insert({ name: "Set", client_id: A }).select("id").single());
+    await db.from("setlist_tracks").insert([
+      { setlist_id: setlist.id, spotify_id: "x", position: 1 },
+      { setlist_id: setlist.id, spotify_id: "y", position: 0 },
+    ]);
+
+    const found = await db
+      .from("setlists")
+      .select("id, name, created_at")
+      .eq("id", setlist.id)
+      .eq("client_id", A)
+      .maybeSingle();
+    expect(ok(found).name).toBe("Set");
+    const missing = await db
+      .from("setlists")
+      .select("id")
+      .eq("id", setlist.id)
+      .eq("client_id", B)
+      .maybeSingle();
+    expect(missing).toMatchObject({ data: null, error: null });
+
+    const { data: ordered } = await db
+      .from("setlist_tracks")
+      .select("spotify_id, position")
+      .eq("setlist_id", setlist.id)
+      .order("position", { ascending: true });
+    expect(ordered).toEqual([
+      { spotify_id: "y", position: 0 },
+      { spotify_id: "x", position: 1 },
+    ]);
+
+    await db.from("setlists").update({ name: "Renamed" }).eq("id", setlist.id).eq("client_id", A);
+    const tracksDeleted = await db.from("setlist_tracks").delete().eq("setlist_id", setlist.id).select("id");
+    expect(tracksDeleted.data).toHaveLength(2);
+    await db.from("setlist_tracks").insert({ setlist_id: setlist.id, spotify_id: "z", position: 0 });
+
+    const removed = await db
+      .from("setlists")
+      .delete()
+      .eq("id", setlist.id)
+      .eq("client_id", A)
+      .select("id, name");
+    expect(removed.data).toEqual([{ id: setlist.id, name: "Renamed" }]);
+    expect(mockDb().tables.setlist_tracks).toHaveLength(0);
+  });
+
+  it("tracks-cache: maybeSingle, in(), guarded miss update, 23505 insert, upsert onConflict", async () => {
+    await db
+      .from("tracks_cache")
+      .insert([cacheRow("hit"), cacheRow("miss", { bpm: null, musical_key: null })]);
+
+    const one = await db.from("tracks_cache").select("spotify_id, bpm").eq("spotify_id", "hit").maybeSingle();
+    expect(one.data).toEqual({ spotify_id: "hit", bpm: 124 });
+    const batch = await db
+      .from("tracks_cache")
+      .select("spotify_id")
+      .in("spotify_id", ["hit", "miss", "nope"]);
+    expect(batch.data).toHaveLength(2);
+
+    const guarded = await db
+      .from("tracks_cache")
+      .update({ genres: ["house"] })
+      .eq("spotify_id", "hit")
+      .is("bpm", null)
+      .select("spotify_id");
+    expect(guarded.data).toEqual([]);
+    const missUpdate = await db
+      .from("tracks_cache")
+      .update({ genres: ["house"] })
+      .eq("spotify_id", "miss")
+      .is("bpm", null)
+      .select("spotify_id");
+    expect(missUpdate.data).toEqual([{ spotify_id: "miss" }]);
+
+    const conflict = await db.from("tracks_cache").insert(cacheRow("hit"));
+    expect(conflict.error).toMatchObject({
+      code: "23505",
+      message: expect.stringContaining("tracks_cache_pkey"),
+    });
+
+    const upsert = await db
+      .from("tracks_cache")
+      .upsert({ spotify_id: "hit", bpm: 125 }, { onConflict: "spotify_id" });
+    expect(upsert.error).toBeNull();
+    const merged = await db
+      .from("tracks_cache")
+      .select("bpm, camelot_label")
+      .eq("spotify_id", "hit")
+      .single();
+    expect(merged.data).toEqual({ bpm: 125, camelot_label: "8A" });
+
+    await db
+      .from("tracks_cache")
+      .upsert(cacheRow("hit", { bpm: 99 }), { onConflict: "spotify_id", ignoreDuplicates: true });
+    expect(ok(await db.from("tracks_cache").select("bpm").eq("spotify_id", "hit").single()).bpm).toBe(125);
+    const bad = await db.from("tracks_cache").upsert(cacheRow("x"), { onConflict: "title" });
+    expect(bad.error?.code).toBe("42P10");
+  });
+
+  it("features route: ilike + not(match) + not(is) + limit", async () => {
+    await db
+      .from("tracks_cache")
+      .insert([
+        cacheRow("4uLU6hMCjMI75M1A2tKUQC", { title: "Low Tide Signals", artist: "Marlowe Vance" }),
+        cacheRow("1234567890", { title: "Low Tide Signals", artist: "Marlowe Vance" }),
+        cacheRow("noBpm", { title: "Low Tide Signals", artist: "Marlowe Vance", bpm: null }),
+        cacheRow("other", { title: "Low Tide Signals (Dub)", artist: "Marlowe Vance" }),
+      ]);
+    const data = ok(
+      await db
+        .from("tracks_cache")
+        .select("spotify_id, artist, title, bpm, musical_key, camelot_label")
+        .ilike("title", "low tide SIGNALS")
+        .ilike("artist", "marlowe vance")
+        .not("spotify_id", "match", "^[0-9]+$")
+        .not("bpm", "is", null)
+        .limit(10)
+    );
+    expect(data.map((r: { spotify_id: string }) => r.spotify_id)).toEqual(["4uLU6hMCjMI75M1A2tKUQC"]);
+  });
+
+  it("artwork wall: not(is null) + neq('') + order desc + limit", async () => {
+    await db
+      .from("tracks_cache")
+      .insert([
+        cacheRow("a", { artwork_url: "/a.svg", cached_at: "2026-12-01T00:00:00.000Z" }),
+        cacheRow("b", { artwork_url: "", cached_at: "2026-12-05T00:00:00.000Z" }),
+        cacheRow("c", { artwork_url: null, cached_at: "2026-12-06T00:00:00.000Z" }),
+        cacheRow("d", { artwork_url: "/d.svg", cached_at: "2026-12-04T00:00:00.000Z" }),
+        cacheRow("e", { artwork_url: "/e.svg", cached_at: "2026-12-03T00:00:00.000Z" }),
+      ]);
+    const data = ok(
+      await db
+        .from("tracks_cache")
+        .select("artwork_url, cached_at")
+        .not("artwork_url", "is", null)
+        .neq("artwork_url", "")
+        .order("cached_at", { ascending: false })
+        .limit(2)
+    );
+    expect(data.map((r: { artwork_url: string }) => r.artwork_url)).toEqual(["/d.svg", "/e.svg"]);
+  });
+
+  it("BPM/key catalog: not(is null) + or(not.is.null, not.is.null)", async () => {
+    await db
+      .from("tracks_cache")
+      .insert([
+        cacheRow("both"),
+        cacheRow("keyOnly", { camelot_label: null }),
+        cacheRow("camelotOnly", { musical_key: null }),
+        cacheRow("neither", { musical_key: null, camelot_label: null }),
+        cacheRow("noBpm", { bpm: null }),
+      ]);
+    const data = ok(
+      await db
+        .from("tracks_cache")
+        .select("spotify_id")
+        .not("bpm", "is", null)
+        .or("musical_key.not.is.null,camelot_label.not.is.null")
+    );
+    expect(data.map((r: { spotify_id: string }) => r.spotify_id)).toEqual(["both", "keyOnly", "camelotOnly"]);
+  });
+
+  it("bridge / next-track caches: maybeSingle miss, upsert insert then overwrite", async () => {
+    for (const table of ["bridge_cache", "next_track_cache"]) {
+      expect(
+        await db.from(table).select("cache_key, result, created_at").eq("cache_key", "k").maybeSingle()
+      ).toMatchObject({
+        data: null,
+        error: null,
+      });
+      await db
+        .from(table)
+        .upsert(
+          { cache_key: "k", result: { v: 1 }, created_at: "2026-12-01T00:00:00.000Z" },
+          { onConflict: "cache_key" }
+        );
+      await db
+        .from(table)
+        .upsert(
+          { cache_key: "k", result: { v: 2 }, created_at: "2026-12-02T00:00:00.000Z" },
+          { onConflict: "cache_key" }
+        );
+      const { data } = await db
+        .from(table)
+        .select("cache_key, result, created_at")
+        .eq("cache_key", "k")
+        .maybeSingle();
+      expect(data).toEqual({ cache_key: "k", result: { v: 2 }, created_at: "2026-12-02T00:00:00.000Z" });
+    }
+  });
+});
+
+describe("filters and modifiers", () => {
+  beforeEach(async () => {
+    await db.from("tracks_cache").insert([
+      cacheRow("a", {
+        bpm: 120,
+        popularity: 10,
+        genres: ["deep house", "house"],
+        cached_at: "2026-12-01T00:00:00.000Z",
+      }),
+      cacheRow("b", {
+        bpm: 124,
+        popularity: null,
+        genres: ["uk garage"],
+        cached_at: "2026-12-02T00:00:00.000Z",
+      }),
+      cacheRow("c", { bpm: 128, popularity: 50, genres: ["house"], cached_at: "2026-12-03T00:00:00.000Z" }),
+      cacheRow("d", { bpm: null, popularity: 30, genres: [], cached_at: "2026-12-04T00:00:00.000Z" }),
+    ]);
+  });
+
+  const ids = (result: { data: unknown }) =>
+    (result.data as { spotify_id: string }[]).map((r) => r.spotify_id);
+  const q = () => db.from("tracks_cache").select("spotify_id");
+
+  it("comparisons coerce numbers and timestamps, and never match NULL", async () => {
+    expect(ids(await q().gt("bpm", 120))).toEqual(["b", "c"]);
+    expect(ids(await q().gte("bpm", "124").lte("bpm", 128))).toEqual(["b", "c"]);
+    expect(ids(await q().lt("cached_at", "2026-12-02T00:00:00+00:00"))).toEqual(["a"]);
+    expect(ids(await q().neq("bpm", 124))).toEqual(["a", "c"]);
+    expect(ids(await q().not("bpm", "eq", 124))).toEqual(["a", "c"]);
+    expect(ids(await q().is("popularity", null))).toEqual(["b"]);
+    expect(ids(await q().in("bpm", [120, 128]))).toEqual(["a", "c"]);
+    expect(ids(await q().filter("bpm", "not.in", "(120,128)"))).toEqual(["b"]);
+    expect(ids(await q().match({ bpm: 124, camelot_label: "8A" }))).toEqual(["b"]);
+  });
+
+  it("like / ilike wildcards, regex match, array containment", async () => {
+    await db.from("tracks_cache").update({ title: "Night Garden" }).eq("spotify_id", "a");
+    expect(ids(await q().like("title", "Night%"))).toEqual(["a"]);
+    expect(ids(await q().like("title", "night%"))).toEqual([]);
+    expect(ids(await q().ilike("title", "%GARD_N"))).toEqual(["a"]);
+    expect(ids(await q().filter("spotify_id", "imatch", "^[AB]$"))).toEqual(["a", "b"]);
+    expect(ids(await q().contains("genres", ["house"]))).toEqual(["a", "c"]);
+    expect(ids(await q().filter("genres", "cs", "{deep house,house}"))).toEqual(["a"]);
+    expect(ids(await q().overlaps("genres", ["uk garage", "deep house"]))).toEqual(["a", "b"]);
+    expect(ids(await q().containedBy("genres", ["house", "techno"]))).toEqual(["c", "d"]);
+  });
+
+  it("or() with nested and() groups and quoted values", async () => {
+    expect(ids(await q().or('bpm.gte.128,and(popularity.lt.20,camelot_label.eq."8A")'))).toEqual(["a", "c"]);
+    expect(ids(await q().or("not.and(bpm.gt.100,bpm.lt.125)"))).toEqual(["c"]);
+  });
+
+  it("orders with Postgres NULL placement, multiple keys, range and exact count", async () => {
+    expect(ids(await q().order("bpm"))).toEqual(["a", "b", "c", "d"]);
+    expect(ids(await q().order("bpm", { ascending: false }))).toEqual(["d", "c", "b", "a"]);
+    expect(ids(await q().order("bpm", { ascending: true, nullsFirst: true }))).toEqual(["d", "a", "b", "c"]);
+    await db.from("tracks_cache").update({ bpm: 124 }).eq("spotify_id", "c");
+    expect(ids(await q().order("bpm").order("spotify_id", { ascending: false }))).toEqual([
+      "a",
+      "c",
+      "b",
+      "d",
+    ]);
+
+    const page = await db
+      .from("tracks_cache")
+      .select("spotify_id", { count: "exact" })
+      .order("spotify_id")
+      .range(1, 2);
+    expect(page.count).toBe(4);
+    expect(ids(page)).toEqual(["b", "c"]);
+    const head = await db.from("tracks_cache").select("*", { count: "exact", head: true }).gt("bpm", 0);
+    expect(head).toMatchObject({ data: null, count: 3 });
+  });
+});
+
+describe("errors", () => {
+  it("are PostgREST-shaped and leave the DB unchanged", async () => {
+    const missingTable = await db.from("gigs").select("*");
+    expect(missingTable).toMatchObject({
+      data: null,
+      status: 404,
+      error: { code: "42P01", message: 'relation "public.gigs" does not exist' },
+    });
+
+    expect((await db.from("favorites").select("nope")).error).toMatchObject({
+      code: "42703",
+      message: "column favorites.nope does not exist",
+    });
+    expect((await db.from("favorites").select("*").eq("nope", 1)).error?.code).toBe("42703");
+    expect((await db.from("favorites").insert({ client_id: A, spotify_id: "s", nope: 1 })).error?.code).toBe(
+      "42703"
+    );
+
+    const notNull = await db.from("favorites").insert({ client_id: A });
+    expect(notNull.error).toMatchObject({ code: "23502", message: expect.stringContaining('"spotify_id"') });
+
+    const fk = await db
+      .from("setlist_tracks")
+      .insert({ setlist_id: "missing", spotify_id: "s", position: 0 });
+    expect(fk.error?.code).toBe("23503");
+
+    expect((await db.from("favorites").select("*").single()).error).toMatchObject({
+      code: "PGRST116",
+      details: "The result contains 0 rows",
+    });
+    await db.from("favorites").insert([
+      { client_id: A, spotify_id: "1" },
+      { client_id: A, spotify_id: "2" },
+    ]);
+    expect((await db.from("favorites").select("*").maybeSingle()).error?.code).toBe("PGRST116");
+    const insertSingle = await db
+      .from("favorites")
+      .insert([
+        { client_id: B, spotify_id: "1" },
+        { client_id: B, spotify_id: "2" },
+      ])
+      .select()
+      .single();
+    expect(insertSingle.error?.code).toBe("PGRST116");
+    expect(mockDb().tables.favorites).toHaveLength(2);
+
+    expect((await db.from("favorites").delete()).error?.code).toBe("21000");
+    expect((await db.from("favorites").update({ name: "x" })).error?.code).toBe("21000");
+    expect(mockDb().tables.favorites).toHaveLength(2);
+  });
+
+  it("throws for syntax the mock doesn't implement", () => {
+    expect(() => db.from("favorites").select("*").filter("spotify_id", "fts", "x")).toThrow(
+      /Unsupported filter operator "fts"/
+    );
+    expect(() => db.from("favorites").select("*").or("broken")).toThrow(/Unparseable filter/);
+  });
+});
+
+describe("persistence (MOCK_DB_FILE)", () => {
+  it("writes JSON and reloads it, including seeded clients", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mock-db-"));
+    const file = join(dir, "db.json");
+    try {
+      vi.stubEnv("MOCK_DB_FILE", file);
+      await db.from("favorites").insert({ client_id: A, spotify_id: "kept" });
+      flushMockDb();
+      expect(JSON.parse(readFileSync(file, "utf8")).seededClients).toEqual([A]);
+
+      resetMockDb();
+      const { data } = await db.from("favorites").select("spotify_id").eq("client_id", A);
+      expect(data).toEqual([{ spotify_id: "kept" }]);
+
+      writeFileSync(file, "{not json");
+      resetMockDb();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      expect((await db.from("favorites").select("*")).data).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Ignoring unreadable"), expect.anything());
+      warn.mockRestore();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
