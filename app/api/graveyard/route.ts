@@ -14,6 +14,8 @@ export async function GET(request: NextRequest) {
 }
 
 const text = (max: number) => z.string().trim().min(1).max(max);
+/** An https URL or a same-origin path (mock mode's covers and previews). */
+const mediaUrl = z.string().max(2000).regex(/^(https?:\/\/|\/(?!\/))/);
 const trackSchema = z
   .object({
     spotify_id: z.string().max(64).nullish(),
@@ -24,8 +26,8 @@ const trackSchema = z
     bpm: z.number().finite().nullish(),
     camelot: z.string().max(4).nullish(),
     musical_key: z.string().max(32).nullish(),
-    artwork_url: z.url().max(2000).nullish(),
-    preview_url: z.url().max(2000).nullish(),
+    artwork_url: mediaUrl.nullish(),
+    preview_url: mediaUrl.nullish(),
     genres: z.array(z.string().max(80)).max(12).nullish(),
     duration_ms: z.number().int().nonnegative().nullish(),
   })

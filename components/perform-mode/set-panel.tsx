@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tabs } from "@base-ui/react/tabs";
 import { X } from "lucide-react";
@@ -37,6 +37,7 @@ export function SetPanel({
   onPlayNext,
   requests,
   visuals,
+  returnFocus,
 }: {
   open: boolean;
   tab: SetPanelTab;
@@ -47,6 +48,8 @@ export function SetPanel({
   onPlayNext: (position: number) => void;
   requests: ReactNode;
   visuals: ReactNode;
+  /** Where keyboard focus goes when the panel closes: Perform mode's popup, so Space and the arrows work straight away. */
+  returnFocus: RefObject<HTMLElement | null>;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -55,6 +58,7 @@ export function SetPanel({
         <Dialog.Popup
           className={cn(COHESIVE_CARD_CLASS, "fixed inset-y-0 right-0 z-[160] flex w-[min(30rem,100vw)] flex-col gap-4 overflow-y-auto rounded-none rounded-l-2xl bg-popover p-4 shadow-2xl outline-none sm:p-5")}
           style={cohesiveCardStyle()}
+          finalFocus={returnFocus}
         >
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title className="text-base font-semibold text-foreground">The set</Dialog.Title>

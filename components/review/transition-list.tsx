@@ -1,6 +1,8 @@
 "use client";
 
+import { TrackMarkMenu } from "@/components/graveyard/track-mark-menu";
 import { TransitionBadge } from "@/components/mix-badges";
+import { markInput } from "@/lib/graveyard/client";
 import { formatDuration } from "@/lib/perform/timing";
 import { REACTIONS } from "@/lib/requests/model";
 import type { ReviewTransition, SetReview, TransitionKind } from "@/lib/review/review";
@@ -17,7 +19,7 @@ const KIND: Record<TransitionKind, { label: string; className: string }> = {
  * Every transition in the set as played, in order: when it happened, the
  * two tracks, the multi-factor mix badge, how it came about (as planned, a
  * swap or skip, off-plan, a guest request) with the planned mix it replaced,
- * and the crowd's taps on the incoming track.
+ * the crowd's taps on the incoming track, and its never/always-play mark.
  */
 export function TransitionList({ review }: { review: SetReview }) {
   if (review.transitions.length === 0) {
@@ -73,6 +75,7 @@ function TransitionRow({ review, transition }: { review: SetReview; transition: 
             ))}
           </span>
         ) : null}
+        <TrackMarkMenu track={markInput(to)} context="review" className="-my-1" />
       </div>
     </li>
   );

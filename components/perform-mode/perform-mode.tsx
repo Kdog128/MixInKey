@@ -364,6 +364,7 @@ export function PerformMode({
             state={state}
             controller={controller}
             onPlayNext={(position) => step({ type: "play_next", position })}
+            returnFocus={popupRef}
             requests={
               <RequestQueue
                 requests={requests}

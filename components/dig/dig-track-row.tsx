@@ -7,10 +7,12 @@ import { AudioFeatureChips } from "@/components/audio-feature-chips";
 import { Confidence, SourceLinks } from "@/components/dig/confidence";
 import { canPreview, usePreviewProgress, usePreviewState } from "@/components/dig/preview-player";
 import { ReactionButtons } from "@/components/dig/reaction-buttons";
+import { TrackMarkMenu } from "@/components/graveyard/track-mark-menu";
 import { CamelotBadge } from "@/components/mix-badges";
 import { TapTempo } from "@/components/tap-tempo";
 import { useWaveformReveal, WaveformPeek } from "@/components/waveform-peek";
 import type { BenchTrack, DigTrack, PoolTrack, Reaction } from "@/lib/dig/model";
+import { markInput } from "@/lib/graveyard/client";
 import { WILDCARD_LABEL } from "@/lib/dig/view";
 import type { WaveformSource } from "@/lib/waveform";
 import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -204,6 +206,7 @@ export function PoolTrackRow({
           >
             {track.locked ? <Lock className="size-4" /> : <LockOpen className="size-4" />}
           </button>
+          <TrackMarkMenu track={markInput(track)} context="pool" className={cn(ICON_BUTTON_CLASS, "rounded-xl")} />
         </div>
         <div className="[grid-area:art]">
           <PlayArtwork track={track} />
@@ -258,6 +261,7 @@ export function BenchTrackRow({
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">#{index + 1} on the bench</span>
+        <TrackMarkMenu track={markInput(track)} context="bench" className="ml-auto size-11 rounded-lg sm:size-8" />
         <button
           type="button"
           onClick={onPromote}
