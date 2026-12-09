@@ -15,7 +15,8 @@ export type GradientFlowIconName =
   | "list-music"
   | "heart"
   | "sparkles"
-  | "clock";
+  | "clock"
+  | "audio-waveform";
 
 export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
   headphones: lucideIconMaskUrl(
@@ -35,5 +36,8 @@ export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
   ),
   clock: lucideIconMaskUrl(
     '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'
+  ),
+  "audio-waveform": lucideIconMaskUrl(
+    '<path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/>'
   ),
 };

@@ -44,6 +44,20 @@ function copyEssentiaPublicAssets() {
 
 copyEssentiaPublicAssets();
 
+/** Copy onnxruntime-web's WebGPU/WASM binary into /public/ort for the stem
+ * separation worker (`ort.env.wasm.wasmPaths = "/ort/"`), so it's served from
+ * our own origin instead of a CDN. */
+function copyOrtPublicAssets() {
+  const from = path.join(projectRoot, "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm");
+  const destDir = path.join(projectRoot, "public/ort");
+  const to = path.join(destDir, "ort-wasm-simd-threaded.asyncify.wasm");
+  fs.mkdirSync(destDir, { recursive: true });
+  const srcStat = fs.statSync(from);
+  if (!fs.existsSync(to) || fs.statSync(to).size !== srcStat.size) fs.copyFileSync(from, to);
+}
+
+copyOrtPublicAssets();
+
 /** @type {import('next').NextConfig} */
 // DJ Track Compatibility Tool
 const nextConfig = {
@@ -63,6 +77,19 @@ const nextConfig = {
     ],
   },
   allowedDevOrigins: ["*.vusercontent.net"],
+  // Cross-origin isolation lets the Studio's stem model use multi-threaded WASM.
+  // `credentialless` keeps cross-origin artwork loading without CORP headers.
+  async headers() {
+    return [
+      {
+        source: "/studio",
+        headers: [
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },
+        ],
+      },
+    ];
+  },
 }
 
 export default nextConfig
