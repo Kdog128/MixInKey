@@ -7,6 +7,8 @@ import { ArrowLeft, Loader2, Trash2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
 import { DigSection } from "@/components/dig/dig-section";
 import { useGigDig } from "@/components/dig/use-gig-dig";
+import { GigPublicationCard } from "@/components/gig-feed/gig-publication-card";
+import { GigVenueCard } from "@/components/venues/gig-venue-card";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
 import { GigPlanCard } from "@/components/plan/gig-plan-card";
@@ -92,8 +94,11 @@ export function GigDetail({ id }: { id: string }) {
             />
             <div className="grid items-start gap-4 lg:grid-cols-2">
               <GigSetCard gig={gig} onChange={save} />
-              <GigDetailsForm gig={gig} onSave={save} />
+              <GigVenueCard gig={gig} onChange={save} />
             </div>
+            {/* Keyed on the brief, so a brief started from the venue shows in the form. */}
+            <GigDetailsForm key={gig.brief} gig={gig} onSave={save} />
+            <GigPublicationCard gig={gig} />
             <DeleteGig gig={gig} />
           </>
         )}

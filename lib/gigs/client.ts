@@ -4,9 +4,9 @@
  * database can't serve gigs yet (migration not applied, or no database), so
  * pages show a "needs the database update" state instead of an error.
  *
- * Used by `/gigs`, `/gigs/[id]` and `/perform`. Key exports: `fetchGigs`,
- * `fetchGig`, `createGig`, `updateGig`, `deleteGig`, `GigsApiError`,
- * `isGigsUnavailable`.
+ * Used by `/gigs`, `/gigs/[id]` and `/perform`, and by `lib/gig-feed/client.ts`.
+ * Key exports: `fetchGigs`, `fetchGig`, `createGig`, `updateGig`, `deleteGig`,
+ * `callGigsApi`, `GigsApiError`, `isGigsUnavailable`.
  */
 import type { CreateGigInput, Gig, UpdateGigInput } from "@/lib/gigs/model";
 import { visitorFetch } from "@/lib/visitor-id";
@@ -25,7 +25,8 @@ export function isGigsUnavailable(err: unknown): err is GigsApiError {
   return err instanceof GigsApiError && err.status === 503;
 }
 
-async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
+/** One gig API call with the visitor header; throws `GigsApiError` on failure. */
+export async function callGigsApi<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
   const res = await visitorFetch(path, {
     method: init?.method ?? "GET",
     ...(init?.body !== undefined && {
@@ -40,18 +41,18 @@ async function call<T>(path: string, init?: { method: string; body?: unknown }):
 
 const gigPath = (id: string) => `/api/gigs/${encodeURIComponent(id)}`;
 
-export const fetchGigs = () => call<{ gigs: Gig[] }>("/api/gigs").then((data) => data.gigs);
+export const fetchGigs = () => callGigsApi<{ gigs: Gig[] }>("/api/gigs").then((data) => data.gigs);
 
-export const fetchGig = (id: string) => call<{ gig: Gig }>(gigPath(id)).then((data) => data.gig);
+export const fetchGig = (id: string) => callGigsApi<{ gig: Gig }>(gigPath(id)).then((data) => data.gig);
 
 /** Creates a gig in the browser's time zone. */
 export const createGig = (input: CreateGigInput) =>
-  call<{ gig: Gig }>("/api/gigs", {
+  callGigsApi<{ gig: Gig }>("/api/gigs", {
     method: "POST",
     body: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...input },
   }).then((data) => data.gig);
 
 export const updateGig = (id: string, patch: UpdateGigInput) =>
-  call<{ gig: Gig }>(gigPath(id), { method: "PATCH", body: patch }).then((data) => data.gig);
+  callGigsApi<{ gig: Gig }>(gigPath(id), { method: "PATCH", body: patch }).then((data) => data.gig);
 
-export const deleteGig = (id: string) => call<{ id: string; name: string }>(gigPath(id), { method: "DELETE" });
+export const deleteGig = (id: string) => callGigsApi<{ id: string; name: string }>(gigPath(id), { method: "DELETE" });

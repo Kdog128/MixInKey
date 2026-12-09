@@ -48,6 +48,7 @@ describe("nav items", () => {
     ["/setlist", "/setlist"],
     ["/prep", "/prep"],
     ["/perform?set=local", "/perform"],
+    ["/studio?task=x", "/studio"],
     ["/favorites/", "/favorites"],
     ["/history", "/history"],
     ["/studio?task=abc", "/studio"],
