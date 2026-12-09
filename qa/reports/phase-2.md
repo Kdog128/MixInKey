@@ -67,7 +67,7 @@ New e2e (`qa/e2e/dig-ui.test.mjs`): brief → research → pool of 50 → 🔥 /
 2. `supabase/migrations/20261209020100_cycle_dig.sql` (Phase 1)
 3. `supabase/migrations/20261209020200_cycle_perform.sql` (Phase 1)
 4. `supabase/migrations/20261209020300_cycle_share.sql` (Phase 1)
-5. `supabase/migrations/20261209030000_dig_research_state.sql` (Phase 2: `research_runs.candidates`, `cursor`, `searches`, `cached_from` + two indexes; add-only)
+5. `supabase/migrations/20261209030500_dig_research_state.sql` (Phase 2: `research_runs.candidates`, `cursor`, `searches`, `cached_from` + two indexes; add-only)
 
 Tested with `pnpm test:db` on a throwaway Postgres 15 (187/187). Not applied to production. Until they are, Dig answers `needs_migration` and the rest of the app works.
 

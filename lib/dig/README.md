@@ -97,7 +97,7 @@ ReccoBeats' audio features carry energy and danceability (0–1); `lib/reccobeat
 
 ## Database
 
-Phase 1's tables plus `supabase/migrations/20261209030000_dig_research_state.sql` (add-only: `research_runs.candidates`, `cursor`, `searches`, `cached_from`, two indexes). Until they're applied every Dig route answers 503 `needs_migration` (logged once), `GET /api/gigs/[id]` returns the gig with `dig: null` + `dig_error`, `GET /api/gigs` returns `dig: null` per gig, and `GET /api/dig/status` reports `paused` with `needs_migration`. Nothing else in the app depends on them.
+Phase 1's tables plus `supabase/migrations/20261209030500_dig_research_state.sql` (add-only: `research_runs.candidates`, `cursor`, `searches`, `cached_from`, two indexes). Until they're applied every Dig route answers 503 `needs_migration` (logged once), `GET /api/gigs/[id]` returns the gig with `dig: null` + `dig_error`, `GET /api/gigs` returns `dig: null` per gig, and `GET /api/dig/status` reports `paused` with `needs_migration`. Nothing else in the app depends on them.
 
 ## Tests
 

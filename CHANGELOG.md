@@ -128,7 +128,7 @@ Kdog128/MixInKey#15 (stacked on Kdog128/MixInKey#12).
 
 #### For developers
 
-- Research runs as a durable job (a `research_runs` row, a worker route that continues itself, polling that resumes a stalled run) — see `lib/dig/README.md`. One add-only migration (`20261209030000_dig_research_state.sql`) on top of Phase 1's four. New env vars: `PERPLEXITY_API_KEY`, `PERPLEXITY_MODEL`, `PERPLEXITY_TIMEOUT_MS`, `DIG_DAILY_CAP_PER_VISITOR`, `DIG_DAILY_CAP_GLOBAL`, `DIG_CACHE_TTL_HOURS`, `VERCEL_AUTOMATION_BYPASS_SECRET`. Research is paused (with a clear notice) until the key is set or when a daily cap is hit.
+- Research runs as a durable job (a `research_runs` row, a worker route that continues itself, polling that resumes a stalled run) — see `lib/dig/README.md`. One add-only migration (`20261209030500_dig_research_state.sql`) on top of Phase 1's four. New env vars: `PERPLEXITY_API_KEY`, `PERPLEXITY_MODEL`, `PERPLEXITY_TIMEOUT_MS`, `DIG_DAILY_CAP_PER_VISITOR`, `DIG_DAILY_CAP_GLOBAL`, `DIG_CACHE_TTL_HOURS`, `VERCEL_AUTOMATION_BYPASS_SECRET`. Research is paused (with a clear notice) until the key is set or when a daily cap is hit.
 - Mock mode digs a 50-track pool in about 20 seconds; the API contract for the Dig UI is `docs/DIG_API.md`.
 
 ### Phase 1 — Foundations
