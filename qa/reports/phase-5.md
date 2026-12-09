@@ -108,7 +108,15 @@ Recorded with `qa/visualizer-videos.mjs` on a production build in mock mode: Per
 
 ### Before/after pairs
 
-(Captured after these notes; see below.)
+Base = **Phase 5a** (6ac74d1, worktree `/home/murmur/wt-phase5a`), both sides in mock mode with the same clock, seed and per-scene visitor: `qa/run-capture.sh --phase=phase-5b --pairs --skip-capture --base-mock --base-dir=/home/murmur/wt-phase5a --base-ref=6ac74d1` (scenes `PHASE_5B` in `qa/scenes.mjs`). 5a is the base because these are screens 5a built; against the PR's base (Phase 4) Perform mode doesn't exist, which the 5a pairs already show. The crowd screen's presets are in the videos above, not repeated as stills.
+
+| # | Change | Viewport | Upload |
+| --- | --- | --- | --- |
+| 01 | The launcher gains **Open crowd screen** with the pairing status ("Crowd screen connected", a popup open) under Start Perform mode | desktop | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/0fcd374d-5e08-4012-b4e0-6090436e64bd |
+| 02 | Perform mode, one before (5a at warm-up, 2½ min in) against two afters: the **visualizer panel** under up next (Camelot ring on the BPM clock, glowing on 4A) with the status row's **crowd chip** connected; the **Visuals tab** (header button or V) — crowd screen connected, now playing hidden by default, a crowd link for another device with its QR, Panel / Background / Off, the four presets | desktop | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/6c2584f9-332a-4625-ae42-af72ab4827e5 |
+| 03 | A **crowd screen on a phone** from the DJ's crowd link (the roadmap's mobile crowd-facing display): the Camelot ring, now playing (shown by the DJ), the colour arc along the bottom, Connected. Before: the same route on 5a is a 404 | mobile | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/0f2ffe1a-1bdd-4b89-8dfc-5f32a0b40d08 |
+
+Found while capturing: the scenes jump the browser clock 2½ minutes, which makes the crowd screen's last heartbeat look minutes old until its next one (2 s); real time never jumps, so the scene waits for the steady state. A DJ screen that opens or reloads is now answered at once by every crowd screen (instead of at their next heartbeat).
 
 ### Numbers
 

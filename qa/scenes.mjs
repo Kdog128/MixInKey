@@ -1173,4 +1173,112 @@ const PHASE_5 = {
   ],
 };
 
-export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2, "phase-3": PHASE_3, "phase-4": PHASE_4, "phase-5": PHASE_5 };
+/**
+ * Phase 5b (the live visualizer, crowd screen and dual view). Both sides in
+ * mock mode, base = Phase 5a (`run-capture.sh --phase=phase-5b --base-mock
+ * --base-dir=/home/murmur/wt-phase5a --base-ref=6ac74d1`), so the pairs show
+ * what 5b changed in screens 5a built. Steps that need 5b's controls skip
+ * quietly on 5a. The crowd screen itself is new: its presets are in the
+ * videos (`qa/visualizer-videos.mjs`); the phone pair shows the crowd link.
+ */
+async function openCrowdPopup(page) {
+  const open = page.getByRole("button", { name: "Open crowd screen" }).first();
+  if (!(await open.isVisible().catch(() => false))) return null;
+  const [popup] = await Promise.all([page.context().waitForEvent("page"), open.click(QUICK)]);
+  await popup.locator("[data-testid=crowd-status][data-status=connected]").waitFor({ timeout: 15_000 });
+  await page.bringToFront();
+  return popup;
+}
+
+/** Perform mode on the demo gig with a crowd screen open (on 5b), Next pressed at each of `plays`. */
+async function performWithCrowd(page, plays) {
+  await performPage(page);
+  await launcherOnGig(page);
+  await openCrowdPopup(page);
+  await page.getByRole("button", { name: "Start Perform mode" }).click(QUICK);
+  const mode = page.getByRole("dialog", { name: /^Perform mode/ });
+  await mode.getByText("Ready when you are").waitFor(QUICK);
+  for (const minute of plays) {
+    await performAt(page, minute);
+    await page.keyboard.press("Space");
+  }
+  return mode;
+}
+
+const PHASE_5B = {
+  labels: {
+    before: "Before — Phase 5a (mock mode)",
+    after: "After — Phase 5b (mock mode)",
+  },
+  scenes: [
+    {
+      id: "launcher-crowd",
+      title: "The /perform launcher gains Open crowd screen, with the pairing status: a second window for the projector or TV, here open and connected",
+      viewport: "desktop",
+      async steps(page) {
+        await performPage(page);
+        await launcherOnGig(page);
+        const popup = await openCrowdPopup(page);
+        if (popup) await page.locator("[data-testid=crowd-link-status][data-screens='1']").first().waitFor(QUICK);
+      },
+    },
+    {
+      id: "perform-visuals",
+      title: "Perform mode with the live visualizer and a crowd screen: the visualizer panel under up next, the crowd chip in the status row, and the Visuals tab",
+      viewport: "desktop",
+      beforeOnce: "Phase 5a: Perform mode at the same moment — no visualizer, no crowd screen, no Visuals tab",
+      rows: [
+        {
+          label: "Warm-up, 2½ minutes in, a crowd screen connected: the Camelot ring (on the BPM clock, glowing on 4A) fills what up next leaves of the right column; the status row says Crowd screen connected",
+          async steps(page) {
+            const mode = await performWithCrowd(page, [0]);
+            await performClock(page, mode, 2.5);
+            if (!(await page.getByRole("button", { name: "Visuals and crowd screen" }).isVisible())) return;
+            await mode.locator("[data-testid=visualizer-panel] [data-visualizer][data-fps]").waitFor(QUICK);
+            // The clock jump above makes the crowd screen's last heartbeat look minutes old: the next tick drops it and its
+            // next heartbeat (2 s) pairs it again. Real time never jumps; wait that out so the still shows the steady state.
+            await page.waitForTimeout(2500);
+            await mode.locator("[data-testid=crowd-chip][data-screens='1']").waitFor(QUICK);
+          },
+        },
+        {
+          label: "The Visuals tab (header button or V): the crowd screen connected, now playing hidden by default, a read-only crowd link for another device with its QR; where the visualizer shows here; the four presets",
+          async steps(page) {
+            const mode = await performWithCrowd(page, [0]);
+            await performClock(page, mode, 2.5);
+            await mode.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
+            await page.keyboard.press("v");
+            await page.getByRole("button", { name: "Share a crowd link" }).click(QUICK);
+            await page.locator("[data-qr]").waitFor(QUICK);
+          },
+        },
+      ],
+    },
+    {
+      id: "crowd-phone",
+      title: "A crowd screen on a phone, from the DJ's crowd link (a mobile crowd-facing display): the visuals, now playing (shown by the DJ), the set's colour arc, the connected status",
+      viewport: "mobile",
+      async steps(page) {
+        let url = "/crowd/no-crowd-links-on-phase-5a-0000";
+        try {
+          const dj = await page.context().newPage();
+          await launcherOnGig(dj);
+          await dj.getByRole("button", { name: "Start Perform mode" }).click(QUICK);
+          await dj.getByRole("button", { name: "Start set" }).click(QUICK);
+          await dj.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
+          await dj.getByRole("button", { name: "Visuals and crowd screen" }).click(QUICK);
+          await dj.getByRole("switch", { name: /Now playing hidden/ }).click(QUICK);
+          await dj.getByRole("button", { name: "Share a crowd link" }).click(QUICK);
+          url = new URL(await dj.getByTestId("remote-crowd-url").textContent(QUICK)).pathname;
+        } catch {
+          // Phase 5a has no crowd link: the phone gets the same route's 404.
+        }
+        await page.bringToFront();
+        await page.goto(url);
+        await page.locator("[data-testid=crowd-track-title]").waitFor(QUICK).catch(() => undefined);
+      },
+    },
+  ],
+};
+
+export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2, "phase-3": PHASE_3, "phase-4": PHASE_4, "phase-5": PHASE_5, "phase-5b": PHASE_5B };

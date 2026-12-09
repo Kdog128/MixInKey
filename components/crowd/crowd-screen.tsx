@@ -28,9 +28,14 @@ function useChannelLink(name: string): CrowdLink {
     const id = crypto.randomUUID();
     const bc = new BroadcastChannel(crowdChannelName(name));
     const post = (type: "hello" | "heartbeat" | "bye") => bc.postMessage({ type, from: "crowd", id, at: Date.now() });
+    let dj: string | null = null;
     bc.onmessage = (event) => {
       const message = parseCrowdMessage(event.data);
-      if (message?.from === "dj") dispatch({ type: "message", message, at: Date.now() });
+      if (message?.from !== "dj") return;
+      dispatch({ type: "message", message, at: Date.now() });
+      // A DJ screen we haven't heard (it just opened or reloaded): say we're here now, not at the next heartbeat.
+      if (message.id !== dj && message.type !== "bye") post("heartbeat");
+      dj = message.type === "bye" ? null : message.id;
     };
     post("hello");
     const beat = window.setInterval(() => {
@@ -140,7 +145,7 @@ export function CrowdView({ link, qr, waitingText, statusText }: { link: CrowdLi
             className="absolute right-4 top-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 px-3 py-1.5 text-sm text-foreground/85 backdrop-blur-md hover:bg-black/70 md:right-6 md:top-6"
           >
             <Maximize2 className="size-4" />
-            Full screen · F
+            Full screen<span className="hidden md:inline"> · F</span>
           </button>
         )}
 
