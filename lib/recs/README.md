@@ -2,7 +2,7 @@
 
 Server-side code that finds tracks to play next and proves they mix. Used by
 `app/api/recommendations/next-track` (the "What's Next" card on Compatibility
-and the Set Planner's cache-pool suggestion).
+and Recommended Next on the Set Planner, which excludes the whole set).
 
 Every suggestion must exist on Spotify, be a real release (no radio rips,
 stream uploads or DJ-mix cuts), not be either track of the pair or a song

@@ -1,29 +1,40 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+/**
+ * Recommended Next on the Set Planner: one track to play after the last track
+ * of the set, from the recommendation engine (`lib/recs/`, the same one behind
+ * What's Next) with every track in the set excluded. The dice steps through
+ * the engine's picks, then asks for more (`widen`, excluding every pick shown).
+ *
+ * Key exports: `SetlistRecommendedNext`.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dices, ListPlus, Loader2, Sparkles } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
-import {
-  getTransitionAnalysis,
-  parseMusicalKeyString,
-  type KeyCompatibility,
-} from "@/lib/camelot";
+import { NextTrackEvidence } from "@/components/next-track-evidence";
+import { getTransitionAnalysis, parseMusicalKeyString } from "@/lib/camelot";
+import type { NextTrackOutcome, NextTrackPick, NextTrackSeed } from "@/lib/recs/next-track";
 import type { SetlistTrack } from "@/lib/setlist";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-export interface RecommendedNextTrack {
-  spotify_id: string;
-  name: string;
-  artist: string;
-  image: string | null;
-  bpm: number | null;
-  camelot: string;
-  compatibility: KeyCompatibility;
+/** Energy Arc drags change the last track's BPM every frame: wait for the set to settle. */
+const REQUEST_DEBOUNCE_MS = 300;
+
+interface NextTrackRequest {
+  track2: NextTrackSeed;
+  exclude_spotify_ids: string[];
+  widen?: boolean;
 }
 
-interface NextTrackResponse {
-  tracks?: RecommendedNextTrack[];
+async function fetchNextTracks(body: NextTrackRequest): Promise<NextTrackOutcome> {
+  const res = await fetch("/api/recommendations/next-track", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error("Next track request failed");
+  return (await res.json()) as NextTrackOutcome;
 }
 
 function lastTrackCamelot(track: SetlistTrack): string | null {
@@ -35,7 +46,7 @@ function lastTrackCamelot(track: SetlistTrack): string | null {
 interface SetlistRecommendedNextProps {
   lastTrack: SetlistTrack;
   excludeIds: string[];
-  onAdd: (track: RecommendedNextTrack) => void;
+  onAdd: (track: NextTrackPick) => void;
   adding?: boolean;
 }
 
@@ -46,82 +57,73 @@ export function SetlistRecommendedNext({
   adding = false,
 }: SetlistRecommendedNextProps) {
   const [loading, setLoading] = useState(true);
-  const [candidates, setCandidates] = useState<RecommendedNextTrack[]>([]);
+  const [result, setResult] = useState<NextTrackOutcome | null>(null);
   const [index, setIndex] = useState(0);
+  /** Every pick shown for this set, so re-rolls bring new ones. */
+  const seenRef = useRef(new Set<string>());
+  const loadIdRef = useRef(0);
 
   const camelot = lastTrackCamelot(lastTrack);
-  const bpm = lastTrack.bpm;
-  const canRecommend = Boolean(lastTrack.spotify_id && camelot && bpm != null);
-  const excludeKey = useMemo(
-    () => [...excludeIds].sort().join(","),
-    [excludeIds]
+  const { spotify_id, name, artist, album, bpm } = lastTrack;
+  const excludeKey = useMemo(() => [...excludeIds].sort().join(","), [excludeIds]);
+  const request = useMemo<NextTrackRequest | null>(
+    () =>
+      spotify_id && camelot && bpm != null
+        ? {
+            track2: { spotify_id, camelot, bpm, name, artist, album },
+            exclude_spotify_ids: excludeKey ? excludeKey.split(",") : [],
+          }
+        : null,
+    [spotify_id, camelot, bpm, name, artist, album, excludeKey]
   );
 
+  /** Shows what `fetchPicks` returns, unless a newer load has started since. */
+  const load = useCallback(async (fetchPicks: () => Promise<NextTrackOutcome>) => {
+    const id = ++loadIdRef.current;
+    setLoading(true);
+    const next = await fetchPicks().catch(() => null);
+    if (id !== loadIdRef.current) return;
+    for (const track of next?.tracks ?? []) seenRef.current.add(track.spotify_id);
+    setResult(next);
+    setIndex(0);
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
-    if (!canRecommend || !camelot || bpm == null) {
-      setCandidates([]);
-      setIndex(0);
-      setLoading(false);
+    seenRef.current = new Set();
+    loadIdRef.current++; // picks for the previous set are stale
+    if (!request) return;
+    const timer = setTimeout(() => void load(() => fetchNextTracks(request)), REQUEST_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [request, load]);
+
+  const picks = result?.tracks ?? [];
+  const suggestion = picks[index] ?? null;
+  const transition = suggestion
+    ? getTransitionAnalysis(lastTrack, { bpm: suggestion.bpm, camelot_label: suggestion.camelot })
+    : null;
+  const emptyMessage = result
+    ? (result.empty?.message ?? "No compatible tracks found yet.")
+    : "Couldn’t load suggestions. Check your connection and try again.";
+
+  function handleReroll() {
+    if (index + 1 < picks.length) {
+      setIndex(index + 1);
       return;
     }
-
-    let cancelled = false;
-
-    async function loadRecommendation() {
-      setLoading(true);
-      setIndex(0);
-      try {
-        const res = await fetch("/api/recommendations/next-track", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            pool: "tracks_cache",
-            exclude_spotify_ids: excludeKey ? excludeKey.split(",") : [],
-            track2: {
-              spotify_id: lastTrack.spotify_id,
-              camelot,
-              bpm,
-              name: lastTrack.name,
-              artist: lastTrack.artist,
-            },
-          }),
-        });
-        if (!res.ok) throw new Error("Next track request failed");
-        const data = (await res.json()) as NextTrackResponse;
-        if (cancelled) return;
-        setCandidates(Array.isArray(data.tracks) ? data.tracks : []);
-      } catch {
-        if (!cancelled) setCandidates([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void loadRecommendation();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    lastTrack.spotify_id,
-    lastTrack.name,
-    lastTrack.artist,
-    camelot,
-    bpm,
-    excludeKey,
-    canRecommend,
-  ]);
-
-  const suggestion = candidates[index] ?? null;
-  const transition = suggestion
-    ? getTransitionAnalysis(lastTrack, {
-        bpm: suggestion.bpm,
-        camelot_label: suggestion.camelot,
-      })
-    : null;
-
-  function handleReshuffle() {
-    if (candidates.length < 2) return;
-    setIndex((current) => (current + 1) % candidates.length);
+    if (!request) return;
+    void load(async () => {
+      const shown = [...seenRef.current];
+      const widened = { ...request, widen: true };
+      const next = await fetchNextTracks({
+        ...widened,
+        exclude_spotify_ids: [...request.exclude_spotify_ids, ...shown],
+      });
+      if (next.tracks.length > 0 || shown.length === 0) return next;
+      // Every verified pick has been shown: start the cycle again.
+      seenRef.current.clear();
+      return fetchNextTracks(widened);
+    });
   }
 
   return (
@@ -139,8 +141,8 @@ export function SetlistRecommendedNext({
             <span className="group/next-reroll relative ml-auto inline-flex">
               <button
                 type="button"
-                onClick={handleReshuffle}
-                disabled={loading || adding || candidates.length < 2}
+                onClick={handleReroll}
+                disabled={!request || loading || adding}
                 aria-label="Get a different suggestion"
                 className="inline-flex rounded-md p-1.5 text-muted-foreground transition-[color,filter] hover:text-white hover:drop-shadow-[0_0_8px_rgba(168,85,247,0.85)] disabled:pointer-events-none disabled:opacity-40 disabled:grayscale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
               >
@@ -160,7 +162,7 @@ export function SetlistRecommendedNext({
         </div>
       </div>
 
-      {!canRecommend ? (
+      {!request ? (
         <p className="text-xs text-muted-foreground/70 text-center py-4">
           The last track needs BPM and key before we can recommend what follows.
         </p>
@@ -170,13 +172,12 @@ export function SetlistRecommendedNext({
           Finding next tracks…
         </div>
       ) : !suggestion ? (
-        <p className="text-xs text-muted-foreground/70 text-center py-4">
-          No suggestions found in the cache
-        </p>
+        <p className="text-xs text-muted-foreground/70 text-center py-4">{emptyMessage}</p>
       ) : (
         <CompatibleTrackRow
           track={suggestion}
           transition={transition}
+          detail={<NextTrackEvidence reason={suggestion.reason} source={suggestion.source} links={suggestion.links} />}
           actions={
             <button
               type="button"

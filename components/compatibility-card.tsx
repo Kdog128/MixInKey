@@ -44,10 +44,12 @@ import {
   resolveCamelotKey,
 } from "@/lib/compatibility-score";
 import { keysClash } from "@/lib/key-shift";
+import type { NextTrackSource } from "@/lib/recs/next-track";
 import { useSectionLayout } from "@/lib/section-layout";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { CamelotWheel } from "@/components/camelot-wheel";
 import { TracklistImport } from "@/components/tracklist-import";
+import { NextTrackEvidence } from "@/components/next-track-evidence";
 import {
   CollapsibleSection,
   SectionLayoutControl,
@@ -64,7 +66,6 @@ import {
   Clock,
   Dices,
   Disc3,
-  ExternalLink,
   Gauge,
   GitBranch,
   Info,
@@ -149,21 +150,10 @@ interface NextTrackResult {
   reason?: string;
   low_confidence?: boolean;
   /** Where it came from (badge) and its record label, source tracklist and Beatport page. */
-  source?: string;
+  source?: NextTrackSource;
   label?: string | null;
   links?: { tracklist?: string; beatport?: string };
 }
-
-/** Badge text for each recommendation source. */
-const SOURCE_BADGES: Record<string, string> = {
-  sets: "Played in sets",
-  beatport_chart: "Beatport chart",
-  own_playlists: "Your playlists",
-  playlists: "Playlists",
-  lastfm_track: "Last.fm",
-  lastfm_artist: "Last.fm",
-  cache: "Your cache",
-};
 
 interface NextTrackResponse {
   tracks: NextTrackResult[];
@@ -564,41 +554,11 @@ function NextTrackRow({ track }: { track: NextTrackResult }) {
           <KeyChip camelot={track.camelot} />
           {track.label && <span className="min-w-0 truncate text-[10px] text-muted-foreground/80">{track.label}</span>}
         </div>
-        {track.reason && (
-          <p className="mt-0.5 truncate text-[11px] leading-snug text-muted-foreground/80" title={track.reason}>
-            {track.reason}
-          </p>
-        )}
-        {(track.source && SOURCE_BADGES[track.source]) || track.links?.tracklist || track.links?.beatport ? (
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {track.source && SOURCE_BADGES[track.source] && (
-              <span className="inline-flex items-center rounded-md border border-[#a855f7]/30 bg-[#a855f7]/10 px-1.5 py-px text-[10px] font-semibold leading-tight text-[#c084fc]">
-                {SOURCE_BADGES[track.source]}
-              </span>
-            )}
-            {track.links?.tracklist && (
-              <a href={track.links.tracklist} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
-                Tracklist
-                <ExternalLink className="size-3" aria-hidden="true" />
-              </a>
-            )}
-            {track.links?.beatport && (
-              <a href={track.links.beatport} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
-                Beatport
-                <ExternalLink className="size-3" aria-hidden="true" />
-              </a>
-            )}
-          </div>
-        ) : null}
+        <NextTrackEvidence reason={track.reason} source={track.source} links={track.links} />
       </div>
     </li>
   );
 }
-
-const RECS_LINK_CLASS = cn(
-  "inline-flex items-center gap-1 rounded-sm text-[10px] font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline",
-  FOCUS_RING
-);
 
 function NextTrackSection({
   trackBId,

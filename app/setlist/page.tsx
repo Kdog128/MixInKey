@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic, Cable } from "lucide-react";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import { SetlistTrackList } from "@/components/setlist-track-list";
-import { SetlistRecommendedNext, type RecommendedNextTrack } from "@/components/setlist-recommended-next";
+import { SetlistRecommendedNext } from "@/components/setlist-recommended-next";
 import { EnergyArc } from "@/components/energy-arc";
 import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
 import { RmxPanel } from "@/components/rmx/rmx-panel";
@@ -25,6 +25,7 @@ import {
 } from "@/lib/setlist";
 import type { TrackFeatures } from "@/components/compatibility-card";
 import { parseMusicalKeyString } from "@/lib/camelot";
+import type { NextTrackPick } from "@/lib/recs/next-track";
 import {
   DEFAULT_EXAMPLE_TRACK,
   pickExampleTrack,
@@ -302,7 +303,7 @@ export default function SetlistPage() {
     }
   }, [applyBackgroundAnalysis, persistTracks]);
 
-  const handleAddRecommended = useCallback((track: RecommendedNextTrack) => {
+  const handleAddRecommended = useCallback((track: NextTrackPick) => {
     setError(null);
     setMessage(null);
     const camelot = parseMusicalKeyString(track.camelot);
