@@ -16,7 +16,7 @@
  *        foreign     .next/dev left by another branch (`--from=<git ref>`), then dev + build
  *        switch      `git switch` to another branch and back under a running dev
  *        modules     node_modules/next removed and relinked under a running dev
- *   node qa/bench/bundler.mjs serve                          `next start` on each build: pages + API 200
+ *   node qa/bench/bundler.mjs serve [--e2e=a,b]              `next start` on each build: pages + API 200, e2e files
  *   node qa/bench/bundler.mjs report                         medians and ranges of everything recorded
  *
  * Options: `--bundler=` limits to one bundler, `--port=` (default 3410),
@@ -287,7 +287,8 @@ async function serve() {
     rmSync(DIST, { recursive: true, force: true });
     const built = startNext("build", bundler, { logFile: join(OUT, `serve-build-${bundler}.log`) });
     await built.done;
-    const server = startNext("start", bundler, { logFile: join(OUT, `serve-${bundler}.log`) });
+    // The e2e suite's server settings (`qa/e2e/server.mjs`): the QA clock and no persisted mock DB.
+    const server = startNext("start", bundler, { logFile: join(OUT, `serve-${bundler}.log`), env: { MOCK_NOW: "2026-12-09T21:30:00-08:00", MOCK_DB_FILE: "" } });
     await waitForOutput(server, /Ready in/);
     const results = [];
     for (const path of [...PAGES, "/api/gigs", "/api/setlists", "/api/dig/status"]) results.push(await get(PORT, path));
