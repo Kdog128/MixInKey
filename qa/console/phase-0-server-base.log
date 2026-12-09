@@ -1,4 +1,4 @@
-=== pnpm build (7b8a93d Scope history, setlists, and favorites per visitor with client_id) ===
+=== pnpm build (e22ff42 Merge pull request #3 from Kdog128/murmur/recs-1-whats-next-fix) ===
 
 > my-project@0.1.0 build /home/murmur/wt-phase0-before
 > next build
@@ -6,17 +6,17 @@
 ▲ Next.js 16.2.6 (Turbopack)
 
   Creating an optimized production build ...
-✓ Compiled successfully in 1734ms
+✓ Compiled successfully in 1729ms
   Skipping validation of types
   Finished TypeScript config validation in 4ms ...
   Collecting page data using 17 workers ...
 [getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
   Generating static pages using 17 workers (0/23) ...
   Generating static pages using 17 workers (5/23) 
-  Generating static pages using 17 workers (11/23) 
 [getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+  Generating static pages using 17 workers (11/23) 
   Generating static pages using 17 workers (17/23) 
-✓ Generating static pages using 17 workers (23/23) in 139ms
+✓ Generating static pages using 17 workers (23/23) in 141ms
   Finalizing page optimization ...
 
 Route (app)
@@ -53,7 +53,7 @@ Route (app)
 ▲ Next.js 16.2.6
 - Local:         http://127.0.0.1:3200
 - Network:       http://127.0.0.1:3200
-✓ Ready in 67ms
+✓ Ready in 68ms
 [getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
 [supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
 [tracks-cache] Artwork wall: Supabase client unavailable
@@ -63,9 +63,6 @@ Route (app)
 [spotify/search] Unhandled error: Error: Spotify credentials are not configured. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in your project settings.
     at r (.next/server/chunks/[root-of-the-server]__0gz.tb0._.js:1:1247)
     at T (.next/server/chunks/[root-of-the-server]__0~26v5y._.js:1:4029)
-[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
-[tracks-cache] Artwork wall: Supabase client unavailable
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 0 }
 [supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
 [tracks-cache] Artwork wall: Supabase client unavailable
 [artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 0 }

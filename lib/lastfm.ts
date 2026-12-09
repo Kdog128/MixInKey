@@ -1,7 +1,17 @@
 /**
  * Last.fm API — https://www.last.fm/api
+ *
+ * Genres (artist tags), similar tracks, similar artists and artist top tracks.
+ * Every lookup straightens quotes, strips mix/feat suffixes from titles, uses
+ * the lead credited artist, and asks Last.fm to `autocorrect` misspellings.
+ * All functions return empty results (never throw) when the key is missing or
+ * Last.fm errors.
  */
+import { detectMixSegment } from "@/lib/recs/mix-segment";
+import { cleanTitle, primaryArtist, straightenQuotes } from "@/lib/recs/normalize";
+
 const API_BASE = "https://ws.audioscrobbler.com/2.0/";
+const REQUEST_TIMEOUT_MS = 8000;
 
 /** Tags Last.fm users often add that aren't useful as genres. */
 const IGNORED_TAGS = new Set([
@@ -35,31 +45,28 @@ const IGNORED_TAGS = new Set([
   "study",
 ]);
 
+type OneOrMany<T> = T | T[] | undefined;
+
 interface LastFmTag {
   name?: string;
-  url?: string;
 }
 
-interface LastFmArtistGetInfoResponse {
-  artist?: {
-    name?: string;
-    tags?: {
-      tag?: LastFmTag | LastFmTag[];
-    };
-  };
-  error?: number;
-  message?: string;
-}
-
-interface LastFmSimilarTrackItem {
+interface LastFmTrackItem {
   name?: string;
+  match?: string | number;
   artist?: { name?: string } | string;
 }
 
-interface LastFmTrackGetSimilarResponse {
-  similartracks?: {
-    track?: LastFmSimilarTrackItem | LastFmSimilarTrackItem[];
-  };
+interface LastFmArtistItem {
+  name?: string;
+  match?: string | number;
+}
+
+interface LastFmResponse {
+  artist?: { tags?: { tag?: OneOrMany<LastFmTag> } };
+  similartracks?: { track?: OneOrMany<LastFmTrackItem> };
+  similarartists?: { artist?: OneOrMany<LastFmArtistItem> };
+  toptracks?: { track?: OneOrMany<LastFmTrackItem> };
   error?: number;
   message?: string;
 }
@@ -67,6 +74,13 @@ interface LastFmTrackGetSimilarResponse {
 export interface LastFmSimilarTrack {
   name: string;
   artist: string;
+  /** Last.fm similarity, 0–1, when reported. */
+  match?: number;
+}
+
+export interface LastFmSimilarArtist {
+  name: string;
+  match?: number;
 }
 
 function getApiKey(): string | null {
@@ -74,19 +88,76 @@ function getApiKey(): string | null {
   return key || null;
 }
 
-function primaryArtist(artist: string): string {
-  return artist.split(/\s feat\.|\s ft\.|,|\s & /i)[0].trim();
+function lookupArtist(artist: string): string {
+  return primaryArtist(straightenQuotes(artist));
 }
 
-function extractTags(data: LastFmArtistGetInfoResponse): string[] {
-  const raw = data.artist?.tags?.tag;
+function toList<T>(raw: OneOrMany<T>): T[] {
   if (!raw) return [];
+  return Array.isArray(raw) ? raw : [raw];
+}
 
-  const tags = Array.isArray(raw) ? raw : [raw];
+function parseMatch(value: string | number | undefined): number | undefined {
+  const match = typeof value === "string" ? Number.parseFloat(value) : value;
+  return match != null && Number.isFinite(match) ? match : undefined;
+}
+
+function toTracks(raw: OneOrMany<LastFmTrackItem>): LastFmSimilarTrack[] {
+  return toList(raw).flatMap((item) => {
+    const name = item.name?.trim();
+    const artist = (typeof item.artist === "string" ? item.artist : item.artist?.name)?.trim();
+    if (!name || !artist) return [];
+    const match = parseMatch(item.match);
+    return [match == null ? { name, artist } : { name, artist, match }];
+  });
+}
+
+/** GET a Last.fm method with `autocorrect=1`; null on missing key or any error. */
+async function lastFmGet(
+  method: string,
+  params: Record<string, string>
+): Promise<LastFmResponse | null> {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    console.warn("[lastfm] LASTFM_API_KEY is not set");
+    return null;
+  }
+
+  const query = new URLSearchParams({
+    method,
+    ...params,
+    autocorrect: "1",
+    api_key: apiKey,
+    format: "json",
+  });
+
+  try {
+    const res = await fetch(`${API_BASE}?${query}`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.warn(`[lastfm] ${method} failed:`, { status: res.status, ...params });
+      return null;
+    }
+    const data = (await res.json()) as LastFmResponse;
+    if (data.error) {
+      console.warn(`[lastfm] ${method} API error:`, { ...params, message: data.message });
+      return null;
+    }
+    return data;
+  } catch (err) {
+    console.error(`[lastfm] ${method} error:`, err);
+    return null;
+  }
+}
+
+function extractTags(data: LastFmResponse): string[] {
   const genres: string[] = [];
   const seen = new Set<string>();
 
-  for (const tag of tags) {
+  for (const tag of toList(data.artist?.tags?.tag)) {
     const name = tag.name?.trim();
     if (!name) continue;
 
@@ -100,55 +171,41 @@ function extractTags(data: LastFmArtistGetInfoResponse): string[] {
   return genres;
 }
 
-function similarTrackArtist(item: LastFmSimilarTrackItem): string {
-  const artist = item.artist;
-  if (typeof artist === "string") return artist.trim();
-  return artist?.name?.trim() ?? "";
-}
-
 export async function fetchLastFmArtistGenres(artist: string): Promise<string[]> {
-  const apiKey = getApiKey();
-  const artistName = primaryArtist(artist).trim();
-
-  if (!apiKey) {
-    console.warn("[lastfm] LASTFM_API_KEY is not set");
-    return [];
-  }
+  const artistName = lookupArtist(artist);
   if (!artistName) return [];
 
-  const url = `${API_BASE}?${new URLSearchParams({
-    method: "artist.getinfo",
-    artist: artistName,
-    api_key: apiKey,
-    format: "json",
-  }).toString()}`;
-
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-
-    if (!res.ok) {
-      console.warn("[lastfm] Request failed:", { status: res.status, artist: artistName });
-      return [];
-    }
-
-    const data = (await res.json()) as LastFmArtistGetInfoResponse;
-    if (data.error) {
-      console.warn("[lastfm] API error:", { artist: artistName, message: data.message });
-      return [];
-    }
-
-    const genres = extractTags(data);
-    if (genres.length > 0) {
-      console.log("[lastfm] Genres:", { artist: artistName, genres });
-    }
-    return genres;
-  } catch (err) {
-    console.error("[lastfm] Request error:", err);
-    return [];
+  const data = await lastFmGet("artist.getinfo", { artist: artistName });
+  const genres = data ? extractTags(data) : [];
+  if (genres.length > 0) {
+    console.log("[lastfm] Genres:", { artist: artistName, genres });
   }
+  return genres;
+}
+
+/** Genres from each credited artist, merged in credit order (for mixes and collabs). */
+export async function fetchLastFmCreditGenres(artists: string[]): Promise<string[]> {
+  const perArtist = await Promise.all(artists.map(fetchLastFmArtistGenres));
+  const seen = new Set<string>();
+  return perArtist.flat().filter((genre) => {
+    const key = genre.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Genres for a track: the lead artist's tags, or every credited artist's for
+ * DJ-mix segments, mashups, and collabs whose lead artist has no tags.
+ */
+export async function fetchLastFmTrackGenres(title: string, artist: string): Promise<string[]> {
+  const { lowConfidence, artists } = detectMixSegment({ name: title, artist });
+  if (!lowConfidence) {
+    const lead = await fetchLastFmArtistGenres(artist);
+    if (lead.length > 0 || artists.length < 2) return lead;
+  }
+  return fetchLastFmCreditGenres(lowConfidence ? artists : artists.slice(1));
 }
 
 export async function fetchLastFmSimilarTracks(
@@ -156,58 +213,37 @@ export async function fetchLastFmSimilarTracks(
   artistName: string,
   limit = 20
 ): Promise<LastFmSimilarTrack[]> {
-  const apiKey = getApiKey();
-  const track = trackName.trim();
-  const artist = primaryArtist(artistName).trim();
-
-  if (!apiKey) {
-    console.warn("[lastfm] LASTFM_API_KEY is not set");
-    return [];
-  }
+  const track = cleanTitle(trackName);
+  const artist = lookupArtist(artistName);
   if (!track || !artist) return [];
 
-  const url = `${API_BASE}?${new URLSearchParams({
-    method: "track.getsimilar",
-    track,
-    artist,
-    api_key: apiKey,
-    format: "json",
-    limit: String(limit),
-  }).toString()}`;
+  const data = await lastFmGet("track.getsimilar", { track, artist, limit: String(limit) });
+  return toTracks(data?.similartracks?.track);
+}
 
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
+export async function fetchLastFmSimilarArtists(
+  artistName: string,
+  limit = 10
+): Promise<LastFmSimilarArtist[]> {
+  const artist = lookupArtist(artistName);
+  if (!artist) return [];
 
-    if (!res.ok) {
-      console.warn("[lastfm] track.getsimilar failed:", { status: res.status, track, artist });
-      return [];
-    }
+  const data = await lastFmGet("artist.getsimilar", { artist, limit: String(limit) });
+  return toList(data?.similarartists?.artist).flatMap((item) => {
+    const name = item.name?.trim();
+    if (!name) return [];
+    const match = parseMatch(item.match);
+    return [match == null ? { name } : { name, match }];
+  });
+}
 
-    const data = (await res.json()) as LastFmTrackGetSimilarResponse;
-    if (data.error) {
-      console.warn("[lastfm] track.getsimilar API error:", { track, artist, message: data.message });
-      return [];
-    }
+export async function fetchLastFmArtistTopTracks(
+  artistName: string,
+  limit = 5
+): Promise<LastFmSimilarTrack[]> {
+  const artist = lookupArtist(artistName);
+  if (!artist) return [];
 
-    const raw = data.similartracks?.track;
-    if (!raw) return [];
-
-    const items = Array.isArray(raw) ? raw : [raw];
-    const results: LastFmSimilarTrack[] = [];
-
-    for (const item of items) {
-      const name = item.name?.trim();
-      const itemArtist = similarTrackArtist(item);
-      if (!name || !itemArtist) continue;
-      results.push({ name, artist: itemArtist });
-    }
-
-    return results;
-  } catch (err) {
-    console.error("[lastfm] track.getsimilar error:", err);
-    return [];
-  }
+  const data = await lastFmGet("artist.gettoptracks", { artist, limit: String(limit) });
+  return toTracks(data?.toptracks?.track).map(({ match: _match, ...track }) => track);
 }

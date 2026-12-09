@@ -1,4 +1,4 @@
-=== pnpm build (5ef0e70 Add QA capture walker, before/after pair tool and run-capture orchestration) ===
+=== pnpm build (979d95d Add Krate teardown spec and the phases 0-9 brief and handoff) ===
 
 > my-project@0.1.0 build /home/murmur/workspace/MixInKey
 > next build
@@ -6,17 +6,17 @@
 ▲ Next.js 16.2.6 (Turbopack)
 
   Creating an optimized production build ...
-✓ Compiled successfully in 1739ms
+✓ Compiled successfully in 1799ms
   Skipping validation of types
   Finished TypeScript config validation in 4ms ...
   Collecting page data using 17 workers ...
 [getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
   Generating static pages using 17 workers (0/23) ...
   Generating static pages using 17 workers (5/23) 
-[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
   Generating static pages using 17 workers (11/23) 
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
   Generating static pages using 17 workers (17/23) 
-✓ Generating static pages using 17 workers (23/23) in 141ms
+✓ Generating static pages using 17 workers (23/23) in 140ms
   Finalizing page optimization ...
 
 Route (app)
@@ -55,7 +55,7 @@ Route (app)
 ▲ Next.js 16.2.6
 - Local:         http://127.0.0.1:3100
 - Network:       http://127.0.0.1:3100
-✓ Ready in 65ms
+✓ Ready in 67ms
 [mock] MOCK_APIS=1: 10 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer), in-memory DB (MOCK_SEED=demo), other hosts blocked
 [getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
 [tracks-cache] Artwork wall Supabase result: {
@@ -107,8 +107,13 @@ Route (app)
   lookupAttemptedAt: null,
   essentiaAttemptedAt: null
 }
-[spotify-auth] Using cached token
-[spotify-auth] Using cached token
+[next-track] Outcome: {
+  seed: 'DwGdNcQx7afpOWZvEkX9tm',
+  picks: 3,
+  sources: [ 'cache' ],
+  empty: null,
+  lowConfidenceSeed: false
+}
 [getsongbpm] Raw API response: {
   status: 200,
   type: 'both',
@@ -123,57 +128,12 @@ Route (app)
   lookupAttemptedAt: null,
   essentiaAttemptedAt: null
 }
-[tracks-cache] Batch row mapped: {
-  spotify_id: 'u2vvQ2NLwY4dzEkzZ6ar0q',
-  bpm: 127,
-  musical_key: 'Am',
-  lookup_attempted_at: null,
-  raw_lookup_attempted_at: null
-}
-[tracks-cache] Batch row mapped: {
-  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
-  bpm: 128,
-  musical_key: 'Fm',
-  lookup_attempted_at: null,
-  raw_lookup_attempted_at: null
-}
-[tracks-cache] Batch row mapped: {
-  spotify_id: '2AFtEMFFu0s5dG2JH4yHca',
-  bpm: 126,
-  musical_key: 'Em',
-  lookup_attempted_at: null,
-  raw_lookup_attempted_at: null
-}
-[tracks-cache] Batch row mapped: {
-  spotify_id: 'tyE1HYmZxm5JUsn7Ka1vzI',
-  bpm: 125,
-  musical_key: 'Bm',
-  lookup_attempted_at: null,
-  raw_lookup_attempted_at: null
-}
 [soundnet] Match: {
   spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
   bpm: 126,
   key: 'Dm',
   camelot: '7A'
 }
-[reccobeats] Match: {
-  spotifyId: 'WmDxagfP6UcVhEyPHaMp4e',
-  bpm: 127,
-  key: 'Cm',
-  camelot: '5A',
-  popularity: 61,
-  genres: []
-}
-[reccobeats] No features returned for ids: [ 'g89NIUJpOEA3D8mpDKkNOi' ]
-[reccobeats] Match: {
-  spotifyId: 'kwrF0GlJWO8tLSyPxmqT6o',
-  bpm: 128,
-  key: 'F#m',
-  camelot: '11A',
-  popularity: 70,
-  genres: []
-}
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 65,
   duplicateArtworkRowsSkipped: 1,
@@ -238,14 +198,6 @@ Route (app)
   lookup_attempted_at: null,
   raw_lookup_attempted_at: null
 }
-[tracks-cache] BPM/key catalog: 65
-[soundnet] Match: {
-  spotifyId: 'g89NIUJpOEA3D8mpDKkNOi',
-  bpm: 127,
-  key: 'C#m',
-  camelot: '12A'
-}
-[next-track] Cache saved: DwGdNcQx7afpOWZvEkX9tm
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 65,
   duplicateArtworkRowsSkipped: 1,
@@ -316,7 +268,13 @@ Route (app)
   branch: 'positive'
 }
 [spotify/features] Tracks resolved for 2 of 2 ids
-[next-track] Cache hit: DwGdNcQx7afpOWZvEkX9tm
+[next-track] Outcome: {
+  seed: 'DwGdNcQx7afpOWZvEkX9tm',
+  picks: 3,
+  sources: [ 'cache' ],
+  empty: null,
+  lowConfidenceSeed: false
+}
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 65,
   duplicateArtworkRowsSkipped: 1,
@@ -381,7 +339,6 @@ Route (app)
   lookup_attempted_at: null,
   raw_lookup_attempted_at: null
 }
-[tracks-cache] BPM/key catalog: 65
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 65,
   duplicateArtworkRowsSkipped: 1,
@@ -452,14 +409,13 @@ Route (app)
   branch: 'positive'
 }
 [spotify/features] Tracks resolved for 2 of 2 ids
-[next-track] Cache hit: DwGdNcQx7afpOWZvEkX9tm
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 65,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 64,
-  requestedLimit: 500
+[next-track] Outcome: {
+  seed: 'DwGdNcQx7afpOWZvEkX9tm',
+  picks: 3,
+  sources: [ 'cache' ],
+  empty: null,
+  lowConfidenceSeed: false
 }
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 65,
   duplicateArtworkRowsSkipped: 1,
@@ -532,4 +488,3 @@ Route (app)
   lookup_attempted_at: null,
   raw_lookup_attempted_at: null
 }
-[tracks-cache] BPM/key catalog: 65
