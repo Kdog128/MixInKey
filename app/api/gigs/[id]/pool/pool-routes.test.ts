@@ -13,8 +13,17 @@ import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { installMockMode } from "@/lib/mock/install";
 import { runInBackground } from "@/lib/dig/schedule";
+import { getRecommendations } from "@/lib/recs-client";
+import { MOCK_TRACKS } from "@/lib/mock/catalog";
 
 vi.mock("@/lib/dig/schedule", () => ({ runInBackground: vi.fn(), requestNextStep: vi.fn() }));
+// The recommendation engine is another agent's (lib/recs/); since Kdog128/MixInKey#9 its
+// quality bar returns nothing for this catalog in mock mode. Stub its adapter per test so
+// these tests cover the refill's own logic, not the engine's picks.
+vi.mock("@/lib/recs-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/recs-client")>();
+  return { ...actual, getRecommendations: vi.fn(actual.getRecommendations) };
+});
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -79,7 +88,26 @@ describe("reactions (KRATE_SPEC §6)", () => {
     expect(Object.values(taste.learned.artists)).toEqual([1]);
     expect(taste.learned.notes[0]).toMatch(/^🔥 More like /);
 
-    // The refill (recommendation engine, mock catalog) adds to the bench.
+    // The refill takes the recommendation engine's picks first (stubbed: the engine is
+    // another agent's), skipping anything already in the pool or on the bench.
+    const known = new Set([...before.pool, ...before.bench].map((t) => t.spotify_id));
+    const fresh = MOCK_TRACKS.filter((t) => !known.has(t.id)).slice(0, 2);
+    vi.mocked(getRecommendations).mockResolvedValueOnce({
+      picks: fresh.map((t) => ({
+        spotify_id: t.id,
+        title: t.title,
+        artist: t.artists.map((a) => a.name).join(", "),
+        artwork_url: null,
+        bpm: t.bpm,
+        camelot: t.camelot.label,
+        source: "lastfm_track",
+        reason: "Similar on Last.fm",
+        seed: `${track.artist} — ${track.title}`,
+        low_confidence: false,
+      })),
+      skipped: [],
+      notes: [],
+    } as Awaited<ReturnType<typeof getRecommendations>>);
     await runRefill(body.refill_run_id);
     const after = await loadDigView(db, A, gigId);
     expect(after.refill).toMatchObject({ kind: "refill", status: "succeeded", active: false });

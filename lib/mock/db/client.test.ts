@@ -608,11 +608,11 @@ describe("filters and modifiers", () => {
 
 describe("errors", () => {
   it("are PostgREST-shaped and leave the DB unchanged", async () => {
-    const missingTable = await db.from("venues").select("*");
+    const missingTable = await db.from("no_such_table").select("*");
     expect(missingTable).toMatchObject({
       data: null,
       status: 404,
-      error: { code: "42P01", message: 'relation "public.venues" does not exist' },
+      error: { code: "42P01", message: 'relation "public.no_such_table" does not exist' },
     });
 
     expect((await db.from("favorites").select("nope")).error).toMatchObject({
