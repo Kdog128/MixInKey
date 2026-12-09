@@ -382,6 +382,108 @@ async function edgeClip(page) {
   return { x: b.x + b.width - 520, y: b.y, width: 520, height: b.height };
 }
 
+/** Phase 3b: the demo gig's pool, a working set linked to it, and an auto-built set per arc shape. */
+async function demoGig(page) {
+  const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+  const headers = { "x-client-id": clientId };
+  const { gigs = [] } = await (await page.request.get("/api/gigs", { headers })).json();
+  const gig = gigs.find((g) => g.name === "Blue Light Friday");
+  const { dig } = await (await page.request.get(`/api/gigs/${gig.id}`, { headers })).json();
+  return { gig, pool: dig?.pool ?? [] };
+}
+
+const setRow = (t, i) => ({ spotify_id: t.spotify_id, position: i + 1, name: t.title, artist: t.artist, album: t.album ?? "", image: t.artwork_url, bpm: t.bpm, original_bpm: t.bpm, musical_key: t.musical_key, camelot_label: t.camelot, duration_ms: t.duration_ms ?? 0 });
+
+/** The planner with `pick(pool)` as the working set, linked to Blue Light Friday (both sides; the base ignores the link). */
+async function linkedPlanner(page, h, pick) {
+  await page.goto("/gigs");
+  const { gig, pool } = await demoGig(page);
+  const rows = pick(pool).map(setRow);
+  await page.evaluate(({ rows, gig }) => {
+    localStorage.setItem("dj-companion-setlist", JSON.stringify(rows));
+    localStorage.setItem("dj-companion-setlist-gig", JSON.stringify({ id: gig.id, name: gig.name }));
+  }, { rows, gig });
+  await page.goto("/setlist");
+  await page.locator("[data-rfd-draggable-id]").first().waitFor(QUICK);
+  await h.settle(page);
+}
+
+async function scrollPastStage(page) {
+  const stage = page.getByRole("region", { name: "Stage" });
+  const box = await stage.boundingBox();
+  await page.evaluate((y) => window.scrollTo(0, y), box.y + window.scrollY + box.height - 24);
+}
+
+/** The bottom of the Track List card at the top of the screen (what comes after the list). */
+async function scrollBelowTrackList(page) {
+  const list = page.locator("section").filter({ has: page.getByRole("heading", { name: "Track List", exact: true }) }).first();
+  const bottom = await list.evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
+  await page.evaluate((y) => window.scrollTo(0, y), bottom - 180);
+  await page.waitForTimeout(400);
+}
+
+const ARC_SHAPE_ROWS = [
+  ["🌅 Slow burn", /Slow burn/],
+  ["🔥 Bangers from minute one", /Bangers from minute one/],
+  ["⛰️ Peak in the middle", /Peak in the middle/],
+  ["🎡 Around the Camelot wheel", /Around the Camelot wheel/],
+  ["✏️ Custom: a V drawn high-low-high", /Custom/, true],
+];
+
+/**
+ * Head: build 8 tracks with `shape` on the gig page, open them in the planner
+ * and maximize the arc in the colour language. Base (no Plan step): the
+ * planner linked to the gig, as it opens.
+ */
+async function builtSetArc(page, h, shape, vee) {
+  await page.addInitScript(() => localStorage.setItem("mixinkey:arc-line", "phases"));
+  await openGig(page, "Blue Light Friday");
+  const card = page.getByRole("region", { name: /Build a set/ });
+  if (!(await card.count())) {
+    const { gig } = await demoGig(page);
+    await page.goto(`/setlist?gig=${gig.id}`);
+    await h.settle(page);
+    await scrollTo(page, arcSection(page), 12);
+    return;
+  }
+  await card.getByRole("radio", { name: "tracks" }).click(QUICK);
+  await card.getByRole("spinbutton").fill("8");
+  await card.getByRole("radio", { name: shape }).click(QUICK);
+  if (vee) {
+    const points = card.getByRole("slider", { name: /Energy at point/ });
+    for (const [i, key, n] of [[0, "PageUp", 4], [2, "PageDown", 5], [4, "PageUp", 3]]) {
+      await points.nth(i).focus();
+      for (let k = 0; k < n; k++) await page.keyboard.press(key);
+    }
+  }
+  await card.getByRole("button", { name: "Build the set" }).click(QUICK);
+  await card.getByRole("button", { name: "Open in the Set Planner" }).click(QUICK);
+  await page.waitForURL(/\/setlist$/, QUICK);
+  await arcScroller(page).waitFor(QUICK);
+  await h.settle(page);
+  await page.getByRole("button", { name: "Maximize the Energy Arc" }).click(QUICK);
+  await page.getByRole("dialog", { name: "Energy Arc, full screen" }).locator("[data-arc-node]").first().waitFor(QUICK);
+  await page.mouse.move(5, 895);
+}
+
+/** A small rekordbox.xml: catalog tracks in two playlists, one inside a folder. */
+const REKORDBOX_FIXTURE = `<?xml version="1.0" encoding="UTF-8"?>
+<DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="rekordbox" Version="6.8.5" Company="AlphaTheta"/>
+<COLLECTION Entries="6">
+<TRACK TrackID="1" Name="Umoya" Artist="Amani Sol" AverageBpm="122.00" Tonality="Am" TotalTime="421"/>
+<TRACK TrackID="2" Name="Low Tide Signals" Artist="Marlowe Vance" AverageBpm="121.00" Tonality="Am" TotalTime="372"/>
+<TRACK TrackID="3" Name="Paper Lanterns" Artist="The Lantern Society" AverageBpm="118.00" Tonality="Bm" TotalTime="438"/>
+<TRACK TrackID="4" Name="Pager" Artist="Dex Carrow" AverageBpm="132.00" Tonality="Dm" TotalTime="312"/>
+<TRACK TrackID="5" Name="Two Step Romance" Artist="Dex Carrow" AverageBpm="131.00" Tonality="Am" TotalTime="288"/>
+<TRACK TrackID="6" Name="Unreleased Dubplate" Artist="Nobody Knows" AverageBpm="127.00" Tonality="Gm" TotalTime="360"/>
+</COLLECTION>
+<PLAYLISTS><NODE Type="0" Name="ROOT" Count="3">
+<NODE Type="1" Name="Warm-up ideas" KeyType="0" Entries="2"><TRACK Key="3"/><TRACK Key="1"/></NODE>
+<NODE Type="0" Name="Gigs" Count="2">
+<NODE Type="1" Name="Friday at The Blue Light" KeyType="0" Entries="6"><TRACK Key="3"/><TRACK Key="1"/><TRACK Key="2"/><TRACK Key="5"/><TRACK Key="4"/><TRACK Key="6"/></NODE>
+<NODE Type="1" Name="Closing tracks" KeyType="0" Entries="1"><TRACK Key="2"/></NODE>
+</NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>`;
+
 const PHASE_3 = {
   labels: {
     before: "Before — Phase 2 (mock mode)",
@@ -630,6 +732,88 @@ const PHASE_3 = {
           },
         },
       ],
+    },
+    // ── 3b ──────────────────────────────────────────────────────────────
+    {
+      id: "plan-arc-shapes",
+      title: "Build a set from the gig's pool: one auto-built set per arc shape (8 tracks, Energy Arc maximized, colour-language line) — before, the planner had no way to start from a pool",
+      viewport: "desktop",
+      keepScroll: true,
+      beforeOnce: "Set Planner linked to Blue Light Friday: no auto-build, the set starts empty",
+      clip: (page) => boxOf(page.getByRole("dialog", { name: "Energy Arc, full screen" })).catch(() => boxOf(arcSection(page))),
+      rows: ARC_SHAPE_ROWS.map(([label, shape, curve]) => ({ label, steps: (page, h) => builtSetArc(page, h, shape, curve) })),
+    },
+    {
+      id: "plan-build-card",
+      title: "The gig page's Plan step: length in minutes or tracks, five arc shapes with a drawable custom curve, and the result against the arc before it opens in the Set Planner",
+      viewport: "desktop",
+      keepScroll: true,
+      async steps(page, h) {
+        await openGig(page, "Blue Light Friday");
+        await h.settle(page);
+        await scrollPastStage(page);
+        const card = page.getByRole("region", { name: /Build a set/ });
+        await card.getByRole("radio", { name: /Custom/ }).click(QUICK);
+        const points = card.getByRole("slider", { name: /Energy at point/ });
+        await points.nth(1).focus();
+        await page.keyboard.press("PageDown");
+        await points.nth(3).focus();
+        await page.keyboard.press("PageUp");
+        await card.getByRole("button", { name: "Build the set" }).click(QUICK);
+        await card.getByText(/ tracks · /).first().waitFor(QUICK);
+        await page.mouse.move(700, 5);
+      },
+    },
+    {
+      id: "plan-pacing",
+      title: "Pacing alerts under the Energy Arc: quiet chips in the colour language (26 min at peak, the peak 2 h before the gig's peak hour), each with Show me and a suggested fix; thresholds in a popover",
+      viewport: "desktop",
+      keepScroll: true,
+      clip: (page) => boxOf(arcSection(page)),
+      rows: [
+        {
+          label: "Blue Light Friday (22:00–02:00, peak 00:30), a set that peaks early and stays there",
+          async steps(page, h) {
+            await linkedPlanner(page, h, (pool) => [...pool.filter((t) => t.bpm <= 123).slice(0, 3), ...pool.filter((t) => t.bpm >= 133).slice(0, 5)]);
+            await scrollTo(page, arcSection(page), 12);
+            await page.locator('[data-pacing="set"]').first().click(QUICK);
+          },
+        },
+      ],
+    },
+    {
+      id: "plan-gap-fill",
+      title: "Fill the gaps: a Hard Transition (121 BPM 8A into 130 BPM 10A) with bridges from the gig's pool first — where each slots and the two badges it makes — one click inserts it",
+      viewport: "desktop",
+      keepScroll: true,
+      async steps(page, h) {
+        await linkedPlanner(page, h, (pool) => [pool.find((t) => t.camelot === "8A" && t.bpm === 121), pool.find((t) => t.camelot === "10A" && t.bpm === 130), pool.find((t) => t.camelot === "10A" && t.bpm === 118)]);
+        await scrollBelowTrackList(page);
+      },
+    },
+    {
+      id: "plan-fits",
+      title: "Tracks that would fit your set: after the last track, from the gig's bench and pool and the recs engine — mix badge, Perfect Match first, BPM direction, popularity slider, one-click add",
+      viewport: "desktop",
+      keepScroll: true,
+      async steps(page, h) {
+        await linkedPlanner(page, h, (pool) => pool.slice(4, 9));
+        await scrollTo(page, page.getByRole("heading", { name: /Recommended Next/ }), 24);
+        await page.getByRole("list", { name: "Tracks that would fit your set" }).getByRole("listitem").first().waitFor(QUICK);
+      },
+    },
+    {
+      id: "plan-rekordbox",
+      title: "Import from Rekordbox: a rekordbox.xml read in the browser, its playlists (with folders), and where the playlist goes — the working set or a gig's pool",
+      viewport: "desktop",
+      async steps(page, h) {
+        await page.goto("/setlist");
+        await h.settle(page);
+        await page.getByRole("button", { name: "Import from Rekordbox" }).click(QUICK);
+        const dialog = page.getByRole("dialog", { name: "Import from Rekordbox" });
+        await dialog.getByLabel("Rekordbox XML file").setInputFiles({ name: "rekordbox.xml", mimeType: "text/xml", buffer: Buffer.from(REKORDBOX_FIXTURE) });
+        await dialog.getByRole("radio", { name: /Friday at The Blue Light/ }).click(QUICK);
+      },
     },
   ],
 };

@@ -313,3 +313,29 @@ test("a broken file says what's wrong instead of importing", async () => {
     await context.close();
   }
 });
+
+test("seed-one-track gigs get “Build a starting set”, with the arc preset from the vibe answers", async () => {
+  const { context, page, pool } = await open("seed");
+  try {
+    const { gig } = await api(page, "/api/gigs", {
+      method: "POST",
+      body: JSON.stringify({ name: "Seeded peak slot", brief: "Peak-time club set around one track.", brief_settings: { vibe: { room: "club", slot: "peak", energy: "peak" } } }),
+    });
+    const tracks = pool.slice(20, 40).map((t) => ({ ...t, sources: [] }));
+    const imported = await api(page, `/api/gigs/${gig.id}/pool/import`, { method: "POST", body: JSON.stringify({ tracks, playlist: "Seed pool" }) });
+    assert.equal(imported.added, 20);
+
+    await page.goto(`/gigs/${gig.id}`);
+    await page.mouse.move(700, 5);
+    const card = page.getByRole("region", { name: "Build a starting set" });
+    await card.waitFor();
+    assert.equal(await card.getByRole("radio", { name: /Bangers from minute one/ }).getAttribute("aria-checked"), "true");
+    await card.getByRole("button", { name: "Build the starting set" }).click();
+    await card.getByRole("button", { name: "Open in the Set Planner" }).click();
+    await page.waitForURL(/\/setlist$/);
+    await page.getByRole("link", { name: "Seeded peak slot" }).waitFor();
+    assert.ok((await stored(page)).length >= 10);
+  } finally {
+    await context.close();
+  }
+});

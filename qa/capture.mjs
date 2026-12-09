@@ -156,6 +156,40 @@ const STEPS = [
     },
   },
   {
+    id: "plan-build",
+    title: "Plan — build a set from the Blue Light Friday pool (Peak in the middle), open it in the Set Planner: pacing chips, gap filling, tracks that would fit",
+    addedIn: "Phase 3 (Plan)",
+    path: "/gigs",
+    landmark: "Gigs",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+      const card = page.getByRole("region", { name: /Build a set/ });
+      await card.getByRole("radio", { name: /Peak in the middle/ }).click();
+      await card.getByRole("button", { name: "Build the set" }).click();
+      await card.getByRole("button", { name: "Open in the Set Planner" }).click();
+      await page.waitForURL(/\/setlist$/);
+      await page.getByRole("region", { name: "Pacing" }).waitFor();
+      await page.getByRole("list", { name: "Tracks that would fit your set" }).getByRole("listitem").first().waitFor();
+    },
+  },
+  {
+    id: "plan-rekordbox",
+    title: "Plan — import a Rekordbox playlist into the working set",
+    addedIn: "Phase 3 (Plan)",
+    path: "/setlist",
+    landmark: "Energy Arc",
+    async run(page) {
+      await page.getByRole("button", { name: "Import from Rekordbox" }).click();
+      const dialog = page.getByRole("dialog", { name: "Import from Rekordbox" });
+      const xml = `<DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="2"><TRACK TrackID="1" Name="Umoya" Artist="Amani Sol" AverageBpm="122.00" Tonality="Am" TotalTime="421"/><TRACK TrackID="2" Name="Pager" Artist="Dex Carrow" AverageBpm="132.00" Tonality="Dm" TotalTime="312"/></COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT"><NODE Type="1" Name="Capture" KeyType="0"><TRACK Key="1"/><TRACK Key="2"/></NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>`;
+      await dialog.getByLabel("Rekordbox XML file").setInputFiles({ name: "rekordbox.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
+      await dialog.getByRole("radio", { name: /Add to the set/ }).click();
+      await dialog.getByRole("button", { name: /^Import 2 tracks$/ }).click();
+      await dialog.getByText("Imported “Capture”").waitFor({ timeout: 30000 });
+    },
+  },
+  {
     id: "set",
     title: "Plan — Set Planner with the largest saved set",
     addedIn: "Phase 3 (Plan)",

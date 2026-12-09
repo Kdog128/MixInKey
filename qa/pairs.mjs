@@ -85,7 +85,7 @@ async function composite(browser, scene, nn, files) {
 async function compositeRows(browser, scene, nn, rows) {
   const gap = 24;
   const dims = await Promise.all(
-    rows.flatMap((row) => ["before", "after"].map(async (side) => {
+    rows.flatMap((row) => ["before", "after"].filter((side) => row.files[side]).map(async (side) => {
       const page = await browser.newPage();
       await page.setContent(`<img src="data:image/png;base64,${readFileSync(row.files[side]).toString("base64")}">`);
       const size = await page.evaluate(async () => {
@@ -99,11 +99,14 @@ async function compositeRows(browser, scene, nn, rows) {
   );
   const { deviceScaleFactor } = VIEWPORTS[scene.viewport];
   const colWidth = Math.ceil(Math.max(...dims.map(([w]) => w)) / deviceScaleFactor);
-  const cell = (row, side) => `
+  const cell = (row, side) =>
+    row.files[side]
+      ? `
     <figure>
-      <figcaption><span class="chip ${side}">${side === "before" ? "Before" : "After"}</span>${escapeHtml(row.label)}</figcaption>
+      <figcaption><span class="chip ${side}">${side === "before" ? "Before" : "After"}</span>${escapeHtml(side === "before" && scene.beforeOnce ? scene.beforeOnce : row.label)}</figcaption>
       <img src="data:image/png;base64,${readFileSync(row.files[side]).toString("base64")}">
-    </figure>`;
+    </figure>`
+      : "<div></div>";
   const html = `<!doctype html><html><head><style>
     body { margin: 0; background: #09090b; color: #e4e4e7; font: 14px/1.4 ui-sans-serif, system-ui, sans-serif; }
     header { padding: ${gap}px ${gap}px 12px; }
@@ -170,13 +173,15 @@ try {
       const rows = scene.rows.map((row) => ({ label: row.label, files: {} }));
       for (const side of ["before", "after"]) {
         for (const [i, row] of scene.rows.entries()) {
+          // `beforeOnce`: one before (the first row's steps) against every after row.
+          if (side === "before" && scene.beforeOnce && i > 0) continue;
           log.step(`${nn} ${scene.id} [${row.label}] — ${side} (${urls[side]})`);
           rows[i].files[side] = resolve(outDir, `${nn}-${scene.id}-${i + 1}-${side}.png`);
           await shoot(browser, scene, side, row.steps, rows[i].files[side], stepErrors, `${side} ${row.label}`, row);
         }
       }
       out = await compositeRows(browser, scene, nn, rows);
-      files = { before: rows.map((r) => relPath(r.files.before)), after: rows.map((r) => relPath(r.files.after)) };
+      files = { before: rows.flatMap((r) => (r.files.before ? [relPath(r.files.before)] : [])), after: rows.map((r) => relPath(r.files.after)) };
     } else {
       const shots = {};
       for (const side of ["before", "after"]) {

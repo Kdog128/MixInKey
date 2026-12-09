@@ -50,6 +50,13 @@ describe("set fatigue", () => {
     expect(kinds(Array.from({ length: 6 }, (_, i) => t(`f${i}`, 124, i % 2 ? "8A" : "3B")))).not.toContain("set");
   });
 
+  it("says what kind of track breaks the run (for searching the pool)", () => {
+    const [alert] = pacingAlerts(SET).filter((a) => a.kind === "set");
+    expect(alert.contrast?.({ bpm: 122, camelot: "8A" })).toBe(true);
+    expect(alert.contrast?.({ bpm: 130, camelot: "8A" })).toBe(false);
+    expect(alert.contrast?.({ bpm: null, camelot: "8A" })).toBe(false);
+  });
+
   it("offers gap filling when the set has no calmer track to move", () => {
     const allPeak = [t("a", 120, "8A", 1), ...Array.from({ length: 4 }, (_, i) => t(`p${i}`, 130, "8A"))];
     const [alert] = pacingAlerts(allPeak).filter((a) => a.kind === "set");
