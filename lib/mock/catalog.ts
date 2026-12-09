@@ -14,9 +14,11 @@
  *
  * Key exports: `MOCK_TRACKS`, `MOCK_ARTISTS`, `findTrackById`, `findTrackByIsrc`,
  * `findTrackByAlbumId`, `searchTracks`, `matchTrack`, `providerView`,
- * `normalizeText`, `pitchClassAndMode`, `MOCK_AUDIO_CLIPS`.
+ * `normalizeText`, `pitchClassAndMode`. Each track names the synthesized preview
+ * clip (`lib/mock/audio.ts`) its Deezer preview resolves to.
  */
 import { getCamelotKey, parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
+import { MOCK_AUDIO_CLIPS, type MockAudioClip } from "@/lib/mock/audio";
 
 export type MockProviderName =
   | "spotify"
@@ -27,16 +29,6 @@ export type MockProviderName =
   | "musicbrainz"
   | "lastfm"
   | "deezer";
-
-/** Synthesized preview clips in `public/mock/audio/` (see scripts/generate-mock-audio.mjs). */
-export const MOCK_AUDIO_CLIPS = {
-  "deep-house-122-am": { bpm: 122, camelot: "8A" },
-  "afro-house-124-fsm": { bpm: 124, camelot: "11A" },
-  "disco-house-128-c": { bpm: 128, camelot: "8B" },
-  "ukg-shuffle-132-dm": { bpm: 132, camelot: "7A" },
-} as const;
-
-export type MockAudioClip = keyof typeof MOCK_AUDIO_CLIPS;
 
 export interface MockArtist {
   id: string;
