@@ -160,8 +160,8 @@ function ReviewStats({ review }: { review: SetReview }) {
       detail: length.planned_ms ? `${diff === 0 ? "on" : `${formatDuration(Math.abs(diff))} ${diff > 0 ? "over" : "under"}`} the plan's ${formatDuration(length.planned_ms)}` : "no plan to compare",
     },
     { label: "Tracks played", value: String(counts.played), detail: counts.planned ? `of ${counts.planned} planned${counts.skipped ? ` · ${counts.skipped} skipped` : ""}` : "no plan" },
-    { label: "Off-plan", value: String(counts.off_plan), detail: `${counts.swapped} ${counts.swapped === 1 ? "swap" : "swaps"} · ${counts.as_planned} of ${review.transitions.length} mixes as planned` },
-    { label: "Requests", value: String(review.requests.length), detail: `${counts.requests} played` },
+    { label: "Off-plan", value: String(counts.off_plan), detail: review.transitions.length ? `${counts.as_planned} of ${review.transitions.length} mixes as planned` : "no mixes" },
+    { label: "Requests", value: String(review.requests.length), detail: review.requests.length ? `${counts.requests} played` : "none taken" },
     { label: "Crowd taps", value: String(taps), detail: taps ? `🔥 ${review.reactions.total.fire} · ❄️ ${review.reactions.total.ice} · 🙌 ${review.reactions.total.hands}` : "none this set" },
   ];
   return (
