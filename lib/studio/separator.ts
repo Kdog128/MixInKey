@@ -57,10 +57,22 @@ export function separateStems(
             return;
           }
           w.removeEventListener("message", handle);
+          w.removeEventListener("error", fail);
+          w.removeEventListener("messageerror", fail);
           if (message.type === "done") resolve(message);
           else reject(new Error(message.message));
         };
+        const fail = (event: ErrorEvent | MessageEvent) => {
+          w.removeEventListener("message", handle);
+          w.removeEventListener("error", fail);
+          worker = null;
+          w.terminate();
+          const detail = event instanceof ErrorEvent && event.message ? `: ${event.message}` : "";
+          reject(new Error(`The stem separator stopped${detail}`));
+        };
         w.addEventListener("message", handle);
+        w.addEventListener("error", fail);
+        w.addEventListener("messageerror", fail);
         const left = audio.left.slice();
         const right = audio.right.slice();
         const request: SeparateRequest = {

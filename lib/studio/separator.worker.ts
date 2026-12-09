@@ -63,9 +63,17 @@ async function modelBytes(id: number, url: string, expected: string): Promise<Ar
   return bytes.buffer;
 }
 
+interface Adapter {
+  isFallbackAdapter?: boolean;
+  info?: { isFallbackAdapter?: boolean };
+}
+
+/** WebGPU on a real GPU; a software (fallback) adapter is slower than WASM, so it doesn't count. */
 async function pickBackend(): Promise<Backend> {
-  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
-  return gpu && (await gpu.requestAdapter().catch(() => null)) ? "webgpu" : "wasm";
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(o?: object): Promise<Adapter | null> } }).gpu;
+  const adapter = gpu ? await gpu.requestAdapter({ powerPreference: "high-performance" }).catch(() => null) : null;
+  const software = adapter?.info?.isFallbackAdapter ?? adapter?.isFallbackAdapter ?? false;
+  return adapter && !software ? "webgpu" : "wasm";
 }
 
 async function getSession(id: number, url: string, sha: string) {
