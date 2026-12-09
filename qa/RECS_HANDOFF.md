@@ -9,8 +9,8 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 | --- | --- | --- | --- |
 | 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** ([#3](https://github.com/Kdog128/MixInKey/pull/3)) |
 | 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** ([#6](https://github.com/Kdog128/MixInKey/pull/6)) |
-| 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | PR open |
-| 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | Built locally; rebasing onto 2a |
+| 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | PR open ([#9](https://github.com/Kdog128/MixInKey/pull/9)) |
+| 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | PR open |
 | 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2b | Agent built locally (not pushed); MCP next |
 | 4. Unified engine | `murmur/recs-4-unified-engine` | recs-3 | Not started |
 | 5+. Lab/golden set, reactions, library/history, vibe, label graph, variety, new this week | — | recs-4 | Not started (owner's list, in that order) |
@@ -46,6 +46,7 @@ in a no-key browser session stub `/api/tracks/metadata` and
 
 | File | Creates | Notes |
 | --- | --- | --- |
+| `supabase/migrations/20261209030000_recs_research.sql` | `dj_sets`, `recs_research_cache`, `recs_ai_usage`, `recs_ai_take_run()` | RLS on, no policies; function executable by `service_role` only. Without it: memory per instance. |
 | `supabase/migrations/20261209010000_playlist_scan_cache.sql` | `playlist_scan_cache` | RLS on, no policies (server-only via secret key). The app works without it (memory cache only). |
 
 ## Env vars
@@ -57,6 +58,9 @@ in a no-key browser session stub `/api/tracks/metadata` and
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_MARKET` | search, track metadata | live |
 | `RAPIDAPI_KEY` | SoundNet BPM/key fallback | optional |
 | `SPOTIFY_RECS_BUDGET` | recs Spotify calls per 30 s per instance (default 60) | optional |
+| `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` | Claude web research (DJ sets, Beatport); later the agent | for research |
+| `RECS_AI_PROVIDER`, `RECS_AI_MODEL` | force `anthropic`/`gateway`; model (default `claude-opus-5-5`, gateway `anthropic/claude-opus-5.5`) | optional |
+| `RECS_RESEARCH_ENABLED`, `RECS_RESEARCH_DAILY_CAP`, `RECS_RESEARCH_EFFORT`, `RECS_RESEARCH_TIMEOUT_MS`, `RECS_AI_FALLBACKS` | research switch, lookups/day (60), effort (low), timeout (50 s), refusal fallbacks (on, Anthropic API only) | optional |
 | `SPOTIFY_REDIRECT_URI` | OAuth; scope now includes `playlist-read-private` | for own playlists |
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` | `tracks_cache`, `next_track_cache` | live |
 
