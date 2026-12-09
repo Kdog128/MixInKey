@@ -6,7 +6,7 @@
  * Pure; the components in `components/dig/` render these.
  *
  * Key exports: `REACTIONS`, `ReactionSpec`, `researchStatus`, `countsLine`,
- * `skeletonRows`, `gigMetaLine`, `confidenceTooltip`, `previewLine`,
+ * `checkedCount`, `skeletonRows`, `gigMetaLine`, `confidenceTooltip`, `previewLine`,
  * `moveItem`, `poolIds`, `WILDCARD_LABEL`, `DIGGING_COPY`.
  */
 import { parseMusicalKeyString } from "@/lib/camelot";
@@ -51,6 +51,11 @@ export function researchStatus(dig: Pick<DigView, "run" | "refill" | "refilling"
 /** Krate's "{n}/50 pool · {b} bench · {s} ✨ · {f} 🔥 · {l} locked". */
 export function countsLine(counts: DigView["counts"]): string {
   return `${counts.pool}/${counts.target} pool · ${counts.bench} bench · ${counts.wildcards} ✨ · ${counts.fire} 🔥 · ${counts.locked} locked`;
+}
+
+/** Candidates checked so far: the cursor moves per chunk, so count verified + rejected tracks as they land. */
+export function checkedCount(run: Pick<ResearchRunView, "progress" | "counts">): number {
+  return Math.min(run.progress.total, Math.max(run.progress.done, run.counts.verified + run.counts.rejected));
 }
 
 /** Placeholder rows under a partial pool while research streams (Krate: min(4, 50 − n)). */

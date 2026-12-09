@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DigView, ResearchRunView } from "@/lib/dig/model";
 import {
   REACTIONS,
+  checkedCount,
   confidenceTooltip,
   countsLine,
   gigMetaLine,
@@ -69,6 +70,11 @@ describe("counts and skeletons", () => {
     expect(countsLine({ pool: 50, bench: 10, wildcards: 3, fire: 2, locked: 1, target: 50 })).toBe(
       "50/50 pool · 10 bench · 3 ✨ · 2 🔥 · 1 locked"
     );
+  });
+
+  it("counts checked candidates as they land, ahead of the per-chunk cursor", () => {
+    expect(checkedCount(run({ progress: { done: 8, total: 66 }, counts: { candidates: 66, verified: 13, rejected: 1, pool: 13, bench: 0, wildcards: 0 } }))).toBe(14);
+    expect(checkedCount(run({ progress: { done: 66, total: 66 }, counts: { candidates: 66, verified: 60, rejected: 9, pool: 50, bench: 10, wildcards: 3 } }))).toBe(66);
   });
 
   it("adds up to four skeleton rows under a partial pool while research runs", () => {

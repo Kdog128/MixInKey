@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Trash2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
+import { DigSection } from "@/components/dig/dig-section";
+import { useGigDig } from "@/components/dig/use-gig-dig";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { PageHeader } from "@/components/page-header";
 import { CYCLE_STAGES, type GigStatus } from "@/lib/cycle";
-import { deleteGig, fetchGig, GigsApiError, isGigsUnavailable, updateGig } from "@/lib/gigs/client";
+import { deleteGig, updateGig } from "@/lib/gigs/client";
 import { formatGigDate, formatGigTimes, type Gig, type UpdateGigInput } from "@/lib/gigs/model";
 import {
   COHESIVE_CARD_CLASS,
@@ -31,25 +33,9 @@ const NEXT_STEP: Record<GigStatus, string> = {
   reviewed: "Reviewed. This gig has been through the whole cycle.",
 };
 
-type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "missing" } | { kind: "unavailable"; error: GigsApiError } | { kind: "error"; message: string };
-
-/** The gig page: where it is in the cycle, its set, its details, and delete. */
+/** The gig page: where it is in the cycle, its Dig pool and bench, its set, its details, and delete. */
 export function GigDetail({ id }: { id: string }) {
-  const [gig, setGig] = useState<Gig | null>(null);
-  const [load, setLoad] = useState<LoadState>({ kind: "loading" });
-
-  useEffect(() => {
-    fetchGig(id)
-      .then((next) => {
-        setGig(next);
-        setLoad({ kind: "ready" });
-      })
-      .catch((err: unknown) => {
-        if (isGigsUnavailable(err)) setLoad({ kind: "unavailable", error: err });
-        else if (err instanceof GigsApiError && err.status === 404) setLoad({ kind: "missing" });
-        else setLoad({ kind: "error", message: err instanceof Error ? err.message : "Couldn't load the gig" });
-      });
-  }, [id]);
+  const { gig, setGig, dig, digError, load, stale, busy, highlight, react, lock, promote, move, sort, research } = useGigDig(id);
 
   useEffect(() => {
     if (gig) document.title = `${gig.name} | Gigs`;
@@ -59,12 +45,12 @@ export function GigDetail({ id }: { id: string }) {
     async (patch: UpdateGigInput) => {
       setGig(await updateGig(id, patch));
     },
-    [id]
+    [id, setGig]
   );
 
   return (
     <main className="min-h-screen font-sans">
-      <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
+      <div className={cn(PAGE_CONTENT_CLASS, "max-w-7xl gap-4")}>
         <Link
           href="/gigs"
           className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]"
@@ -90,8 +76,18 @@ export function GigDetail({ id }: { id: string }) {
               description={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
             />
             <StageCard gig={gig} onChange={save} />
-            <GigSetCard gig={gig} onChange={save} />
-            <GigDetailsForm gig={gig} onSave={save} />
+            <DigSection
+              gig={gig}
+              dig={dig}
+              digError={digError}
+              stale={stale}
+              actions={{ busy, highlight, react, lock, promote, move, sort }}
+              onResearch={() => void research()}
+            />
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              <GigSetCard gig={gig} onChange={save} />
+              <GigDetailsForm gig={gig} onSave={save} />
+            </div>
             <DeleteGig gig={gig} />
           </>
         )}
