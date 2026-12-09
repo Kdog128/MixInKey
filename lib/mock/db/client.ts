@@ -799,9 +799,9 @@ const RPC: Record<string, RpcFunction> = {
     markDirty();
     return true;
   },
-  /** A gig and its pool for a live pool or tracklist token (20261209020300_cycle_share.sql), else null. */
+  /** A gig and its pool for a live pool token (20261209060000_share_scope_set_owner.sql), else null. */
   shared_gig({ p_token }) {
-    const found = sharedGigRow(p_token, ["pool", "tracklist"]);
+    const found = sharedGigRow(p_token, ["pool"]);
     if (!found) return null;
     const { gig, token } = found;
     const pool = sortRows(

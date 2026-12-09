@@ -839,7 +839,7 @@ describe("rpc (share reads, like 20261209020300_cycle_share.sql and 202612090400
     expect(ok(await db.rpc("shared_tracklist", { p_token: await token(A, gig.id, "tracklist", "a-soon") }))).toMatchObject({ gig: { name: "Soon" }, session: null, events: [] });
   });
 
-  it("shared_gig: the pool in order for a pool or tracklist token; no bench, notes or ids", async () => {
+  it("shared_gig: the pool in order for a pool token only (a tracklist token gets null, as in 20261209060000); no bench, notes or ids", async () => {
     const gig = await playedGig(A, "Played Night");
     const view = ok(await db.rpc("shared_gig", { p_token: await token(A, gig, "pool", "a-pool") })) as SharedPoolRow;
     expect(Object.keys(view).sort()).toEqual(["gig", "pool", "scope"]);
@@ -849,7 +849,7 @@ describe("rpc (share reads, like 20261209020300_cycle_share.sql and 202612090400
     expect(view.pool[0]).not.toHaveProperty("id");
     const text = JSON.stringify(view);
     for (const secret of ["client_id", A, gig, "door code", "Bench Secret", "mix_url"]) expect(text).not.toContain(secret);
-    expect((ok(await db.rpc("shared_gig", { p_token: await token(A, gig, "tracklist", "a-tl") })) as SharedPoolRow).scope).toBe("tracklist");
+    expect((await db.rpc("shared_gig", { p_token: await token(A, gig, "tracklist", "a-tl") })).data).toBeNull();
     expect((await db.rpc("shared_gig", { p_token: await token(A, gig, "crowd", "a-crowd", { session_id: null }) })).data).toBeNull();
   });
 });

@@ -65,8 +65,9 @@ begin
            string_agg(format('%s %s %s', p.policyname, p.cmd, p.roles), '; ')
       into ok, detail
       from pg_policies p
-     where p.schemaname = 'public' and p.tablename = t;
-    perform qa.ok(format('structure: %s has one anon+authenticated policy scoped by client id', t), ok, detail);
+     where p.schemaname = 'public' and p.tablename = t and p.permissive = 'PERMISSIVE';
+    -- Restrictive policies only narrow it further (Phase 8: perform_sessions' saved-set owner, section 13).
+    perform qa.ok(format('structure: %s has one permissive anon+authenticated policy scoped by client id', t), ok, detail);
   end loop;
 end
 $$;
@@ -428,9 +429,11 @@ select qa.ok('shared_gig: no bench, private notes or row ids',
   and public.shared_gig('tok-a1-pool-0123456789abcdef')::text not like '%secret door code%'
   and public.shared_gig('tok-a1-pool-0123456789abcdef')::text not like '%a1000000-0000%'
   and not (public.shared_gig('tok-a1-pool-0123456789abcdef') -> 'pool' -> 0 ? 'id'));
-select qa.scalar_is('shared_gig: another gig''s token returns only that gig',
-  $sql$select concat_ws('/', public.shared_gig('tok-a2-pool-0123456789abcdef') #>> '{gig,name}', jsonb_array_length(public.shared_gig('tok-a2-pool-0123456789abcdef') -> 'pool'), public.shared_gig('tok-a2-pool-0123456789abcdef') ->> 'scope')$sql$,
-  'Gig A2/1/tracklist');
+-- tok-a2-pool-… is a tracklist-scope token (despite its name): since
+-- 20261209060000_share_scope_set_owner it no longer opens the pool. Section 13
+-- checks another gig's pool token returns only that gig.
+select qa.ok('shared_gig: a tracklist token returns null (pool scope only)',
+  public.shared_gig('tok-a2-pool-0123456789abcdef') is null);
 select qa.scalar_is('shared_gig: another visitor''s token returns their gig',
   $sql$select public.shared_gig('tok-b1-pool-0123456789abcdef') #>> '{gig,name}'$sql$, 'Gig B');
 select qa.ok('shared_gig: revoked token returns null', public.shared_gig('tok-a1-revoked-0123456789ab') is null);
@@ -801,8 +804,8 @@ select qa.ok('shared_tracklist: pool-scope token returns null', public.shared_tr
 select qa.ok('shared_tracklist: backup-scope token returns null', public.shared_tracklist('tok-a-backup-0123456789abcd') is null);
 select qa.ok('shared_tracklist: unknown and null tokens return null',
   public.shared_tracklist('tok-unknown-0123456789abcdef') is null and public.shared_tracklist(null) is null);
-select qa.scalar_is('shared_gig: a tracklist token still opens the pool view (part 4 allows pool + tracklist)',
-  $sql$select public.shared_gig('tok-a9-tracklist-0123456789ab') ->> 'scope'$sql$, 'tracklist');
+select qa.ok('shared_gig: a tracklist token no longer opens the pool view (pool scope only since 20261209060000)',
+  public.shared_gig('tok-a9-tracklist-0123456789ab') is null);
 
 select qa.headers('{"x-share-token": "tok-a9-tracklist-0123456789ab"}');
 select qa.scalar_is('shared_tracklist: the token opens no table (sessions, events, gigs, tokens)',
@@ -1095,3 +1098,84 @@ exception when check_violation then
   perform qa.ok('festival_lookups: a url_hash must be a SHA-256 hex digest (64 chars)', true);
 end
 $$;
+
+-- ─── 13. Phase 8: share scope + saved-set owner (20261209060000_share_scope_set_owner) ─
+
+reset role;
+select qa.headers('{}');
+
+select qa.ok('phase 8: shared_gig is still STABLE, SECURITY DEFINER, fixed search_path, returns jsonb',
+  p.provolatile = 's' and p.prosecdef and p.proconfig @> array['search_path=""'] and p.prorettype = 'jsonb'::regtype)
+  from pg_proc p where p.oid = 'public.shared_gig(text)'::regprocedure;
+select qa.ok('phase 8: shared_gig keeps its grants (anon + authenticated, not PUBLIC)',
+  has_function_privilege('anon', 'public.shared_gig(text)', 'execute')
+  and has_function_privilege('authenticated', 'public.shared_gig(text)', 'execute')
+  and not exists (
+    select 1 from aclexplode((select proacl from pg_proc where oid = 'public.shared_gig(text)'::regprocedure)) x
+     where x.grantee = 0));
+
+insert into public.share_tokens (token, client_id, gig_id, scope, expires_at, revoked_at)
+values
+  ('tok-a9-pool-revoked-0123456789', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'pool', null, now()),
+  ('tok-a9-pool-expired-0123456789', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'pool', now() - interval '1 minute', null);
+
+set role anon;
+select qa.headers('{}');
+select qa.scalar_is('phase 8: anon, no client id — a live pool token still opens its own gig''s pool (scope pool)',
+  $sql$select concat_ws('/', public.shared_gig('tok-a9-pool-0123456789abcdef0') #>> '{gig,name}', public.shared_gig('tok-a9-pool-0123456789abcdef0') ->> 'scope')$sql$,
+  'Played Night/pool');
+select qa.ok('phase 8: anon — a live tracklist token gets null from shared_gig (no pool through it)',
+  public.shared_gig('tok-a9-tracklist-0123456789ab') is null
+  and public.shared_gig('tok-b9-tracklist-0123456789ab') is null);
+select qa.ok('phase 8: anon — the same tracklist token still opens shared_tracklist',
+  public.shared_tracklist('tok-a9-tracklist-0123456789ab') is not null);
+select qa.ok('phase 8: anon — revoked and expired tracklist tokens get null from both functions',
+  public.shared_gig('tok-a9-revoked-0123456789abcd') is null and public.shared_gig('tok-a9-expired-0123456789abcd') is null
+  and public.shared_tracklist('tok-a9-revoked-0123456789abcd') is null and public.shared_tracklist('tok-a9-expired-0123456789abcd') is null);
+select qa.ok('phase 8: anon — revoked and expired pool tokens get null',
+  public.shared_gig('tok-a9-pool-revoked-0123456789') is null and public.shared_gig('tok-a9-pool-expired-0123456789') is null);
+select qa.ok('phase 8: anon — a pool token gets null from shared_tracklist',
+  public.shared_tracklist('tok-a9-pool-0123456789abcdef0') is null);
+select qa.ok('phase 8: anon — backup, crowd and unknown tokens get null from shared_gig',
+  public.shared_gig('tok-a-backup-0123456789abcd') is null and public.shared_gig('tok-unknown-0123456789abcdef') is null);
+select qa.row_count('phase 8: a share token is read-only — anon can''t revoke or re-scope it without the owner''s client id',
+  $sql$update public.share_tokens set scope = 'pool' where token = 'tok-a9-tracklist-0123456789ab'$sql$, 0);
+reset role;
+
+-- Saved sets for the perform_sessions owner check.
+insert into public.setlists (id, name, client_id)
+values
+  ('0d000000-0000-4000-8000-0000000000a1', 'A''s phase 8 set', '11111111-1111-4111-8111-111111111111'),
+  ('0d000000-0000-4000-8000-0000000000b1', 'B''s phase 8 set', '22222222-2222-4222-8222-222222222222');
+
+select qa.scalar_is('phase 8: two restrictive policies guard perform_sessions.setlist_id',
+  $sql$select string_agg(policyname || ':' || cmd || ':' || permissive, ',' order by policyname) from pg_policies
+        where schemaname = 'public' and tablename = 'perform_sessions' and permissive = 'RESTRICTIVE'$sql$,
+  'perform_sessions_own_setlist_insert:INSERT:RESTRICTIVE,perform_sessions_own_setlist_update:UPDATE:RESTRICTIVE');
+select qa.ok('phase 8: mixinkey_owns_setlist is SECURITY DEFINER with a fixed search_path, callable by anon',
+  (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.mixinkey_owns_setlist(uuid)'::regprocedure)
+  and has_function_privilege('anon', 'public.mixinkey_owns_setlist(uuid)', 'execute'));
+
+set role anon;
+select qa.visitor('11111111-1111-4111-8111-111111111111');
+select qa.ok('phase 8: owns_setlist — A owns A''s set, not B''s',
+  public.mixinkey_owns_setlist('0d000000-0000-4000-8000-0000000000a1') and not public.mixinkey_owns_setlist('0d000000-0000-4000-8000-0000000000b1'));
+select qa.succeeds('phase 8: A starts a session on A''s own saved set',
+  $sql$insert into public.perform_sessions (id, client_id, setlist_id) values ('a8000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', '0d000000-0000-4000-8000-0000000000a1')$sql$);
+select qa.succeeds('phase 8: A starts a session with no saved set',
+  $sql$insert into public.perform_sessions (id, client_id) values ('a8000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111')$sql$);
+select qa.denied('phase 8: A can''t start a session naming B''s saved set',
+  $sql$insert into public.perform_sessions (id, client_id, setlist_id) values ('a8000000-0000-4000-8000-000000000003', '11111111-1111-4111-8111-111111111111', '0d000000-0000-4000-8000-0000000000b1')$sql$);
+select qa.denied('phase 8: A can''t point an own session at B''s saved set',
+  $sql$update public.perform_sessions set setlist_id = '0d000000-0000-4000-8000-0000000000b1' where id = 'a8000000-0000-4000-8000-000000000002'$sql$);
+select qa.row_count('phase 8: A can still update an own session (and clear its set)',
+  $sql$update public.perform_sessions set setlist_id = null where id = 'a8000000-0000-4000-8000-000000000001'$sql$, 1);
+select qa.visitor('22222222-2222-4222-8222-222222222222');
+select qa.row_count('phase 8: B can''t see or touch A''s sessions',
+  $sql$update public.perform_sessions set setlist_id = '0d000000-0000-4000-8000-0000000000b1' where id = 'a8000000-0000-4000-8000-000000000002'$sql$, 0);
+select qa.headers('{}');
+select qa.denied('phase 8: no client id, no session on any set',
+  $sql$insert into public.perform_sessions (id, client_id, setlist_id) values ('a8000000-0000-4000-8000-000000000004', '', '0d000000-0000-4000-8000-0000000000a1')$sql$);
+reset role;
+select qa.scalar_is('phase 8: the service role (the API) is not limited by the policies',
+  $sql$select count(*) from public.perform_sessions where id in ('a8000000-0000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000002') and setlist_id is null$sql$, '2');
