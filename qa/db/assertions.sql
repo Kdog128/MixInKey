@@ -832,3 +832,221 @@ select qa.row_count('shared_tracklist: holding the token, anon can''t un-revoke 
        select * from t union all select * from e$sql$, 0);
 reset role;
 select qa.headers('{}');
+
+-- ─── 12. Phase 7b: accounts and the client_id claim (20261209050000_accounts_claim) ──
+--
+-- Users U1 = aaaaaaaa-…-01, U2 = …-02. Visitors C = 33333333-… (claimed first
+-- by U1, becomes U1's canonical id), D = 44444444-… (U1's second device,
+-- merged), E = 55555555-… (U2's own). Concurrent claims run from two psql
+-- sessions in qa/db/test-migrations.sh after this file.
+
+insert into auth.users (id, email) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'u1@example.com'),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'u2@example.com');
+
+insert into public.gigs (id, client_id, name) values
+  ('c1000000-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333', 'C gig'),
+  ('d1000000-0000-4000-8000-000000000001', '44444444-4444-4444-8444-444444444444', 'D gig'),
+  ('e1000000-0000-4000-8000-000000000001', '55555555-5555-4555-8555-555555555555', 'E gig');
+insert into public.setlists (id, name, client_id, gig_id) values
+  ('c2000000-0000-4000-8000-000000000001', 'C set', '33333333-3333-4333-8333-333333333333', 'c1000000-0000-4000-8000-000000000001'),
+  ('d2000000-0000-4000-8000-000000000001', 'D set', '44444444-4444-4444-8444-444444444444', null);
+insert into public.setlist_tracks (setlist_id, spotify_id, position) values
+  ('c2000000-0000-4000-8000-000000000001', 'sp-c1', 1),
+  ('c2000000-0000-4000-8000-000000000001', 'sp-c2', 2),
+  ('d2000000-0000-4000-8000-000000000001', 'sp-d1', 1);
+insert into public.favorites (client_id, spotify_id, name) values
+  ('33333333-3333-4333-8333-333333333333', 'sp-1', 'One'),
+  ('33333333-3333-4333-8333-333333333333', 'sp-2', 'Two'),
+  ('44444444-4444-4444-8444-444444444444', 'sp-2', 'Two (device D)'),
+  ('44444444-4444-4444-8444-444444444444', 'sp-3', 'Three');
+insert into public.taste_profiles (client_id, answers) values
+  ('33333333-3333-4333-8333-333333333333', '{"q1": "a"}'),
+  ('44444444-4444-4444-8444-444444444444', '{"q1": "b"}');
+insert into public.gig_pool_tracks (client_id, gig_id, position, spotify_id, title, artist) values
+  ('33333333-3333-4333-8333-333333333333', 'c1000000-0000-4000-8000-000000000001', 0, 'sp-c1', 'C One', 'C Artist'),
+  ('44444444-4444-4444-8444-444444444444', 'd1000000-0000-4000-8000-000000000001', 0, 'sp-d1', 'D One', 'D Artist');
+insert into public.perform_sessions (id, client_id, gig_id) values
+  ('d3000000-0000-4000-8000-000000000001', '44444444-4444-4444-8444-444444444444', 'd1000000-0000-4000-8000-000000000001');
+insert into public.perform_events (client_id, session_id, type) values
+  ('44444444-4444-4444-8444-444444444444', 'd3000000-0000-4000-8000-000000000001', 'track_started');
+insert into public.share_tokens (token, client_id, gig_id, scope) values
+  ('tok-d1-pool-0123456789abcdefgh', '44444444-4444-4444-8444-444444444444', 'd1000000-0000-4000-8000-000000000001', 'pool');
+
+-- Structure
+select qa.ok('accounts: RLS enabled on account_links',
+  (select relrowsecurity from pg_class where oid = 'public.account_links'::regclass));
+select qa.ok('accounts: RLS enabled on client_claims',
+  (select relrowsecurity from pg_class where oid = 'public.client_claims'::regclass));
+select qa.ok('accounts: a visitor id can be claimed once (primary key on client_claims.client_id)',
+  exists (select 1 from pg_constraint where conrelid = 'public.client_claims'::regclass and contype = 'p'
+           and conkey = array[(select attnum from pg_attribute where attrelid = 'public.client_claims'::regclass and attname = 'client_id')]));
+select qa.ok('accounts: one canonical id per account and one account per canonical id (unique keys)',
+  (select count(*) from pg_constraint where conrelid = 'public.account_links'::regclass and contype in ('p', 'u')) = 2);
+
+-- Every per-visitor table (a client_id column) is covered by the claim, except the account tables themselves.
+select qa.ok('accounts: client_data_counts covers every public table with a client_id column',
+  not exists (
+    select 1 from information_schema.columns c
+     where c.table_schema = 'public' and c.column_name = 'client_id'
+       and c.table_name not in ('account_links', 'client_claims')
+       and not (public.client_data_counts('33333333-3333-4333-8333-333333333333') ? c.table_name)),
+  (select string_agg(c.table_name, ', ') from information_schema.columns c
+    where c.table_schema = 'public' and c.column_name = 'client_id'
+      and c.table_name not in ('account_links', 'client_claims')
+      and not (public.client_data_counts('33333333-3333-4333-8333-333333333333') ? c.table_name)));
+
+-- Who may call the functions
+set role anon;
+select qa.denied('accounts: anon may not call claim_client_data',
+  $sql$select public.claim_client_data('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333')$sql$);
+select qa.denied('accounts: anon may not call account_claim_preview',
+  $sql$select public.account_claim_preview('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333')$sql$);
+select qa.denied('accounts: anon may not call client_data_counts',
+  $sql$select public.client_data_counts('33333333-3333-4333-8333-333333333333')$sql$);
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', false);
+select qa.denied('accounts: authenticated may not call claim_client_data, even for itself',
+  $sql$select public.claim_client_data('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333')$sql$);
+select qa.denied('accounts: authenticated may not write account_links directly',
+  $sql$insert into public.account_links (user_id, client_id) values ('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333')$sql$);
+select qa.denied('accounts: authenticated may not write client_claims directly',
+  $sql$insert into public.client_claims (client_id, user_id, canonical_client_id, mode) values ('33333333-3333-4333-8333-333333333333', 'aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333', 'claim')$sql$);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
+set role service_role;
+do $$
+declare
+  u1 constant uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  u2 constant uuid := 'aaaaaaaa-0000-4000-8000-000000000002';
+  c constant text := '33333333-3333-4333-8333-333333333333';
+  d constant text := '44444444-4444-4444-8444-444444444444';
+  e constant text := '55555555-5555-4555-8555-555555555555';
+  r jsonb;
+  first jsonb;
+  p jsonb;
+begin
+  p := public.account_claim_preview(u1, c);
+  perform qa.ok('preview: before any claim, no canonical id, unclaimed, the device''s counts',
+    p -> 'canonical_client_id' = 'null'::jsonb and p -> 'claim' = 'null'::jsonb
+    and (p #>> '{device,gigs}')::int = 1 and (p #>> '{device,favorites}')::int = 2 and (p #>> '{device,setlist_tracks}')::int = 2
+    and p -> 'account' = 'null'::jsonb, p::text);
+
+  -- Claim once
+  first := public.claim_client_data(u1, c);
+  perform qa.ok('claim: the first claim links the visitor id as the account''s canonical id',
+    first ->> 'status' = 'claimed' and first ->> 'canonical_client_id' = c and first ->> 'mode' = 'claim'
+    and (first #>> '{moved,gigs}')::int = 1 and (first #>> '{moved,favorites}')::int = 2, first::text);
+  perform qa.ok('claim: the first claim moves nothing (rows stay under the visitor id)',
+    (select count(*) from public.gigs where client_id = c) = 1 and (select count(*) from public.favorites where client_id = c) = 2);
+  perform qa.ok('claim: account_links and client_claims each got one row',
+    (select count(*) from public.account_links where user_id = u1 and client_id = c) = 1
+    and (select count(*) from public.client_claims where client_id = c and user_id = u1 and canonical_client_id = c) = 1);
+
+  -- Idempotent re-claim
+  r := public.claim_client_data(u1, c);
+  perform qa.ok('claim: claiming again is a no-op with the same result (status already)',
+    r ->> 'status' = 'already' and r -> 'moved' = first -> 'moved' and r ->> 'claimed_at' = first ->> 'claimed_at'
+    and r ->> 'canonical_client_id' = c, r::text);
+  r := public.claim_client_data(u1, c, 'merge');
+  perform qa.ok('claim: a merge of the canonical id itself is a no-op too', r ->> 'status' = 'already', r::text);
+  perform qa.ok('claim: still exactly one claim row and one link',
+    (select count(*) from public.client_claims where user_id = u1) = 1 and (select count(*) from public.account_links where user_id = u1) = 1);
+
+  -- Another account can't claim it
+  r := public.claim_client_data(u2, c);
+  perform qa.ok('claim: another account can''t claim an already-claimed visitor id (taken)', r = '{"status": "taken"}'::jsonb, r::text);
+  r := public.claim_client_data(u2, c, 'merge');
+  perform qa.ok('claim: nor merge it (taken)', r = '{"status": "taken"}'::jsonb, r::text);
+  perform qa.ok('claim: a refused claim writes nothing',
+    not exists (select 1 from public.account_links where user_id = u2) and not exists (select 1 from public.client_claims where user_id = u2));
+  p := public.account_claim_preview(u2, c);
+  perform qa.ok('preview: another account''s claim reveals no counts',
+    p -> 'claim' = '{"mine": false}'::jsonb and p -> 'device' = 'null'::jsonb and p -> 'account' = 'null'::jsonb, p::text);
+
+  -- Second device: claim mode doesn't write, it asks
+  r := public.claim_client_data(u1, d);
+  perform qa.ok('second device: claim mode answers needs_merge with the canonical id and writes nothing',
+    r ->> 'status' = 'needs_merge' and r ->> 'canonical_client_id' = c
+    and not exists (select 1 from public.client_claims where client_id = d), r::text);
+  p := public.account_claim_preview(u1, d);
+  perform qa.ok('preview: second device sees both sides',
+    p ->> 'canonical_client_id' = c and p -> 'claim' = 'null'::jsonb
+    and (p #>> '{device,gigs}')::int = 1 and (p #>> '{device,favorites}')::int = 2
+    and (p #>> '{account,gigs}')::int = 1 and (p #>> '{account,favorites}')::int = 2, p::text);
+
+  -- Merge
+  first := public.claim_client_data(u1, d, 'merge');
+  perform qa.ok('merge: moves the device''s rows to the canonical id and reports counts',
+    first ->> 'status' = 'merged' and first ->> 'canonical_client_id' = c
+    and (first #>> '{moved,gigs}')::int = 1 and (first #>> '{moved,setlists}')::int = 1 and (first #>> '{moved,setlist_tracks}')::int = 1
+    and (first #>> '{moved,gig_pool_tracks}')::int = 1 and (first #>> '{moved,perform_sessions}')::int = 1
+    and (first #>> '{moved,perform_events}')::int = 1 and (first #>> '{moved,share_tokens}')::int = 1
+    and (first #>> '{moved,favorites}')::int = 1 and (first #>> '{kept,favorites}')::int = 1
+    and (first #>> '{moved,taste_profiles}')::int = 0 and (first #>> '{kept,taste_profiles}')::int = 1, first::text);
+  perform qa.ok('merge: the rows now belong to the canonical id (ids and links unchanged)',
+    (select client_id from public.gigs where id = 'd1000000-0000-4000-8000-000000000001') = c
+    and (select client_id from public.perform_sessions where id = 'd3000000-0000-4000-8000-000000000001') = c
+    and (select count(*) from public.setlist_tracks t join public.setlists s on s.id = t.setlist_id where s.client_id = c) = 3
+    and (select client_id from public.share_tokens where token = 'tok-d1-pool-0123456789abcdefgh') = c);
+  perform qa.ok('merge: the account keeps its favorite and taste profile; the device''s duplicates stay behind, not deleted',
+    (select name from public.favorites where client_id = c and spotify_id = 'sp-2') = 'Two'
+    and (select name from public.favorites where client_id = d and spotify_id = 'sp-2') = 'Two (device D)'
+    and (select count(*) from public.favorites where client_id = c) = 3
+    and (select answers ->> 'q1' from public.taste_profiles where client_id = c) = 'a'
+    and exists (select 1 from public.taste_profiles where client_id = d));
+  perform qa.ok('merge: the shared pool link still resolves after the move',
+    public.shared_gig('tok-d1-pool-0123456789abcdefgh') #>> '{gig,name}' = 'D gig');
+
+  r := public.claim_client_data(u1, d, 'merge');
+  perform qa.ok('merge: merging again is a no-op with the recorded result',
+    r ->> 'status' = 'already' and r -> 'moved' = first -> 'moved' and r -> 'kept' = first -> 'kept'
+    and (select count(*) from public.gigs where client_id = c) = 2, r::text);
+  r := public.claim_client_data(u2, d, 'merge');
+  perform qa.ok('merge: another account can''t take a merged visitor id', r = '{"status": "taken"}'::jsonb, r::text);
+
+  -- U2's own claim works independently
+  r := public.claim_client_data(u2, e);
+  perform qa.ok('claim: a second account claims its own visitor id', r ->> 'status' = 'claimed' and r ->> 'canonical_client_id' = e, r::text);
+
+  -- Bad input
+  begin
+    perform public.claim_client_data(u1, 'not-a-uuid');
+    perform qa.ok('claim: a malformed visitor id is refused', false, 'succeeded');
+  exception when invalid_parameter_value then
+    perform qa.ok('claim: a malformed visitor id is refused', true);
+  end;
+  begin
+    perform public.claim_client_data(u1, e, 'steal');
+    perform qa.ok('claim: an unknown mode is refused', false, 'succeeded');
+  exception when invalid_parameter_value then
+    perform qa.ok('claim: an unknown mode is refused', true);
+  end;
+end
+$$;
+reset role;
+
+-- Another user's data isn't readable
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000002', false);
+select qa.visitor('55555555-5555-4555-8555-555555555555');
+select qa.scalar_is('accounts RLS: U2 reads only its own account link',
+  $sql$select string_agg(client_id, ',') from public.account_links$sql$, '55555555-5555-4555-8555-555555555555');
+select qa.scalar_is('accounts RLS: U2 reads only its own claims',
+  $sql$select count(*)::text from public.client_claims where user_id <> 'aaaaaaaa-0000-4000-8000-000000000002'$sql$, '0');
+select qa.scalar_is('accounts RLS: U2 (signed in, own visitor header) can''t read U1''s gigs',
+  $sql$select count(*)::text from public.gigs where client_id = '33333333-3333-4333-8333-333333333333'$sql$, '0');
+select qa.row_count('accounts RLS: U2 can''t re-point U1''s link at itself',
+  $sql$update public.account_links set user_id = 'aaaaaaaa-0000-4000-8000-000000000002' returning 1$sql$, 0);
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', false);
+select qa.headers('{}');
+select qa.scalar_is('accounts RLS: U1 reads its link and both of its claims',
+  $sql$select (select count(*) from public.account_links)::text || '/' || (select count(*) from public.client_claims)::text$sql$, '1/2');
+reset role;
+set role anon;
+select qa.scalar_is('accounts RLS: anon reads no links or claims',
+  $sql$select ((select count(*) from public.account_links) + (select count(*) from public.client_claims))::text$sql$, '0');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select qa.headers('{}');
