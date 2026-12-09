@@ -12,7 +12,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - **Add a DJ set tracklist** under What's Next: paste a 1001Tracklists, YouTube or SoundCloud link, or the tracklist itself, and it feeds the same source.
 - **Beatport chart:** tracks that share a Beatport genre or DJ chart with Track 2 get a boost, and the reason names the chart ("On Mara Vey's April chart with …"). Picks show their Beatport release, record label and a Beatport link.
 - What's Next rows show where each pick came from as a badge: Played in sets, Beatport chart, Your playlists, Playlists, Last.fm or Your cache.
-- Web research needs `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` and a new migration (`dj_sets`, `recs_research_cache`, `recs_ai_usage`; file only, not applied). Without them What's Next works as before.
+- Web research needs `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` and a new migration (`dj_sets`, `recs_research_cache`, `recs_ai_usage`; file only, not applied). On Vercel it stays off until the migration is applied, so the daily cap holds across instances. Without them What's Next works as before.
 
 #### Changed
 

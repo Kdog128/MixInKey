@@ -103,6 +103,12 @@ describe("researchDjSets", () => {
     expect(requests).toHaveLength(1);
   });
 
+  it("stays off on Vercel until the shared usage counter exists", async () => {
+    vi.stubEnv("VERCEL", "1");
+    expect(await researchDjSets("Song A", "Artist")).toBeNull();
+    expect(requests).toHaveLength(0);
+  });
+
   it("does nothing without an AI provider or when switched off", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     expect(await researchDjSets("Song A", "Artist")).toBeNull();

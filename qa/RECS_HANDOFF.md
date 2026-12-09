@@ -46,7 +46,7 @@ in a no-key browser session stub `/api/tracks/metadata` and
 
 | File | Creates | Notes |
 | --- | --- | --- |
-| `supabase/migrations/20261209030000_recs_research.sql` | `dj_sets`, `recs_research_cache`, `recs_ai_usage`, `recs_ai_take_run()` | RLS on, no policies; function executable by `service_role` only. Without it: memory per instance. |
+| `supabase/migrations/20261209030000_recs_research.sql` | `dj_sets`, `recs_research_cache`, `recs_ai_usage`, `recs_ai_take_run()` | RLS on, no policies; function executable by `service_role` only. Without it: memory per instance, and **paid AI calls stay off on Vercel** (a per-instance cap would multiply across instances). |
 | `supabase/migrations/20261209010000_playlist_scan_cache.sql` | `playlist_scan_cache` | RLS on, no policies (server-only via secret key). The app works without it (memory cache only). |
 
 ## Env vars

@@ -76,8 +76,8 @@ async function research<T extends z.ZodType>(spec: Parameters<typeof runResearch
   const config = aiConfig();
   const client = createClaudeClient(config);
   if (!config.researchEnabled || !client) return null;
-  if (!(await takeDailyRun("research", config.researchDailyCap))) {
-    console.warn("[recs/research] Daily research cap reached");
+  if (!(await takeDailyRun("research", config.researchDailyCap, { paid: true }))) {
+    console.warn("[recs/research] Daily research cap reached, or no shared usage counter on this deployment");
     return null;
   }
   const result = await runResearch(client, config, spec);
