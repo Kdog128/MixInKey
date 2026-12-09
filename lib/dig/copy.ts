@@ -51,5 +51,7 @@ export const TOASTS = {
   addFailed: (message: string): Toast => ({ title: "Could not add", description: message, variant: "destructive" }),
   learnedReset: (): Toast => ({ title: "Learned signals cleared" }),
   quizSaved: (): Toast => ({ title: "Saved. Every new dig is tuned to you." }),
+  listeningSaved: (label: string, artists: number): Toast => ({ title: `Listening synced: ${artists} top artists`, description: `${label}. Every new dig leans toward them.` }),
+  listeningRemoved: (label: string): Toast => ({ title: "Listening removed", description: `${label} no longer shapes your digs.` }),
   benchStuck: (): Toast => ({ title: "Bench couldn't refill", description: "Nothing new mixes with your 🔥 tracks yet. Re-dig for fresh research." }),
 };

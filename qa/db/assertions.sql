@@ -661,3 +661,437 @@ delete from public.research_runs where id = 'a8100000-0000-4000-8000-00000000000
 select qa.ok('research state: deleting the source run keeps the cached run (cached_from set null)',
   (select cached_from from public.research_runs where id = 'a8100000-0000-4000-8000-000000000002') is null);
 
+
+-- ─── 11. Phase 6: shared_tracklist(token) (20261209040000_review_share) ─────
+
+reset role;
+select qa.headers('{}');
+
+select qa.ok(
+  'shared_tracklist: STABLE and SECURITY DEFINER with a fixed search_path',
+  p.provolatile = 's' and p.prosecdef and p.proconfig::text like '%search_path=%',
+  format('volatile=%s definer=%s config=%s', p.provolatile, p.prosecdef, p.proconfig)
+)
+  from pg_proc p where p.oid = 'public.shared_tracklist(text)'::regprocedure;
+
+select qa.ok(
+  'shared_tracklist: anon and authenticated may call it, nobody else through PUBLIC',
+  has_function_privilege('anon', 'public.shared_tracklist(text)', 'execute')
+  and has_function_privilege('authenticated', 'public.shared_tracklist(text)', 'execute')
+  and not exists (
+    select 1 from aclexplode((select proacl from pg_proc where oid = 'public.shared_tracklist(text)'::regprocedure)) x
+     where x.grantee = 0
+  )
+);
+
+-- Fixtures: visitor A's played gig (an earlier ended run, the ended set, a
+-- later live rehearsal and a Chill session), A's other played gig, and B's.
+insert into public.gigs (id, client_id, name, brief, venue_notes, gig_date, status, review_rating, review_notes, mix_url)
+values
+  ('a9000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Played Night',
+   'Private brief text', 'private venue note', '2026-12-05', 'reviewed', 4, 'private review note', 'https://soundcloud.com/dj/played-night'),
+  ('a9000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111', 'Other Night', '', null, null, 'played', null, null, null),
+  ('b9000000-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222', 'B Night', '', null, null, 'played', null, null, null);
+
+insert into public.perform_sessions (id, client_id, gig_id, mode, status, plan, started_at, ended_at)
+values
+  ('a9500000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'perform', 'ended',
+   '[{"spotify_id": "sp-early", "name": "Early Run"}]', '2026-12-05 21:00+00', '2026-12-05 21:30+00'),
+  ('a9500000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'perform', 'ended',
+   '[{"spotify_id": "sp-p1", "name": "Planned One", "artist": "Plan Artist"}, {"spotify_id": "sp-p2", "name": "Planned Two"}, {"spotify_id": "sp-unplayed", "name": "Never Played Secret"}]',
+   '2026-12-05 22:00+00', '2026-12-05 23:00+00'),
+  ('a9500000-0000-4000-8000-000000000003', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'perform', 'live',
+   '[]', '2026-12-06 10:00+00', null),
+  ('a9500000-0000-4000-8000-000000000004', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'chill', 'ended',
+   '[]', '2026-12-07 10:00+00', '2026-12-07 11:00+00'),
+  ('a9500000-0000-4000-8000-000000000005', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000002', 'perform', 'ended',
+   '[]', '2026-12-05 22:00+00', '2026-12-05 23:00+00'),
+  ('b9500000-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222', 'b9000000-0000-4000-8000-000000000001', 'perform', 'ended',
+   '[]', '2026-12-05 22:00+00', '2026-12-05 23:00+00');
+
+insert into public.perform_events (client_id, session_id, type, at, position, source, spotify_id, track, payload)
+values
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000001', 'track_started', '2026-12-05 21:00+00', 0, 'manual', 'sp-early',
+   '{"spotify_id": "sp-early", "name": "Early Run", "artist": "Old"}', '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'session_started', '2026-12-05 22:00+00', null, 'manual', null, null, '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'track_started', '2026-12-05 22:00+00', 0, 'manual', 'sp-p1',
+   '{"spotify_id": "sp-p1", "name": "Planned One", "artist": "Plan Artist", "image": "https://i.example/1.jpg", "bpm": 124, "camelot_label": "8A", "duration_ms": 300000, "secret": "x-secret-field"}', '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'request_accepted', '2026-12-05 22:04+00', 1, 'manual', 'sp-req',
+   '{"spotify_id": "sp-req", "name": "Requested", "artist": "Req Artist"}', '{"request_id": "c0000000-0000-4000-8000-000000000001", "guest": "Guest Name Secret", "score": 81}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'track_started', '2026-12-05 22:05+00', 1, 'controller', 'sp-req',
+   '{"spotify_id": "sp-req", "name": "Requested", "artist": "Req Artist", "bpm": 126, "camelot_label": "9A"}', '{"request_id": "c0000000-0000-4000-8000-000000000001", "guest": "Guest Name Secret"}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'crowd_reaction', '2026-12-05 22:06+00', 1, 'crowd', 'sp-req',
+   null, '{"counts": {"fire": 3, "ice": 0, "hands": 1}}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'track_started', '2026-12-05 22:10+00', 2, 'manual', 'sp-off',
+   '{"spotify_id": "sp-off", "name": "Off Plan Pick", "artist": "Bench Artist", "bpm": 127, "camelot_label": "9A"}', '{"off_plan": "bench"}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'session_ended', '2026-12-05 23:00+00', null, 'manual', null, null, '{"counts": {"played": 3}}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000003', 'track_started', '2026-12-06 10:00+00', 0, 'manual', 'sp-rehearsal',
+   '{"spotify_id": "sp-rehearsal", "name": "Rehearsal Track", "artist": "Live"}', '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000004', 'track_started', '2026-12-07 10:00+00', 0, 'auto', 'sp-chill',
+   '{"spotify_id": "sp-chill", "name": "Chill Track", "artist": "Chill"}', '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000005', 'track_started', '2026-12-05 22:00+00', 0, 'manual', 'sp-other',
+   '{"spotify_id": "sp-other", "name": "Other Gig Track", "artist": "Other"}', '{}'),
+  ('22222222-2222-4222-8222-222222222222', 'b9500000-0000-4000-8000-000000000001', 'track_started', '2026-12-05 22:00+00', 0, 'manual', 'sp-b',
+   '{"spotify_id": "sp-b", "name": "B Gig Track", "artist": "B"}', '{}');
+
+insert into public.share_tokens (token, client_id, gig_id, scope, expires_at, revoked_at)
+values
+  ('tok-a9-tracklist-0123456789ab', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'tracklist', null, null),
+  ('tok-a9-pool-0123456789abcdef0', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'pool', null, null),
+  ('tok-a9-revoked-0123456789abcd', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'tracklist', null, now()),
+  ('tok-a9-expired-0123456789abcd', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'tracklist', now() - interval '1 minute', null),
+  ('tok-a9b-tracklist-0123456789a', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000002', 'tracklist', null, null),
+  ('tok-b9-tracklist-0123456789ab', '22222222-2222-4222-8222-222222222222', 'b9000000-0000-4000-8000-000000000001', 'tracklist', null, null);
+
+set role anon;
+select qa.headers('{}');
+
+select qa.scalar_is('shared_tracklist: anon gets gig, session and events only',
+  $sql$select string_agg(k, ',' order by k) from jsonb_object_keys(public.shared_tracklist('tok-a9-tracklist-0123456789ab')) k$sql$,
+  'events,gig,session');
+select qa.scalar_is('shared_tracklist: the gig''s public fields only (with the mix link)',
+  $sql$select string_agg(k || '=' || coalesce(public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'gig' ->> k, '-'), ',' order by k)
+         from jsonb_object_keys(public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'gig') k$sql$,
+  'end_time=-,gig_date=2026-12-05,mix_url=https://soundcloud.com/dj/played-night,name=Played Night,start_time=-,status=reviewed');
+select qa.scalar_is('shared_tracklist: picks the gig''s latest ended Perform-mode set (not the live rehearsal, the earlier run or Chill)',
+  $sql$select (public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{session,started_at}')::timestamptz = '2026-12-05 22:00+00'
+         and public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{session,status}' = 'ended'$sql$,
+  'true');
+select qa.scalar_is('shared_tracklist: the played-order events of that set only, in time order',
+  $sql$select string_agg(concat_ws(':', e ->> 'type', e #>> '{track,name}'), ' | ' order by ord)
+         from jsonb_array_elements(public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'events') with ordinality x(e, ord)$sql$,
+  'track_started:Planned One | track_started:Requested | track_started:Off Plan Pick | session_ended');
+select qa.scalar_is('shared_tracklist: the plan is spotify ids only',
+  $sql$select public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{session,plan}'$sql$,
+  '["sp-p1", "sp-p2", "sp-unplayed"]');
+select qa.scalar_is('shared_tracklist: a track keeps BPM, key, artwork and length; payload says off-plan source and request yes/no',
+  $sql$select concat_ws('/',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,bpm}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,camelot_label}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,image}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,duration_ms}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,1,payload,request}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,2,payload,off_plan}')$sql$,
+  '124/8A/https://i.example/1.jpg/300000/true/bench');
+select qa.ok('shared_tracklist: no client ids, row ids, notes, guests, request ids, crowd taps, unplayed titles or extra track fields',
+  public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%client_id%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%11111111-1111%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%a9000000-0000%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%a9500000-0000%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%c0000000-0000%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%Private brief%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%private%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%Guest Name Secret%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%Never Played Secret%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%x-secret-field%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%"score"%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%"counts"%'
+  and not (public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'gig' ? 'review_rating'));
+select qa.scalar_is('shared_tracklist: another gig''s token returns only that gig''s set',
+  $sql$select concat_ws('/', public.shared_tracklist('tok-a9b-tracklist-0123456789a') #>> '{gig,name}',
+         (select string_agg(e #>> '{track,name}', ',') from jsonb_array_elements(public.shared_tracklist('tok-a9b-tracklist-0123456789a') -> 'events') e))$sql$,
+  'Other Night/Other Gig Track');
+select qa.scalar_is('shared_tracklist: another visitor''s token returns only their set',
+  $sql$select concat_ws('/', public.shared_tracklist('tok-b9-tracklist-0123456789ab') #>> '{gig,name}',
+         (select string_agg(e #>> '{track,name}', ',') from jsonb_array_elements(public.shared_tracklist('tok-b9-tracklist-0123456789ab') -> 'events') e))$sql$,
+  'B Night/B Gig Track');
+select qa.ok('shared_tracklist: revoked token returns null', public.shared_tracklist('tok-a9-revoked-0123456789abcd') is null);
+select qa.ok('shared_tracklist: expired token returns null', public.shared_tracklist('tok-a9-expired-0123456789abcd') is null);
+select qa.ok('shared_tracklist: pool-scope token returns null', public.shared_tracklist('tok-a9-pool-0123456789abcdef0') is null);
+select qa.ok('shared_tracklist: backup-scope token returns null', public.shared_tracklist('tok-a-backup-0123456789abcd') is null);
+select qa.ok('shared_tracklist: unknown and null tokens return null',
+  public.shared_tracklist('tok-unknown-0123456789abcdef') is null and public.shared_tracklist(null) is null);
+select qa.scalar_is('shared_gig: a tracklist token still opens the pool view (part 4 allows pool + tracklist)',
+  $sql$select public.shared_gig('tok-a9-tracklist-0123456789ab') ->> 'scope'$sql$, 'tracklist');
+
+select qa.headers('{"x-share-token": "tok-a9-tracklist-0123456789ab"}');
+select qa.scalar_is('shared_tracklist: the token opens no table (sessions, events, gigs, tokens)',
+  $sql$select (select count(*) from public.perform_sessions) + (select count(*) from public.perform_events)
+            + (select count(*) from public.gigs) + (select count(*) from public.share_tokens)$sql$, '0');
+select qa.visitor('22222222-2222-4222-8222-222222222222');
+select qa.scalar_is('shared_tracklist: visitor B still reads none of A''s sessions or events directly',
+  $sql$select (select count(*) from public.perform_sessions where client_id = '11111111-1111-4111-8111-111111111111')
+            + (select count(*) from public.perform_events where client_id = '11111111-1111-4111-8111-111111111111')$sql$, '0');
+
+-- A gig with no Perform-mode set: session null, no events.
+reset role;
+select qa.headers('{}');
+insert into public.gigs (id, client_id, name) values ('a9000000-0000-4000-8000-000000000003', '11111111-1111-4111-8111-111111111111', 'Not Played Yet');
+insert into public.share_tokens (token, client_id, gig_id, scope)
+values ('tok-a9c-tracklist-0123456789a', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000003', 'tracklist');
+set role anon;
+select qa.scalar_is('shared_tracklist: a gig that hasn''t been played has session null and no events',
+  $sql$select concat_ws('/', public.shared_tracklist('tok-a9c-tracklist-0123456789a') #>> '{gig,name}',
+         coalesce(public.shared_tracklist('tok-a9c-tracklist-0123456789a') ->> 'session', 'null'),
+         jsonb_array_length(public.shared_tracklist('tok-a9c-tracklist-0123456789a') -> 'events'))$sql$,
+  'Not Played Yet/null/0');
+select qa.headers('{"x-share-token": "tok-a9-tracklist-0123456789ab"}');
+select qa.row_count('shared_tracklist: holding the token, anon can''t un-revoke a token or rewrite the set',
+  $sql$with t as (update public.share_tokens set revoked_at = null where token = 'tok-a9-revoked-0123456789abcd' returning 1),
+         e as (update public.perform_events set position = 9 where session_id = 'a9500000-0000-4000-8000-000000000002' returning 1)
+       select * from t union all select * from e$sql$, 0);
+reset role;
+select qa.headers('{}');
+
+-- ─── 12. Phase 7b: accounts and the client_id claim (20261209046000_accounts_claim) ──
+--
+-- Users U1 = aaaaaaaa-…-01, U2 = …-02. Visitors C = 33333333-… (claimed first
+-- by U1, becomes U1's canonical id), D = 44444444-… (U1's second device,
+-- merged), E = 55555555-… (U2's own). Concurrent claims run from two psql
+-- sessions in qa/db/test-migrations.sh after this file.
+
+insert into auth.users (id, email) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'u1@example.com'),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'u2@example.com');
+
+insert into public.gigs (id, client_id, name) values
+  ('c1000000-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333', 'C gig'),
+  ('d1000000-0000-4000-8000-000000000001', '44444444-4444-4444-8444-444444444444', 'D gig'),
+  ('e1000000-0000-4000-8000-000000000001', '55555555-5555-4555-8555-555555555555', 'E gig');
+insert into public.setlists (id, name, client_id, gig_id) values
+  ('c2000000-0000-4000-8000-000000000001', 'C set', '33333333-3333-4333-8333-333333333333', 'c1000000-0000-4000-8000-000000000001'),
+  ('d2000000-0000-4000-8000-000000000001', 'D set', '44444444-4444-4444-8444-444444444444', null);
+insert into public.setlist_tracks (setlist_id, spotify_id, position) values
+  ('c2000000-0000-4000-8000-000000000001', 'sp-c1', 1),
+  ('c2000000-0000-4000-8000-000000000001', 'sp-c2', 2),
+  ('d2000000-0000-4000-8000-000000000001', 'sp-d1', 1);
+insert into public.favorites (client_id, spotify_id, name) values
+  ('33333333-3333-4333-8333-333333333333', 'sp-1', 'One'),
+  ('33333333-3333-4333-8333-333333333333', 'sp-2', 'Two'),
+  ('44444444-4444-4444-8444-444444444444', 'sp-2', 'Two (device D)'),
+  ('44444444-4444-4444-8444-444444444444', 'sp-3', 'Three');
+insert into public.taste_profiles (client_id, answers) values
+  ('33333333-3333-4333-8333-333333333333', '{"q1": "a"}'),
+  ('44444444-4444-4444-8444-444444444444', '{"q1": "b"}');
+insert into public.gig_pool_tracks (client_id, gig_id, position, spotify_id, title, artist) values
+  ('33333333-3333-4333-8333-333333333333', 'c1000000-0000-4000-8000-000000000001', 0, 'sp-c1', 'C One', 'C Artist'),
+  ('44444444-4444-4444-8444-444444444444', 'd1000000-0000-4000-8000-000000000001', 0, 'sp-d1', 'D One', 'D Artist');
+insert into public.perform_sessions (id, client_id, gig_id) values
+  ('d3000000-0000-4000-8000-000000000001', '44444444-4444-4444-8444-444444444444', 'd1000000-0000-4000-8000-000000000001');
+insert into public.perform_events (client_id, session_id, type) values
+  ('44444444-4444-4444-8444-444444444444', 'd3000000-0000-4000-8000-000000000001', 'track_started');
+insert into public.share_tokens (token, client_id, gig_id, scope) values
+  ('tok-d1-pool-0123456789abcdefgh', '44444444-4444-4444-8444-444444444444', 'd1000000-0000-4000-8000-000000000001', 'pool');
+insert into public.festival_lookups (client_id, url, url_hash, searches) values
+  ('44444444-4444-4444-8444-444444444444', 'https://d.example.org/lineup', repeat('d', 64), 0);
+
+-- Structure
+select qa.ok('accounts: RLS enabled on account_links',
+  (select relrowsecurity from pg_class where oid = 'public.account_links'::regclass));
+select qa.ok('accounts: RLS enabled on client_claims',
+  (select relrowsecurity from pg_class where oid = 'public.client_claims'::regclass));
+select qa.ok('accounts: a visitor id can be claimed once (primary key on client_claims.client_id)',
+  exists (select 1 from pg_constraint where conrelid = 'public.client_claims'::regclass and contype = 'p'
+           and conkey = array[(select attnum from pg_attribute where attrelid = 'public.client_claims'::regclass and attname = 'client_id')]));
+select qa.ok('accounts: one canonical id per account and one account per canonical id (unique keys)',
+  (select count(*) from pg_constraint where conrelid = 'public.account_links'::regclass and contype in ('p', 'u')) = 2);
+
+-- Every per-visitor table (a client_id column) is covered by the claim, except the account tables themselves.
+select qa.ok('accounts: client_data_counts covers every public table with a client_id column',
+  not exists (
+    select 1 from information_schema.columns c
+     where c.table_schema = 'public' and c.column_name = 'client_id'
+       and c.table_name not in ('account_links', 'client_claims')
+       and not (public.client_data_counts('33333333-3333-4333-8333-333333333333') ? c.table_name)),
+  (select string_agg(c.table_name, ', ') from information_schema.columns c
+    where c.table_schema = 'public' and c.column_name = 'client_id'
+      and c.table_name not in ('account_links', 'client_claims')
+      and not (public.client_data_counts('33333333-3333-4333-8333-333333333333') ? c.table_name)));
+
+-- Who may call the functions
+set role anon;
+select qa.denied('accounts: anon may not call claim_client_data',
+  $sql$select public.claim_client_data('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333')$sql$);
+select qa.denied('accounts: anon may not call account_claim_preview',
+  $sql$select public.account_claim_preview('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333')$sql$);
+select qa.denied('accounts: anon may not call client_data_counts',
+  $sql$select public.client_data_counts('33333333-3333-4333-8333-333333333333')$sql$);
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', false);
+select qa.denied('accounts: authenticated may not call claim_client_data, even for itself',
+  $sql$select public.claim_client_data('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333')$sql$);
+select qa.denied('accounts: authenticated may not write account_links directly',
+  $sql$insert into public.account_links (user_id, client_id) values ('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333')$sql$);
+select qa.denied('accounts: authenticated may not write client_claims directly',
+  $sql$insert into public.client_claims (client_id, user_id, canonical_client_id, mode) values ('33333333-3333-4333-8333-333333333333', 'aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333', 'claim')$sql$);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
+set role service_role;
+do $$
+declare
+  u1 constant uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  u2 constant uuid := 'aaaaaaaa-0000-4000-8000-000000000002';
+  c constant text := '33333333-3333-4333-8333-333333333333';
+  d constant text := '44444444-4444-4444-8444-444444444444';
+  e constant text := '55555555-5555-4555-8555-555555555555';
+  r jsonb;
+  first jsonb;
+  p jsonb;
+begin
+  p := public.account_claim_preview(u1, c);
+  perform qa.ok('preview: before any claim, no canonical id, unclaimed, the device''s counts',
+    p -> 'canonical_client_id' = 'null'::jsonb and p -> 'claim' = 'null'::jsonb
+    and (p #>> '{device,gigs}')::int = 1 and (p #>> '{device,favorites}')::int = 2 and (p #>> '{device,setlist_tracks}')::int = 2
+    and p -> 'account' = 'null'::jsonb, p::text);
+
+  -- Claim once
+  first := public.claim_client_data(u1, c);
+  perform qa.ok('claim: the first claim links the visitor id as the account''s canonical id',
+    first ->> 'status' = 'claimed' and first ->> 'canonical_client_id' = c and first ->> 'mode' = 'claim'
+    and (first #>> '{moved,gigs}')::int = 1 and (first #>> '{moved,favorites}')::int = 2, first::text);
+  perform qa.ok('claim: the first claim moves nothing (rows stay under the visitor id)',
+    (select count(*) from public.gigs where client_id = c) = 1 and (select count(*) from public.favorites where client_id = c) = 2);
+  perform qa.ok('claim: account_links and client_claims each got one row',
+    (select count(*) from public.account_links where user_id = u1 and client_id = c) = 1
+    and (select count(*) from public.client_claims where client_id = c and user_id = u1 and canonical_client_id = c) = 1);
+
+  -- Idempotent re-claim
+  r := public.claim_client_data(u1, c);
+  perform qa.ok('claim: claiming again is a no-op with the same result (status already)',
+    r ->> 'status' = 'already' and r -> 'moved' = first -> 'moved' and r ->> 'claimed_at' = first ->> 'claimed_at'
+    and r ->> 'canonical_client_id' = c, r::text);
+  r := public.claim_client_data(u1, c, 'merge');
+  perform qa.ok('claim: a merge of the canonical id itself is a no-op too', r ->> 'status' = 'already', r::text);
+  perform qa.ok('claim: still exactly one claim row and one link',
+    (select count(*) from public.client_claims where user_id = u1) = 1 and (select count(*) from public.account_links where user_id = u1) = 1);
+
+  -- Another account can't claim it
+  r := public.claim_client_data(u2, c);
+  perform qa.ok('claim: another account can''t claim an already-claimed visitor id (taken)', r = '{"status": "taken"}'::jsonb, r::text);
+  r := public.claim_client_data(u2, c, 'merge');
+  perform qa.ok('claim: nor merge it (taken)', r = '{"status": "taken"}'::jsonb, r::text);
+  perform qa.ok('claim: a refused claim writes nothing',
+    not exists (select 1 from public.account_links where user_id = u2) and not exists (select 1 from public.client_claims where user_id = u2));
+  p := public.account_claim_preview(u2, c);
+  perform qa.ok('preview: another account''s claim reveals no counts',
+    p -> 'claim' = '{"mine": false}'::jsonb and p -> 'device' = 'null'::jsonb and p -> 'account' = 'null'::jsonb, p::text);
+
+  -- Second device: claim mode doesn't write, it asks
+  r := public.claim_client_data(u1, d);
+  perform qa.ok('second device: claim mode answers needs_merge with the canonical id and writes nothing',
+    r ->> 'status' = 'needs_merge' and r ->> 'canonical_client_id' = c
+    and not exists (select 1 from public.client_claims where client_id = d), r::text);
+  p := public.account_claim_preview(u1, d);
+  perform qa.ok('preview: second device sees both sides',
+    p ->> 'canonical_client_id' = c and p -> 'claim' = 'null'::jsonb
+    and (p #>> '{device,gigs}')::int = 1 and (p #>> '{device,favorites}')::int = 2
+    and (p #>> '{account,gigs}')::int = 1 and (p #>> '{account,favorites}')::int = 2, p::text);
+
+  -- Merge
+  first := public.claim_client_data(u1, d, 'merge');
+  perform qa.ok('merge: moves the device''s rows to the canonical id and reports counts',
+    first ->> 'status' = 'merged' and first ->> 'canonical_client_id' = c
+    and (first #>> '{moved,gigs}')::int = 1 and (first #>> '{moved,setlists}')::int = 1 and (first #>> '{moved,setlist_tracks}')::int = 1
+    and (first #>> '{moved,gig_pool_tracks}')::int = 1 and (first #>> '{moved,perform_sessions}')::int = 1
+    and (first #>> '{moved,perform_events}')::int = 1 and (first #>> '{moved,share_tokens}')::int = 1
+    and (first #>> '{moved,festival_lookups}')::int = 1
+    and (first #>> '{moved,favorites}')::int = 1 and (first #>> '{kept,favorites}')::int = 1
+    and (first #>> '{moved,taste_profiles}')::int = 0 and (first #>> '{kept,taste_profiles}')::int = 1, first::text);
+  perform qa.ok('merge: the rows now belong to the canonical id (ids and links unchanged)',
+    (select client_id from public.gigs where id = 'd1000000-0000-4000-8000-000000000001') = c
+    and (select client_id from public.perform_sessions where id = 'd3000000-0000-4000-8000-000000000001') = c
+    and (select count(*) from public.setlist_tracks t join public.setlists s on s.id = t.setlist_id where s.client_id = c) = 3
+    and (select client_id from public.share_tokens where token = 'tok-d1-pool-0123456789abcdefgh') = c);
+  perform qa.ok('merge: the account keeps its favorite and taste profile; the device''s duplicates stay behind, not deleted',
+    (select name from public.favorites where client_id = c and spotify_id = 'sp-2') = 'Two'
+    and (select name from public.favorites where client_id = d and spotify_id = 'sp-2') = 'Two (device D)'
+    and (select count(*) from public.favorites where client_id = c) = 3
+    and (select answers ->> 'q1' from public.taste_profiles where client_id = c) = 'a'
+    and exists (select 1 from public.taste_profiles where client_id = d));
+  perform qa.ok('merge: the shared pool link still resolves after the move',
+    public.shared_gig('tok-d1-pool-0123456789abcdefgh') #>> '{gig,name}' = 'D gig');
+
+  r := public.claim_client_data(u1, d, 'merge');
+  perform qa.ok('merge: merging again is a no-op with the recorded result',
+    r ->> 'status' = 'already' and r -> 'moved' = first -> 'moved' and r -> 'kept' = first -> 'kept'
+    and (select count(*) from public.gigs where client_id = c) = 2, r::text);
+  r := public.claim_client_data(u2, d, 'merge');
+  perform qa.ok('merge: another account can''t take a merged visitor id', r = '{"status": "taken"}'::jsonb, r::text);
+
+  -- U2's own claim works independently
+  r := public.claim_client_data(u2, e);
+  perform qa.ok('claim: a second account claims its own visitor id', r ->> 'status' = 'claimed' and r ->> 'canonical_client_id' = e, r::text);
+
+  -- Bad input
+  begin
+    perform public.claim_client_data(u1, 'not-a-uuid');
+    perform qa.ok('claim: a malformed visitor id is refused', false, 'succeeded');
+  exception when invalid_parameter_value then
+    perform qa.ok('claim: a malformed visitor id is refused', true);
+  end;
+  begin
+    perform public.claim_client_data(u1, e, 'steal');
+    perform qa.ok('claim: an unknown mode is refused', false, 'succeeded');
+  exception when invalid_parameter_value then
+    perform qa.ok('claim: an unknown mode is refused', true);
+  end;
+end
+$$;
+reset role;
+
+-- Another user's data isn't readable
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000002', false);
+select qa.visitor('55555555-5555-4555-8555-555555555555');
+select qa.scalar_is('accounts RLS: U2 reads only its own account link',
+  $sql$select string_agg(client_id, ',') from public.account_links$sql$, '55555555-5555-4555-8555-555555555555');
+select qa.scalar_is('accounts RLS: U2 reads only its own claims',
+  $sql$select count(*)::text from public.client_claims where user_id <> 'aaaaaaaa-0000-4000-8000-000000000002'$sql$, '0');
+select qa.scalar_is('accounts RLS: U2 (signed in, own visitor header) can''t read U1''s gigs',
+  $sql$select count(*)::text from public.gigs where client_id = '33333333-3333-4333-8333-333333333333'$sql$, '0');
+select qa.row_count('accounts RLS: U2 can''t re-point U1''s link at itself',
+  $sql$update public.account_links set user_id = 'aaaaaaaa-0000-4000-8000-000000000002' returning 1$sql$, 0);
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', false);
+select qa.headers('{}');
+select qa.scalar_is('accounts RLS: U1 reads its link and both of its claims',
+  $sql$select (select count(*) from public.account_links)::text || '/' || (select count(*) from public.client_claims)::text$sql$, '1/2');
+reset role;
+set role anon;
+select qa.scalar_is('accounts RLS: anon reads no links or claims',
+  $sql$select ((select count(*) from public.account_links) + (select count(*) from public.client_claims))::text$sql$, '0');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select qa.headers('{}');
+
+-- ─── Phase 7: Festival Match lookup ledger (20261209045000_festival_lookups.sql) ──
+
+select qa.ok('festival_lookups: RLS enabled', (select relrowsecurity from pg_class where oid = 'public.festival_lookups'::regclass));
+select qa.ok('festival_lookups: client_id is not null and indexed',
+  (select attnotnull from pg_attribute where attrelid = 'public.festival_lookups'::regclass and attname = 'client_id')
+  and exists (select 1 from pg_indexes where schemaname = 'public' and tablename = 'festival_lookups' and indexdef like '%(client_id%'));
+select qa.scalar_is('festival_lookups: only a select policy (visitors read their own rows, never write)',
+  $sql$select string_agg(policyname || ':' || cmd, ',' order by policyname) from pg_policies where schemaname = 'public' and tablename = 'festival_lookups'$sql$,
+  'festival_lookups_visitor_read:SELECT');
+
+insert into public.festival_lookups (client_id, url, url_hash, searches, festival)
+values
+  ('11111111-1111-4111-8111-111111111111', 'https://goldenhourfest.com/lineup', repeat('a', 64), 1, '{"name": "Golden Hour", "acts": [{"name": "Amani Sol"}]}'),
+  ('22222222-2222-4222-8222-222222222222', 'https://other.example.org/', repeat('b', 64), 1, '{}');
+
+set role anon;
+select qa.visitor('11111111-1111-4111-8111-111111111111');
+select qa.scalar_is('festival_lookups: visitor A reads only their own lookup',
+  $sql$select string_agg(url, ',') from public.festival_lookups$sql$, 'https://goldenhourfest.com/lineup');
+select qa.denied('festival_lookups: visitor A can''t add a lookup through the anon key (caps stay server-side)',
+  $sql$insert into public.festival_lookups (client_id, url, url_hash) values ('11111111-1111-4111-8111-111111111111', 'https://x.org/', repeat('c', 64))$sql$);
+select qa.row_count('festival_lookups: visitor A can''t delete their own lookups to reset the caps',
+  $sql$delete from public.festival_lookups$sql$, 0);
+select qa.row_count('festival_lookups: visitor A can''t rewrite a lookup',
+  $sql$update public.festival_lookups set searches = 0$sql$, 0);
+select qa.visitor('22222222-2222-4222-8222-222222222222');
+select qa.scalar_is('festival_lookups: visitor B never sees A''s lookup',
+  $sql$select count(*) from public.festival_lookups where client_id = '11111111-1111-4111-8111-111111111111'$sql$, '0');
+select qa.headers('{}');
+select qa.scalar_is('festival_lookups: no client id, no rows', $sql$select count(*) from public.festival_lookups$sql$, '0');
+reset role;
+select qa.scalar_is('festival_lookups: both rows still there after the anon attempts',
+  $sql$select sum(searches) from public.festival_lookups$sql$, '2');
+do $$
+begin
+  insert into public.festival_lookups (client_id, url, url_hash) values ('11111111-1111-4111-8111-111111111111', 'https://x.org/', 'short');
+  perform qa.ok('festival_lookups: a url_hash must be a SHA-256 hex digest (64 chars)', false, 'insert succeeded');
+exception when check_violation then
+  perform qa.ok('festival_lookups: a url_hash must be a SHA-256 hex digest (64 chars)', true);
+end
+$$;

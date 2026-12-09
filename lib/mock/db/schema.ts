@@ -3,10 +3,12 @@
  * the Supabase tables the app uses: the pre-cycle tables (columns from the
  * `create table` comments in `lib/tracks-cache.ts` and the
  * favorites/history/setlists/bridge/next-track routes, also in
- * `qa/db/baseline-inferred.sql`), the DJ set cycle tables from
+ * `qa/db/baseline-inferred.sql`) and the DJ set cycle tables from
  * `supabase/migrations/2026120902*_cycle_*.sql`, Phase 2's
- * `20261209030500_dig_research_state.sql`, and the phases 10–18 track's
- * public gigs feed (`20261209050000_gig_feed.sql`) and venues
+ * `20261209030500_dig_research_state.sql`, Phase 7b's
+ * `20261209045000_festival_lookups.sql` and
+ * `20261209046000_accounts_claim.sql`, and the phases 10–18 track's public
+ * gigs feed (`20261209050000_gig_feed.sql`) and venues
  * (`20261209060000_venues.sql`) (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
@@ -299,6 +301,29 @@ export const MOCK_TABLES = {
       session_id: { table: "perform_sessions", column: "id", onDelete: "cascade" },
     },
     clientScoped: true,
+  },
+  // 20261209045000_festival_lookups.sql (Phase 7b, Festival Match).
+  festival_lookups: {
+    columns: ["id", "client_id", "url", "url_hash", "status", "searches", "festival", "error_code", "created_at"],
+    primaryKey: ["id"],
+    notNull: ["client_id", "url", "url_hash", "status", "searches", "festival", "created_at"],
+    defaults: { id: uuid, status: value("succeeded"), searches: value(0), festival: emptyObject, created_at: now },
+    clientScoped: true,
+  },
+  // 20261209046000_accounts_claim.sql (written only by the claim emulation, lib/mock/db/claim.ts)
+  account_links: {
+    columns: ["user_id", "client_id", "created_at"],
+    primaryKey: ["user_id"],
+    unique: [["client_id"]],
+    notNull: ["client_id", "created_at"],
+    defaults: { created_at: now },
+  },
+  client_claims: {
+    columns: ["client_id", "user_id", "canonical_client_id", "mode", "moved", "kept", "claimed_at"],
+    primaryKey: ["client_id"],
+    notNull: ["user_id", "canonical_client_id", "mode", "moved", "kept", "claimed_at"],
+    defaults: { moved: emptyObject, kept: emptyObject, claimed_at: now },
+    references: { canonical_client_id: { table: "account_links", column: "client_id", onDelete: "cascade" } },
   },
 
   // ─── Public gigs feed (supabase/migrations/20261209050000_gig_feed.sql) ────

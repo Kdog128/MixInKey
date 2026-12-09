@@ -1,7 +1,9 @@
 /**
  * The Beatport buy list: the tracks the DJ doesn't own yet, each with a
  * Beatport search link, as a standalone HTML page or CSV rows. Search links
- * only; Phase 15 builds a Beatport cart on top of `toBuy` and
+ * only: Beatport has no public API that lets another app add to a cart or
+ * wishlist (`BEATPORT_LIMIT`, said wherever the buy list is offered and in
+ * the page's footer). Phase 15 builds a Beatport cart on top of `toBuy` and
  * `beatportSearchUrl`. Pure; client and server.
  *
  * - `toBuy`: every track the library match didn't find (`owned !== true`),
@@ -17,11 +19,16 @@
  * - `buyListRows`: Position, Artist, Title, Mix, BPM, Camelot, Beatport
  *   search, with a header row (written by `exportList` with `toCsv`).
  *
- * Key exports: `toBuy`, `beatportSearchUrl`, `buyListHtml`, `buyListRows`.
+ * Key exports: `toBuy`, `beatportSearchUrl`, `buyListHtml`, `buyListRows`,
+ * `BEATPORT_LIMIT`.
  */
 import { camelotKeyOf, formatNumber, fullTitle, mixCredit, type ExportList, type ExportTrack } from "@/lib/export/model";
 import { escapeXml } from "@/lib/rekordbox/xml";
 import type { Track } from "@/lib/track";
+
+/** Why the buy list is search links, in the app's words (the export dialog, Prep's library panel, the page's footer). */
+export const BEATPORT_LIMIT =
+  "Beatport has no public API that lets other apps add tracks to your cart or wishlist, so MixInKey can’t do it for you: each track links to a Beatport search, and you add it from there.";
 
 export const toBuy = <T extends Pick<ExportTrack, "owned">>(tracks: readonly T[]): T[] => tracks.filter((t) => t.owned !== true);
 
@@ -85,7 +92,7 @@ ${djName.trim() ? `<p class="dj">${escapeXml(djName.trim())}</p>\n` : ""}<h1>${e
 <p class="count"><strong>${tracks.length} to buy</strong>${note}</p>
 </header>
 ${body}
-<footer>Exported from MixInKey.</footer>
+<footer>Exported from MixInKey. ${escapeXml(BEATPORT_LIMIT)}</footer>
 </main>
 </body>
 </html>

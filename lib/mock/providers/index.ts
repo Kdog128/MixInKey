@@ -29,6 +29,7 @@ import { perplexity } from "@/lib/mock/providers/perplexity";
 import { reccobeats } from "@/lib/mock/providers/reccobeats";
 import { soundnet } from "@/lib/mock/providers/soundnet";
 import { spotify, spotifyAccounts } from "@/lib/mock/providers/spotify";
+import { supabaseAuth } from "@/lib/mock/providers/supabase-auth";
 
 export const MOCK_PROVIDERS: readonly MockProvider[] = [
   spotifyAccounts,
@@ -42,6 +43,7 @@ export const MOCK_PROVIDERS: readonly MockProvider[] = [
   lastfm,
   deezer,
   perplexity,
+  supabaseAuth,
 ];
 
 const byHost = new Map(MOCK_PROVIDERS.flatMap((p) => p.hosts.map((host) => [host, p] as const)));

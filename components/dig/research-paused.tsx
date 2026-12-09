@@ -2,27 +2,31 @@ import { PauseCircle } from "lucide-react";
 import type { DigStatus } from "@/lib/dig/client";
 import { cn } from "@/lib/utils";
 
-const TITLE: Record<NonNullable<DigStatus["code"]>, string> = {
+const TITLE: Record<string, string> = {
   no_key: "Research is paused",
   cap_visitor: "Research is paused for today",
   cap_global: "Research is paused for today",
   needs_migration: "Dig needs a database update",
 };
 
+/** A research status: Dig's (`DigStatus`) or Festival Match's lookups (`ResearchStatus`). */
+type PausedStatus = Pick<DigStatus, "paused" | "reason"> & { code: string | null };
+
 /** The server's reason reads "Research is paused…: why"; bold the lead, or fall back to a title per code. */
-function split(status: DigStatus): [string, string | null] {
+function split(status: PausedStatus): [string, string | null] {
   const reason = status.reason ?? "";
   const at = reason.indexOf(": ");
   if (at > 0 && at < 60) return [reason.slice(0, at), reason.slice(at + 2)];
-  return [TITLE[status.code!], reason || null];
+  return [TITLE[status.code!] ?? TITLE.no_key, reason || null];
 }
 
 /**
- * "Research is paused" (no key, a daily cap, or the Dig migration missing),
- * with the server's reason. Saved pools, reactions and brief-cache hits still
- * work, so this informs rather than blocks.
+ * "Research is paused" (no key, a daily cap, or a migration missing), with
+ * the server's reason. Saved pools, reactions and brief-cache hits still
+ * work (and Festival Match's pasted lineups), so this informs rather than
+ * blocks.
  */
-export function ResearchPaused({ status, className }: { status: DigStatus; className?: string }) {
+export function ResearchPaused({ status, className }: { status: PausedStatus; className?: string }) {
   if (!status.paused || !status.code) return null;
   const [title, body] = split(status);
   return (

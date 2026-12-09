@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beatportSearchUrl, buyListHtml, buyListRows, toBuy } from "@/lib/export/buy-list";
+import { BEATPORT_LIMIT, beatportSearchUrl, buyListHtml, buyListRows, toBuy } from "@/lib/export/buy-list";
 import { parseCsv, toCsv } from "@/lib/export/csv";
 import { exportTrack, LIST } from "@/lib/export/export.fixture";
 import { fullTitle } from "@/lib/export/model";
@@ -61,6 +61,11 @@ describe("buyListHtml", () => {
     expect(html).toContain('<p class="dj">DJ KYN</p>\n<h1>Friday at The Blue Light</h1>');
     expect(html).toContain("<title>Buy list · Friday at The Blue Light</title>");
     expect(html).toContain("<strong>4 to buy</strong> · 1 of 5 already in your library");
+  });
+
+  it("says why it's search links: Beatport has no public API for carts or wishlists", () => {
+    expect(BEATPORT_LIMIT).toMatch(/no public API .* cart or wishlist/);
+    expect(html).toContain(`<footer>Exported from MixInKey. ${BEATPORT_LIMIT}</footer>`);
   });
 
   it("has one Beatport link per track to buy, opening a new tab", () => {

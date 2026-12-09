@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Disc3, Download, FileSpreadsheet, ListMusic, ShoppingCart, Usb, X, type LucideIcon } from "lucide-react";
 import { toast } from "@/components/ui/toast";
+import { SpotifyExport } from "@/components/prep/spotify-export";
 import { useExportSettings } from "@/components/prep/use-export-settings";
-import { toBuy } from "@/lib/export/buy-list";
+import { BEATPORT_LIMIT, toBuy } from "@/lib/export/buy-list";
 import { exportList } from "@/lib/export/formats";
 import type { ExportFile, ExportFormat, ExportSettings, ExportTrack } from "@/lib/export/model";
 import { filePathFor } from "@/lib/export/paths";
@@ -53,7 +54,9 @@ function download(file: ExportFile) {
  * field, or a Beatport buy list of what the DJ doesn't own — built in the
  * browser from the DJ's export settings (library folder, filename pattern,
  * DJ name; saved per visitor). Tracks the library scan found keep their
- * real file path. Used on the gig page's Prep section and the Set Planner.
+ * real file path. With Spotify connected (Phase 7) it also sends the list to
+ * a Spotify playlist (`spotify-export.tsx`). Used on the gig page's Prep
+ * section and the Set Planner.
  */
 export function ExportButton({ name, sources, onExported, className }: { name: string; sources: ExportSource[]; onExported?: (format: ExportFormat) => void; className?: string }) {
   const [open, setOpen] = useState(false);
@@ -161,7 +164,12 @@ function ExportPanel({ name, sources, onExported }: { name: string; sources: Exp
           );
         })}
       </ul>
-      {!scanned && <p className="mt-2 text-[11px] text-muted-foreground">No library scan yet, so the buy list has every track.</p>}
+      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+        {!scanned && "No library scan yet, so the buy list has every track. "}
+        {BEATPORT_LIMIT}
+      </p>
+
+      <SpotifyExport key={source?.id} name={name} sourceLabel={source?.label ?? "Tracks"} tracks={tracks} />
 
       <div className="mt-5 flex gap-3 rounded-xl border border-border/70 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground" style={cohesiveSurfaceStyle()}>
         <Usb className="mt-0.5 size-4 flex-shrink-0 text-[#c084fc]" />

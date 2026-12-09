@@ -11,6 +11,7 @@ import { readBriefSettings } from "@/lib/dig/brief";
 import { POOL_SIZE } from "@/lib/dig/model";
 import { rankContext, rankTracks, type RankContext } from "@/lib/dig/rank";
 import { benchRows, fail, getTaste, loadGig, poolRows, type Db } from "@/lib/dig/store";
+import { loadGraveyard } from "@/lib/graveyard/store";
 
 type Row = Record<string, unknown>;
 
@@ -46,8 +47,8 @@ export async function rankBench(db: Db, clientId: string, gigId: string, ctx?: R
   if (rows.length === 0) return 0;
   let context = ctx;
   if (!context) {
-    const [gig, taste] = await Promise.all([loadGig(db, clientId, gigId), getTaste(db, clientId)]);
-    context = rankContext(taste.answers, taste.learned, readBriefSettings(gig.brief_settings));
+    const [gig, taste, graveyard] = await Promise.all([loadGig(db, clientId, gigId), getTaste(db, clientId), loadGraveyard(db, clientId)]);
+    context = rankContext(taste.answers, taste.learned, readBriefSettings(gig.brief_settings), graveyard);
   }
   const ranked = rankTracks(
     rows.map((row) => ({ ...row, artist: String(row.artist), genres: (row.genres as string[]) ?? [], popularity: row.popularity == null ? null : Number(row.popularity) })),

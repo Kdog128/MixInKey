@@ -150,7 +150,8 @@ function Bench({
  * bench as a sticky column on desktop and a bottom sheet behind a "Bench (n)"
  * pill on phones. Drops from the bench promote into that slot.
  */
-export function PoolBoard({ dig, actions }: { dig: DigView; actions: PoolActions }) {
+/** `share`: extra toolbar controls (the gig page's Share button). */
+export function PoolBoard({ dig, actions, share }: { dig: DigView; actions: PoolActions; share?: React.ReactNode }) {
   const [sortBy, setSortBy] = useState<PoolSort>("current");
   const [transitions, setTransitions] = useState(dig.pool_ordered);
   const [benchOpen, setBenchOpen] = useState(false);
@@ -189,17 +190,20 @@ export function PoolBoard({ dig, actions }: { dig: DigView; actions: PoolActions
             <h2 id="pool-title" className={EYEBROW_CLASS}>
               Track pool · {dig.pool.length}/{dig.counts.target}
             </h2>
-            <PoolToolbar
-              sort={sortBy}
-              onSort={(by) => {
-                setSortBy(by);
-                actions.sort(by);
-                if (by !== "current") setTransitions(true);
-              }}
-              transitions={transitions}
-              onTransitions={setTransitions}
-              disabled={dig.pool.length < 2}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <PoolToolbar
+                sort={sortBy}
+                onSort={(by) => {
+                  setSortBy(by);
+                  actions.sort(by);
+                  if (by !== "current") setTransitions(true);
+                }}
+                transitions={transitions}
+                onTransitions={setTransitions}
+                disabled={dig.pool.length < 2}
+              />
+              {share}
+            </div>
           </div>
           {dig.pool.length === 0 ? (
             <EmptyPool dig={dig} />

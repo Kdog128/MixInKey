@@ -53,3 +53,9 @@ $$;
 
 -- PostgREST sets this per request; start every session with no headers.
 alter database postgres set request.headers = '{}';
+
+-- Supabase Auth's users table (only the columns the migrations reference).
+create table if not exists auth.users (
+  id uuid primary key,
+  email text
+);

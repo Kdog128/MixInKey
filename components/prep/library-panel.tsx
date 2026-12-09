@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Check, ExternalLink, FolderOpen, Loader2, RefreshCw } from "lucide-react";
 import type { LibraryMatchState } from "@/components/prep/use-library-match";
-import { beatportSearchUrl } from "@/lib/export/buy-list";
+import { BEATPORT_LIMIT, beatportSearchUrl } from "@/lib/export/buy-list";
 import { isOwned } from "@/lib/library/match";
 import type { PrepSubject } from "@/lib/prep/model";
 import { SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -182,7 +182,7 @@ export function LibraryPanel({ library, subject }: { library: LibraryMatchState;
           );
         })}
       </ul>
-      {toBuy > 0 && <p className="text-[11px] text-muted-foreground">Download the buy list as a page or a CSV from Export.</p>}
+      {toBuy > 0 && <p className="text-[11px] leading-relaxed text-muted-foreground">{BEATPORT_LIMIT} Download the buy list as a page or a CSV from Export.</p>}
     </div>
   );
 }

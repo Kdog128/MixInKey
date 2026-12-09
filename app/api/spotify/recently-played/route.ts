@@ -1,57 +1,19 @@
 import { NextResponse } from "next/server";
-import { getUserAccessToken } from "@/lib/spotify-session";
-import { mapSpotifyTrack, type SpotifyApiTrack } from "@/lib/spotify-track";
+import { getRecentlyPlayed, spotifyErrorResponse, SpotifyUserError } from "@/lib/spotify-user";
 
+/**
+ * The connected DJ's last 8 Spotify plays for the empty search box.
+ * Not being connected is a normal state, not an error: `{ tracks: [],
+ * connected: false }` with 200 (this answered 401 to everyone before, one
+ * console error per search focus).
+ */
 export async function GET() {
   try {
-    const token = await getUserAccessToken();
-    if (!token) {
-      return NextResponse.json({ tracks: [], authenticated: false }, { status: 401 });
-    }
-
-    const res = await fetch(
-      "https://api.spotify.com/v1/me/player/recently-played?limit=8",
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      }
-    );
-
-    if (res.status === 401) {
-      return NextResponse.json({ tracks: [], authenticated: false }, { status: 401 });
-    }
-
-    const bodyText = await res.text();
-    if (!res.ok) {
-      console.error("[spotify/recently-played] Request failed:", {
-        status: res.status,
-        body: bodyText,
-      });
-      return NextResponse.json(
-        { error: `Recently played fetch failed (${res.status})` },
-        { status: res.status }
-      );
-    }
-
-    const data = JSON.parse(bodyText) as {
-      items?: Array<{ track?: SpotifyApiTrack | null }>;
-    };
-
-    const seen = new Set<string>();
-    const tracks = [];
-
-    for (const item of data.items ?? []) {
-      const track = item.track;
-      if (!track?.id || seen.has(track.id)) continue;
-      seen.add(track.id);
-      tracks.push(mapSpotifyTrack(track));
-      if (tracks.length >= 8) break;
-    }
-
-    return NextResponse.json({ tracks, authenticated: true });
+    return NextResponse.json({ tracks: await getRecentlyPlayed(8), connected: true }, { headers: { "cache-control": "private, no-store" } });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Internal error";
-    console.error("[spotify/recently-played] Unhandled error:", err);
-    return NextResponse.json({ error: msg }, { status: 500 });
+    if (err instanceof SpotifyUserError && (err.code === "not_connected" || err.code === "expired")) {
+      return NextResponse.json({ tracks: [], connected: false, reason: err.code });
+    }
+    return spotifyErrorResponse(err, "recently played");
   }
 }

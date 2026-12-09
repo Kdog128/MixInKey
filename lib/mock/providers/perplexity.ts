@@ -17,6 +17,9 @@
  * next-door keys, a BPM a few off, or nothing stated. Together with the
  * catalog's provider overrides and gaps this gives high, medium and low
  * confidence rows in one run.
+ *
+ * Festival Match's festival-page lookups (`lib/festival/research.ts`) are
+ * answered from `lib/mock/festival.ts` instead.
  */
 import {
   artistLine,
@@ -26,6 +29,7 @@ import {
   normalizeText,
   type MockTrack,
 } from "@/lib/mock/catalog";
+import { mockFestivalAnswer } from "@/lib/mock/festival";
 import { json, type MockProvider, type MockRequest } from "@/lib/mock/http";
 
 type Angle = "edits" | "underground" | "era" | "refill";
@@ -123,11 +127,16 @@ function why(track: MockTrack, angle: Angle): string {
   return lines[angle];
 }
 
+/** The pages a search cites for a track: Beatport always; Traxsource, Discogs, and for some tracks the artist's SoundCloud upload or Hypeddit free download. Also used by the demo pool seed. */
 export function sources(track: MockTrack, angle: Angle): { label: string; url: string }[] {
   const [n] = hashInts(`src:${track.id}`, 1);
-  const list = [{ label: "Beatport", url: `https://www.beatport.com/track/${slug(baseTitle(track.title))}/${10_000_000 + (n % 9_000_000)}` }];
-  if (n % 3 === 0) list.push({ label: "Traxsource", url: `https://www.traxsource.com/track/${1_000_000 + (n % 9_000_000)}/${slug(baseTitle(track.title))}` });
+  const title = slug(baseTitle(track.title));
+  const artist = slug(track.artists[0].name);
+  const list = [{ label: "Beatport", url: `https://www.beatport.com/track/${title}/${10_000_000 + (n % 9_000_000)}` }];
+  if (n % 3 === 0) list.push({ label: "Traxsource", url: `https://www.traxsource.com/track/${1_000_000 + (n % 9_000_000)}/${title}` });
   if (angle === "era") list.push({ label: "Discogs", url: `https://www.discogs.com/release/${100_000 + (n % 900_000)}` });
+  if (n % 5 === 1) list.push({ label: "SoundCloud", url: `https://soundcloud.com/${artist}/${title}` });
+  if (n % 7 === 3) list.push({ label: "Hypeddit", url: `https://hypeddit.com/${artist.replace(/-/g, "")}/${title}` });
   return list;
 }
 
@@ -203,6 +212,10 @@ export function mockResearchAnswer(prompt: string): { tracks: ReturnType<typeof 
   };
 }
 
+/** The pages a research answer cites: its tracks' sources. */
+const researchUrls = (answer: ReturnType<typeof mockResearchAnswer>) =>
+  [...new Set(answer.tracks.flatMap((t) => ((t as { sources?: { url: string }[] }).sources ?? []).map((s) => s.url)))].slice(0, 12);
+
 function handle(req: MockRequest): Response {
   const path = req.url.pathname;
   const chat = path === "/chat/completions" || path === "/v1/sonar";
@@ -218,9 +231,12 @@ function handle(req: MockRequest): Response {
   } catch {
     return json({ error: { message: "Invalid JSON body", type: "invalid_request", code: 400 } }, 400);
   }
-  const answer = mockResearchAnswer(promptOf(body));
+  const prompt = promptOf(body);
+  // ─── Festival Match (Phase 7): a festival-page lookup gets the fixture festival (lib/mock/festival.ts).
+  const festival = mockFestivalAnswer(prompt);
+  const answer = festival?.answer ?? mockResearchAnswer(prompt);
   const content = JSON.stringify(answer);
-  const urls = [...new Set(answer.tracks.flatMap((t) => ((t as { sources?: { url: string }[] }).sources ?? []).map((s) => s.url)))].slice(0, 12);
+  const urls = festival?.citations ?? researchUrls(answer as ReturnType<typeof mockResearchAnswer>);
   const results = urls.map((url) => ({ title: url.split("/")[2], url, date: "2026-11-30", last_updated: "2026-12-01", snippet: "", source: "web" }));
   const usage = { prompt_tokens: 900, completion_tokens: Math.round(content.length / 4), total_tokens: 900 + Math.round(content.length / 4) };
   const model = String(body.model ?? "sonar-pro");

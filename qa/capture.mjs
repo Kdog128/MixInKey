@@ -134,6 +134,8 @@ const STEPS = [
     fullPage: true,
     async run(page) {
       if (await page.getByRole("heading", { level: 1, name: "Taste quiz" }).isVisible()) {
+        // A tap before hydration is lost (seen on the phone run): let the page settle first.
+        await page.waitForLoadState("networkidle");
         for (let i = 1; i <= 10; i++) {
           await page.getByText(`Taste profile · ${i} / 10`).waitFor();
           await page.getByRole("button", { name: i % 2 ? /^This/ : /^Or that/ }).click();
@@ -293,7 +295,95 @@ const STEPS = [
       await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20000 });
     },
   },
-  { id: "review", title: "Review — post-set review", addedIn: "Phase 6 (Review)", path: "/review", landmark: /review/i },
+  {
+    id: "review",
+    title: "Review — insight cards from every played set (the demo's past nights) and the played gigs",
+    addedIn: "Phase 6a (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("list", { name: "Insights" }).waitFor();
+    },
+  },
+  {
+    id: "gig-review",
+    title: "Review — a past night's post-set review (Halloween Warehouse: timelines, key journey, curves, transitions, crowd, rating)",
+    addedIn: "Phase 6a (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByTestId("played-gig").filter({ hasText: "Halloween Warehouse" }).click();
+      await page.getByRole("heading", { name: "Planned vs played" }).waitFor();
+    },
+  },
+  {
+    id: "share-tracklist",
+    title: "Review — Share the tracklist from a past night's review, then the public /t/<token> page a stranger sees",
+    addedIn: "Phase 6b (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByTestId("played-gig").filter({ hasText: "Sunset Terrace" }).click();
+      const panel = page.getByTestId("share-tracklist");
+      await panel.getByRole("button", { name: "Share the tracklist" }).click();
+      const url = await panel.getByTestId("share-tracklist-url").textContent();
+      await page.goto(new URL(url).pathname);
+      await page.getByTestId("tracklist-row").first().waitFor();
+    },
+  },
+  {
+    id: "graveyard",
+    title: "Review — the track graveyard: never/always lists, iced / skipped / never-played plots, Bring back",
+    addedIn: "Phase 6b (Review)",
+    path: "/review/graveyard",
+    landmark: "Track graveyard",
+    fullPage: true,
+    async run(page) {
+      await page.locator("[data-plot]").first().waitFor();
+      await page.getByRole("button", { name: /^Bring back/ }).first().click();
+      await page.getByRole("menu").waitFor();
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    id: "settings",
+    title: "Settings — Account (sign in by email link, claim this browser's data with preview + confirm), Spotify, Last.fm, Backup & restore",
+    addedIn: "Phase 6b (Review); Account in Phase 7b",
+    path: "/settings",
+    landmark: "Settings",
+    fullPage: true,
+    async run(page) {
+      const card = page.getByTestId("account-card");
+      if (!(await card.waitFor({ timeout: 5000 }).then(() => true, () => false))) return log.note("no Account card (ACCOUNTS off)");
+      const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+      await card.getByLabel("Email").fill(`capture-${clientId.slice(0, 8)}@example.com`);
+      await card.getByRole("button", { name: "Email me a sign-in link" }).click();
+      await card.getByTestId("account-mock-link").click();
+      const step = card.getByTestId(/^account-step-/);
+      await step.waitFor();
+      if ((await step.getAttribute("data-testid")) === "account-step-claim") {
+        await step.getByRole("button", { name: "Claim this browser’s data" }).click();
+        await step.getByTestId("account-confirm").getByRole("button", { name: "Yes, claim it" }).click();
+        await card.getByTestId("account-linked").waitFor();
+      }
+    },
+  },
+  {
+    id: "festival",
+    title: "Tools — Festival Match: the example lineup → must-see / maybe / skip with reasons",
+    addedIn: "Phase 7b (Integrations)",
+    path: "/festival",
+    landmark: "Festival Match",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("button", { name: "Try an example" }).click();
+      await page.getByRole("button", { name: "Match the lineup" }).click();
+      await page.getByTestId("festival-results").waitFor({ timeout: 30000 });
+    },
+  },
   { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },
   { id: "recommendations", title: "Recommendations", path: "/recommendations", landmark: "Recommendations", fullPage: true },
   { id: "history", title: "History", path: "/history", landmark: "History", fullPage: true },

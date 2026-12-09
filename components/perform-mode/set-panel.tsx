@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tabs } from "@base-ui/react/tabs";
 import { X } from "lucide-react";
@@ -37,6 +37,7 @@ export function SetPanel({
   onPlayNext,
   requests,
   visuals,
+  returnFocus,
 }: {
   open: boolean;
   tab: SetPanelTab;
@@ -47,9 +48,12 @@ export function SetPanel({
   onPlayNext: (position: number) => void;
   requests: ReactNode;
   visuals: ReactNode;
+  /** Where keyboard focus goes when the panel closes: Perform mode's popup, so Space and the arrows work straight away. */
+  returnFocus: RefObject<HTMLElement | null>;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    // Base UI hands focus back to the first control under it (a status chip, where Space would press it); put it on the dashboard once the panel has gone.
+    <Dialog.Root open={open} onOpenChange={onOpenChange} onOpenChangeComplete={(isOpen) => !isOpen && returnFocus.current?.focus({ preventScroll: true })}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[150] bg-black/60" />
         <Dialog.Popup

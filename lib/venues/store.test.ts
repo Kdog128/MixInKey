@@ -130,6 +130,7 @@ describe("before the migration", () => {
       },
     } as unknown as SupabaseClient;
     expect(await code(listVenues(noVenues, A))).toBe("needs_migration");
-    expect((await listGigs(noVenues, A)).length).toBe(3);
+    // Every demo gig still lists (the cycle track's seed adds five past nights to the three here).
+    expect((await listGigs(noVenues, A)).length).toBe(8);
   });
 });

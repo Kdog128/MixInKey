@@ -9,6 +9,9 @@
  * are idempotent on them: Perform mode queues the log locally and retries
  * uploads, so the same session or event may arrive twice.
  *
+ * Ending a session that names a gig moves the gig to played (Phase 6),
+ * unless it's already played or reviewed.
+ *
  * Errors are `GigStoreError`s (`lib/gigs/store.ts`, mapped to HTTP by
  * `withGigsDb`): `needs_migration` when the perform tables aren't in the
  * database yet (logged once), `not_found`, or `db`.
@@ -103,11 +106,18 @@ export async function getSession(db: Db, clientId: string, id: string): Promise<
   return { session, events: (data ?? []) as unknown as StoredPerformEvent[] };
 }
 
+/** Gig statuses a finished set moves on to played. */
+const BEFORE_PLAYED = ["digging", "planned", "prepped"];
+
 export async function updateSession(db: Db, clientId: string, id: string, input: UpdateSessionInput): Promise<PerformSession> {
-  await sessionRow(db, clientId, id);
+  const session = await sessionRow(db, clientId, id);
   const ended_at = input.status === "ended" ? (input.ended_at ?? new Date().toISOString()) : null;
   const { error } = await db.from("perform_sessions").update({ status: input.status, ended_at }).eq("id", id).eq("client_id", clientId);
   if (error) fail(error, "update session");
+  if (input.status === "ended" && session.gig_id && session.mode === "perform") {
+    const played = await db.from("gigs").update({ status: "played" }).eq("id", session.gig_id).eq("client_id", clientId).in("status", BEFORE_PLAYED);
+    if (played.error) fail(played.error, "mark gig played");
+  }
   return sessionRow(db, clientId, id);
 }
 

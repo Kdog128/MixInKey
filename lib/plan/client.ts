@@ -14,6 +14,7 @@ import type { PlanTrack } from "@/lib/plan/auto-build";
 import type { FitCandidate, FitSource } from "@/lib/plan/fits";
 import type { Recommendation } from "@/lib/recs-client";
 import { buildSetlistTrack, type SetlistTrack } from "@/lib/setlist";
+import { visitorFetch } from "@/lib/visitor-id";
 
 export interface CandidateSeed {
   spotify_id: string;
@@ -29,7 +30,7 @@ export async function fetchRecsCandidates(seeds: CandidateSeed[], exclude: strin
   const usable = seeds.filter((s) => s.spotify_id && !s.spotify_id.startsWith("rekordbox:"));
   if (usable.length === 0) return [];
   try {
-    const res = await fetch("/api/plan/candidates", {
+    const res = await visitorFetch("/api/plan/candidates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ seeds: usable, exclude: exclude.slice(0, 500), count }),

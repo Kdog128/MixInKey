@@ -1,0 +1,97 @@
+# pairs phase-7b — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 account-claim-preview — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 077c8ec3-8294-4130-87ad-6bde4408ace0
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-7b/01-account-claim-preview-before.png
+
+== 01 account-claim-preview — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 077c8ec3-8294-4130-87ad-6bde4408ace0 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2} (×2)
+  steps: ok
+  shot: qa/screenshots/phase-7b/01-account-claim-preview-after.png
+
+== 02 pool-link-outs — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id fc7cbf5e-26af-49a8-81ca-3a9217d14caf
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-7b/02-pool-link-outs-before.png
+
+== 02 pool-link-outs — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id fc7cbf5e-26af-49a8-81ca-3a9217d14caf
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-7b/02-pool-link-outs-after.png
+
+== 03 buy-list-limit — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 88e539d5-592b-4f89-b799-440fd21936c6 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  steps: ok
+  shot: qa/screenshots/phase-7b/03-buy-list-limit-before.png
+
+== 03 buy-list-limit — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 88e539d5-592b-4f89-b799-440fd21936c6 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  steps: ok
+  shot: qa/screenshots/phase-7b/03-buy-list-limit-after.png
+
+== 04 festival-match — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id c5ed3489-072d-4380-9eb6-64d638b11b6c (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [http 404] GET http://127.0.0.1:3200/festival
+  [requestfailed] GET http://127.0.0.1:3200/gigs/9f4c3ca0-3678-4a8a-9b0c-1d2c7c18af31?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/27a11b7e-484a-4103-949b-958cdee890f0?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/3e8ebd35-37c6-4f16-a0b0-2c5c7d7b07a3?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/1fbe7519-1511-4931-a52a-ed882a7b8aaa?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  steps: ok
+  shot: qa/screenshots/phase-7b/04-festival-match-before.png
+
+== 04 festival-match — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id c5ed3489-072d-4380-9eb6-64d638b11b6c (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  steps: ok
+  shot: qa/screenshots/phase-7b/04-festival-match-after.png
+
+== Summary ==
+pairs: 4
+console errors: 1, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 5
+
+Distinct errors and failed requests:
+  1× [http 404] GET http://127.0.0.1:3200/festival
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/9f4c3ca0-3678-4a8a-9b0c-1d2c7c18af31?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/27a11b7e-484a-4103-949b-958cdee890f0?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/3e8ebd35-37c6-4f16-a0b0-2c5c7d7b07a3?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/1fbe7519-1511-4931-a52a-ed882a7b8aaa?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+
+# pairs phase-7b — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 03 buy-list-limit — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 88e539d5-592b-4f89-b799-440fd21936c6 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  steps: ok
+  shot: qa/screenshots/phase-7b/03-buy-list-limit-before.png
+
+== 03 buy-list-limit — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 88e539d5-592b-4f89-b799-440fd21936c6 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  steps: ok
+  shot: qa/screenshots/phase-7b/03-buy-list-limit-after.png
+
+== Summary ==
+pairs (--only=buy-list-limit): 1
+console errors: 0, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 0

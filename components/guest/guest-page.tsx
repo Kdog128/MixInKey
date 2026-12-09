@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import { ArrowLeft, Check, Clock, Disc3, Link2Off, Loader2, PartyPopper, Send, X } from "lucide-react";
 import { Artwork } from "@/components/artwork";
 import { GuestReactions } from "@/components/guest/guest-reactions";
+import { PublicShell } from "@/components/guest/public-shell";
 import { GuestSearch, type GuestPick } from "@/components/guest/guest-search";
 import { sendRequest, useGuestView } from "@/components/guest/use-guest-api";
 import { formatGigDate } from "@/lib/gigs/model";
@@ -35,21 +35,6 @@ const STATUS: Record<GuestKind, Record<RequestStatus, { text: string; tone: stri
   },
 };
 
-const noop = () => () => {};
-
-/** Over the app's shell (no DJ navigation for guests), straight into <body> once mounted. */
-function GuestShell({ children }: { children: React.ReactNode }) {
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
-  if (!mounted) return null;
-  return createPortal(
-    <div className="app-texture fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-background text-foreground" data-guest-page>
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(168,85,247,0.28),transparent_70%)]" aria-hidden="true" />
-      <main className="relative mx-auto flex min-h-full w-full max-w-md flex-col gap-6 px-4 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))]">{children}</main>
-    </div>,
-    document.body
-  );
-}
-
 /**
  * The guest pages (no login): `/request/<token>` during a set — what's
  * playing with 🔥/❄️/🙌 to tap, and search + request — and `/party/<token>`
@@ -60,7 +45,7 @@ function GuestShell({ children }: { children: React.ReactNode }) {
 export function GuestPage({ token }: { token: string }) {
   const { load, refresh } = useGuestView(token);
   return (
-    <GuestShell>
+    <PublicShell>
       {load.status === "loading" && (
         <p className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" /> Finding the party…
@@ -68,7 +53,7 @@ export function GuestPage({ token }: { token: string }) {
       )}
       {(load.status === "gone" || load.status === "error") && <Gone message={load.message} />}
       {load.status === "ready" && <GuestBody token={token} view={load.view} onSent={refresh} />}
-    </GuestShell>
+    </PublicShell>
   );
 }
 

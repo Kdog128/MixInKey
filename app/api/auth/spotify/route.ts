@@ -1,18 +1,15 @@
-import { NextResponse } from "next/server";
-import { buildSpotifyAuthUrl, createOAuthState } from "@/lib/spotify-session";
+import { NextRequest, NextResponse } from "next/server";
+import { requestOrigin, spotifyOAuthConfig } from "@/lib/spotify-oauth";
+import { beginLogin } from "@/lib/spotify-session";
 
-export async function GET() {
-  const clientId = (process.env.SPOTIFY_CLIENT_ID ?? "").trim();
-  const redirectUri = (process.env.SPOTIFY_REDIRECT_URI ?? "").trim();
-
-  if (!clientId || !redirectUri) {
-    return NextResponse.json(
-      { error: "Spotify OAuth is not configured" },
-      { status: 500 }
-    );
-  }
-
-  const state = await createOAuthState();
-  const authUrl = buildSpotifyAuthUrl(state);
-  return NextResponse.redirect(authUrl);
+/**
+ * Starts Spotify sign-in (authorization code + PKCE): `?return_to=/path`
+ * says where to land afterwards. 404 while `SPOTIFY_OAUTH` is off; 503 with
+ * the missing env var names until it's set up (`docs/SPOTIFY_SETUP.md`).
+ */
+export async function GET(request: NextRequest) {
+  const config = spotifyOAuthConfig();
+  if (!config.enabled) return NextResponse.json({ error: "Spotify sign-in is off" }, { status: 404 });
+  if (config.missing.length > 0) return NextResponse.json({ error: "Spotify sign-in isn't set up on this server", missing: config.missing }, { status: 503 });
+  return NextResponse.redirect(await beginLogin(config, requestOrigin(request), request.nextUrl.searchParams.get("return_to")));
 }

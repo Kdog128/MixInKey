@@ -10,6 +10,7 @@ import {
 import { PopularitySlider } from "@/components/popularity-slider";
 import { isFavorite, toggleFavorite, enrichFavoritesWithImages, hydrateFavoritesFromServer } from "@/lib/favorites";
 import { filterByPopularity } from "@/lib/popularity";
+import { fetchSpotifyStatus } from "@/lib/spotify-client";
 import { emptyTrack, normalizeTrack, toTrackResult, type TrackResult } from "@/lib/track";
 
 export type { TrackResult };
@@ -137,19 +138,17 @@ export function TrackSearch({
   ]);
 
   const loadRecentTracks = useCallback(async () => {
+    // Only a connected Spotify account has a listening history; don't ask otherwise.
+    if (!(await fetchSpotifyStatus())?.connected) return;
     setIsFavorites(false);
     setLoading(true);
     try {
       const res = await fetch("/api/spotify/recently-played");
-      if (res.status === 401 || !res.ok) {
-        setResults([]);
-        setOpen(false);
-        setIsRecent(false);
-        setIsFavorites(false);
-        return;
-      }
-      const data = await res.json();
-      const tracks: TrackResult[] = data.tracks ?? [];
+      const data = res.ok ? ((await res.json()) as { tracks?: TrackResult[]; connected?: boolean }) : null;
+      if (data?.connected === false) void fetchSpotifyStatus(true);
+      const tracks: TrackResult[] = data?.tracks ?? [];
+      // Typing started while this loaded: the search owns the dropdown now.
+      if (inputRef.current?.value.trim()) return;
       if (tracks.length > 0) {
         setResults(tracks);
         setIsRecent(true);

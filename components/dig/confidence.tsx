@@ -5,6 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { providerLabel } from "@/lib/dig/confidence";
 import type { DigTrack } from "@/lib/dig/model";
 import { confidenceTooltip } from "@/lib/dig/view";
+import { linkOut } from "@/lib/track-links";
 import { cn } from "@/lib/utils";
 
 const DOT: Record<string, string> = { high: "bg-emerald-400", medium: "bg-amber-400", low: "bg-red-400" };
@@ -63,9 +64,12 @@ export function Confidence({ track, className }: { track: DigTrack; className?: 
   );
 }
 
-/** Up to two web sources as links on very wide rows, like Krate's (every source is in the confidence popover). */
+/**
+ * Up to two web sources as links on very wide rows, like Krate's (every source is in the confidence popover).
+ * SoundCloud and Hypeddit pages have their own icons (`TrackLinkOuts`), so they're left out here.
+ */
 export function SourceLinks({ track }: { track: DigTrack }) {
-  const web = track.sources.filter((s) => s.kind === "web" && s.url).slice(0, 2);
+  const web = track.sources.filter((s) => s.kind === "web" && s.url && !linkOut(s.url)).slice(0, 2);
   if (web.length === 0) return null;
   return (
     <>

@@ -12,7 +12,7 @@ Full-screen Perform mode (Phase 5a of the DJ set cycle): the set at the decks, i
 | `model.ts` | The log's vocabulary, track snapshots, Zod schemas for the API, and the adapter from the phases 10–18 track's controller events. | `PERFORM_EVENT_TYPES`, `PerformLogEvent`, `controllerLogEvent`, `createSessionSchema`, `appendEventsSchema`, `updateSessionSchema` |
 | `store.ts` | Server data access for `perform_sessions` / `perform_events`, per `client_id`, gig **and** saved set ownership checked, idempotent on browser-made ids. | `createSession`, `listSessions`, `getSession`, `updateSession`, `appendEvents` |
 | `outbox.ts` | The browser's queue of session starts, events and ends (localStorage) and the flush that uploads them in order. | `flushOutbox`, `enqueue`, `pendingCount`, `LogStatus` |
-| `use-perform-log.ts` | One log writer per tab: records into the outbox, flushes, retries, exposes the status. | `recordPerformLog`, `usePerformLog` |
+| `use-perform-log.ts` | One log writer per tab: records into the outbox, flushes, retries, exposes the status; `flushPerformLog` uploads now (the post-set review calls it first). | `recordPerformLog`, `flushPerformLog`, `usePerformLog` |
 | `use-perform-session.ts` | One set at the decks: state + log + `useControllerSync` kept in step; the live state survives a reload. | `usePerformSession`, `PerformSessionApi` |
 | `use-screen.ts` | Screen Wake Lock (re-taken when the tab is shown again) and the Fullscreen API. | `useWakeLock`, `useFullscreen`, `enterFullscreen` |
 
@@ -23,7 +23,7 @@ Full-screen Perform mode (Phase 5a of the DJ set cycle): the set at the decks, i
 - `POST /api/perform/sessions` — `{ id, gig_id?, setlist_id?, plan, started_at }`; 404 unless the gig and the saved set are the caller's; a retry answers the same session.
 - `GET /api/perform/sessions[?gig=<id>]` — the visitor's sessions with `plan_length` and `event_count`.
 - `GET /api/perform/sessions/<id>` — `{ session, events }`, events in time order.
-- `PATCH /api/perform/sessions/<id>` — `{ status, ended_at? }`.
+- `PATCH /api/perform/sessions/<id>` — `{ status, ended_at? }`; ending a Perform-mode session that names a gig moves the gig to played (Phase 6).
 - `POST /api/perform/sessions/<id>/events` — up to 100 `{ id, type, at, position, from_position, deck, source, confidence, spotify_id, track, payload }`; an id already logged is left as it was.
 
 Event types: `session_started`, `track_started` (a track became now playing — the played sequence is these in order), `back`, `skipped`, `swapped`, `off_plan`, `session_ended`; and from a connected controller (source `controller`, with deck and confidence) `track_loaded`, `deck_started` (Phase 10's deck-level `track_started`, renamed so it can't be read as now playing), `transition_started`, `transition_ended`, `track_stopped`. Phase 10's `now_playing_changed` drives the set state, which logs it as `track_started` with the controller's deck and confidence. Phase 5c adds `request_accepted` (an accepted guest request went in at `position`, payload `{ request_id, score, guest }`; its later `track_started` carries `request_id`), `crowd_reaction` (a batch of guest taps on the playing track, source `crowd`, payload `{ counts }`) and `queued` (Chill mode), and the `request` step (`requestStep`, shared with Chill mode). See `lib/requests/README.md`.

@@ -1,0 +1,193 @@
+=== next start :3100 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 69ms
+[mock] MOCK_APIS=1: 11 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer, perplexity), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Requesting new access token...
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
+[deezer] Preview request: {
+  title: 'Glasshouse',
+  artist: 'Marlowe Vance',
+  isrc: 'USMKG2347014',
+  isrcSource: 'client',
+  spotifyId: 'NyaVNMuhTm93IIDlw0j9Hk',
+  duration_ms: 400000
+}
+[deezer] Lookup: {
+  isrc: 'USMKG2347014',
+  title: 'Glasshouse',
+  artist: 'Marlowe Vance',
+  queries: [ 'isrc:USMKG2347014', 'Glasshouse Marlowe Vance' ],
+  durationSec: 400
+}
+[deezer] Search: { query: 'isrc:USMKG2347014', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKG2347014', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Glasshouse Marlowe Vance',
+  resultCount: 3,
+  titles: [ 'Glasshouse', 'Late Checkout', 'After the Static' ]
+}
+[deezer] Candidate rejected: {
+  query: 'Glasshouse Marlowe Vance',
+  title: 'Late Checkout',
+  artist: 'Marlowe Vance',
+  score: 3,
+  reasons: [
+    'title_mismatch have="Late Checkout" want="Glasshouse"',
+    'duration_delta_sec=35'
+  ]
+}
+[deezer] Candidate rejected: {
+  query: 'Glasshouse Marlowe Vance',
+  title: 'After the Static',
+  artist: 'Marlowe Vance',
+  score: 3,
+  reasons: [
+    'title_mismatch have="After the Static" want="Glasshouse"',
+    'duration_delta_sec=22'
+  ]
+}
+[deezer] Match accepted: {
+  query: 'Glasshouse Marlowe Vance',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Glasshouse',
+  artist: 'Marlowe Vance'
+}
+[deezer] Preview audio: {
+  spotifyId: 'NyaVNMuhTm93IIDlw0j9Hk',
+  deezerId: 797960139,
+  title: 'Glasshouse',
+  artist: 'Marlowe Vance',
+  previewUrl: 'https://cdnt-preview.dzcdn.net/api/1/1/b/3/8/0/b380519414cba6bcbe0b978d975f7ae5.mp3?hdnea=exp=1796826103~acl=/api/1/1/b/3/8/0/b380519414cba6bcbe0b978d975f7ae5.mp3*~data=user_id=0,application_id=42~hmac=dbd4dfcdfd125ca25d6dd7aea997b7cdf8c41fe99a392d3ae3f488b29da3013d',
+  byteLength: 2646044
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}

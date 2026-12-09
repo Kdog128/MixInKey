@@ -8,6 +8,7 @@ import type { BenchTrack, PoolTrack } from "@/lib/dig/model";
 import type { GigTiming } from "@/lib/plan/pacing";
 import { useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
 import { getSetlistGig, setSetlistGig, type SetlistGig, type SetlistTrack } from "@/lib/setlist";
+import { linkIndex, type TrackLinks } from "@/lib/track-links";
 
 const LOCAL_TOASTS: Record<SetReaction, { title: string; description: string }> = {
   fire: { title: "Fire. More like this.", description: "Saved on this device; suggestions for this set lean towards it." },
@@ -25,6 +26,8 @@ export interface PlannerFeedback {
   reactionOf: (track: SetlistTrack) => SetReaction | null;
   /** True when the track is in the linked gig's pool (its 🔥/🧊 also go to the gig). */
   inPool: (track: SetlistTrack) => boolean;
+  /** SoundCloud/Hypeddit pages research found for the linked gig's pool and bench tracks, by Spotify id. */
+  links: ReadonlyMap<string, TrackLinks>;
   busyId: string | null;
   react: (track: SetlistTrack, reaction: SetReaction | null) => Promise<void>;
   link: (gig: SetlistGig | null) => void;
@@ -35,7 +38,8 @@ export interface PlannerFeedback {
  * is kept on this device; for a set linked to a gig, tracks in that gig's pool
  * also get the gig's reaction API (Krate's toasts, bench refills, 🧊 replaces
  * the track in the pool). Reads the link on mount and loads the gig once:
- * its pool (to match tracks), bench and times for the other Plan panels.
+ * its pool (to match tracks and their SoundCloud/Hypeddit pages), bench and
+ * times for the other Plan panels.
  */
 export function usePlannerFeedback(): PlannerFeedback {
   const local = useSetFeedback();
@@ -83,6 +87,7 @@ export function usePlannerFeedback(): PlannerFeedback {
   }, [gigId, link]);
 
   const poolTracks = useMemo(() => [...pool.values()], [pool]);
+  const links = useMemo(() => linkIndex([...poolTracks, ...bench]), [poolTracks, bench]);
 
   const reactionOf = (track: SetlistTrack): SetReaction | null =>
     local[track.spotify_id] ?? (pool.get(track.spotify_id)?.reaction === "fire" ? "fire" : null);
@@ -111,5 +116,5 @@ export function usePlannerFeedback(): PlannerFeedback {
     }
   };
 
-  return { gig, pool: poolTracks, bench, timing, reactionOf, inPool: (track) => pool.has(track.spotify_id), busyId, react, link };
+  return { gig, pool: poolTracks, bench, timing, reactionOf, inPool: (track) => pool.has(track.spotify_id), links, busyId, react, link };
 }
