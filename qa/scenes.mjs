@@ -1916,6 +1916,81 @@ const PHASE_7A = {
   ],
 };
 
+/**
+ * Phase 7b (base: Phase 6 in mock mode, /home/murmur/wt-phase7-before).
+ * Distinct from 7a's pairs: the account scene is the phone layout of the
+ * Account card's claim preview (7a's Settings pair was the desktop page top),
+ * the buy-list note is a tight crop of the export dialog's buy list (7a's was
+ * the Spotify target at the dialog's foot). On Phase 6 the account and
+ * festival steps find nothing and the shot shows the same route as it was.
+ */
+const PHASE_7B = {
+  labels: {
+    before: "Before — Phase 6 (mock mode)",
+    after: "After — Phase 7b (mock mode)",
+  },
+  scenes: [
+    {
+      id: "account-claim-preview",
+      keepScroll: true,
+      title: "Settings gets an optional Account (Supabase Auth behind ACCOUNTS; mock Auth here): after the emailed sign-in link, a preview of what this browser holds and an explicit confirm before the one-time claim — a later device merges or switches instead; guest mode is explained and keeps working",
+      viewport: "mobile",
+      async steps(page) {
+        await page.goto("/settings");
+        const card = page.getByTestId("account-card");
+        if (!(await card.waitFor({ timeout: 5000 }).then(() => true, () => false))) return;
+        await card.getByLabel("Email").fill("dj.kyn@example.com");
+        await card.getByRole("button", { name: "Email me a sign-in link" }).click(QUICK);
+        await card.getByTestId("account-mock-link").click(QUICK);
+        const step = card.getByTestId("account-step-claim");
+        await step.waitFor(QUICK);
+        await step.getByRole("button", { name: "Claim this browser’s data" }).click(QUICK);
+        await step.getByTestId("account-confirm").waitFor(QUICK);
+        await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
+        await scrollTo(page, page.getByTestId("account-signed-in"), 24);
+      },
+    },
+    {
+      id: "pool-link-outs",
+      keepScroll: true,
+      title: "Pool rows get SoundCloud and Hypeddit link-outs where research found the track’s page (checked hosts only, opens in a new tab — link out, never download); the same pills show on Set Planner rows of a gig’s set, the review’s transitions and the shared pool page",
+      viewport: "desktop",
+      async steps(page) {
+        await openGig(page, "Blue Light Friday");
+        const rows = poolRows(page);
+        await rows.nth(43).waitFor(QUICK);
+        await page.mouse.move(700, 5);
+        await scrollTo(page, rows.nth(40), 220);
+      },
+      clip: async (page) => {
+        const rows = poolRows(page);
+        const [first, last] = [await rows.nth(40).boundingBox(), await rows.nth(43).boundingBox()];
+        return first && last ? fitClip({ x: first.x - 16, y: first.y - 16, width: first.width + 32, height: last.y + last.height - first.y + 32 }) : undefined;
+      },
+    },
+    {
+      id: "buy-list-limit",
+      keepScroll: true,
+      title: "The buy list says why it’s search links: Beatport has no public API that lets other apps add to a cart or wishlist, so each track links to a Beatport search (same note in Prep’s library panel and the buy-list page; the Beatport cart/wishlist is the phases 10–18 track’s Phase 15)",
+      viewport: "desktop",
+      async steps(page) {
+        await seedPlannerSet(page, "eight");
+        await page.mouse.move(700, 5);
+        await page.getByRole("button", { name: "Export", exact: true }).click(QUICK);
+        const dialog = page.getByRole("dialog", { name: /^Export / });
+        await dialog.getByRole("heading", { name: /^Export / }).waitFor(QUICK);
+        await dialog.getByText(/No library scan yet/).waitFor(QUICK);
+      },
+      clip: async (page) => {
+        const dialog = page.getByRole("dialog", { name: /^Export / });
+        const buy = await dialog.getByRole("button", { name: /^Buy list/ }).first().boundingBox();
+        const note = await dialog.getByText(/No library scan yet/).boundingBox();
+        return buy && note ? fitClip({ x: buy.x - 16, y: buy.y - 16, width: buy.width + 32, height: note.y + note.height - buy.y + 32 }) : undefined;
+      },
+    },
+  ],
+};
+
 const PHASE_6B = {
   labels: {
     before: "Before — Phase 5 (mock mode)",
@@ -2093,4 +2168,5 @@ export const PHASES = {
   "phase-6a": PHASE_6A,
   "phase-6b": PHASE_6B,
   "phase-7a": PHASE_7A,
+  "phase-7b": PHASE_7B,
 };
