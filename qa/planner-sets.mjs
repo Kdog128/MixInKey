@@ -13,6 +13,8 @@ export const PLANNER_SETS = {
   four: ["Glasshouse", "Hold the Light", "Somebody Like You Tonight", "Backroom Ritual"],
   /** The bug-log clipping case: six tracks (the first six of `eight`). */
   six: ["Low Tide Signals", "Umoya", "Kwaito Memory", "Okada Ride", "Lagos Heat", "Calle Caliente"],
+  /** A short night with all three phases: build 121 → 124, peak 128/127, comedown 115. */
+  five: ["Low Tide Signals", "Okada Ride", "Shake the Room", "Backroom Ritual", "Lanterns in Kyoto"],
   /** A warm-up into peak, 121 → 128, ending on a key clash. */
   eight: [
     "Low Tide Signals",

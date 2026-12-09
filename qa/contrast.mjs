@@ -40,6 +40,8 @@ const SURFACES = [
       await settle(page);
     },
     rows: 'a[href^="/gigs/"]:has(p.text-sm)',
+    // The first card is Blue Light Friday, the gig with a pool (so a cover after Phase 3).
+    limit: 1,
     texts: { name: "p.text-sm", details: "p.text-xs" },
   },
   {
@@ -73,6 +75,9 @@ function inPage({ rows, texts, limit }) {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || getComputedStyle(el).visibility === "hidden" || el.offsetParent === null) continue;
         if (r.bottom < 0 || r.top > innerHeight) continue;
+        // Skip text covered by something else (the phone's fixed nav bar, a toast).
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!hit || !(el.contains(hit) || hit.contains(el))) continue;
         // The content box: a pill's border and padding aren't behind its text.
         const cs = getComputedStyle(el);
         const px = (v) => Number.parseFloat(v) || 0;

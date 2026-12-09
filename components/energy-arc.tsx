@@ -53,6 +53,7 @@ function LineModeMenu({ mode, onChange }: { mode: ArcLineMode; onChange: (mode: 
                   <Menu.RadioItem
                     key={option.id}
                     value={option.id}
+                    closeOnClick
                     className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-foreground outline-none data-[highlighted]:bg-[#a855f7]/15 data-[highlighted]:text-[#d8b4fe]"
                   >
                     <span className="flex size-4 flex-shrink-0 items-center justify-center">

@@ -33,7 +33,7 @@ function PoolLine({ dig }: { dig: Gig["dig"] }) {
 export function GigCard({ gig }: { gig: Gig }) {
   const when = [formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ");
   const set = gig.sets[0];
-  const backdrop = artworkBackdrop(gig.dig?.cover, { opacity: 0.28 });
+  const backdrop = artworkBackdrop(gig.dig?.cover, { opacity: 0.42, blur: 18 });
 
   return (
     <Link

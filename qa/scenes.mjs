@@ -18,8 +18,11 @@
  * shows the covers — the no-look-alikes rule.
  *
  * To add a phase: add `"phase-N": { labels, scenes }` covering only the
- * screens that phase changed.
+ * screens that phase changed. Scenes may also `clip(page)` the shot and
+ * stack `rows` ([{ label, steps }]) in one composite (see `qa/pairs.mjs`).
  */
+
+import { seedPlannerSet } from "./planner-sets.mjs";
 
 const PHASE_0 = {
   labels: {
@@ -348,4 +351,275 @@ const PHASE_2 = {
   ],
 };
 
-export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2 };
+/**
+ * Phase 3a: both sides in mock mode; base = Phase 2's head. Planner sets are
+ * the named mock-catalog sets from `qa/planner-sets.mjs`, loaded through each
+ * side's own search + features APIs. The arc scenes clip to the Energy Arc
+ * card so the change under test fills the frame; the axis and the clipping
+ * fixes stack the 4 / 6 / 8 / 20-track rows that differ. The Set Planner
+ * column is wider after (lg:max-w-5xl), so after-clips are wider.
+ */
+const arcSection = (page) => page.locator("section").filter({ has: page.getByRole("heading", { name: "Energy Arc", exact: true }) }).first();
+const arcScroller = (page) => page.locator(".energy-arc-scroll").first();
+
+async function plannerWith(page, set, h) {
+  await seedPlannerSet(page, set);
+  await arcScroller(page).waitFor(QUICK);
+  await h.settle(page);
+  await scrollTo(page, arcSection(page), 12);
+}
+
+async function boxOf(locator, { pad = 0, width, height, dx = 0 } = {}) {
+  const b = await locator.boundingBox();
+  return { x: Math.max(0, b.x - pad + dx), y: Math.max(0, b.y - pad), width: width ?? b.width + 2 * pad, height: height ?? b.height + 2 * pad };
+}
+
+/** The arc card's left part: the BPM axis and the first covers. */
+const axisClip = (page) => boxOf(arcSection(page), { width: 520 });
+/** The arc card's right edge, where the last cover used to fall off. */
+async function edgeClip(page) {
+  const b = await arcSection(page).boundingBox();
+  return { x: b.x + b.width - 520, y: b.y, width: 520, height: b.height };
+}
+
+const PHASE_3 = {
+  labels: {
+    before: "Before — Phase 2 (mock mode)",
+    after: "After — Phase 3a (mock mode)",
+  },
+  scenes: [
+    {
+      id: "arc-y-axis",
+      title: "Energy Arc Y axis: 4 BPM of padding and at least 18 BPM tall (122–127 → 118–136), instead of a 5 BPM axis for tight sets and ±10 for the rest",
+      viewport: "desktop",
+      keepScroll: true,
+      clip: axisClip,
+      rows: [
+        { label: "4 tracks, 122–127 BPM", steps: (page, h) => plannerWith(page, "four", h) },
+        { label: "8 tracks, 121–128 BPM", steps: (page, h) => plannerWith(page, "eight", h) },
+        { label: "20 tracks, 115–132 BPM", steps: (page, h) => plannerWith(page, "twenty", h) },
+      ],
+    },
+    {
+      id: "arc-scroll",
+      title: "Energy Arc right edge: 160 px per track with a fixed BPM axis, edge fade and scroll buttons, instead of a last cover silently cut off (6 tracks: 6 of 48 px showed)",
+      viewport: "desktop",
+      keepScroll: true,
+      clip: edgeClip,
+      rows: [
+        { label: "6 tracks, at rest", steps: (page, h) => plannerWith(page, "six", h) },
+        {
+          label: "20 tracks, scrolled to the end (whole card: the BPM axis stays)",
+          clip: (page) => boxOf(arcSection(page)),
+          async steps(page, h) {
+            await plannerWith(page, "twenty", h);
+            await arcScroller(page).evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: "instant" }));
+            await page.waitForTimeout(300);
+          },
+        },
+      ],
+    },
+    {
+      id: "arc-rings-line",
+      title: "Energy Arc: covers ringed in the colour of the next mix's badge, the line cool → warm as the tempo climbs, and a ↕ drag handle on every cover (before: the line coloured by key match, no rings)",
+      viewport: "desktop",
+      keepScroll: true,
+      clip: (page) => boxOf(arcSection(page)),
+      rows: [
+        {
+          label: "8 tracks, scrolled to the end (a key clash into track 8)",
+          async steps(page, h) {
+            await plannerWith(page, "eight", h);
+            await arcScroller(page).evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: "instant" }));
+            await page.waitForTimeout(300);
+          },
+        },
+      ],
+    },
+    {
+      id: "arc-colour-language",
+      title: "Colour-language line (Line menu, remembered): blue while the set builds, red at the peak, purple on the comedown — the colours Perform mode will use",
+      viewport: "desktop",
+      keepScroll: true,
+      clip: (page) => boxOf(arcSection(page)),
+      rows: [
+        {
+          label: "5 tracks: build 121 → 124, peak 128 / 127, comedown 115",
+          async steps(page, h) {
+            await plannerWith(page, "five", h);
+            await page.getByRole("button", { name: /^Line colours/ }).click(QUICK);
+            await page.getByRole("menuitemradio", { name: /Build · peak · comedown/ }).click(QUICK);
+            await page.getByRole("menu").waitFor({ state: "hidden", ...QUICK });
+          },
+        },
+      ],
+    },
+    {
+      id: "arc-maximize",
+      title: "Maximize: the Energy Arc full screen (Esc or × closes) — before: no such button",
+      viewport: "desktop",
+      keepScroll: true,
+      async steps(page, h) {
+        await plannerWith(page, "twenty", h);
+        await page.getByRole("button", { name: "Maximize the Energy Arc" }).click(QUICK);
+        await page.getByRole("dialog", { name: "Energy Arc, full screen" }).locator("[data-arc-node]").first().waitFor(QUICK);
+      },
+    },
+    {
+      id: "arc-node-card",
+      title: "Hovering a cover: the track, its next mix badge and a glowing mini Camelot wheel (also on keyboard focus and tap) — before: name, BPM and key",
+      viewport: "desktop",
+      keepScroll: true,
+      live: true,
+      clip: (page) => boxOf(arcSection(page), { width: 760 }),
+      rows: [
+        {
+          label: "8 tracks, hovering track 3",
+          async steps(page, h) {
+            await plannerWith(page, "eight", h);
+            const marker = page.locator("[data-arc-node]").nth(2).or(page.locator(".energy-arc-scroll div.absolute.z-10 > div").nth(2));
+            await marker.first().hover();
+            await page.waitForTimeout(500);
+          },
+        },
+      ],
+    },
+    {
+      id: "glowing-wheel",
+      title: "The glowing Camelot wheel (phone, tap a cover): a purple→blue halo and solid highlighted keys — ready for the Compatibility card",
+      viewport: "mobile",
+      keepScroll: true,
+      live: true,
+      async steps(page, h) {
+        await plannerWith(page, "eight", h);
+        const node = page.locator("[data-arc-node]").nth(0);
+        await node.tap(QUICK);
+        await page.locator("[data-arc-card]").waitFor(QUICK);
+        await page.waitForTimeout(400);
+      },
+    },
+    {
+      id: "arc-auto-scroll",
+      title: "Adding a track scrolls the arc to it (20 tracks + Umoya) — before: the arc stays at the start",
+      viewport: "desktop",
+      keepScroll: true,
+      clip: (page) => boxOf(arcSection(page)),
+      rows: [
+        {
+          label: "After adding track 21",
+          async steps(page, h) {
+            await plannerWith(page, "twenty", h);
+            const input = page.getByLabel("Search for Add Track");
+            await input.fill("Umoya");
+            await page.getByRole("listbox").getByRole("option").filter({ hasText: "Umoya" }).first().click(QUICK);
+            await page.getByText('Added "Umoya" to set').waitFor(QUICK);
+            await page.waitForTimeout(900);
+            await scrollTo(page, arcSection(page), 12);
+          },
+        },
+      ],
+    },
+    {
+      id: "arc-live-reorder",
+      title: "Dragging a track-list row: the arc follows the new order before the drop (Low Tide Signals held one row down) — before: it waited for the drop",
+      viewport: "desktop",
+      keepScroll: true,
+      live: true,
+      async steps(page, h) {
+        await seedPlannerSet(page, "eight");
+        await arcScroller(page).waitFor(QUICK);
+        await h.settle(page);
+        await scrollTo(page, arcSection(page), -260);
+        const grip = page.getByRole("button", { name: "Reorder Low Tide Signals" });
+        const box = await grip.boundingBox();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        for (let i = 1; i <= 12; i++) {
+          await page.mouse.move(x, y + i * 9);
+          await page.waitForTimeout(30);
+        }
+        await page.waitForTimeout(500);
+      },
+    },
+    {
+      id: "badges",
+      title: "Multi-factor mix badges (tempo + key) replace the key-only labels: Pager → Two Step Romance climbs 1 BPM into a neighbouring key (was \"Energy Drop\", now Smooth Mix); clashes read Hard Transition; Mirage → Lanterns in Kyoto drops 7 BPM on a matching key (Energy Drop)",
+      viewport: "desktop",
+      keepScroll: true,
+      async steps(page, h) {
+        await seedPlannerSet(page, "twenty");
+        await h.settle(page);
+        const rows = page.locator("[data-rfd-draggable-id]");
+        await scrollTo(page, rows.nth(11), 20);
+      },
+    },
+    {
+      id: "planner-rows",
+      title: "Set Planner rows: the cover across the row at 18% with a dark scrim behind the text (AA kept: qa/contrast.mjs), and a Vibe column with 🔥/🧊",
+      viewport: "desktop",
+      keepScroll: true,
+      async steps(page, h) {
+        await seedPlannerSet(page, "eight");
+        await h.settle(page);
+        await scrollTo(page, page.getByRole("heading", { name: "Track List" }), 40);
+      },
+    },
+    {
+      id: "planner-feedback",
+      title: "Phone, a set linked to its gig (/setlist?gig=): 🔥 on a pool track → the gig's bench refills (Krate's toast); actions on their own line so titles fit",
+      viewport: "mobile",
+      keepScroll: true,
+      live: true,
+      async steps(page, h) {
+        await seedPlannerSet(page, "eight");
+        const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+        const { gigs = [] } = await (await page.request.get("/api/gigs", { headers: { "x-client-id": clientId } })).json();
+        const gig = gigs.find((g) => g.name === "Blue Light Friday");
+        await page.goto(`/setlist?gig=${gig.id}`);
+        await page.locator("[data-rfd-draggable-id]").first().waitFor(QUICK);
+        await h.settle(page);
+        await scrollTo(page, page.locator("[data-rfd-draggable-id]").nth(0), 120);
+        // Head only: the base has no gig link or 🔥 in the planner, so it is shot at the same scroll.
+        const fire = page.getByRole("button", { name: /^Fire: Keep it in Blue Light Friday/ }).first();
+        if (await fire.isVisible()) {
+          await fire.click(QUICK);
+          await page.getByText("Fire. Finding more like this for the bench.").waitFor(QUICK);
+        }
+        await page.waitForTimeout(300);
+      },
+    },
+    {
+      id: "card-artwork",
+      title: "Album artwork as a blurred card background: the gig card shows its pool's first cover (also Dig pool rows and suggestion rows)",
+      viewport: "desktop",
+      clip: (page) => boxOf(page.getByRole("link", { name: /Blue Light Friday/ }), { pad: 24 }),
+      rows: [
+        {
+          label: "/gigs, Blue Light Friday",
+          async steps(page) {
+            await page.goto("/gigs");
+            await page.getByRole("link", { name: /Blue Light Friday/ }).waitFor(QUICK);
+          },
+        },
+      ],
+    },
+    {
+      id: "dark-texture",
+      title: "A rich dark ground instead of flat black: a violet-to-ink gradient and sheens under the mosaic, a static grain and vignette over it (most visible where the mosaic fades out)",
+      viewport: "desktop",
+      clip: async () => ({ x: 64, y: 560, width: 1376, height: 340 }),
+      rows: [
+        {
+          label: "/gigs/new, bottom of the screen",
+          async steps(page, h) {
+            await page.goto("/gigs/new");
+            await h.settle(page);
+          },
+        },
+      ],
+    },
+  ],
+};
+
+export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2, "phase-3": PHASE_3 };
