@@ -8,8 +8,9 @@
  *    (`artistAffinities`, `affinity.ts`: listening, 🔥/🧊, played sets,
  *    crowd taps, ratings, never/always lists, favorites), within ±6.
  * 2. **Similar** — Last.fm `artist.getSimilar`: each similar artist the DJ
- *    has an affinity for adds `match × affinity × 0.5`; positives add up to
- *    +2, negatives down to −1.
+ *    has an affinity for adds `match × affinity × 0.35`; positives add up to
+ *    +1.5 (+1 when the DJ's data already speaks about the artist itself —
+ *    first-hand evidence beats resemblance), negatives down to −1.
  * 3. **Sound** — the artist's Last.fm tags (first 6, catch-alls like
  *    "electronic" left out) against the taste profile's style weights
  *    (`tasteWeights`: quiz answers, learned styles, listening genres):
@@ -55,8 +56,9 @@ export const TIER_COPY: Record<Tier, { label: string; empty: string }> = {
 
 export const MUST_SEE_AT = 2.5;
 export const SKIP_AT = -1;
-const SIMILAR_WEIGHT = 0.5;
-const SIMILAR_MAX = 2;
+const SIMILAR_WEIGHT = 0.35;
+const SIMILAR_MAX = 1.5;
+const SIMILAR_MAX_KNOWN = 1;
 const SIMILAR_MIN = -1;
 const SOUND_WEIGHT = 0.75;
 const SOUND_MAX = 2;
@@ -137,7 +139,7 @@ function scoreArtist(artist: string, affinities: Map<string, Affinity>, styles: 
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
   const up = similar.filter((s) => s.points > 0);
   const down = similar.filter((s) => s.points < 0);
-  const similarPoints = Math.min(SIMILAR_MAX, up.reduce((sum, s) => sum + s.points, 0)) + Math.max(SIMILAR_MIN, down.reduce((sum, s) => sum + s.points, 0));
+  const similarPoints = Math.min(direct ? SIMILAR_MAX_KNOWN : SIMILAR_MAX, up.reduce((sum, s) => sum + s.points, 0)) + Math.max(SIMILAR_MIN, down.reduce((sum, s) => sum + s.points, 0));
   const like = (list: typeof similar) => list.map((s) => `${s.affinity.name} (${s.affinity.signals[0]?.short ?? "in your taste"})`);
   if (up.length) reasons.push({ text: `Similar to ${like(up.slice(0, 2)).join(" and ")}`, tone: "plus" });
   if (down.length) reasons.push({ text: `Similar to ${like(down.slice(0, 1)).join("")}`, tone: "minus" });
@@ -157,11 +159,12 @@ function scoreArtist(artist: string, affinities: Map<string, Affinity>, styles: 
     const clashes = weighted.filter((t) => t.weight < 0).sort((a, b) => a.weight - b.weight).map((t) => t.tag);
     if (sound > 0) reasons.push({ text: `Their sound fits your taste: ${named(fits)}`, tone: "plus" });
     else if (sound < 0) reasons.push({ text: `Their sound is outside your lanes: ${named(clashes)}`, tone: "minus" });
-    else reasons.push({ text: `Their sound (${named(tags)}) isn't in your taste profile`, tone: "info" });
     evidence += 0.5;
   }
 
   const personal = !!direct || up.length + down.length > 0;
+  // A neutral sound only matters when nothing else ties the artist to the DJ (it's then why they're a skip).
+  if (soundKnown && sound === 0 && !personal) reasons.push({ text: `Their sound (${named(tags)}) isn't in your taste profile`, tone: "info" });
   if (!personal && !soundKnown) {
     if (tags.length > 0) reasons.push({ text: `Last.fm tags them ${named(tags)}. Take the taste quiz to match on sound.`, tone: "info" });
     else if (!options.lastfm) reasons.push({ text: "No data on them yet: they're not in your history or lists.", tone: "info" });
