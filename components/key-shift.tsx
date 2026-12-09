@@ -1,8 +1,14 @@
 "use client";
 
+/**
+ * Key-shift advice (`lib/key-shift.ts`) in the UI: `KeyShiftChip` and
+ * `KeyShiftNote` for Set Planner transitions, `KeyShiftSection` for the
+ * Compatibility results.
+ */
 import { useId, useState } from "react";
 import { ChevronDown, SlidersVertical } from "lucide-react";
-import { getKeyCompatStyle, type CamelotKey } from "@/lib/camelot";
+import { CollapsibleSection } from "@/components/collapsible-section";
+import { getKeyCompatibility, getKeyCompatStyle, type CamelotKey } from "@/lib/camelot";
 import {
   MAX_KEY_SHIFT,
   describeBeatmatchDrift,
@@ -14,7 +20,6 @@ import {
   suggestKeyShift,
   type KeyShift,
 } from "@/lib/key-shift";
-import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 /**
@@ -81,8 +86,12 @@ export function KeyShiftNote({
   );
 }
 
-/** Compatibility card section: the smallest key shift, its tempo cost, and optional energy moves. */
-export function KeyShiftCard({
+/**
+ * Compatibility results section: the smallest key shift, its tempo cost, and
+ * optional energy moves. Collapsible (`id="keyShift"`); the caller's layout
+ * opens it by default only when the keys clash.
+ */
+export function KeyShiftSection({
   from,
   to,
   fromBpm,
@@ -97,26 +106,33 @@ export function KeyShiftCard({
   const movesId = useId();
   const shift = suggestKeyShift(from, to, toBpm);
   const moves = getEnergyMoves(from, to, toBpm).filter((move) => move.shift);
+  const clash = keysClash(from, to);
   const drift =
     fromBpm != null && toBpm != null ? describeBeatmatchDrift(fromBpm, toBpm, shift) : null;
   const keyLockOff = [shift && describeFaderMove(shift, toBpm), drift].filter(Boolean).join(" ");
 
   return (
-    <div
-      className={cn(COHESIVE_INNER_CARD_CLASS, "px-4 py-3 flex flex-col gap-2")}
-      style={cohesiveSurfaceStyle()}
-    >
-      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-        <SlidersVertical className="size-3.5" />
-        <span>Key Shift</span>
-        {moves.length > 0 && (
+    <CollapsibleSection
+      id="keyShift"
+      title="Key Shift"
+      icon={SlidersVertical}
+      summary={
+        shift
+          ? `Shift Track 2 ${formatSemitones(shift.semitones)} → ${shift.key.label}`
+          : clash
+            ? "Use a bridge track"
+            : "No shift needed"
+      }
+      warning={clash ? getKeyCompatStyle(getKeyCompatibility(from, to).type).color : null}
+      actions={
+        moves.length > 0 && (
           <button
             type="button"
             onClick={() => setMovesOpen((open) => !open)}
             aria-expanded={movesOpen}
             aria-controls={movesId}
             className={cn(
-              "ml-auto inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
+              "inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
               movesOpen
                 ? "border-[#a855f7]/40 bg-[#a855f7]/10 text-[#c084fc]"
                 : "border-border text-muted-foreground hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10 hover:text-[#c084fc]"
@@ -124,19 +140,20 @@ export function KeyShiftCard({
           >
             Energy moves
             <ChevronDown
-              className={cn("size-3 opacity-60 transition-transform", movesOpen && "rotate-180")}
+              className={cn("size-3 opacity-60 transition-transform motion-reduce:transition-none", movesOpen && "rotate-180")}
             />
           </button>
-        )}
-      </div>
-
+        )
+      }
+      bodyClassName="flex flex-col gap-2"
+    >
       {shift ? (
         <p className="text-sm" style={{ color: getKeyCompatStyle(shift.compat.type).color }}>
           {describeKeyShift(from, shift)}
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {keysClash(from, to)
+          {clash
             ? `No shift within ±${MAX_KEY_SHIFT} semitones fixes ${from.label} → ${to.label}. Use a bridge track.`
             : `No shift needed: ${from.label} → ${to.label} already mixes.`}
         </p>
@@ -187,6 +204,6 @@ export function KeyShiftCard({
           })}
         </ul>
       )}
-    </div>
+    </CollapsibleSection>
   );
 }
