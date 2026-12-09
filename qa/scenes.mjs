@@ -1990,6 +1990,25 @@ const PHASE_7B = {
         return box && list && note ? fitClip({ x: box.x, y: list.y - 16, width: box.width, height: note.y + note.height - list.y + 32 }) : undefined;
       },
     },
+    {
+      id: "festival-match",
+      keepScroll: true,
+      title: "New: Festival Match (/festival, in Tools) — paste a lineup (or look up a festival page through Perplexity research) and every act lands in must-see / maybe / skip with plain-English reasons and a confidence, from your taste profile, listening, played sets, crowd reactions, never/always lists and Last.fm similar artists. Before: /festival was a 404",
+      viewport: "desktop",
+      async steps(page) {
+        await seedTaste(page);
+        await lastfmSync(page);
+        await page.goto("/festival");
+        const example = page.getByRole("button", { name: "Try an example" });
+        if (!(await example.waitFor({ timeout: 5000 }).then(() => true, () => false))) return;
+        await example.click(QUICK);
+        await page.getByRole("button", { name: "Match the lineup" }).click(QUICK);
+        const results = page.getByTestId("festival-results");
+        await results.waitFor({ timeout: 20000 });
+        await page.mouse.move(700, 5);
+        await scrollTo(page, results, 24);
+      },
+    },
   ],
 };
 

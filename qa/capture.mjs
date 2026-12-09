@@ -350,11 +350,39 @@ const STEPS = [
   },
   {
     id: "settings",
-    title: "Settings — Backup & restore (download, restore, backup link)",
-    addedIn: "Phase 6b (Review)",
+    title: "Settings — Account (sign in by email link, claim this browser's data with preview + confirm), Spotify, Last.fm, Backup & restore",
+    addedIn: "Phase 6b (Review); Account in Phase 7b",
     path: "/settings",
     landmark: "Settings",
     fullPage: true,
+    async run(page) {
+      const card = page.getByTestId("account-card");
+      if (!(await card.waitFor({ timeout: 5000 }).then(() => true, () => false))) return log.note("no Account card (ACCOUNTS off)");
+      const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+      await card.getByLabel("Email").fill(`capture-${clientId.slice(0, 8)}@example.com`);
+      await card.getByRole("button", { name: "Email me a sign-in link" }).click();
+      await card.getByTestId("account-mock-link").click();
+      const step = card.getByTestId(/^account-step-/);
+      await step.waitFor();
+      if ((await step.getAttribute("data-testid")) === "account-step-claim") {
+        await step.getByRole("button", { name: "Claim this browser’s data" }).click();
+        await step.getByTestId("account-confirm").getByRole("button", { name: "Yes, claim it" }).click();
+        await card.getByTestId("account-linked").waitFor();
+      }
+    },
+  },
+  {
+    id: "festival",
+    title: "Tools — Festival Match: the example lineup → must-see / maybe / skip with reasons",
+    addedIn: "Phase 7b (Integrations)",
+    path: "/festival",
+    landmark: "Festival Match",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("button", { name: "Try an example" }).click();
+      await page.getByRole("button", { name: "Match the lineup" }).click();
+      await page.getByTestId("festival-results").waitFor({ timeout: 30000 });
+    },
   },
   { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },
   { id: "recommendations", title: "Recommendations", path: "/recommendations", landmark: "Recommendations", fullPage: true },
