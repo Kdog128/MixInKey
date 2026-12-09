@@ -53,6 +53,7 @@ describe("nav items", () => {
     ["/review", "/review"],
     ["/gigs/6f9a3c1e-2b7d-4e8a-9c41-0d5e7f3a1b2c/review", "/review"],
     ["/gigs/6f9a3c1e-2b7d-4e8a-9c41-0d5e7f3a1b2c/reviewer", "/gigs"],
+    ["/studio?task=x", "/studio"],
     ["/favorites/", "/favorites"],
     ["/history", "/history"],
     ["/settings", "/settings"],

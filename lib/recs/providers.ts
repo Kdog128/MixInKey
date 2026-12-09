@@ -6,7 +6,9 @@
  * `getProviders()` picks live or mock. The live implementation wraps the
  * app's existing modules: Last.fm, rate-limited Spotify search, playlist
  * scans (Spotify or Deezer public playlists, the DJ's own Spotify playlists),
- * the `tracks_cache` table, and the ReccoBeats → SoundNet BPM/key chain.
+ * stored DJ-set tracklists and Beatport findings (filled by background web
+ * research), the `tracks_cache` table, and the ReccoBeats → SoundNet BPM/key
+ * chain.
  */
 import type { CamelotKey } from "@/lib/camelot";
 import {
@@ -19,12 +21,25 @@ import {
 } from "@/lib/lastfm";
 import { fetchReccoBeatsBySpotifyIds } from "@/lib/reccobeats";
 import { isMockMode, mockProviders } from "@/lib/recs/mock/providers";
+import type { BeatportRelease } from "@/lib/recs/beatport";
 import { scanOwnPlaylists, scanPublicPlaylists, type ScannedPlaylist } from "@/lib/recs/playlists";
+import { findSetsWithSong } from "@/lib/recs/set-store";
+import type { DjSet, SetTrack } from "@/lib/recs/sets";
+import {
+  cachedBeatportCharts,
+  cachedBeatportReleases,
+  researchBeatportCharts,
+  researchBeatportReleases,
+  researchDjSets,
+  setsResearched,
+  type BeatportFindings,
+} from "@/lib/recs/web-research";
 import { searchSpotifyTrack, spotifyCoolingDown } from "@/lib/recs/spotify";
 import { fetchSoundNetAnalysis } from "@/lib/soundnet";
 import type { SpotifyTrackResult } from "@/lib/spotify-track";
 import { resolveTrackMetadataByIds } from "@/lib/track-metadata";
 import {
+  getCachedTrackRowsByIds,
   getCachedTracksAnalysis,
   getCachedTracksWithBpmAndKey,
   type TracksCacheRow,
@@ -40,7 +55,11 @@ export interface SeedMetadata {
   artist: string;
   album: string;
   release_date: string | null;
+  image: string | null;
 }
+
+/** Schedules work to run after the response (Next's `after`). */
+export type Defer = (task: () => Promise<unknown>) => void;
 
 export interface RecsProviders {
   trackMetadata(spotifyId: string): Promise<SeedMetadata | null>;
@@ -48,10 +67,18 @@ export interface RecsProviders {
   similarArtists(artist: string, limit: number): Promise<LastFmSimilarArtist[]>;
   artistTopTracks(artist: string, limit: number): Promise<LastFmSimilarTrack[]>;
   artistGenres(artist: string): Promise<string[]>;
+  /** Genres stored in `tracks_cache`, by Spotify id (missing ids have none stored). */
+  trackGenres(spotifyIds: string[]): Promise<Map<string, string[]>>;
   /** User-made public playlists matching a search (Spotify if allowed, else Deezer). */
   publicPlaylists(query: string): Promise<ScannedPlaylist[]>;
   /** The signed-in DJ's own Spotify playlists; null when not allowed. */
   ownPlaylists(userToken: string): Promise<ScannedPlaylist[] | null>;
+  /** Known DJ-set tracklists containing the song (researching more in the background). */
+  djSets(title: string, artist: string, options?: { defer?: Defer }): Promise<DjSet[]>;
+  /** Beatport charts with the song and its release, if researched (researching in the background otherwise). */
+  beatportCharts(title: string, artist: string, options?: { defer?: Defer }): Promise<BeatportFindings | null>;
+  /** Known canonical Beatport releases, keyed by `trackKey` (researching missing ones in the background). */
+  beatportReleases(tracks: SetTrack[], options?: { defer?: Defer }): Promise<Map<string, BeatportRelease>>;
   searchTrack(title: string, artist: string): Promise<SpotifyTrackResult | null>;
   /** BPM/key already in `tracks_cache`, by Spotify id. */
   cachedAnalysis(spotifyIds: string[]): Promise<Map<string, TrackAnalysis>>;
@@ -64,6 +91,28 @@ export interface RecsProviders {
 }
 
 const EXTERNAL_LOOKUP_TIMEOUT_MS = 6000;
+
+/** Run slow research later if we can, otherwise in the background of this request. */
+function schedule(defer: Defer | undefined, task: () => Promise<unknown>): void {
+  const run = () => task().catch((err) => console.warn("[recs] Background research failed:", err));
+  if (defer) defer(run);
+  else void run();
+}
+const MEMO_TTL_MS = 60 * 60 * 1000;
+const memo = new Map<string, { value: Promise<unknown>; expires: number }>();
+
+/** Per-instance memo for Last.fm artist lookups, which every request repeats for the same artists. */
+function memoize<A extends unknown[], R>(name: string, fn: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
+  return (...args) => {
+    const key = `${name}:${JSON.stringify(args).toLowerCase()}`;
+    const hit = memo.get(key);
+    if (hit && hit.expires > Date.now()) return hit.value as Promise<R>;
+    if (memo.size > 2000) memo.clear();
+    const value = fn(...args);
+    memo.set(key, { value, expires: Date.now() + MEMO_TTL_MS });
+    return value;
+  };
+}
 const NO_ANALYSIS: TrackAnalysis = { bpm: null, camelot: null };
 
 const hasKeyData = (analysis: TrackAnalysis) => analysis.camelot != null || analysis.bpm != null;
@@ -80,14 +129,33 @@ export const liveProviders: RecsProviders = {
   async trackMetadata(spotifyId) {
     const meta = (await resolveTrackMetadataByIds([spotifyId])).get(spotifyId);
     if (!meta) return null;
-    return { name: meta.name, artist: meta.artist, album: meta.album, release_date: meta.release_date };
+    return { name: meta.name, artist: meta.artist, album: meta.album, release_date: meta.release_date, image: meta.image };
   },
   similarTracks: fetchLastFmSimilarTracks,
-  similarArtists: fetchLastFmSimilarArtists,
+  similarArtists: memoize("similar", fetchLastFmSimilarArtists),
   artistTopTracks: fetchLastFmArtistTopTracks,
-  artistGenres: fetchLastFmArtistGenres,
+  artistGenres: memoize("genres", fetchLastFmArtistGenres),
+  async trackGenres(spotifyIds) {
+    const rows = await getCachedTrackRowsByIds(spotifyIds);
+    return new Map([...rows].flatMap(([id, row]) => (row.genres?.length ? [[id, row.genres] as const] : [])));
+  },
   publicPlaylists: scanPublicPlaylists,
   ownPlaylists: scanOwnPlaylists,
+  async djSets(title, artist, { defer } = {}) {
+    const sets = await findSetsWithSong(title, artist);
+    if (!(await setsResearched(title, artist))) schedule(defer, () => researchDjSets(title, artist));
+    return sets;
+  },
+  async beatportCharts(title, artist, { defer } = {}) {
+    const found = await cachedBeatportCharts(title, artist);
+    if (!found) schedule(defer, () => researchBeatportCharts(title, artist));
+    return found;
+  },
+  async beatportReleases(tracks, { defer } = {}) {
+    const found = await cachedBeatportReleases(tracks);
+    if (found.size < tracks.length) schedule(defer, () => researchBeatportReleases(tracks));
+    return found;
+  },
   searchTrack: searchSpotifyTrack,
   async cachedAnalysis(spotifyIds) {
     const rows = await getCachedTracksAnalysis(spotifyIds);

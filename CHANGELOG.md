@@ -157,6 +157,23 @@ Kdog128/MixInKey#15 (stacked on Kdog128/MixInKey#12).
 - Research runs as a durable job (a `research_runs` row, a worker route that continues itself, polling that resumes a stalled run) — see `lib/dig/README.md`. One add-only migration (`20261209030500_dig_research_state.sql`) on top of Phase 1's four. New env vars: `PERPLEXITY_API_KEY`, `PERPLEXITY_MODEL`, `PERPLEXITY_TIMEOUT_MS`, `DIG_DAILY_CAP_PER_VISITOR`, `DIG_DAILY_CAP_GLOBAL`, `DIG_CACHE_TTL_HOURS`, `VERCEL_AUTOMATION_BYPASS_SECRET`. Research is paused (with a clear notice) until the key is set or when a daily cap is hit.
 - Mock mode digs a 50-track pool in about 20 seconds; the API contract for the Dig UI is `docs/DIG_API.md`.
 
+### Phase 13 — Venue memory
+
+- **Venues** (Gigs → Venues): every room you play, with its city, room size, typical crowd, usual set times and whether it's a residency. The Blue Light and Question Mark Tavern are already there. Archive a venue to hide it; its past gigs keep it.
+- **What the room has taught you:** each venue learns from the gigs you've reviewed there. It shows when the night peaks, the tempo at the peak, the genres that work, the tracks that landed with the crowd, and what got iced. It updates as soon as a gig is reviewed.
+- **Your read of the room** wins: set the peak BPM range, genres, what works and what to avoid yourself, and they replace what was learned.
+- **Gig page → Venue:** pick where you're playing and see the venue's profile. **Start the brief from this venue** writes it at the top of the gig's brief for you to edit.
+- **Tracks that fit this room:** recommendations that mix out of the track that landed best there, with tracks iced at the venue left out and the room's peak tempo first.
+- Needs the `20261209060000_venues.sql` database update. Until it's applied, the Venue card says so and gigs work as before.
+
+### Phase 14 — Public gigs feed for your DJ site
+
+- **Public gigs feed** (Gigs page): turn it on under the name you play as, and get two links. One is JSON for your DJ site; the other is a calendar (iCal) fans can subscribe to in Google, Apple or Outlook calendars. Only gigs you make public are in it.
+- **Per gig** (gig page → Public feed): tick "Show this gig on my public feed" and choose what the public sees. That's the venue (your venue notes stay private), a flyer link, whether to show set times or the date only, and after the show a tracklist link. When MixInKey's shareable tracklist page arrives (Phase 6), a shared tracklist is attached automatically. A preview line shows exactly what your site will show.
+- **Copy Lovable prompt** fills your feed links into a ready-to-paste prompt that adds a Gigs section to a Lovable site (kyn-gigs.lovable.app): upcoming gigs, past sets with tracklists, and a subscribe link. Also in `docs/DJ_SITE_SYNC.md`.
+- **New links** replaces both URLs if one leaks; **Turn off** stops them. The feed is cached for 5 minutes, open to any site (CORS), and kept out of search engines.
+- Needs the `20261209050000_gig_feed.sql` database update. Until it's applied, the feed cards say so and gigs work as before.
+
 ### Phase 1 — Foundations
 
 Kdog128/MixInKey#12.
@@ -177,6 +194,33 @@ Kdog128/MixInKey#12.
 - Database migrations for gigs and the tables later phases need (pool, bench, reactions, taste profile, research runs, perform sessions and events, guest requests, share tokens), with row-level security per visitor; `pnpm test:db` checks them on a throwaway local Postgres.
 - One shared track type and normalizer (`lib/track.ts`) behind favorites, the Set Planner and search; saved favorites and sets load exactly as before.
 - `pnpm test:e2e` starts the app in mock mode by itself; `pnpm typecheck` and `pnpm test:coverage` are new.
+
+### Live APIs centered on Compatibility — Kdog128/MixInKey#29
+
+#### Changed
+
+- On the Compatibility results, the Live APIs badges and stack line are centered, like the Live APIs strip on every other page.
+
+### What's Next: quality bar, DJ sets and Beatport — Kdog128/MixInKey#9
+
+#### Added
+
+- **Played in sets:** tracks DJs played next to Track 2 in real sets, found with low-volume web research on 1001Tracklists and similar public sites (no pages behind logins, results cached for 7+ days). Played right after it counts most, then right before, then nearby; recent sets and better-known DJs count more. Each pick links back to its source tracklist.
+- **Add a DJ set tracklist** under What's Next: paste a 1001Tracklists, YouTube or SoundCloud link, or the tracklist itself, and it feeds the same source.
+- **Beatport chart:** tracks that share a Beatport genre or DJ chart with Track 2 get a boost, and the reason names the chart ("On Mara Vey's April chart with …"). Picks show their Beatport release, record label and a Beatport link.
+- What's Next rows show where each pick came from as a badge: Played in sets, Beatport chart, Your playlists, Playlists, Last.fm or Your cache.
+- Web research needs `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` and a new migration (`dj_sets`, `recs_research_cache`, `recs_ai_usage`; file only, not applied). On Vercel it stays off until the migration is applied, so the daily cap holds across instances. Without them What's Next works as before.
+
+#### Changed
+
+- What's Next holds every pick to a style bar: a shared specific genre, a similar artist, or co-occurrence chosen by people (DJ sets, your playlists, Last.fm listeners). Broad tags like "electronic" don't count. Picks rank by style, then key, then BPM, and must clear a minimum quality score; the card shows fewer picks or says why instead of padding.
+- The reason line says why a pick fits ("Tech House, like “DON'T BELIEVE IT”", "Kilo Harbor is close to John Summit's sound"); where it came from moved to the badge.
+
+#### Fixed
+
+- What's Next suggested Radiohead, a radio-stream upload and Track 1 itself for "DON'T BELIEVE IT". It now excludes both tracks of the pair and every song inside a mashup, filters radio rips, stream uploads, catalogue-coded uploads and DJ-mix cuts, prefers the original or extended release, and cleans display titles.
+- Broken cover art in What's Next falls back to the placeholder.
+
 ### Phase 18 — RMX this set
 
 - **RMX this set** on the Set Planner, under the track list: where a key shift, an edit or a mashup would make your set better, best first.

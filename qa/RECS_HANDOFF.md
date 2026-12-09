@@ -7,12 +7,15 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 
 | Part | Branch | Base | State |
 | --- | --- | --- | --- |
-| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** ([#3](https://github.com/Kdog128/MixInKey/pull/3), `e22ff42`), deployed |
-| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` (contains recs-1) | Done, PR open |
-| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2 | Not started |
+| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** ([#3](https://github.com/Kdog128/MixInKey/pull/3)) |
+| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** ([#6](https://github.com/Kdog128/MixInKey/pull/6)) |
+| 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | PR open ([#9](https://github.com/Kdog128/MixInKey/pull/9)); now also carries 2b and `main`'s dashboard redesign |
+| 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | **Merged into 2a** ([#11](https://github.com/Kdog128/MixInKey/pull/11)) |
+| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | Agent drafted locally (not pushed); paused on the owner's word |
 | 4. Unified engine | `murmur/recs-4-unified-engine` | recs-3 | Not started |
+| 5+. Lab/golden set, reactions, library/history, vibe, label graph, variety, new this week | — | recs-4 | Not started (owner's list, in that order) |
 
-Merge order: 1 → 2 → 3 → 4. Part 1 was merged by the owner; nothing else is merged. No production database changes; the migration below is a file only.
+Merge order: 2a (with 2b) → 3 → 4 → 5+. Parts 1 and 2 were merged by the owner. No production database changes; the migration below is a file only.
 
 ## Run it
 
@@ -32,16 +35,18 @@ in a no-key browser session stub `/api/tracks/metadata` and
 
 - Engine: `lib/recs/` (see `lib/recs/README.md`).
 - Route: `app/api/recommendations/next-track/route.ts`. Response:
-  `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]}, notes[] }`. Sources: `own_playlists`, `playlists`, `lastfm_track`, `lastfm_artist`, `cache`.
+  `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]}, notes[] }`. Sources: `sets`, `beatport_chart`, `own_playlists`, `playlists`, `lastfm_track`, `lastfm_artist`, `cache`. Each pick has `source`, `reason`, optional `label` and `links: {tracklist?, beatport?}`.
   Request adds optional `widen: true` and `exclude_spotify_ids` (re-roll).
   `pool: "tracks_cache"` (Set Planner) still returns `{ tracks }` only.
-- UI: `NextTrackSection` / `NextTrackCard` in `components/compatibility-card.tsx`.
+- UI: `NextTrackSection` in `components/compatibility-card.tsx` (compact list in the dashboard's right column; `pairedWith` = Track 1, source badge, Tracklist/Beatport links, label) and `components/tracklist-import.tsx` (paste a set).
+- Quality bar: `grade()` in `lib/recs/next-track.ts` (`QUALITY_WEIGHTS`, `MIN_STYLE`, `MIN_QUALITY`) + `lib/recs/style.ts`. Request takes `paired_with` (Track 1) so neither track nor any mashup part comes back.
 - Playlist co-occurrence: `lib/recs/playlists.ts` (+ `deezer-playlists.ts`, `scan-cache.ts`). Spotify access facts: `qa/SPOTIFY_ACCESS.md`.
 
 ## Migrations (files only — not applied anywhere)
 
 | File | Creates | Notes |
 | --- | --- | --- |
+| `supabase/migrations/20261209030000_recs_research.sql` | `dj_sets`, `recs_research_cache`, `recs_ai_usage`, `recs_ai_take_run()` | RLS on, no policies; function executable by `service_role` only. Without it: memory per instance, and **paid AI calls stay off on Vercel** (a per-instance cap would multiply across instances). |
 | `supabase/migrations/20261209010000_playlist_scan_cache.sql` | `playlist_scan_cache` | RLS on, no policies (server-only via secret key). The app works without it (memory cache only). |
 
 ## Env vars
@@ -53,6 +58,9 @@ in a no-key browser session stub `/api/tracks/metadata` and
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_MARKET` | search, track metadata | live |
 | `RAPIDAPI_KEY` | SoundNet BPM/key fallback | optional |
 | `SPOTIFY_RECS_BUDGET` | recs Spotify calls per 30 s per instance (default 60) | optional |
+| `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` | Claude web research (DJ sets, Beatport); later the agent | for research |
+| `RECS_AI_PROVIDER`, `RECS_AI_MODEL` | force `anthropic`/`gateway`; model (default `claude-opus-5-5`, gateway `anthropic/claude-opus-5.5`) | optional |
+| `RECS_RESEARCH_ENABLED`, `RECS_RESEARCH_DAILY_CAP`, `RECS_RESEARCH_EFFORT`, `RECS_RESEARCH_TIMEOUT_MS`, `RECS_AI_FALLBACKS` | research switch, lookups/day (60), effort (low), timeout (50 s), refusal fallbacks (on, Anthropic API only) | optional |
 | `SPOTIFY_REDIRECT_URI` | OAuth; scope now includes `playlist-read-private` | for own playlists |
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` | `tracks_cache`, `next_track_cache` | live |
 

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { Loader2, MapPin } from "lucide-react";
 import { WaysIn } from "@/components/dig/ways-in";
+import { GigFeedCard } from "@/components/gig-feed/gig-feed-card";
 import { GigCard } from "@/components/gigs/gig-card";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
@@ -49,6 +50,10 @@ export default function GigsPage() {
           title="Gigs"
           description="Every set starts with a gig. Brief the night, dig its pool of 50, and link the set you'll play."
         />
+        <Link href="/gigs/venues" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
+          <MapPin className="size-3.5" />
+          Venues
+        </Link>
 
         {unavailable ? (
           <GigsUnavailable error={unavailable} />
@@ -85,6 +90,8 @@ export default function GigsPage() {
                 </>
               )}
             </section>
+
+            <GigFeedCard />
           </>
         )}
       </div>

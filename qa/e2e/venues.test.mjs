@@ -1,0 +1,104 @@
+/**
+ * Venue memory (Phase 13): the seeded residencies, a venue's learned profile
+ * from its reviewed gig, the DJ's read of the room overriding it,
+ * recommendations with the venue as context, a gig's brief started from its
+ * venue, and archiving. `pnpm test:e2e` starts the app in mock mode (or uses
+ * BASE_URL).
+ */
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+import { clientIdFor, openPage } from "../harness.mjs";
+
+const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
+
+let browser;
+before(async () => {
+  browser = await chromium.launch();
+});
+after(() => browser?.close());
+
+const open = (viewport, key) => openPage(browser, { baseURL: BASE_URL, viewport, clientId: clientIdFor(`e2e-venues:${key}`) });
+
+test("a residency's profile is learned from its reviewed gig, and the DJ's read of the room wins", async () => {
+  const { context, page } = await open("desktop", "profile");
+  try {
+    await page.goto("/gigs");
+    await page.getByRole("link", { name: "Venues", exact: true }).click();
+    const list = page.getByRole("list", { name: "Your venues" });
+    await list.getByRole("link", { name: /The Blue Light/ }).waitFor();
+    assert.deepEqual((await list.getByRole("link").allInnerTexts()).map((t) => t.split("\n")[0]), ["Question Mark Tavern", "The Blue Light"]);
+
+    await list.getByRole("link", { name: /Question Mark Tavern/ }).click();
+    const room = page.getByRole("region", { name: "The room" });
+    await room.getByText("Learned from 1 reviewed gig").waitFor();
+    await room.getByText("around 23:30").waitFor();
+    assert.match(await room.innerText(), /Landed here\s+Pirate Radio Sunday/i);
+    assert.match(await room.innerText(), /Iced here\s+Ashanti Gold/i);
+    await page.getByRole("region", { name: "Gigs here" }).getByRole("link", { name: /Question Mark Tavern Thursday/ }).waitFor();
+
+    const fit = page.getByRole("region", { name: "Tracks that fit this room" });
+    await fit.getByRole("listitem").first().waitFor();
+    assert.doesNotMatch(await fit.getByRole("list").innerText(), /Ashanti Gold|Okada Ride|Pirate Radio Sunday/);
+
+    const read = page.getByRole("form", { name: "Your read of the room" });
+    await read.getByLabel("Peak BPM from").fill("126");
+    await read.getByLabel("to").fill("130");
+    await read.getByLabel("Genres that work").fill("UK garage, 2-step");
+    await read.getByRole("button", { name: "Save read" }).click();
+    await room.getByText("126–130 BPM").waitFor();
+    await room.getByText("UK garage, 2-step").waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+test("a gig picks its venue and starts its brief from the venue's profile", async () => {
+  const { context, page } = await open("mobile", "brief");
+  try {
+    await page.goto("/gigs");
+    await page.getByRole("link", { name: /Rooftop Day Party/ }).click();
+    const card = page.getByRole("region", { name: "Venue" });
+    const pick = card.getByLabel(/^Where you.re playing/);
+    await pick.waitFor();
+    assert.equal(await pick.inputValue(), "");
+    await pick.selectOption({ label: "Question Mark Tavern · residency" });
+    await card.getByText("Learned from 1 reviewed gig").waitFor();
+
+    await card.getByRole("button", { name: "Add the venue to the brief" }).click();
+    await card.getByRole("status").filter({ hasText: "The brief starts from this venue" }).waitFor();
+    const brief = await page.getByRole("form", { name: "Details" }).getByLabel("Brief").inputValue();
+    assert.match(brief, /^Question Mark Tavern, San Francisco, a room of about 90 \(residency\)\. .*Peaks around 23:30 at \d+–\d+ BPM\./);
+    assert.match(brief, /\n\nRooftop day party for about 80 friends/);
+
+    await page.reload();
+    assert.equal(await page.getByRole("region", { name: "Venue" }).getByLabel(/^Where you.re playing/).locator("option:checked").innerText(), "Question Mark Tavern · residency");
+  } finally {
+    await context.close();
+  }
+});
+
+test("add a venue, then archive it", async () => {
+  const { context, page } = await open("desktop", "archive");
+  try {
+    await page.goto("/gigs/venues");
+    const form = page.getByRole("form", { name: "New venue" });
+    await form.getByLabel("Name").fill("Warehouse 9");
+    await form.getByLabel("City (optional)").fill("Oakland");
+    await form.getByRole("button", { name: "Add venue" }).click();
+    await page.getByRole("heading", { level: 1, name: "Warehouse 9" }).waitFor();
+    await page.getByRole("region", { name: "The room" }).getByText("No reviewed gigs here yet").waitFor();
+    await page.getByRole("region", { name: "Tracks that fit this room" }).getByText(/Once a track lands here/).waitFor();
+
+    await page.getByRole("button", { name: "Archive venue" }).click();
+    await page.getByText(/^Archived: hidden from venue lists/).waitFor();
+    await page.getByRole("link", { name: "All venues" }).click();
+    const list = page.getByRole("list", { name: "Your venues" });
+    await list.getByRole("link", { name: /The Blue Light/ }).waitFor();
+    assert.equal(await list.getByRole("link", { name: /Warehouse 9/ }).count(), 0);
+    await page.getByRole("button", { name: "Show archived (1)" }).click();
+    await list.getByRole("link", { name: /Warehouse 9/ }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
