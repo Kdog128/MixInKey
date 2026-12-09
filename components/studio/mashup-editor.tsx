@@ -282,27 +282,54 @@ export function MashupEditor({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] text-muted-foreground">Nudge</span>
-        <button type="button" className={STUDIO_BUTTON_CLASS} style={cohesiveSurfaceStyle()} onClick={() => set({ nudgeMs: placement.nudgeMs - 10 })} aria-label="Nudge 10 milliseconds earlier">
-          <ChevronLeft className="size-3.5" />10 ms
-        </button>
-        <button type="button" className={STUDIO_BUTTON_CLASS} style={cohesiveSurfaceStyle()} onClick={() => set({ nudgeMs: placement.nudgeMs + 10 })} aria-label="Nudge 10 milliseconds later">
-          10 ms<ChevronRight className="size-3.5" />
-        </button>
-        <span className="ml-2 text-[11px] text-muted-foreground">Loop</span>
-        <BarStepper label="Loop start" value={region.from} min={0} max={region.to - 1} onChange={(v) => setLoop({ ...region, from: v })} />
-        <span className="text-[11px] text-muted-foreground">to</span>
-        <BarStepper label="Loop end" value={region.to} min={region.from + 1} max={bars} onChange={(v) => setLoop({ ...region, to: v })} end />
-        {loop && (
-          <button type="button" onClick={() => setLoop(null)} className="text-[11px] font-medium text-[#c084fc] hover:underline">
-            Follow the vocal
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="inline-flex items-center gap-2">
+          <span className="text-[11px] text-muted-foreground">Nudge</span>
+          <button
+            type="button"
+            className={STUDIO_BUTTON_CLASS}
+            style={cohesiveSurfaceStyle()}
+            onClick={() => set({ nudgeMs: placement.nudgeMs - 10 })}
+            aria-label="Nudge 10 milliseconds earlier"
+          >
+            <ChevronLeft className="size-3.5" />
+            10 ms
           </button>
-        )}
-        <label className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
+          <button
+            type="button"
+            className={STUDIO_BUTTON_CLASS}
+            style={cohesiveSurfaceStyle()}
+            onClick={() => set({ nudgeMs: placement.nudgeMs + 10 })}
+            aria-label="Nudge 10 milliseconds later"
+          >
+            10 ms
+            <ChevronRight className="size-3.5" />
+          </button>
+        </span>
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-muted-foreground">Loop</span>
+          <BarStepper label="Loop start" value={region.from} min={0} max={region.to - 1} onChange={(v) => setLoop({ ...region, from: v })} />
+          <span className="text-[11px] text-muted-foreground">to</span>
+          <BarStepper label="Loop end" value={region.to} min={region.from + 1} max={bars} onChange={(v) => setLoop({ ...region, to: v })} end />
+          {loop && (
+            <button type="button" onClick={() => setLoop(null)} className="text-[11px] font-medium text-[#c084fc] hover:underline">
+              Follow the vocal
+            </button>
+          )}
+        </span>
+        <label className="flex items-center gap-2 text-[11px] text-muted-foreground sm:ml-auto">
           Vocal {vocalDb > 0 ? "+" : ""}
           {vocalDb} dB
-          <input type="range" min={-12} max={6} step={1} value={vocalDb} onChange={(e) => setVocalDb(Number(e.target.value))} className="w-24 accent-[#a855f7]" aria-label="Vocal level" />
+          <input
+            type="range"
+            min={-12}
+            max={6}
+            step={1}
+            value={vocalDb}
+            onChange={(e) => setVocalDb(Number(e.target.value))}
+            className="w-24 accent-[#a855f7]"
+            aria-label="Vocal level"
+          />
         </label>
       </div>
 
