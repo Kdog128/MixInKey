@@ -10,6 +10,7 @@ import { useGigDig } from "@/components/dig/use-gig-dig";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
 import { GigPlanCard } from "@/components/plan/gig-plan-card";
+import { PrepSection } from "@/components/prep/prep-section";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { PageHeader } from "@/components/page-header";
 import { CYCLE_STAGES, type GigStatus } from "@/lib/cycle";
@@ -28,13 +29,13 @@ import { cn } from "@/lib/utils";
 
 const NEXT_STEP: Record<GigStatus, string> = {
   digging: "Link a saved set below and the gig moves to Plan.",
-  planned: "The set is linked. At the decks, open it in Perform.",
+  planned: "The set is linked. Get it ready for the decks in Prep below, then open it in Perform.",
   prepped: "Ready for the decks. Open the set in Perform.",
   played: "Played. Set the stage to Review once you've looked back on the night.",
   reviewed: "Reviewed. This gig has been through the whole cycle.",
 };
 
-/** The gig page: where it is in the cycle, its Dig pool and bench, its set, its details, and delete. */
+/** The gig page: where it is in the cycle, building its set, its Prep checklist, its Dig pool and bench, its set, its details, and delete. */
 export function GigDetail({ id }: { id: string }) {
   const { gig, setGig, dig, digError, load, stale, busy, highlight, react, lock, promote, move, sort, research, refresh } = useGigDig(id);
 
@@ -78,6 +79,7 @@ export function GigDetail({ id }: { id: string }) {
             />
             <StageCard gig={gig} onChange={save} />
             {dig && <GigPlanCard gig={gig} pool={dig.pool} onImported={() => void refresh()} />}
+            <PrepSection gig={gig} pool={dig?.pool ?? null} onSave={save} onDigChanged={() => void refresh()} />
             <DigSection
               gig={gig}
               dig={dig}

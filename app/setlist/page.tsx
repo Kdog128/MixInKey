@@ -13,6 +13,7 @@ import { FitRecommendations } from "@/components/plan/fit-recommendations";
 import { GapFill, type GapRequest } from "@/components/plan/gap-fill";
 import { PacingAlerts } from "@/components/plan/pacing-alerts";
 import { RekordboxImportButton } from "@/components/plan/rekordbox-import";
+import { PlannerExportButton } from "@/components/prep/planner-export";
 import { usePlaceholderPool } from "@/components/use-placeholder-pool";
 import { PageHeader } from "@/components/page-header";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
@@ -837,6 +838,8 @@ export default function SetlistPage() {
                   if (summary.target.kind === "set" && summary.target.mode === "replace") linkGig(null);
                 }}
               />
+
+              <PlannerExportButton rows={tracks} name={setlistName.trim() || feedback.gig?.name || "Set"} gigId={feedback.gig?.id ?? null} />
 
               <button
                 type="button"
