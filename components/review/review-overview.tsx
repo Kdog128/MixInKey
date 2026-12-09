@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Lightbulb, Loader2, Star } from "lucide-react";
+import { ArrowRight, CalendarDays, Lightbulb, Loader2, Skull, Star } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
@@ -41,6 +41,7 @@ export function ReviewOverview() {
         ) : (
           <>
             <Insights insights={data.insights} sets={data.patterns.set_count} />
+            <GraveyardLink />
             <PlayedGigs gigs={data.gigs} />
           </>
         )}
@@ -92,6 +93,26 @@ function Insights({ insights, sets }: { insights: Insight[]; sets: number }) {
         </ul>
       )}
     </section>
+  );
+}
+
+function GraveyardLink() {
+  return (
+    <Link
+      href="/review/graveyard"
+      className={cn(
+        PAGE_SECTION_CARD_CLASS,
+        "group flex items-center gap-4 py-4 transition-colors hover:border-[#a855f7]/40 focus-visible:border-[#a855f7]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/30 md:py-4"
+      )}
+      style={cohesiveCardStyle()}
+    >
+      <Skull className="size-5 flex-shrink-0 text-muted-foreground group-hover:text-[#c084fc]" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-foreground group-hover:text-[#c084fc]">Track graveyard</span>
+        <span className="block text-xs text-muted-foreground">Iced, skipped and never-played tracks, and your never-play and always-play lists. Bring a track back for the next gig.</span>
+      </span>
+      <ArrowRight className="size-4 flex-shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-[#c084fc]" />
+    </Link>
   );
 }
 

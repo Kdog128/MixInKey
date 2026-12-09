@@ -7,13 +7,18 @@
  * `markInput` turns the track shapes our cards hold (Dig tracks, set rows,
  * perform snapshots) into the route's track body.
  *
+ * The graveyard page reads `GET /api/graveyard/archive` (`fetchArchive`)
+ * and brings tracks back through `POST` (`bringBack`: thaw a Dig 🧊, or add
+ * the track to an upcoming gig's pool).
+ *
  * Used by `components/graveyard/`. Key exports: `useGraveyard`, `setMark`,
- * `markInput`, `MarkInput`, `refreshGraveyard`.
+ * `markInput`, `MarkInput`, `refreshGraveyard`, `fetchArchive`, `bringBack`.
  */
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "@/components/ui/toast";
+import type { GraveTrack, GraveyardArchive } from "@/lib/graveyard/archive";
 import { emptyGraveyard, graveyardIndex, LIST_COPY, type GraveyardIndex, type GraveyardLists, type MarkContext, type TrackList } from "@/lib/graveyard/model";
 import { visitorFetch } from "@/lib/visitor-id";
 
@@ -115,3 +120,22 @@ export function useGraveyard() {
   }, []);
   return { ...current, isBusy: (track: MarkInput) => current.busy.has(busyKey(track)) };
 }
+
+async function archiveCall<T>(init?: RequestInit): Promise<T> {
+  const res = await visitorFetch("/api/graveyard/archive", init);
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
+  if (!res.ok) throw Object.assign(new Error(data.code === "needs_migration" ? "The graveyard needs the database update on this site." : (data.error ?? `Request failed (${res.status})`)), { code: data.code });
+  return data;
+}
+
+export const fetchArchive = () => archiveCall<GraveyardArchive>();
+
+export type BringBack = { action: "thaw"; spotify_id: string } | { action: "pool"; gig_id: string; track: GraveTrack };
+
+/** Thaws a Dig 🧊 or adds the track to a gig's pool; answers the counts and the archive after it. */
+export const bringBack = (body: BringBack) =>
+  archiveCall<{ thawed?: number; added?: number; benched?: number; archive: GraveyardArchive }>({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
