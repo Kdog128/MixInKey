@@ -134,6 +134,9 @@ export function usePreviewState(track: DigTrack) {
   };
 }
 
+/** Playback position 0–1 of the current preview (re-renders on every tick; use it in small components). */
+export const usePreviewProgress = () => useContext(ProgressContext);
+
 /** Fixed above the phone nav (full width from `md`, beside the sidebar); toasts lift above it via `--preview-bar-height`. */
 function PreviewBar() {
   const { track, status, toggle, stop } = usePreviewPlayer();

@@ -72,14 +72,13 @@ const near = (a: number, b: number) => Math.abs(a - b) <= b * MATCH_RATIO;
 
 /**
  * How a tapped BPM reads against the listed one: the same, half of it (you
- * tapped every other beat, or the listing is double-time), double, or off.
- * `suggestion` is the tapped tempo at the listed one's octave when that
- * differs, e.g. tapped 62 against a listed 124 → "half", 124.
+ * tapped every other beat, or the listing is double-time), double, or off;
+ * null without a listed BPM.
  */
-export function compareTempo(tapped: number, listed: number | null): { relation: TempoRelation | null; suggestion: number | null } {
-  if (!listed || listed <= 0) return { relation: null, suggestion: null };
-  if (near(tapped, listed)) return { relation: "match", suggestion: null };
-  if (near(tapped * 2, listed)) return { relation: "half", suggestion: Math.round(tapped * 20) / 10 };
-  if (near(tapped / 2, listed)) return { relation: "double", suggestion: Math.round(tapped * 5) / 10 };
-  return { relation: "off", suggestion: null };
+export function compareTempo(tapped: number, listed: number | null): TempoRelation | null {
+  if (!listed || listed <= 0) return null;
+  if (near(tapped, listed)) return "match";
+  if (near(tapped * 2, listed)) return "half";
+  if (near(tapped / 2, listed)) return "double";
+  return "off";
 }

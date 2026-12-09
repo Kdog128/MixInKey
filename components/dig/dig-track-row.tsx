@@ -5,11 +5,14 @@ import { GripVertical, Loader2, Lock, LockOpen, Pause, Play, Plus, VolumeX } fro
 import { Artwork } from "@/components/artwork";
 import { AudioFeatureChips } from "@/components/audio-feature-chips";
 import { Confidence, SourceLinks } from "@/components/dig/confidence";
-import { canPreview, usePreviewState } from "@/components/dig/preview-player";
+import { canPreview, usePreviewProgress, usePreviewState } from "@/components/dig/preview-player";
 import { ReactionButtons } from "@/components/dig/reaction-buttons";
 import { CamelotBadge } from "@/components/mix-badges";
+import { TapTempo } from "@/components/tap-tempo";
+import { useWaveformReveal, WaveformPeek } from "@/components/waveform-peek";
 import type { BenchTrack, DigTrack, PoolTrack, Reaction } from "@/lib/dig/model";
 import { WILDCARD_LABEL } from "@/lib/dig/view";
+import type { WaveformSource } from "@/lib/waveform";
 import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -97,12 +100,14 @@ function TrackBody({ track, why, children }: { track: DigTrack; why: string | nu
   );
 }
 
-/** BPM + Camelot, inline on narrow rows and as columns on wide ones. */
+/** BPM + Camelot, inline on narrow rows and as columns on wide ones; the BPM opens tap tempo. */
 function TempoKey({ track, wide }: { track: DigTrack; wide?: boolean }) {
   return wide ? (
     <>
       <span className="w-14 text-right font-mono text-sm tabular-nums text-foreground">
-        {bpmText(track.bpm)}
+        <TapTempo bpm={track.bpm} title={track.title}>
+          {bpmText(track.bpm)}
+        </TapTempo>
         <span className="ml-1 text-[10px] text-muted-foreground">BPM</span>
       </span>
       <span className="flex w-11 justify-center">{track.camelot ? <CamelotBadge label={track.camelot} /> : <span className="text-muted-foreground">—</span>}</span>
@@ -110,7 +115,10 @@ function TempoKey({ track, wide }: { track: DigTrack; wide?: boolean }) {
   ) : (
     <span className="flex items-center gap-2 @2xl:hidden">
       <span className="font-mono text-xs tabular-nums text-foreground">
-        {bpmText(track.bpm)} <span className="text-[10px] text-muted-foreground">BPM</span>
+        <TapTempo bpm={track.bpm} title={track.title}>
+          {bpmText(track.bpm)}
+        </TapTempo>{" "}
+        <span className="text-[10px] text-muted-foreground">BPM</span>
       </span>
       {track.camelot && <CamelotBadge label={track.camelot} />}
     </span>
@@ -133,6 +141,23 @@ function rowClass({ highlight, dragging, locked }: { highlight?: boolean; draggi
   );
 }
 
+const waveformSource = (track: DigTrack): WaveformSource | null =>
+  canPreview(track)
+    ? { id: track.spotify_id ?? track.id, title: track.title, artist: track.artist, preview_url: track.preview_url, isrc: track.isrc, duration_ms: track.duration_ms }
+    : null;
+
+const WAVEFORM_CLASS = "absolute inset-x-3 bottom-[3px] h-2.5";
+
+function PlayingWaveform({ track }: { track: DigTrack }) {
+  return <WaveformPeek source={waveformSource(track)} shown progress={usePreviewProgress()} className={WAVEFORM_CLASS} />;
+}
+
+/** The preview's waveform along the row's bottom edge: on hover/focus/tap, and while it plays (with its progress). */
+function RowWaveform({ track, shown }: { track: DigTrack; shown: boolean }) {
+  const { current } = usePreviewState(track);
+  return current ? <PlayingWaveform track={track} /> : <WaveformPeek source={waveformSource(track)} shown={shown} className={WAVEFORM_CLASS} />;
+}
+
 /**
  * A pool track (Krate §3.5.1): drag handle, number and lock, play artwork,
  * the text block, BPM + Camelot, and the four reactions. Wide rows (the
@@ -150,8 +175,10 @@ export function PoolTrackRow({
   onLock,
 }: RowProps & { track: PoolTrack; onReact: (reaction: Reaction | null) => void; onLock: (locked: boolean) => void }) {
   const surface = rowSurface(track);
+  const waveform = useWaveformReveal();
   return (
-    <div className={cn(rowClass({ highlight, dragging, locked: track.locked }), surface.backdrop)} style={surface.style} data-track-id={track.id}>
+    <div className={cn(rowClass({ highlight, dragging, locked: track.locked }), surface.backdrop)} style={surface.style} data-track-id={track.id} {...waveform.bind}>
+      <RowWaveform track={track} shown={waveform.shown} />
       <div
         className={cn(
           "grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 [grid-template-areas:'art_body_body'_'ctl_ctl_react']",
@@ -210,8 +237,10 @@ export function BenchTrackRow({
   onPromote,
 }: RowProps & { track: BenchTrack; onPromote: () => void }) {
   const surface = rowSurface(track);
+  const waveform = useWaveformReveal();
   return (
-    <div className={cn(rowClass({ dragging }), surface.backdrop)} style={surface.style} data-track-id={track.id}>
+    <div className={cn(rowClass({ dragging }), surface.backdrop)} style={surface.style} data-track-id={track.id} {...waveform.bind}>
+      <RowWaveform track={track} shown={waveform.shown} />
       <div className="flex items-start gap-2.5">
         {dragHandle !== undefined && (
           <span

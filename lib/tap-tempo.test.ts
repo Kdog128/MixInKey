@@ -56,18 +56,15 @@ describe("tapTempo", () => {
 
 describe("compareTempo", () => {
   it.each([
-    [124, 124, "match", null],
-    [123.2, 124, "match", null],
-    [62, 124, "half", 124],
-    [61.6, 123, "half", 123.2],
-    [248, 124, "double", 124],
-    [131, 124, "off", null],
-  ] as const)("tapped %s against listed %s → %s", (tapped, listed, relation, suggestion) => {
-    expect(compareTempo(tapped, listed)).toEqual({ relation, suggestion });
-  });
-
-  it("has nothing to compare without a listed BPM", () => {
-    expect(compareTempo(124, null)).toEqual({ relation: null, suggestion: null });
-    expect(compareTempo(124, 0)).toEqual({ relation: null, suggestion: null });
+    [124, 124, "match"],
+    [123.2, 124, "match"],
+    [62, 124, "half"],
+    [61.6, 123, "half"],
+    [248, 124, "double"],
+    [131, 124, "off"],
+    [124, null, null],
+    [124, 0, null],
+  ] as const)("tapped %s against listed %s → %s", (tapped, listed, relation) => {
+    expect(compareTempo(tapped, listed)).toBe(relation);
   });
 });

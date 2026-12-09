@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { Music } from "lucide-react";
 import { CamelotBadge, TransitionBadge } from "@/components/mix-badges";
+import { TapTempo } from "@/components/tap-tempo";
+import { useWaveformReveal, WaveformPeek } from "@/components/waveform-peek";
 import { keyCompatBetween, type MixBadgeTrack } from "@/lib/mix-badges";
 import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -34,18 +36,25 @@ export function CompatibleTrackRow({
   const compat = keyCompatBetween(from, track);
   const badge = <TransitionBadge from={from} to={track} variant="compact" />;
   const backdrop = artworkBackdrop(track.image);
+  const waveform = useWaveformReveal();
 
   return (
     <div
       className={cn(
         COHESIVE_INNER_CARD_CLASS,
-        "px-3 py-4 min-w-0 flex items-center gap-2 sm:gap-0",
+        "relative px-3 py-4 min-w-0 flex items-center gap-2 sm:gap-0",
         COMPATIBLE_TRACK_ROW_GRID_CLASS,
         backdrop.className,
         className
       )}
       style={{ ...cohesiveSurfaceStyle(), ...backdrop.style }}
+      {...waveform.bind}
     >
+      <WaveformPeek
+        source={track.spotify_id ? { id: track.spotify_id, title: track.name, artist: track.artist, preview_url: null } : null}
+        shown={waveform.shown}
+        className="absolute inset-x-3 bottom-1 h-2.5"
+      />
       {track.image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -68,7 +77,10 @@ export function CompatibleTrackRow({
         </p>
         <div className="flex flex-wrap items-center gap-2 mt-1 sm:hidden">
           <span className="text-xs font-mono text-muted-foreground">
-            {track.bpm != null ? `${track.bpm} BPM` : "— BPM"}
+            <TapTempo bpm={track.bpm} title={track.name}>
+              {track.bpm != null ? track.bpm : "—"}
+            </TapTempo>{" "}
+            BPM
           </span>
           {track.camelot ? <CamelotBadge label={track.camelot} compat={compat} /> : null}
           {badge}
@@ -76,7 +88,9 @@ export function CompatibleTrackRow({
       </div>
 
       <span className="hidden sm:block text-right text-sm font-mono text-muted-foreground tabular-nums">
-        {track.bpm != null ? track.bpm : "—"}
+        <TapTempo bpm={track.bpm} title={track.name}>
+          {track.bpm != null ? track.bpm : "—"}
+        </TapTempo>
       </span>
 
       <div className="hidden sm:flex justify-center">
