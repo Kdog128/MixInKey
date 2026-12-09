@@ -97,9 +97,11 @@ export function ChillNowPlaying({
             <span>{durationMs > 0 ? formatDuration(durationMs) : ""}</span>
           </p>
         </div>
-        <button type="button" onClick={onSkip} disabled={!canSkip} className={cn(SECONDARY_BUTTON_CLASS, "h-11 flex-shrink-0 border-white/15 bg-black/30 px-3 md:h-12 md:px-4")}>
+        <button type="button" onClick={onSkip} disabled={!canSkip} aria-label="Skip" title="Skip (→)" className={cn(SECONDARY_BUTTON_CLASS, "h-11 flex-shrink-0 border-white/15 bg-black/30 px-3 md:h-12 md:px-4")}>
           <SkipForward className="size-4" />
-          <span className="hidden sm:inline">Skip</span>
+          <span className="hidden sm:inline" aria-hidden="true">
+            Skip
+          </span>
         </button>
       </div>
     </section>

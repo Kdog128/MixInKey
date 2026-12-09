@@ -102,6 +102,7 @@ export function ChillQueue({
             type="button"
             role="switch"
             aria-checked={rolling}
+            aria-label="Rolling recommendations"
             onClick={() => onRolling(!rolling)}
             className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50", rolling ? "border-[#a855f7]/50 bg-[#a855f7]/15 text-[#d8b4fe]" : "border-white/15 text-foreground/60 hover:text-foreground")}
             title="Rolling: when fewer than three tracks are queued, the best fit joins the end"
