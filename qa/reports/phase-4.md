@@ -1,6 +1,6 @@
 # Phase 4 report — Prep
 
-Branch `murmur/phase-4-prep` (from `murmur/phase-3-plan`; `origin/main` had nothing new when Phase 4 started). PR stacked on Kdog128/MixInKey#21 (base `murmur/phase-3-plan`). The first Phase 4 agent was killed by an orchestrator crash after building most of it; its last piece was recovered as the WIP commit `ee94e95`, which a second agent verified, fixed and finished. Every number below was measured in this VM on 2026-12-09; "before" is the Phase 3 head (c9e13df).
+Branch `murmur/phase-4-prep` (from `murmur/phase-3-plan`; `origin/main` had nothing new when Phase 4 started or at the PR). PR Kdog128/MixInKey#22 (base `murmur/phase-3-plan`, stacked on Kdog128/MixInKey#21). The first Phase 4 agent was killed by an orchestrator crash after building most of it; its last piece was recovered as the WIP commit `ee94e95`, which a second agent verified, fixed and finished. Every number below was measured in this VM on 2026-12-09; "before" is the Phase 3 head (c9e13df).
 
 No migration: Phase 1's `gigs.prep jsonb` and `taste_profiles.export_settings jsonb` columns hold Prep's state. No new dependency: the tag readers, CSV/M3U8/XML writers and parsers are small pure modules (a tag library such as `music-metadata` would have added a Node-first dependency for five container formats we read only the head of), and Essentia.js was already in the app.
 

@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 4 — Prep
 
-Phase 4 PR (stacked on Kdog128/MixInKey#21).
+Kdog128/MixInKey#22 (stacked on Kdog128/MixInKey#21).
 
 #### Added
 
