@@ -130,4 +130,24 @@ describe("/api/gigs/[id]/review and /api/review (MOCK_APIS=1)", () => {
     expect((await getOverview(request("/api/review"))).status).toBe(400);
     expect((await getReview(request("/api/gigs/nope/review", { clientId: A }), params("nope"))).status).toBe(404);
   });
+
+  it("still answers without the perform tables: the review says so, /review lists gigs without summaries", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const gigId = await blueLight(A);
+    const schema = await import("@/lib/mock/db/schema");
+    const tables = schema.MOCK_TABLES as Record<string, unknown>;
+    const saved = tables.perform_sessions;
+    delete tables.perform_sessions;
+    try {
+      const res = await getReview(request(`/api/gigs/${gigId}/review`, { clientId: A }), params(gigId));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ gig: { id: gigId }, review: null, log: "needs_migration" });
+      const overview = await (await getOverview(request("/api/review", { clientId: A }))).json();
+      expect(overview.gigs.length).toBeGreaterThan(0);
+      expect(overview.gigs.every((g: { summary: unknown }) => g.summary === null)).toBe(true);
+      expect(overview.insights).toEqual([]);
+    } finally {
+      tables.perform_sessions = saved;
+    }
+  });
 });
