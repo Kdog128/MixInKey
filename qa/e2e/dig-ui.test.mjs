@@ -182,7 +182,9 @@ test("taste quiz → profile → reset", async () => {
 
     await page.getByRole("button", { name: "Reset" }).click();
     await toast(page, "Learned signals cleared").waitFor();
-    assert.equal(await page.getByText("Nothing yet.").count(), 2);
+    assert.equal(await page.getByText("Nothing yet.", { exact: true }).count(), 2);
+    // Phase 6: what played sets taught is cleared too (a fresh visitor has none yet).
+    await page.getByRole("group", { name: "From your sets" }).getByText(/^Nothing yet\. Once two played sets are reviewed/).waitFor();
 
     await page.getByRole("button", { name: "Retake" }).click();
     await page.getByText("Taste profile · 1 / 10").waitFor();
