@@ -23,7 +23,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DigError, getTaste, saveTaste } from "@/lib/dig/store";
 import { listGigs, GigStoreError } from "@/lib/gigs/store";
 import type { ReviewedGig, ReviewOverview } from "@/lib/review/client";
-import { setSignals } from "@/lib/review/feed";
+import { applySetSignals, setSignals } from "@/lib/review/feed";
 import { setPatterns, type ReviewedSet } from "@/lib/review/patterns";
 import { summarizeSet } from "@/lib/review/review";
 import { gigDigTracks, gigLogs, type GigLog } from "@/lib/review/store";
@@ -72,7 +72,7 @@ export async function feedTaste(db: Db, clientId: string, now = new Date()): Pro
   const signals = setSignals(setPatterns(sets), now);
   try {
     const taste = await getTaste(db, clientId);
-    await saveTaste(db, clientId, { learned: { ...taste.learned, sets: signals } });
+    await saveTaste(db, clientId, { learned: applySetSignals(taste.learned, signals) });
   } catch (err) {
     if (err instanceof DigError && err.code === "needs_migration") return false;
     throw err;
