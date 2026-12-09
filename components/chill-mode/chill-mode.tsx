@@ -7,6 +7,7 @@ import { ChillNowPlaying, StartMusic } from "@/components/chill-mode/chill-now-p
 import { ChillQueue } from "@/components/chill-mode/chill-queue";
 import { useChillCandidates } from "@/components/chill-mode/use-chill-candidates";
 import { useChillPlayback } from "@/components/chill-mode/use-chill-playback";
+import { RequestQr } from "@/components/chill-mode/request-qr";
 import { Chip, LOG, Short } from "@/components/perform-mode/status-chips";
 import { usePerformVisuals } from "@/components/visualizer/use-perform-visuals";
 import { Visualizer } from "@/components/visualizer/visualizer";
@@ -34,8 +35,9 @@ function isShortcut(event: globalThis.KeyboardEvent): boolean {
  * they play — `useChillPlayback`), a calm now playing with the preview's
  * progress, Play/Pause and Skip; the queue, the best fits for what's
  * playing and rolling recommendations that keep it harmonically compatible
- * (`useChillCandidates`); the guest requests (`requests`, with the QR,
- * `qr`, on screen for guests to scan). Keys: Space play/pause, → skip,
+ * (`useChillCandidates`); the guest requests (`requests` in the side
+ * panel, and the request page's QR on screen for guests to scan,
+ * `requestUrl`). Keys: Space play/pause, → skip,
  * F full screen. The screen stays awake.
  *
  * A modal over the `/perform` launcher, like Perform mode. Its session
@@ -51,7 +53,7 @@ export function ChillMode({
   session,
   gigId,
   requests,
-  qr,
+  requestUrl,
 }: {
   open: boolean;
   onExit: () => void;
@@ -59,8 +61,10 @@ export function ChillMode({
   source: string;
   session: ChillSession;
   gigId: string | null;
+  /** The DJ's request queue (link controls, scored requests) for the side panel. */
   requests?: ReactNode;
-  qr?: ReactNode;
+  /** The guest request page while its link is on. */
+  requestUrl?: string | null;
 }) {
   const { state, act, log, restart } = session;
   const ended = state.endedAt != null;
@@ -183,7 +187,7 @@ export function ChillMode({
                     {nowTrack && (
                       <ChillNowPlaying track={nowTrack} previous={previous} engine={playback.engine} status={playback.status} onToggle={playback.toggle} onSkip={skip} canSkip={queued.length > 0} />
                     )}
-                    {qr}
+                    {requestUrl && <RequestQr url={requestUrl} />}
                   </div>
                   {playback.note && <p className="text-xs text-foreground/60">{playback.note}</p>}
                 </>
