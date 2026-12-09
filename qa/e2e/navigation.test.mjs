@@ -1,5 +1,5 @@
 /**
- * Cycle navigation (Phase 1): the desktop sidebar's Cycle and Tools groups,
+ * Cycle navigation (Phase 1; Review joined in Phase 6): the desktop sidebar's Cycle and Tools groups,
  * the phone bar with its Tools sheet, and every existing page still loading.
  * `pnpm test:e2e` starts the app in mock mode (or uses BASE_URL).
  */
@@ -32,6 +32,7 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
       ["Plan", "/setlist"],
       ["Prep", "/prep"],
       ["Perform", "/perform"],
+      ["Review", "/review"],
     ]);
     assert.deepEqual(await links("Tools"), [
       ["Compatibility", "/"],
@@ -55,13 +56,13 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
   }
 });
 
-test("phone bar: Dig, Plan, Prep, Perform and a Tools sheet with every tool", async () => {
+test("phone bar: Dig, Plan, Prep, Perform, Review and a Tools sheet with every tool", async () => {
   const { context, page } = await open("mobile", "bar");
   try {
     await page.goto("/setlist");
     const nav = page.getByRole("navigation", { name: "Main navigation" }).filter({ visible: true });
     const barLinks = await nav.getByRole("link").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    assert.deepEqual(barLinks, ["Dig", "Plan", "Prep", "Perform"]);
+    assert.deepEqual(barLinks, ["Dig", "Plan", "Prep", "Perform", "Review"]);
     assert.equal(await nav.locator('[aria-current="page"]').getAttribute("aria-label"), "Plan");
 
     const tools = nav.getByRole("button", { name: "Tools", exact: true });
@@ -112,6 +113,7 @@ test("every page loads without page errors", async () => {
       ["/taste", /^(Taste quiz|What MixInKey knows about you)$/],
       ["/prep", "Prep"],
       ["/perform", "Perform"],
+      ["/review", "Review"],
     ]) {
       const res = await page.goto(path);
       assert.equal(res?.status(), 200, path);
