@@ -4,6 +4,25 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 0 — Baseline audit, mock mode and QA tooling
+
+Kdog128/MixInKey#2. No new features for DJs yet; this makes the app runnable and testable without any API keys.
+
+#### Added
+
+- **Mock mode.** `pnpm dev:mock` (or `pnpm build && pnpm start:mock`) runs the whole app with no API keys, no network and no Supabase project. Search, Compatibility, What's Next, Recommendations, History, Favorites, the Set Planner, the artwork mosaic and the preview → Essentia fallback all work on a ~100-track invented house / UK garage / Afro house catalog. Each new visitor starts with demo favorites, saved sets and history. Covers and 30-second previews are generated at runtime; no media is committed.
+  - Every external provider (Spotify, iTunes, ReccoBeats, GetSongBPM, SoundNet, MusicBrainz, AcousticBrainz, Last.fm, Deezer) gets responses shaped like the real API, so the real parsing code runs. Any other host is refused.
+  - In mock mode the server always uses an in-memory database, even if Supabase keys are set, so it can never write to production.
+  - `MOCK_FAIL=<provider>[:status|timeout],…` (or `all`) makes providers fail with realistic 429/5xx/timeouts, for testing error states. `MOCK_SEED=demo|cache|0`, `MOCK_LATENCY=<factor>`, `MOCK_LOG=1`, `MOCK_DB_FILE=<path>` and `MOCK_NOW=<ISO time>` control the seed data, speed, logging, persistence and clock.
+- **Linting:** `pnpm lint` now works (ESLint 9 with `eslint-config-next`; it failed before because ESLint wasn't installed).
+- **Tests:** `pnpm test` (Vitest) covers the mock database, the demo seed and every mocked provider.
+- **QA tooling:** `qa/run-capture.sh --phase=<phase> [--pairs]` builds the app, starts it in mock mode, walks every page in Playwright on desktop and mobile, records the browser console, and can shoot labeled before/after screenshot pairs against the base branch.
+- **Docs:** `qa/BASELINE.md` (baseline audit and top 10 issues), `qa/KRATE_SPEC.md` (Krate teardown), `qa/ROADMAP_COVERAGE.md`, `qa/IDEAS.md` and `qa/reports/phase-0.md`.
+
+#### Changed
+
+- The artwork mosaic also accepts same-origin cover paths, not only `http(s)://` URLs.
+
 ### Phase 11 — Key-shift suggestions
 
 - **Compatibility:** a new **Key Shift** card under the Mixing Tip. When two keys clash, it names the smallest pitch shift (key lock on) that makes them mix, e.g. "Shift Track 2 +1 semitone, then 4A → 5A is an energy boost." It also shows what the same move costs on the pitch fader with key lock off (percent, resulting BPM and the DDJ-400/XDJ-XZ tempo range it needs) and how far a key-lock-off beatmatch drags the key on its own.
