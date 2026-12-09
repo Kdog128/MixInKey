@@ -35,8 +35,8 @@ function CountsTable({ columns }: { columns: { label: string; icon: typeof Lapto
       <tbody className="divide-y divide-white/5">
         {rows.map((table) => (
           <tr key={table}>
-            <th scope="row" className="py-1.5 text-left font-normal capitalize text-foreground/85">
-              {TABLE_LABELS[table][1]}
+            <th scope="row" className="py-1.5 text-left font-normal text-foreground/85">
+              {TABLE_LABELS[table][1].charAt(0).toUpperCase() + TABLE_LABELS[table][1].slice(1)}
             </th>
             {columns.map(({ label, counts }) => (
               <td key={label} className="py-1.5 pl-3 text-right tabular-nums text-foreground">

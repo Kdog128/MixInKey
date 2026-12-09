@@ -1947,7 +1947,7 @@ const PHASE_7B = {
         await step.getByRole("button", { name: "Claim this browser’s data" }).click(QUICK);
         await step.getByTestId("account-confirm").waitFor(QUICK);
         await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
-        await scrollTo(page, page.getByTestId("account-signed-in"), 24);
+        await scrollTo(page, page.getByTestId("account-signed-in"), 12);
       },
     },
     {
@@ -1958,13 +1958,14 @@ const PHASE_7B = {
       async steps(page) {
         await openGig(page, "Blue Light Friday");
         const rows = poolRows(page);
-        await rows.nth(43).waitFor(QUICK);
+        await rows.nth(29).waitFor(QUICK);
         await page.mouse.move(700, 5);
-        await scrollTo(page, rows.nth(40), 220);
+        await scrollTo(page, rows.nth(26), 220);
       },
+      // Rows 27–30 of the seeded pool: three of them cite a SoundCloud or Hypeddit page in mock research.
       clip: async (page) => {
         const rows = poolRows(page);
-        const [first, last] = [await rows.nth(40).boundingBox(), await rows.nth(43).boundingBox()];
+        const [first, last] = [await rows.nth(26).boundingBox(), await rows.nth(29).boundingBox()];
         return first && last ? fitClip({ x: first.x - 16, y: first.y - 16, width: first.width + 32, height: last.y + last.height - first.y + 32 }) : undefined;
       },
     },
@@ -1983,9 +1984,10 @@ const PHASE_7B = {
       },
       clip: async (page) => {
         const dialog = page.getByRole("dialog", { name: /^Export / });
-        const buy = await dialog.getByRole("button", { name: /^Buy list/ }).first().boundingBox();
+        const box = await dialog.boundingBox();
+        const list = await dialog.getByRole("button", { name: /^Buy list/ }).first().locator("xpath=ancestor::ul[1]").boundingBox();
         const note = await dialog.getByText(/No library scan yet/).boundingBox();
-        return buy && note ? fitClip({ x: buy.x - 16, y: buy.y - 16, width: buy.width + 32, height: note.y + note.height - buy.y + 32 }) : undefined;
+        return box && list && note ? fitClip({ x: box.x, y: list.y - 16, width: box.width, height: note.y + note.height - list.y + 32 }) : undefined;
       },
     },
   ],
