@@ -18,12 +18,13 @@ const POWERS = [
 /**
  * Settings → Spotify: connect (authorization code + PKCE, `lib/spotify-oauth.ts`),
  * who's connected, reconnect when a permission is missing, disconnect.
- * Renders nothing while the `SPOTIFY_OAUTH` flag is off.
+ * Renders nothing while the `SPOTIFY_OAUTH` flag is off (or still loading).
  */
 export function SpotifyConnection() {
   const status = useSpotifyStatus();
   const [busy, setBusy] = useState<"disconnect" | "sync" | null>(null);
-  if (!status?.enabled) return status === undefined ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading Spotify" /> : null;
+  // Nothing at all (not even a spinner) until the server says the flag is on: production stays as it was.
+  if (!status?.enabled) return null;
 
   async function disconnect() {
     setBusy("disconnect");

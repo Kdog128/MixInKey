@@ -114,7 +114,7 @@ Console (`qa/console/phase-7a-pairs.log`): the base logged the recently-played 4
 | Console errors focusing an empty search box (pairs run) | 1 × 401 per focus | 0 (no request unless connected) |
 | Vitest | 1429 + 2 todo | 1468 + 2 todo (128 files) |
 | `pnpm test:db` | 210 | 210 (no migration) |
-| E2E | 76 | NUMBERS_PENDING (+2: `spotify`, `lastfm`) |
+| E2E | 76 | 78/78 (`E2E_SERVER=start`, production build in mock mode; +2: `spotify`, `lastfm`), and again for `spotify`, `lastfm`, `backup` after the last Settings change |
 | Lint | 0 errors / 19 warnings | 0 errors / 19 warnings |
 | tsc | 3 (compatibility-card) | 3 (compatibility-card) |
 | Secrets in `.next/static` (after `pnpm build`) | — | 0 files mention `SPOTIFY_CLIENT_SECRET`, `client_secret`, `SPOTIFY_TOKEN_SECRET`, the mock cookie key, `mik_spotify`, `aes-256-gcm` or `LASTFM_API_KEY`; the one chunk with `code_verifier` / `refresh_token` is supabase-js’s own auth client (already shipped for Realtime), not ours |
