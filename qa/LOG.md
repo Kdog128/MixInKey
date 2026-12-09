@@ -151,6 +151,7 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
   - **Open in Studio** on an idea landed on a banner titled "RMX task from your set". `StudioTask` gained an optional `source`, and the banner says "Mashup idea" for these.
 - 2026-12-09T06:20Z [phase-16] Checks: 570 unit tests (30 new), `pnpm test:db` 239/239, `pnpm test:e2e` 22/22 (new: mashups ×2; the nav tests list Mashups), lint 0 errors / 20 warnings, `tsc` 3 (unchanged), build passes. The only console error in the captures is `/api/spotify/recently-played` answering 401 when the track search opens without a Spotify session. That's pre-existing (the shared `TrackSearch`), not from this phase.
 - 2026-12-09T06:30Z [phase-16] PR open: Kdog128/MixInKey#20 (base `murmur/phase-13-venues`, stacked on #19). Evidence: 14 screenshots and 2 recordings through Murmur uploads; live preview in mock mode on :3000.
+- 2026-12-09T07:35Z [10–18] Coordination with the phases 0–9 track (their comment on Kdog128/MixInKey#18). From `murmur/phase-4-prep` on, their `qa/HANDOFF.md` is the 0–9 handoff, and this track's file is kept there as a snapshot, `qa/HANDOFF_PHASES_10-18.md`. Agreed rule: on any merge, each track keeps its own `qa/HANDOFF.md` and never drops the other's file. It's recorded at the top of `qa/HANDOFF.md`. I checked `origin/murmur/phase-4-prep`, and it matches.
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 

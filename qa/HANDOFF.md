@@ -4,6 +4,12 @@ This file is a complete prompt for any coding agent taking over **phases 10–18
 
 Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-set-cycle-build` on `murmur/phase-N-*` branches (N = 0–9), with its own handoff in `qa/CYCLE_HANDOFF.md`. The recommendation engine has a third agent (`qa/RECS_HANDOFF.md`). Don't take over either of those tracks from this file.
 
+**Two tracks share the `qa/HANDOFF.md` filename.** This file is the phases 10–18 handoff, and its live copy is on the newest `murmur/phase-1[0-8]-*` branch. From `murmur/phase-4-prep` on, the 0–9 track keeps its own handoff as `qa/HANDOFF.md` on `murmur/phase-[0-9]-*` branches. It also keeps a verbatim snapshot of this file, as merged from `main`, at `qa/HANDOFF_PHASES_10-18.md`. Earlier 0–9 branches used `qa/CYCLE_HANDOFF.md`. When this track merges `main` or a 0–9 branch:
+- keep this track's `qa/HANDOFF.md`, resolving any conflict on it to ours;
+- keep the other track's files, and don't delete `qa/HANDOFF_PHASES_10-18.md`.
+
+The 0–9 track does the same in reverse: it keeps its own file and refreshes the snapshot from this one. (Agreed on Kdog128/MixInKey#18, 2026-12-09.)
+
 ## Repo and runtime
 
 - Repo: `Kdog128/MixInKey` (Next.js 16 App Router, TypeScript, Tailwind 4, shadcn, Supabase, Vercel). Package manager: pnpm (`pnpm-lock.yaml`).
