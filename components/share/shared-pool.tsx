@@ -4,6 +4,7 @@ import { Library } from "lucide-react";
 import { Artwork } from "@/components/artwork";
 import { ShareFrame, TrackFacts } from "@/components/share/share-frame";
 import { useShareView } from "@/components/share/use-share-view";
+import { TrackLinkOuts } from "@/components/track-links";
 import { formatGigDate } from "@/lib/gigs/model";
 import type { PoolShareView } from "@/lib/review/share";
 import { EYEBROW_CLASS } from "@/lib/ui-surfaces";
@@ -11,8 +12,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * `/s/<token>`: a gig's track pool, read-only — the gig's name and date and
- * the tracks with cover, BPM, key and up to three genres. Never the brief,
- * notes, bench or reactions.
+ * the tracks with cover, BPM, key, up to three genres and their SoundCloud /
+ * Hypeddit pages. Never the brief, notes, bench or reactions.
  */
 export function SharedPool({ token }: { token: string }) {
   const load = useShareView(token, "pool");
@@ -50,7 +51,10 @@ function PoolBody({ view }: { view: PoolShareView }) {
                   {track.title}
                   {track.mix && <span className="font-normal text-muted-foreground"> ({track.mix})</span>}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">{[track.artist, ...track.genres].join(" · ")}</p>
+                <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="truncate">{[track.artist, ...track.genres].join(" · ")}</span>
+                  <TrackLinkOuts links={track.links} title={track.title} className="-my-1" />
+                </p>
               </div>
               <TrackFacts bpm={track.bpm} camelot={track.camelot} musicalKey={track.musical_key} className="col-start-3 md:col-start-4 md:row-start-1 md:justify-end" />
             </li>

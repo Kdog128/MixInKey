@@ -90,6 +90,33 @@ describe("/api/gigs/[id]/review and /api/review (MOCK_APIS=1)", () => {
     expect(body).toMatchObject({ session: null, review: null, runs: 0, log: "ok" });
   });
 
+  it("carries the SoundCloud/Hypeddit pages research found for the gig's tracks, by Spotify id", async () => {
+    const gigId = await blueLight(A);
+    const { links } = await (await getReview(request(`/api/gigs/${gigId}/review`, { clientId: A }), params(gigId))).json();
+    const pages = Object.values(links as Record<string, Record<string, string>>);
+    expect(pages.length).toBeGreaterThan(3);
+    expect(pages.some((page) => page.soundcloud) && pages.some((page) => page.hypeddit)).toBe(true);
+    for (const page of pages) {
+      for (const url of Object.values(page)) expect(url).toMatch(/^https:\/\/(soundcloud\.com|hypeddit\.com)\/[^/]+\/[^/]+$/);
+    }
+  });
+
+  it("answers the review without links when the Dig tables aren't there", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const gigId = await blueLight(A);
+    const schema = await import("@/lib/mock/db/schema");
+    const tables = schema.MOCK_TABLES as Record<string, unknown>;
+    const saved = tables.gig_bench_tracks;
+    delete tables.gig_bench_tracks;
+    try {
+      const res = await getReview(request(`/api/gigs/${gigId}/review`, { clientId: A }), params(gigId));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ gig: { id: gigId }, log: "ok", links: {} });
+    } finally {
+      tables.gig_bench_tracks = saved;
+    }
+  });
+
   it("saves a rating and notes, moves the gig to reviewed and lists it on /review", async () => {
     const gigId = await blueLight(A);
     await playSet(A, gigId);

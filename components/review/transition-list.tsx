@@ -2,10 +2,12 @@
 
 import { TrackMarkMenu } from "@/components/graveyard/track-mark-menu";
 import { TransitionBadge } from "@/components/mix-badges";
+import { TrackLinkOuts } from "@/components/track-links";
 import { markInput } from "@/lib/graveyard/client";
 import { formatDuration } from "@/lib/perform/timing";
 import { REACTIONS } from "@/lib/requests/model";
 import type { ReviewTransition, SetReview, TransitionKind } from "@/lib/review/review";
+import type { TrackLinks } from "@/lib/track-links";
 import { cn } from "@/lib/utils";
 
 const KIND: Record<TransitionKind, { label: string; className: string }> = {
@@ -19,22 +21,23 @@ const KIND: Record<TransitionKind, { label: string; className: string }> = {
  * Every transition in the set as played, in order: when it happened, the
  * two tracks, the multi-factor mix badge, how it came about (as planned, a
  * swap or skip, off-plan, a guest request) with the planned mix it replaced,
- * the crowd's taps on the incoming track, and its never/always-play mark.
+ * the crowd's taps on the incoming track, its SoundCloud/Hypeddit pages
+ * (from the gig's research, by Spotify id) and its never/always-play mark.
  */
-export function TransitionList({ review }: { review: SetReview }) {
+export function TransitionList({ review, links = {} }: { review: SetReview; links?: Record<string, TrackLinks> }) {
   if (review.transitions.length === 0) {
     return <p className="text-sm text-muted-foreground">Only one track was played, so there are no transitions to look back on.</p>;
   }
   return (
     <ol className="flex flex-col divide-y divide-border/60" aria-label="Transitions">
       {review.transitions.map((transition) => (
-        <TransitionRow key={transition.to} review={review} transition={transition} />
+        <TransitionRow key={transition.to} review={review} transition={transition} links={links} />
       ))}
     </ol>
   );
 }
 
-function TransitionRow({ review, transition }: { review: SetReview; transition: ReviewTransition }) {
+function TransitionRow({ review, transition, links }: { review: SetReview; transition: ReviewTransition; links: Record<string, TrackLinks> }) {
   const from = review.played[transition.from].track;
   const to = review.played[transition.to].track;
   const kind = KIND[transition.kind];
@@ -75,6 +78,7 @@ function TransitionRow({ review, transition }: { review: SetReview; transition: 
             ))}
           </span>
         ) : null}
+        <TrackLinkOuts links={links[to.spotify_id] ?? {}} title={to.name} />
         <TrackMarkMenu track={markInput(to)} context="review" className="-my-1" />
       </div>
     </li>
