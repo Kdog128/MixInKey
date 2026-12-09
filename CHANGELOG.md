@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 5 — Perform
 
-PR pending (stacked on Kdog128/MixInKey#22). Built in three passes: Perform mode (5a), the live visualizer and crowd screen (5b), guest requests, crowd reactions, the party playlist and Chill mode (5c).
+Kdog128/MixInKey#23 (stacked on Kdog128/MixInKey#22). Built in three passes: Perform mode (5a), the live visualizer and crowd screen (5b), guest requests, crowd reactions, the party playlist and Chill mode (5c).
 
 #### Added
 

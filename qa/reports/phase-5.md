@@ -1,6 +1,6 @@
 # Phase 5 report — Perform
 
-Branch `murmur/phase-5-perform` (from `murmur/phase-4-prep`; `origin/main` had nothing new when Phase 5 started). Phase 5 is built in three passes on this branch: **5a** Perform mode core (this section), **5b** the live visualizer, crowd screen and dual view, **5c** guest requests, crowd reactions, the party playlist, Chill mode and the PR. 5b and 5c extend this report. Every number below was measured in this VM on 2026-12-09; "before" is the Phase 4 head (fda7dc6).
+Branch `murmur/phase-5-perform` (from `murmur/phase-4-prep`; `origin/main` had nothing new when Phase 5 started). PR: Kdog128/MixInKey#23 (base `murmur/phase-4-prep`, stacked on Kdog128/MixInKey#22). Phase 5 is built in three passes on this branch: **5a** Perform mode core (this section), **5b** the live visualizer, crowd screen and dual view, **5c** guest requests, crowd reactions, the party playlist, Chill mode and the PR. 5b and 5c extend this report. Every number below was measured in this VM on 2026-12-09; "before" is the Phase 4 head (fda7dc6).
 
 ## 5a — Perform mode core
 
