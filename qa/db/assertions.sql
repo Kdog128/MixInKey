@@ -661,3 +661,174 @@ delete from public.research_runs where id = 'a8100000-0000-4000-8000-00000000000
 select qa.ok('research state: deleting the source run keeps the cached run (cached_from set null)',
   (select cached_from from public.research_runs where id = 'a8100000-0000-4000-8000-000000000002') is null);
 
+
+-- ─── 11. Phase 6: shared_tracklist(token) (20261209040000_review_share) ─────
+
+reset role;
+select qa.headers('{}');
+
+select qa.ok(
+  'shared_tracklist: STABLE and SECURITY DEFINER with a fixed search_path',
+  p.provolatile = 's' and p.prosecdef and p.proconfig::text like '%search_path=%',
+  format('volatile=%s definer=%s config=%s', p.provolatile, p.prosecdef, p.proconfig)
+)
+  from pg_proc p where p.oid = 'public.shared_tracklist(text)'::regprocedure;
+
+select qa.ok(
+  'shared_tracklist: anon and authenticated may call it, nobody else through PUBLIC',
+  has_function_privilege('anon', 'public.shared_tracklist(text)', 'execute')
+  and has_function_privilege('authenticated', 'public.shared_tracklist(text)', 'execute')
+  and not exists (
+    select 1 from aclexplode((select proacl from pg_proc where oid = 'public.shared_tracklist(text)'::regprocedure)) x
+     where x.grantee = 0
+  )
+);
+
+-- Fixtures: visitor A's played gig (an earlier ended run, the ended set, a
+-- later live rehearsal and a Chill session), A's other played gig, and B's.
+insert into public.gigs (id, client_id, name, brief, venue_notes, gig_date, status, review_rating, review_notes, mix_url)
+values
+  ('a9000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Played Night',
+   'Private brief text', 'private venue note', '2026-12-05', 'reviewed', 4, 'private review note', 'https://soundcloud.com/dj/played-night'),
+  ('a9000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111', 'Other Night', '', null, null, 'played', null, null, null),
+  ('b9000000-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222', 'B Night', '', null, null, 'played', null, null, null);
+
+insert into public.perform_sessions (id, client_id, gig_id, mode, status, plan, started_at, ended_at)
+values
+  ('a9500000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'perform', 'ended',
+   '[{"spotify_id": "sp-early", "name": "Early Run"}]', '2026-12-05 21:00+00', '2026-12-05 21:30+00'),
+  ('a9500000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'perform', 'ended',
+   '[{"spotify_id": "sp-p1", "name": "Planned One", "artist": "Plan Artist"}, {"spotify_id": "sp-p2", "name": "Planned Two"}, {"spotify_id": "sp-unplayed", "name": "Never Played Secret"}]',
+   '2026-12-05 22:00+00', '2026-12-05 23:00+00'),
+  ('a9500000-0000-4000-8000-000000000003', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'perform', 'live',
+   '[]', '2026-12-06 10:00+00', null),
+  ('a9500000-0000-4000-8000-000000000004', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'chill', 'ended',
+   '[]', '2026-12-07 10:00+00', '2026-12-07 11:00+00'),
+  ('a9500000-0000-4000-8000-000000000005', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000002', 'perform', 'ended',
+   '[]', '2026-12-05 22:00+00', '2026-12-05 23:00+00'),
+  ('b9500000-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222', 'b9000000-0000-4000-8000-000000000001', 'perform', 'ended',
+   '[]', '2026-12-05 22:00+00', '2026-12-05 23:00+00');
+
+insert into public.perform_events (client_id, session_id, type, at, position, source, spotify_id, track, payload)
+values
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000001', 'track_started', '2026-12-05 21:00+00', 0, 'manual', 'sp-early',
+   '{"spotify_id": "sp-early", "name": "Early Run", "artist": "Old"}', '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'session_started', '2026-12-05 22:00+00', null, 'manual', null, null, '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'track_started', '2026-12-05 22:00+00', 0, 'manual', 'sp-p1',
+   '{"spotify_id": "sp-p1", "name": "Planned One", "artist": "Plan Artist", "image": "https://i.example/1.jpg", "bpm": 124, "camelot_label": "8A", "duration_ms": 300000, "secret": "x-secret-field"}', '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'request_accepted', '2026-12-05 22:04+00', 1, 'manual', 'sp-req',
+   '{"spotify_id": "sp-req", "name": "Requested", "artist": "Req Artist"}', '{"request_id": "c0000000-0000-4000-8000-000000000001", "guest": "Guest Name Secret", "score": 81}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'track_started', '2026-12-05 22:05+00', 1, 'controller', 'sp-req',
+   '{"spotify_id": "sp-req", "name": "Requested", "artist": "Req Artist", "bpm": 126, "camelot_label": "9A"}', '{"request_id": "c0000000-0000-4000-8000-000000000001", "guest": "Guest Name Secret"}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'crowd_reaction', '2026-12-05 22:06+00', 1, 'crowd', 'sp-req',
+   null, '{"counts": {"fire": 3, "ice": 0, "hands": 1}}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'track_started', '2026-12-05 22:10+00', 2, 'manual', 'sp-off',
+   '{"spotify_id": "sp-off", "name": "Off Plan Pick", "artist": "Bench Artist", "bpm": 127, "camelot_label": "9A"}', '{"off_plan": "bench"}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000002', 'session_ended', '2026-12-05 23:00+00', null, 'manual', null, null, '{"counts": {"played": 3}}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000003', 'track_started', '2026-12-06 10:00+00', 0, 'manual', 'sp-rehearsal',
+   '{"spotify_id": "sp-rehearsal", "name": "Rehearsal Track", "artist": "Live"}', '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000004', 'track_started', '2026-12-07 10:00+00', 0, 'auto', 'sp-chill',
+   '{"spotify_id": "sp-chill", "name": "Chill Track", "artist": "Chill"}', '{}'),
+  ('11111111-1111-4111-8111-111111111111', 'a9500000-0000-4000-8000-000000000005', 'track_started', '2026-12-05 22:00+00', 0, 'manual', 'sp-other',
+   '{"spotify_id": "sp-other", "name": "Other Gig Track", "artist": "Other"}', '{}'),
+  ('22222222-2222-4222-8222-222222222222', 'b9500000-0000-4000-8000-000000000001', 'track_started', '2026-12-05 22:00+00', 0, 'manual', 'sp-b',
+   '{"spotify_id": "sp-b", "name": "B Gig Track", "artist": "B"}', '{}');
+
+insert into public.share_tokens (token, client_id, gig_id, scope, expires_at, revoked_at)
+values
+  ('tok-a9-tracklist-0123456789ab', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'tracklist', null, null),
+  ('tok-a9-pool-0123456789abcdef0', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'pool', null, null),
+  ('tok-a9-revoked-0123456789abcd', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'tracklist', null, now()),
+  ('tok-a9-expired-0123456789abcd', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000001', 'tracklist', now() - interval '1 minute', null),
+  ('tok-a9b-tracklist-0123456789a', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000002', 'tracklist', null, null),
+  ('tok-b9-tracklist-0123456789ab', '22222222-2222-4222-8222-222222222222', 'b9000000-0000-4000-8000-000000000001', 'tracklist', null, null);
+
+set role anon;
+select qa.headers('{}');
+
+select qa.scalar_is('shared_tracklist: anon gets gig, session and events only',
+  $sql$select string_agg(k, ',' order by k) from jsonb_object_keys(public.shared_tracklist('tok-a9-tracklist-0123456789ab')) k$sql$,
+  'events,gig,session');
+select qa.scalar_is('shared_tracklist: the gig''s public fields only (with the mix link)',
+  $sql$select string_agg(k || '=' || coalesce(public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'gig' ->> k, '-'), ',' order by k)
+         from jsonb_object_keys(public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'gig') k$sql$,
+  'end_time=-,gig_date=2026-12-05,mix_url=https://soundcloud.com/dj/played-night,name=Played Night,start_time=-,status=reviewed');
+select qa.scalar_is('shared_tracklist: picks the gig''s latest ended Perform-mode set (not the live rehearsal, the earlier run or Chill)',
+  $sql$select (public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{session,started_at}')::timestamptz = '2026-12-05 22:00+00'
+         and public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{session,status}' = 'ended'$sql$,
+  'true');
+select qa.scalar_is('shared_tracklist: the played-order events of that set only, in time order',
+  $sql$select string_agg(concat_ws(':', e ->> 'type', e #>> '{track,name}'), ' | ' order by ord)
+         from jsonb_array_elements(public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'events') with ordinality x(e, ord)$sql$,
+  'track_started:Planned One | track_started:Requested | track_started:Off Plan Pick | session_ended');
+select qa.scalar_is('shared_tracklist: the plan is spotify ids only',
+  $sql$select public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{session,plan}'$sql$,
+  '["sp-p1", "sp-p2", "sp-unplayed"]');
+select qa.scalar_is('shared_tracklist: a track keeps BPM, key, artwork and length; payload says off-plan source and request yes/no',
+  $sql$select concat_ws('/',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,bpm}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,camelot_label}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,image}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,duration_ms}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,1,payload,request}',
+    public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,2,payload,off_plan}')$sql$,
+  '124/8A/https://i.example/1.jpg/300000/true/bench');
+select qa.ok('shared_tracklist: no client ids, row ids, notes, guests, request ids, crowd taps, unplayed titles or extra track fields',
+  public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%client_id%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%11111111-1111%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%a9000000-0000%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%a9500000-0000%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%c0000000-0000%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%Private brief%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%private%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%Guest Name Secret%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%Never Played Secret%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%x-secret-field%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%"score"%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%"counts"%'
+  and not (public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'gig' ? 'review_rating'));
+select qa.scalar_is('shared_tracklist: another gig''s token returns only that gig''s set',
+  $sql$select concat_ws('/', public.shared_tracklist('tok-a9b-tracklist-0123456789a') #>> '{gig,name}',
+         (select string_agg(e #>> '{track,name}', ',') from jsonb_array_elements(public.shared_tracklist('tok-a9b-tracklist-0123456789a') -> 'events') e))$sql$,
+  'Other Night/Other Gig Track');
+select qa.scalar_is('shared_tracklist: another visitor''s token returns only their set',
+  $sql$select concat_ws('/', public.shared_tracklist('tok-b9-tracklist-0123456789ab') #>> '{gig,name}',
+         (select string_agg(e #>> '{track,name}', ',') from jsonb_array_elements(public.shared_tracklist('tok-b9-tracklist-0123456789ab') -> 'events') e))$sql$,
+  'B Night/B Gig Track');
+select qa.ok('shared_tracklist: revoked token returns null', public.shared_tracklist('tok-a9-revoked-0123456789abcd') is null);
+select qa.ok('shared_tracklist: expired token returns null', public.shared_tracklist('tok-a9-expired-0123456789abcd') is null);
+select qa.ok('shared_tracklist: pool-scope token returns null', public.shared_tracklist('tok-a9-pool-0123456789abcdef0') is null);
+select qa.ok('shared_tracklist: backup-scope token returns null', public.shared_tracklist('tok-a-backup-0123456789abcd') is null);
+select qa.ok('shared_tracklist: unknown and null tokens return null',
+  public.shared_tracklist('tok-unknown-0123456789abcdef') is null and public.shared_tracklist(null) is null);
+select qa.scalar_is('shared_gig: a tracklist token still opens the pool view (part 4 allows pool + tracklist)',
+  $sql$select public.shared_gig('tok-a9-tracklist-0123456789ab') ->> 'scope'$sql$, 'tracklist');
+
+select qa.headers('{"x-share-token": "tok-a9-tracklist-0123456789ab"}');
+select qa.scalar_is('shared_tracklist: the token opens no table (sessions, events, gigs, tokens)',
+  $sql$select (select count(*) from public.perform_sessions) + (select count(*) from public.perform_events)
+            + (select count(*) from public.gigs) + (select count(*) from public.share_tokens)$sql$, '0');
+select qa.visitor('22222222-2222-4222-8222-222222222222');
+select qa.scalar_is('shared_tracklist: visitor B still reads none of A''s sessions or events directly',
+  $sql$select (select count(*) from public.perform_sessions where client_id = '11111111-1111-4111-8111-111111111111')
+            + (select count(*) from public.perform_events where client_id = '11111111-1111-4111-8111-111111111111')$sql$, '0');
+
+-- A gig with no Perform-mode set: session null, no events.
+reset role;
+select qa.headers('{}');
+insert into public.gigs (id, client_id, name) values ('a9000000-0000-4000-8000-000000000003', '11111111-1111-4111-8111-111111111111', 'Not Played Yet');
+insert into public.share_tokens (token, client_id, gig_id, scope)
+values ('tok-a9c-tracklist-0123456789a', '11111111-1111-4111-8111-111111111111', 'a9000000-0000-4000-8000-000000000003', 'tracklist');
+set role anon;
+select qa.scalar_is('shared_tracklist: a gig that hasn''t been played has session null and no events',
+  $sql$select concat_ws('/', public.shared_tracklist('tok-a9c-tracklist-0123456789a') #>> '{gig,name}',
+         coalesce(public.shared_tracklist('tok-a9c-tracklist-0123456789a') ->> 'session', 'null'),
+         jsonb_array_length(public.shared_tracklist('tok-a9c-tracklist-0123456789a') -> 'events'))$sql$,
+  'Not Played Yet/null/0');
+select qa.headers('{"x-share-token": "tok-a9-tracklist-0123456789ab"}');
+select qa.row_count('shared_tracklist: holding the token, anon can''t un-revoke a token or rewrite the set',
+  $sql$with t as (update public.share_tokens set revoked_at = null where token = 'tok-a9-revoked-0123456789abcd' returning 1),
+         e as (update public.perform_events set position = 9 where session_id = 'a9500000-0000-4000-8000-000000000002' returning 1)
+       select * from t union all select * from e$sql$, 0);
+reset role;
+select qa.headers('{}');
