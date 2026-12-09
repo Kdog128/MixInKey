@@ -418,7 +418,13 @@ export default function Home() {
 
   return (
     <main className="font-sans">
-      <div className="relative z-10 mx-auto w-full min-w-0 max-w-2xl overflow-x-clip px-4 pb-8">
+      <div
+        className={cn(
+          "relative z-10 mx-auto w-full min-w-0 overflow-x-clip px-4 pb-8",
+          // The results dashboard needs the width for its columns.
+          showAnalysisSection ? "max-w-6xl" : "max-w-2xl"
+        )}
+      >
         <div
           className={cn(
             "flex w-full flex-col gap-5",
@@ -543,7 +549,7 @@ export default function Home() {
             {hasResults && (
               <section
                 aria-label="Compatibility analysis results"
-                className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-6 overflow-visible")}
+                className={cn(PAGE_SECTION_CARD_CLASS, "overflow-visible p-3 md:p-4")}
                 style={cohesiveCardStyle()}
               >
                 <CompatibilityCard
@@ -559,10 +565,8 @@ export default function Home() {
                   trackBImage={trackB.image}
                   onAddToSetA={() => handleAddToSet("A")}
                   onAddToSetB={() => handleAddToSet("B")}
+                  setlistMessage={setlistMessage}
                 />
-                {setlistMessage && (
-                  <p className="text-xs text-center text-emerald-400">{setlistMessage}</p>
-                )}
               </section>
             )}
 
