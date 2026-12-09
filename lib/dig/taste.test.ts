@@ -51,6 +51,7 @@ describe("learned signals", () => {
       artists: { "amani sol": 1 },
       styles: { "afro house": 1, "deep afro house": 1, "organic house": 1 },
       notes: ["🔥 More like Amani Sol — Umoya (afro house, deep afro house, organic house)"],
+      sets: null,
     });
   });
 
@@ -72,9 +73,9 @@ describe("learned signals", () => {
   });
 
   it("reads stored values defensively and shows the top lists", () => {
-    expect(readLearned({ artists: { a: 2, b: "x" }, notes: ["n", 3] })).toEqual({ artists: { a: 2 }, styles: {}, notes: ["n"] });
+    expect(readLearned({ artists: { a: 2, b: "x" }, notes: ["n", 3] })).toEqual({ artists: { a: 2 }, styles: {}, notes: ["n"], sets: null });
     expect(readLearned(undefined)).toEqual(emptyLearned());
-    const view = learnedView({ artists: { a: 3, b: -2, c: 1 }, styles: { house: 2, trap: -1 }, notes: ["1", "2", "3", "4", "5", "6", "7"] });
+    const view = learnedView({ artists: { a: 3, b: -2, c: 1 }, styles: { house: 2, trap: -1 }, notes: ["1", "2", "3", "4", "5", "6", "7"], sets: null });
     expect(view.leaningIn.artists).toEqual([{ name: "a", score: 3 }, { name: "c", score: 1 }]);
     expect(view.steeringAway).toEqual({ artists: [{ name: "b", score: -2 }], styles: [{ name: "trap", score: -1 }] });
     expect(view.notes).toHaveLength(6);

@@ -5,13 +5,17 @@
  * for research and weights for ranking. Pure; client and server.
  *
  * Learned signals (`taste_profiles.learned`): `{ artists: {name: score},
- * styles: {genre: score}, notes: string[] }`. 🔥 adds 1 to the track's
- * artists and up to three of its styles, 🧊 subtracts 1; scores stay within
- * ±5; notes are newest first, at most 30.
+ * styles: {genre: score}, notes: string[], sets: SetSignals | null }`. 🔥
+ * adds 1 to the track's artists and up to three of its styles, 🧊 subtracts
+ * 1; scores stay within ±5; notes are newest first, at most 30. `sets` is
+ * the feed from the DJ's played sets (Phase 6, `lib/review/feed.ts`):
+ * artist weights and plain-English lines, recomputed whenever a set review
+ * is saved; reactions leave it alone, Reset clears it with the rest.
  *
  * Weights: a chosen quiz answer's tags weigh +1, the other answer's tags
  * −0.5 (picking "Keep it four-on-the-floor" steers away from dubstep and
- * trap); learned style scores add on top (×0.5 per point).
+ * trap); learned style scores add on top (×0.5 per point). Artist weights
+ * are the learned 🔥/🧊 scores plus the played sets' artist weights.
  *
  * Used by `/api/taste`, the research prompts (`prompts.ts`), ranking
  * (`rank.ts`) and the brief cache (`tasteFingerprint`). Key exports: `QUIZ`,
@@ -22,6 +26,7 @@
  */
 import { z } from "zod";
 import { foldText } from "@/lib/dig/text";
+import type { SetSignals } from "@/lib/review/feed";
 
 export interface QuizOption {
   label: string;
@@ -58,9 +63,11 @@ export interface LearnedSignals {
   artists: Record<string, number>;
   styles: Record<string, number>;
   notes: string[];
+  /** What the DJ's played sets taught (`lib/review/feed.ts`); null until 2 sets are reviewed, or after Reset. */
+  sets: SetSignals | null;
 }
 
-export const emptyLearned = (): LearnedSignals => ({ artists: {}, styles: {}, notes: [] });
+export const emptyLearned = (): LearnedSignals => ({ artists: {}, styles: {}, notes: [], sets: null });
 
 const MAX_SCORE = 5;
 const MAX_NOTES = 30;
@@ -88,6 +95,20 @@ const scores = (value: unknown): Record<string, number> =>
       )
     : {};
 
+const MAX_SET_LINES = 6;
+
+function readSets(value: unknown): SetSignals | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.set_count !== "number" || !Number.isFinite(raw.set_count)) return null;
+  return {
+    set_count: raw.set_count,
+    artists: Object.fromEntries(Object.entries(scores(raw.artists)).map(([name, score]) => [name, Math.max(-MAX_SCORE, Math.min(MAX_SCORE, score))])),
+    lines: Array.isArray(raw.lines) ? raw.lines.filter((l): l is string => typeof l === "string").slice(0, MAX_SET_LINES) : [],
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : "",
+  };
+}
+
 /** Stored learned signals, tolerating missing or malformed parts. */
 export function readLearned(value: unknown): LearnedSignals {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
@@ -95,6 +116,7 @@ export function readLearned(value: unknown): LearnedSignals {
     artists: scores(raw.artists),
     styles: scores(raw.styles),
     notes: Array.isArray(raw.notes) ? raw.notes.filter((n): n is string => typeof n === "string").slice(0, MAX_NOTES) : [],
+    sets: readSets(raw.sets),
   };
 }
 
@@ -128,7 +150,7 @@ export function learnFromReaction(
   reaction: "fire" | "ice",
   { undo = false }: { undo?: boolean } = {}
 ): LearnedSignals {
-  const next: LearnedSignals = { artists: { ...learned.artists }, styles: { ...learned.styles }, notes: [...learned.notes] };
+  const next: LearnedSignals = { artists: { ...learned.artists }, styles: { ...learned.styles }, notes: [...learned.notes], sets: learned.sets };
   const delta = (reaction === "fire" ? 1 : -1) * (undo ? -1 : 1);
   for (const artist of splitArtistNames(track.artist)) bump(next.artists, foldText(artist), delta);
   for (const style of [...new Set(track.genres.map(foldText))].filter(Boolean).slice(0, STYLES_PER_REACTION)) {
@@ -147,7 +169,13 @@ export interface LearnedEntry {
   score: number;
 }
 
-/** The Taste page lists: top 12 leaning in / steering away, artists then styles. */
+const topSetArtists = (sets: SetSignals, limit: number): LearnedEntry[] =>
+  Object.entries(sets.artists)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([name, score]) => ({ name, score }));
+
+/** The Taste page lists: top 12 leaning in / steering away, artists then styles, and what the played sets taught. */
 export function learnedView(learned: LearnedSignals, limit = 12) {
   const top = (map: Record<string, number>, sign: 1 | -1): LearnedEntry[] =>
     Object.entries(map)
@@ -159,6 +187,7 @@ export function learnedView(learned: LearnedSignals, limit = 12) {
     leaningIn: { artists: top(learned.artists, 1), styles: top(learned.styles, 1) },
     steeringAway: { artists: top(learned.artists, -1), styles: top(learned.styles, -1) },
     notes: learned.notes.slice(0, 6),
+    sets: learned.sets && { set_count: learned.sets.set_count, lines: learned.sets.lines, artists: topSetArtists(learned.sets, limit), updated_at: learned.sets.updated_at },
   };
 }
 
@@ -174,6 +203,7 @@ export function tasteFragments(answers: QuizAnswers, learned: LearnedSignals): s
   const away = [...view.steeringAway.artists, ...view.steeringAway.styles];
   if (leaning.length > 0) lines.push(`Leaning in, from their 🔥 reactions: ${names(leaning)}`);
   if (away.length > 0) lines.push(`Steering away, from their 🧊 reactions: ${names(away)}`);
+  if (learned.sets?.lines.length) lines.push(`From their played sets (${learned.sets.set_count}): ${learned.sets.lines.join("; ")}`);
   return lines;
 }
 
@@ -197,13 +227,16 @@ export function tasteWeights(answers: QuizAnswers, learned: LearnedSignals): Tas
     q[answer === "a" ? "b" : "a"].tags.forEach((tag) => add(tag, -0.5));
   }
   for (const [style, score] of Object.entries(learned.styles)) add(style, score * 0.5);
-  return { styles, artists: new Map(Object.entries(learned.artists)) };
+  const artists = new Map(Object.entries(learned.artists));
+  for (const [name, score] of Object.entries(learned.sets?.artists ?? {})) artists.set(name, (artists.get(name) ?? 0) + score);
+  return { styles, artists };
 }
 
 /** Stable text that changes whenever the answers or learned scores do (part of the brief cache key). */
 export function tasteFingerprint(answers: QuizAnswers, learned: LearnedSignals): string {
   const sorted = (map: Record<string, number>) => Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
-  return JSON.stringify([QUIZ_IDS.map((id) => answers[id] ?? "-").join(""), sorted(learned.artists), sorted(learned.styles)]);
+  const sets = learned.sets ? [sorted(learned.sets.artists), learned.sets.lines] : null;
+  return JSON.stringify([QUIZ_IDS.map((id) => answers[id] ?? "-").join(""), sorted(learned.artists), sorted(learned.styles), ...(sets ? [sets] : [])]);
 }
 
 /** What `GET/PUT /api/taste` answer: the quiz, the answers, and what reactions taught. */
