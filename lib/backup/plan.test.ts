@@ -1,0 +1,189 @@
+import { describe, expect, it } from "vitest";
+import { BACKUP_APP, BACKUP_VERSION, emptyBackupData, parseBackup, type Backup, type BackupRow, type BackupTable } from "@/lib/backup/format";
+import { derivedId, mergeTaste, planRestore, uniqueKey, type ExistingRows } from "@/lib/backup/plan";
+
+const ME = "11111111-1111-4111-8111-111111111111";
+const id = (prefix: string, n: number) => `${prefix}000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const GIG = id("a1", 1);
+const GIG2 = id("a1", 2);
+const SET = id("b1", 1);
+const SESSION = id("c1", 1);
+
+function backupWith(data: Partial<Record<BackupTable, BackupRow[]>>): Backup {
+  return { app: BACKUP_APP, version: BACKUP_VERSION, exported_at: "2026-12-09T21:30:00.000Z", data: { ...emptyBackupData(), ...data } };
+}
+
+const existing = (own: string[] = [], taken: string[] = [], keys: string[] = []): ExistingRows => ({ own: new Set(own), taken: new Set(taken), keys: new Set(keys) });
+
+const sample = backupWith({
+  gigs: [{ id: GIG, name: "Blue Light" }, { id: GIG2, name: "Loft" }],
+  setlists: [{ id: SET, name: "Peak", gig_id: GIG }],
+  setlist_tracks: [
+    { setlist_id: SET, spotify_id: "sp-1", position: 1 },
+    { setlist_id: SET, spotify_id: "sp-2", position: 2 },
+  ],
+  gig_pool_tracks: [
+    { id: id("d1", 1), gig_id: GIG, title: "One", artist: "A", spotify_id: "sp-1" },
+    { id: id("d1", 2), gig_id: GIG2, title: "Two", artist: "B", spotify_id: "sp-2" },
+  ],
+  perform_sessions: [{ id: SESSION, gig_id: GIG, setlist_id: SET }],
+  perform_events: [{ id: id("e1", 1), session_id: SESSION, type: "track_started" }],
+  guest_requests: [{ id: id("f1", 1), session_id: SESSION, gig_id: GIG, title: "Req", artist: "Guest" }],
+  track_reactions: [{ id: id("71", 1), gig_id: GIG, reaction: "never", title: "One", artist: "A" }],
+  favorites: [{ id: id("81", 1), spotify_id: "sp-1" }],
+});
+
+describe("derivedId", () => {
+  it("is a stable uuid per visitor and id", () => {
+    const a = derivedId(ME, GIG);
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(derivedId(ME, GIG)).toBe(a);
+    expect(derivedId("someone-else", GIG)).not.toBe(a);
+    expect(derivedId(ME, GIG2)).not.toBe(a);
+  });
+});
+
+describe("planRestore", () => {
+  it("into an empty visitor keeps free ids and stamps the visitor on every row but set tracks", () => {
+    const plan = planRestore({ backup: sample, clientId: ME, mode: "merge", existing: {}, taste: null });
+    expect(plan.inserts.gigs.map((row) => [row.id, row.client_id])).toEqual([
+      [GIG, ME],
+      [GIG2, ME],
+    ]);
+    expect(plan.inserts.setlist_tracks).toEqual([
+      { setlist_id: SET, spotify_id: "sp-1", position: 1 },
+      { setlist_id: SET, spotify_id: "sp-2", position: 2 },
+    ]);
+    expect(plan.inserts.perform_events[0]).toMatchObject({ session_id: SESSION, client_id: ME });
+    expect(Object.values(plan.counts).reduce((sum, c) => sum + c.added, 0)).toBe(12);
+  });
+
+  it("gives another visitor's ids new derived ids and follows them in every reference", () => {
+    const taken = { gigs: existing([], [GIG]), setlists: existing([], [SET]), perform_sessions: existing([], [SESSION]) };
+    const plan = planRestore({ backup: sample, clientId: ME, mode: "merge", existing: taken, taste: null });
+    const gig = derivedId(ME, GIG);
+    const set = derivedId(ME, SET);
+    const session = derivedId(ME, SESSION);
+    expect(plan.inserts.gigs.map((row) => row.id)).toEqual([gig, GIG2]);
+    expect(plan.inserts.setlists[0]).toMatchObject({ id: set, gig_id: gig });
+    expect(plan.inserts.setlist_tracks.every((row) => row.setlist_id === set)).toBe(true);
+    expect(plan.inserts.gig_pool_tracks.map((row) => row.gig_id)).toEqual([gig, GIG2]);
+    expect(plan.inserts.perform_sessions[0]).toMatchObject({ id: session, gig_id: gig, setlist_id: set });
+    expect(plan.inserts.perform_events[0].session_id).toBe(session);
+    expect(plan.inserts.guest_requests[0]).toMatchObject({ session_id: session, gig_id: gig });
+    expect(plan.inserts.track_reactions[0].gig_id).toBe(gig);
+    // Nothing the plan writes carries an id that belongs to someone else.
+    const written = Object.values(plan.inserts).flat().map((row) => row.id);
+    expect(written).not.toContain(GIG);
+    expect(written).not.toContain(SET);
+    expect(written).not.toContain(SESSION);
+  });
+
+  it("merge is idempotent: a second restore over the first one adds nothing", () => {
+    const first = planRestore({ backup: sample, clientId: ME, mode: "merge", existing: { gigs: existing([], [GIG]) }, taste: null });
+    const after = Object.fromEntries(
+      (Object.keys(first.inserts) as BackupTable[]).map((table) => [table, existing(first.inserts[table].map((row) => row.id as string).filter(Boolean), [], table === "favorites" ? first.inserts.favorites.map((row) => uniqueKey(row, ["spotify_id"])) : [])])
+    ) as Record<BackupTable, ExistingRows>;
+    // The second time, the derived gig id is the visitor's own; the original still belongs to someone else.
+    after.gigs.taken.add(GIG);
+    const second = planRestore({ backup: sample, clientId: ME, mode: "merge", existing: after, taste: null });
+    expect(Object.values(second.inserts).flat()).toEqual([]);
+    expect(second.counts.gigs).toEqual({ added: 0, skipped: 2 });
+    expect(second.counts.setlist_tracks).toEqual({ added: 0, skipped: 2 });
+  });
+
+  it("merge keeps what you have: a gig you already have comes without its pool; hearted favorites stay", () => {
+    const plan = planRestore({
+      backup: sample,
+      clientId: ME,
+      mode: "merge",
+      existing: { gigs: existing([GIG]), favorites: existing([], [], [uniqueKey({ spotify_id: "sp-1" }, ["spotify_id"])]) },
+      taste: null,
+    });
+    expect(plan.inserts.gigs.map((row) => row.id)).toEqual([GIG2]);
+    expect(plan.inserts.gig_pool_tracks.map((row) => row.gig_id)).toEqual([GIG2]);
+    // The set is new and may still point at the gig you have.
+    expect(plan.inserts.setlists[0].gig_id).toBe(GIG);
+    expect(plan.inserts.favorites).toEqual([]);
+    expect(plan.counts.favorites).toEqual({ added: 0, skipped: 1 });
+  });
+
+  it("replace writes everything, never pointing at rows the visitor had (they are deleted first)", () => {
+    const backup = backupWith({ setlists: [{ id: SET, name: "Peak", gig_id: GIG }], gig_pool_tracks: [{ id: id("d1", 1), gig_id: GIG, title: "One", artist: "A" }] });
+    const plan = planRestore({ backup, clientId: ME, mode: "replace", existing: { gigs: existing([GIG]), setlists: existing([SET]) }, taste: null });
+    expect(plan.inserts.setlists).toEqual([{ id: SET, name: "Peak", gig_id: null, client_id: ME }]);
+    expect(plan.inserts.gig_pool_tracks).toEqual([]);
+    expect(plan.counts.gig_pool_tracks).toEqual({ added: 0, skipped: 1 });
+  });
+
+  it("clears references to rows outside the file and drops rows that can't live without them", () => {
+    const stranger = id("99", 9);
+    const backup = backupWith({
+      setlists: [{ id: SET, name: "Peak", gig_id: stranger }],
+      perform_events: [{ id: id("e1", 1), session_id: stranger, type: "track_started" }],
+      guest_requests: [{ id: id("f1", 1), session_id: stranger, gig_id: stranger, title: "Req", artist: "Guest" }],
+    });
+    const plan = planRestore({ backup, clientId: ME, mode: "merge", existing: { gigs: existing([], [stranger]) }, taste: null });
+    expect(plan.inserts.setlists[0].gig_id).toBeNull();
+    expect(plan.inserts.perform_events).toEqual([]);
+    expect(plan.inserts.guest_requests).toEqual([]);
+  });
+
+  it("keeps the first of duplicate ids and duplicate pool tracks in a file", () => {
+    const backup = backupWith({
+      gigs: [{ id: GIG, name: "One" }, { id: GIG, name: "Again" }],
+      gig_pool_tracks: [
+        { id: id("d1", 1), gig_id: GIG, title: "One", artist: "A", spotify_id: "sp-1" },
+        { id: id("d1", 2), gig_id: GIG, title: "One again", artist: "A", spotify_id: "sp-1" },
+      ],
+    });
+    const plan = planRestore({ backup, clientId: ME, mode: "replace", existing: {}, taste: null });
+    expect(plan.inserts.gigs.map((row) => row.name)).toEqual(["One"]);
+    expect(plan.inserts.gig_pool_tracks.map((row) => row.title)).toEqual(["One"]);
+  });
+
+  it("leaves out tables the database can't take", () => {
+    const plan = planRestore({ backup: sample, clientId: ME, mode: "merge", existing: {}, taste: null, skipTables: ["perform_sessions", "perform_events", "guest_requests"] });
+    expect(plan.inserts.perform_sessions).toEqual([]);
+    expect(plan.inserts.perform_events).toEqual([]);
+    expect(plan.inserts.gigs).toHaveLength(2);
+  });
+
+  it("taste: replace takes the file's profile, merge only fills what's empty", () => {
+    const incoming = { answers: { q1: "a", q2: "b" }, learned: { artists: { x: 2 }, styles: {}, notes: [] }, export_settings: { dj_name: "KYN" }, quiz_completed_at: "2026-01-01T00:00:00Z" };
+    const mine = { answers: { q1: "b" }, learned: { artists: {}, styles: {}, notes: [] }, export_settings: { library: "/Music" }, quiz_completed_at: null };
+    const backup = backupWith({ taste_profiles: [incoming] });
+    expect(planRestore({ backup, clientId: ME, mode: "replace", existing: {}, taste: mine }).taste).toEqual(incoming);
+    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: mine });
+    expect(merged.taste).toEqual({
+      answers: { q1: "b", q2: "b" },
+      learned: { artists: { x: 2 }, styles: {}, notes: [] },
+      export_settings: { dj_name: "KYN", library: "/Music" },
+      quiz_completed_at: "2026-01-01T00:00:00Z",
+    });
+    // Merging again changes nothing.
+    expect(mergeTaste(merged.taste, incoming)).toEqual(merged.taste);
+    expect(planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: merged.taste }).counts.taste_profiles).toEqual({ added: 0, skipped: 1 });
+  });
+});
+
+describe("parseBackup", () => {
+  it("accepts a backup, drops unknown keys and client ids", () => {
+    const result = parseBackup({ ...sample, data: { ...sample.data, gigs: [{ id: GIG, name: "Blue Light", client_id: "someone", extra: 1 }] } });
+    expect(result.ok && result.backup.data.gigs).toEqual([{ id: GIG, name: "Blue Light" }]);
+  });
+
+  it("explains what's wrong", () => {
+    expect(parseBackup("nope")).toEqual({ ok: false, error: "This file isn't a MixInKey backup." });
+    expect(parseBackup({ app: "krate", version: 1 })).toEqual({ ok: false, error: "This file isn't a MixInKey backup." });
+    expect(parseBackup({ ...sample, version: 2 })).toMatchObject({ ok: false, error: expect.stringContaining("newer MixInKey") });
+    expect(parseBackup({ ...sample, data: { gigs: [{ id: "not-a-uuid", name: "x" }] } })).toMatchObject({ ok: false, error: expect.stringContaining("data.gigs.0.id") });
+    expect(parseBackup({ ...sample, data: { track_reactions: [{ id: GIG, reaction: "love", title: "a", artist: "b" }] } })).toMatchObject({ ok: false });
+    expect(parseBackup({ ...sample, data: { taste_profiles: [{}, {}] } })).toMatchObject({ ok: false, error: expect.stringContaining("more than one profile") });
+  });
+
+  it("caps the rows per table", () => {
+    const many = Array.from({ length: 50_001 }, (_, n) => ({ track1_spotify_id: "a", track2_spotify_id: "b", id: id("aa", n) }));
+    expect(parseBackup({ ...sample, data: { comparison_history: many } })).toMatchObject({ ok: false, error: expect.stringContaining("comparison_history") });
+  });
+});
