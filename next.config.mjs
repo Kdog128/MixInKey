@@ -60,6 +60,18 @@ function copyOrtPublicAssets() {
 
 copyOrtPublicAssets();
 
+/** Copy Signalsmith Stretch unbundled into /public/studio: its AudioWorklet
+ * must load the original file (bundling breaks the code it stringifies). */
+function copyStretchPublicAsset() {
+  const from = path.join(projectRoot, "node_modules/signalsmith-stretch/SignalsmithStretch.mjs");
+  const dest = path.join(projectRoot, "public/studio");
+  const to = path.join(dest, "signalsmith-stretch.mjs");
+  fs.mkdirSync(dest, { recursive: true });
+  if (!fs.existsSync(to) || fs.statSync(to).size !== fs.statSync(from).size) fs.copyFileSync(from, to);
+}
+
+copyStretchPublicAsset();
+
 /** @type {import('next').NextConfig} */
 // DJ Track Compatibility Tool
 const nextConfig = {

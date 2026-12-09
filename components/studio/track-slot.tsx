@@ -3,12 +3,16 @@
 import { useId, useRef, useState } from "react";
 import { AudioLines, Loader2, Pause, Play, Scissors, Upload, X } from "lucide-react";
 import { Waveform } from "@/components/studio/waveform";
-import { STEM_NAMES, type StemName } from "@/lib/studio/separation";
+import { getCamelotKey, parseMusicalKeyString } from "@/lib/camelot";
+import type { StemName } from "@/lib/studio/separation";
 import { STEM_MODEL } from "@/lib/studio/separator";
 import type { Preview } from "@/lib/studio/use-preview";
 import type { StudioDeck, StudioTrack } from "@/lib/studio/use-studio-track";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
+
+/** Vocals first: it's the stem a DJ reaches for. */
+const STEM_ORDER: StemName[] = ["vocals", "drums", "bass", "other"];
 
 export const STEM_LABEL: Record<StemName, string> = {
   vocals: "Vocals",
@@ -154,9 +158,7 @@ function TrackDetails({
               <Loader2 className="size-3 animate-spin" /> BPM/key
             </span>
           ) : (
-            <span className="font-mono text-foreground">
-              {track.bpm ?? "—"} BPM · {track.camelot?.label ?? "—"}
-            </span>
+            <BpmKeyEditor track={track} deck={deck} />
           )}
         </div>
       </div>
@@ -193,7 +195,7 @@ function TrackDetails({
       {track.stems && separation.status === "done" && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-1.5">
-            {STEM_NAMES.map((name) => {
+            {STEM_ORDER.map((name) => {
               const key = `${label}:${name}`;
               return (
                 <button
@@ -250,5 +252,65 @@ function SeparationProgressBar({ state }: { state: Extract<StudioTrack["separati
         {text}
       </p>
     </div>
+  );
+}
+
+const CAMELOT_KEYS = Array.from({ length: 24 }, (_, i) => `${(i % 12) + 1}${i < 12 ? "A" : "B"}`);
+
+/** The detected BPM and key, editable when detection got them wrong. */
+function BpmKeyEditor({ track, deck }: { track: StudioTrack; deck: StudioDeck }) {
+  const [editing, setEditing] = useState(false);
+  const [bpm, setBpm] = useState("");
+  const [key, setKey] = useState("");
+  const label = `${track.bpm ?? "—"} BPM · ${track.camelot?.label ?? "—"}`;
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setBpm(track.bpm ? String(track.bpm) : "");
+          setKey(track.camelot?.label ?? "8A");
+          setEditing(true);
+        }}
+        title={track.analysis === "failed" ? "Detection failed. Set BPM and key." : "Detected. Click to correct."}
+        aria-label={`${label}. Edit BPM and key`}
+        className="rounded-md px-1 font-mono text-foreground underline decoration-dotted decoration-muted-foreground/60 underline-offset-4 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+      >
+        {label}
+      </button>
+    );
+  }
+
+  return (
+    <form
+      className="flex items-center gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const value = Number(bpm);
+        deck.correct({
+          bpm: value >= 40 && value <= 250 ? Math.round(value * 10) / 10 : track.bpm,
+          camelot: parseMusicalKeyString(key) ?? track.camelot ?? getCamelotKey(9, 0),
+        });
+        setEditing(false);
+      }}
+    >
+      <input
+        aria-label="BPM"
+        inputMode="decimal"
+        value={bpm}
+        onChange={(e) => setBpm(e.target.value)}
+        className="w-14 rounded-md border border-border bg-transparent px-1.5 py-0.5 font-mono text-xs"
+        autoFocus
+      />
+      <select aria-label="Key" value={key} onChange={(e) => setKey(e.target.value)} className="rounded-md border border-border bg-zinc-950 px-1 py-0.5 font-mono text-xs">
+        {CAMELOT_KEYS.map((k) => (
+          <option key={k}>{k}</option>
+        ))}
+      </select>
+      <button type="submit" className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-[#c084fc] hover:bg-[#a855f7]/15">
+        Set
+      </button>
+    </form>
   );
 }

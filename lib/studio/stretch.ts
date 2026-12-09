@@ -5,9 +5,15 @@
  * AudioWorklet), rendered offline. Formants are compensated so a shifted
  * vocal keeps its character. Latency is compensated by the library (measured
  * within ~2 ms in Chromium).
+ *
+ * The library builds its worklet by stringifying its own functions, which
+ * breaks once bundled, so the worklet loads the untouched file that
+ * next.config.mjs copies to /studio/signalsmith-stretch.mjs.
  */
 import SignalsmithStretch from "signalsmith-stretch";
 import type { StereoChannels } from "@/lib/studio/separator-protocol";
+
+Object.assign(SignalsmithStretch, { moduleUrl: "/studio/signalsmith-stretch.mjs" });
 
 export async function stretch(
   audio: StereoChannels,
