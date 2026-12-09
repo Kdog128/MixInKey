@@ -293,7 +293,29 @@ const STEPS = [
       await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20000 });
     },
   },
-  { id: "review", title: "Review — post-set review", addedIn: "Phase 6 (Review)", path: "/review", landmark: /review/i },
+  {
+    id: "review",
+    title: "Review — insight cards from every played set (the demo's past nights) and the played gigs",
+    addedIn: "Phase 6a (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("list", { name: "Insights" }).waitFor();
+    },
+  },
+  {
+    id: "gig-review",
+    title: "Review — a past night's post-set review (Halloween Warehouse: timelines, key journey, curves, transitions, crowd, rating)",
+    addedIn: "Phase 6a (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByTestId("played-gig").filter({ hasText: "Halloween Warehouse" }).click();
+      await page.getByRole("heading", { name: "Planned vs played" }).waitFor();
+    },
+  },
   { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },
   { id: "recommendations", title: "Recommendations", path: "/recommendations", landmark: "Recommendations", fullPage: true },
   { id: "history", title: "History", path: "/history", landmark: "History", fullPage: true },
