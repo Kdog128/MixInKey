@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic, Cable } from "lucide-react";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import { SetlistTrackList } from "@/components/setlist-track-list";
 import { SetlistRecommendedNext, type RecommendedNextTrack } from "@/components/setlist-recommended-next";
 import { EnergyArc } from "@/components/energy-arc";
+import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
+import { useControllerSync } from "@/lib/midi/use-controller-sync";
 import { PageHeader } from "@/components/page-header";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
 import {
@@ -127,6 +129,12 @@ export default function SetlistPage() {
     useState<ExampleTrackPlaceholder>(DEFAULT_EXAMPLE_TRACK);
   const documentVisible = useDocumentVisible();
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<Set<string>>(new Set());
+  const [liveSyncOpen, setLiveSyncOpen] = useState(false);
+  const liveSet = useMemo(
+    () => ({ length: tracks.length, durationAt: (position: number) => tracks[position]?.duration_ms || null }),
+    [tracks]
+  );
+  const controller = useControllerSync(liveSet);
 
   useEffect(() => {
     setExampleTrack((current) => pickExampleTrack(current));
@@ -750,9 +758,35 @@ export default function SetlistPage() {
                 <FilePlus className="size-4" />
                 New Set
               </button>
+
+              <button
+                type="button"
+                onClick={() => setLiveSyncOpen((open) => !open)}
+                aria-expanded={liveSyncOpen}
+                aria-controls="live-sync"
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
+                  liveSyncOpen
+                    ? "border-[#a855f7]/40 bg-[#a855f7]/10 text-[#c084fc]"
+                    : cn(COHESIVE_CONTROL_SURFACE_CLASS, "hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10 hover:text-[#c084fc]")
+                )}
+                style={liveSyncOpen ? undefined : cohesiveSurfaceStyle()}
+              >
+                <Cable className="size-4" />
+                Live sync
+                {controller.input && (
+                  <span className="size-1.5 rounded-full bg-emerald-400" aria-label="Controller connected" />
+                )}
+              </button>
             </div>
           </div>
         </header>
+
+        {liveSyncOpen && (
+          <section id="live-sync" className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()}>
+            <LiveSyncPanel controller={controller} tracks={tracks} />
+          </section>
+        )}
 
         <section
           className={cn(
