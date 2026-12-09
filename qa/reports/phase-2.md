@@ -1,6 +1,6 @@
 # Phase 2 report — Dig
 
-Branch `murmur/phase-2-dig` (from `murmur/phase-1-foundations`; `origin/main` had nothing new), PHASE2PR, stacked on Kdog128/MixInKey#12 (still open). Built in two parts on the same branch: **2a** the backend (research engine, durable jobs, caps, pool/bench/reactions/taste APIs), **2b** the screens, e2e and evidence. Every number was measured in this VM on 2026-12-09; "before" is the Phase 1 head (6a3485c) unless noted.
+Branch `murmur/phase-2-dig` (from `murmur/phase-1-foundations`; `origin/main` had nothing new), Kdog128/MixInKey#15, stacked on Kdog128/MixInKey#12 (still open). Built in two parts on the same branch: **2a** the backend (research engine, durable jobs, caps, pool/bench/reactions/taste APIs), **2b** the screens, e2e and evidence. Every number was measured in this VM on 2026-12-09; "before" is the Phase 1 head (6a3485c) unless noted.
 
 ## What changed, and why
 

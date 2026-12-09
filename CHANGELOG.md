@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 2 — Dig
 
-PHASE2PR (stacked on Kdog128/MixInKey#12).
+Kdog128/MixInKey#15 (stacked on Kdog128/MixInKey#12).
 
 #### Added
 
