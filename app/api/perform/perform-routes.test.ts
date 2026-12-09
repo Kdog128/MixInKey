@@ -111,7 +111,9 @@ describe("/api/perform (MOCK_APIS=1)", () => {
     expect((await getSession(request(`/api/perform/sessions/${SESSION}`, { clientId: B }), params(SESSION))).status).toBe(404);
     const end = patchSession(request(`/api/perform/sessions/${SESSION}`, { clientId: B, method: "PATCH", body: { status: "ended" } }), params(SESSION));
     expect((await end).status).toBe(404);
-    expect((await (await listSessions(request("/api/perform/sessions", { clientId: B }))).json()).sessions).toEqual([]);
+    // B's own demo seed may hold a past set (venue memory's reviewed gig); A's session must not show.
+    const listed = (await (await listSessions(request("/api/perform/sessions", { clientId: B }))).json()).sessions as Array<{ id: string }>;
+    expect(listed.map((s) => s.id)).not.toContain(SESSION);
     expect((await getSession(request("/api/perform/sessions/nope", { clientId: A }), params("nope"))).status).toBe(404);
   });
 
