@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase";
-import {
-  isMissingClientIdColumnError,
-  readVisitorClientId,
-} from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
+import { isMissingClientIdColumnError } from "@/lib/visitor-id";
 
 interface SaveSetlistTrackInput {
   spotify_id: string;
@@ -45,7 +43,8 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as SaveSetlistBody;
     const name = body.name?.trim();
     const tracks = body.tracks ?? [];
-    const clientId = readVisitorClientId(request);
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
 
     if (!clientId) {
       return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
@@ -110,7 +109,8 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const clientId = readVisitorClientId(request);
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
     if (!clientId) {
       return NextResponse.json({ setlists: [] });
     }

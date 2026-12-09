@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { AccountStatus } from "@/lib/account/model";
 import { clearAccountSession, verifiedAccount } from "@/lib/account/session";
 import { loadClaimPreview } from "@/lib/account/store";
+import { readVisitor } from "@/lib/account/visitor";
 import { accountsConfig } from "@/lib/account/supabase-auth";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { readVisitorClientId } from "@/lib/visitor-id";
@@ -11,6 +12,9 @@ import { readVisitorClientId } from "@/lib/visitor-id";
  * in (verified with Supabase) and, for this browser's visitor id
  * (`x-client-id`), the claim preview (counts on both sides). `DELETE` — sign
  * out (the Supabase session and the cookie; the data stays with the account).
+ * The preview reads the raw visitor id on purpose: it shows another
+ * account's claim only as taken, which Settings explains. `locked` says
+ * whether the other routes refuse this id (`readVisitor`).
  */
 export async function GET(request: NextRequest) {
   const config = accountsConfig();
@@ -22,8 +26,10 @@ export async function GET(request: NextRequest) {
     user: null,
     needs_update: false,
     preview: null,
+    locked: false,
   };
   const account = config.enabled ? await verifiedAccount(config) : null;
+  if (config.enabled) status.locked = (await readVisitor(request)).denied?.status === 401;
   const clientId = readVisitorClientId(request);
   const db = account && clientId ? createSupabaseServerClient() : null;
   if (account) status.user = account.user;

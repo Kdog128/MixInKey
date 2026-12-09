@@ -5,14 +5,20 @@ import { POST as claim } from "@/app/api/account/claim/route";
 import { GET as startProvider, POST as startEmail } from "@/app/api/auth/account/route";
 import { GET as callback } from "@/app/api/auth/callback/account/route";
 import { GET as verify } from "@/app/api/mock/account/verify/route";
+import { GET as listGigs, POST as createGig } from "@/app/api/gigs/route";
+import { GET as listFavorites } from "@/app/api/favorites/route";
+import { POST as tick } from "@/app/api/dig/runs/[id]/tick/route";
+import { forgetClaimCache, WORKER_HEADER, workerProof } from "@/lib/account/visitor";
 import type { AccountStatus } from "@/lib/account/model";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { installMockMode } from "@/lib/mock/install";
 import { mockUserId } from "@/lib/mock/providers/supabase-auth";
+import { resetRouteLimits } from "@/lib/rate-limit";
 
 /** The cookie jar of the browser making the request (`device` swaps it). */
 let jar = new Map<string, string>();
+vi.mock("@/lib/dig/schedule", async (actual) => ({ ...(await actual<typeof import("@/lib/dig/schedule")>()), runInBackground: vi.fn() }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
@@ -67,6 +73,9 @@ beforeEach(async () => {
   vi.stubEnv("ACCOUNTS", "");
   vi.stubEnv("MOCK_FAIL", "");
   resetMockDb();
+  forgetClaimCache();
+  resetRouteLimits(); // every test signs in from the same "IP"
+
   jars.clear();
   device(LAPTOP);
   await createMockSupabaseClient().from("gigs").insert([
@@ -176,5 +185,132 @@ describe("accounts (Supabase Auth, mock mode)", () => {
     vi.stubEnv("MOCK_FAIL", "supabase-auth:401");
     expect((await account()).user).toBeNull();
     expect(jar.has("mik_account")).toBe(false);
+  });
+});
+
+/** GET /api/gigs as this device, carrying `as` for the visitor id: `{ status, code, names }`. */
+const gigsAs = async (as: string, path = "/api/gigs") => {
+  const res = await listGigs(req(path, { headers: { "x-client-id": as } }));
+  const body = await res.json();
+  return { status: res.status, code: body.code ?? null, names: (body.gigs as { name: string }[] | undefined)?.map((g) => g.name).sort() ?? null };
+};
+const DENIED = { status: 401, code: "account_required", names: null };
+
+describe("claimed visitor ids are bound to their account (Phase 8)", () => {
+  it("a claimed id opens its data only with that account's session", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    expect(await gigsAs(LAPTOP)).toEqual({ status: 200, code: null, names: ["Laptop gig"] });
+    device(STRANGER); // no session
+    expect(await gigsAs(LAPTOP)).toEqual(DENIED);
+    expect(await gigsAs(PHONE, `/api/gigs?client_id=${LAPTOP}`)).toEqual({ status: 200, code: null, names: ["Phone gig"] });
+    const viaQuery = await listGigs(req(`/api/gigs?client_id=${LAPTOP}`, { headers: { "x-client-id": "" } }));
+    expect(viaQuery.status).toBe(401);
+    const write = await createGig(req("/api/gigs", { method: "POST", headers: { "x-client-id": LAPTOP }, body: JSON.stringify({ name: "Planted" }) }));
+    expect(write.status).toBe(401);
+    expect(await gigNames(LAPTOP)).toEqual(["Laptop gig"]);
+    const favorites = await listFavorites(req("/api/favorites", { headers: { "x-client-id": LAPTOP } }));
+    expect(favorites.status).toBe(401);
+    expect(favorites.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("another account's session doesn't open it", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    device(STRANGER);
+    await signIn("someone-else@example.com");
+    expect(await gigsAs(LAPTOP)).toEqual(DENIED);
+    expect(await gigsAs(STRANGER)).toEqual({ status: 200, code: null, names: ["Stranger gig"] });
+  });
+
+  it("binds a merged device id too, and the account's id works on the second device", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    device(PHONE);
+    await signIn("dj@example.com");
+    await claimAs("merge");
+    expect(await gigsAs(LAPTOP)).toEqual({ status: 200, code: null, names: ["Laptop gig", "Phone gig"] });
+    expect(await gigsAs(PHONE)).toEqual({ status: 200, code: null, names: [] });
+    jar.clear();
+    expect(await gigsAs(PHONE)).toEqual(DENIED);
+    expect(await gigsAs(LAPTOP)).toEqual(DENIED);
+  });
+
+  it("tells Settings when this browser's id is locked (claimed, not signed in as its account)", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    expect((await account()).locked).toBe(false);
+    jar.clear();
+    expect(await account()).toMatchObject({ user: null, locked: true });
+    device(STRANGER);
+    expect((await account()).locked).toBe(false);
+    await signIn("someone-else@example.com");
+    expect((await status(req("/api/account", { headers: { "x-client-id": LAPTOP } })).then((r) => r.json())).locked).toBe(true);
+  });
+
+  it("lets the Dig worker's own self-call through with its proof for that run only", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    jar.clear(); // the self-fetch carries no cookie
+    const RUN = "c1000000-0000-4000-8000-000000000001";
+    const tickWith = async (proof: string | null, run = RUN) =>
+      (await tick(req(`/api/dig/runs/${run}/tick`, { method: "POST", headers: proof ? { [WORKER_HEADER]: proof } : {} }), { params: Promise.resolve({ id: run }) })).status;
+    expect(await tickWith(null)).toBe(401);
+    expect(await tickWith(workerProof(LAPTOP, "dig-run:c1000000-0000-4000-8000-000000000002"))).toBe(401);
+    expect(await tickWith(workerProof(PHONE, `dig-run:${RUN}`))).toBe(401);
+    expect(await tickWith("forged")).toBe(401);
+    expect(await tickWith(workerProof(LAPTOP, `dig-run:${RUN}`))).toBe(404); // through the binding: the run doesn't exist
+    vi.stubEnv("ACCOUNTS", "0");
+    expect(workerProof(LAPTOP, `dig-run:${RUN}`)).toBeNull();
+  });
+
+  it("guest ids are unchanged, with or without anyone's session", async () => {
+    device(STRANGER);
+    expect(await gigsAs(STRANGER)).toEqual({ status: 200, code: null, names: ["Stranger gig"] });
+    await signIn("dj@example.com");
+    expect(await gigsAs(STRANGER)).toEqual({ status: 200, code: null, names: ["Stranger gig"] });
+  });
+
+  it("after sign-out the id needs the session again", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    await signOut();
+    expect(await gigsAs(LAPTOP)).toEqual(DENIED);
+    await signIn("dj@example.com");
+    expect((await gigsAs(LAPTOP)).status).toBe(200);
+  });
+
+  it("binds a claim made on another server instance once the cached 'unclaimed' expires", async () => {
+    device(STRANGER);
+    expect((await gigsAs(LAPTOP)).status).toBe(200); // cached: not claimed
+    // Another instance claims it: straight in the database, this instance's cache doesn't know.
+    await createMockSupabaseClient().rpc("claim_client_data", { p_user_id: mockUserId("dj@example.com"), p_client_id: LAPTOP, p_mode: "claim" });
+    forgetClaimCache(); // stands in for the 15 s TTL running out
+    expect(await gigsAs(LAPTOP)).toEqual(DENIED);
+  });
+
+  it("no binding with accounts off or without the accounts tables; a database error fails closed", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    device(STRANGER);
+    vi.stubEnv("ACCOUNTS", "0");
+    expect((await gigsAs(LAPTOP)).status).toBe(200);
+    vi.stubEnv("ACCOUNTS", "");
+    forgetClaimCache();
+    const mock = createMockSupabaseClient();
+    const realFrom = mock.from.bind(mock);
+    const missing = vi.spyOn(mock, "from").mockImplementation(((table: string) =>
+      table === "client_claims"
+        ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { code: "42P01", message: 'relation "public.client_claims" does not exist' } }) }) }) }
+        : realFrom(table)) as never);
+    expect((await gigsAs(LAPTOP)).status).toBe(200);
+    forgetClaimCache();
+    missing.mockImplementation(((table: string) =>
+      table === "client_claims"
+        ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { code: "08006", message: "connection failure" } }) }) }) }
+        : realFrom(table)) as never);
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    expect((await gigsAs(LAPTOP)).status).toBe(503);
+    missing.mockRestore();
   });
 });

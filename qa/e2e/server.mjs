@@ -53,6 +53,8 @@ export async function globalSetup() {
       // Every test runs from one IP; the route limits (lib/rate-limit.ts) scale up in mock mode only.
       RATE_LIMIT_SCALE: process.env.RATE_LIMIT_SCALE ?? "20",
       MOCK_DB_FILE: "",
+      // Every e2e request comes from 127.0.0.1: scale the route rate limits (mock mode only, lib/rate-limit.ts).
+      RATE_LIMIT_SCALE: process.env.RATE_LIMIT_SCALE ?? "20",
       NEXT_TELEMETRY_DISABLED: "1",
     },
   });

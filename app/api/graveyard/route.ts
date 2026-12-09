@@ -4,11 +4,12 @@ import { withDigDb } from "@/lib/dig/http";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { emptyGraveyard } from "@/lib/graveyard/model";
 import { loadGraveyard, setTrackMark } from "@/lib/graveyard/store";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 /** The visitor's never-play / always-play lists (empty without a client id). */
 export async function GET(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json(emptyGraveyard());
   return withDigDb(async (db) => NextResponse.json(await loadGraveyard(db, clientId)));
 }
@@ -41,7 +42,8 @@ const bodySchema = z.object({
 
 /** Puts a track on the never-play or always-play list (off the other), or clears it with `list: null`; answers the lists. */
 export async function PUT(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;

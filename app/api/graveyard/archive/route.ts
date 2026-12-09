@@ -3,11 +3,12 @@ import { z } from "zod";
 import { isUuid, notFound, withDigDb } from "@/lib/dig/http";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { loadArchive, reviveToPool, thawTrack } from "@/lib/graveyard/archive-store";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 /** The visitor's graveyard: iced, skipped and never-played tracks, the never/always lists, and the gigs a track can come back into. */
 export async function GET(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   return withDigDb(async (db) => NextResponse.json(await loadArchive(db, clientId)));
 }
@@ -37,7 +38,8 @@ const bodySchema = z.discriminatedUnion("action", [
  * or the bench when the pool is full). Answers the counts and the archive.
  */
 export async function POST(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;

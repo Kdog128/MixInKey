@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, withGigsDb } from "@/lib/gigs/http";
 import { appendEventsSchema, isUuid } from "@/lib/perform/model";
 import { appendEvents } from "@/lib/perform/store";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -15,7 +15,8 @@ interface RouteContext {
  */
 export async function POST(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isUuid(id)) return NextResponse.json({ error: "Session not found" }, { status: 404 });
   const parsed = await parseJsonBody(request, appendEventsSchema);
   if ("response" in parsed) return parsed.response;

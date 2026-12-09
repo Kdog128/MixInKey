@@ -4,7 +4,7 @@ import { isUuid, notFound, withDigDb } from "@/lib/dig/http";
 import { reorderPool } from "@/lib/dig/pool";
 import { POOL_SORTS } from "@/lib/dig/sort";
 import { parseJsonBody } from "@/lib/gigs/http";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -22,7 +22,8 @@ const bodySchema = z.union([
  */
 export async function POST(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isUuid(id)) return notFound();
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;

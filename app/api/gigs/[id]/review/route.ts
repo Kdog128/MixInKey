@@ -3,7 +3,7 @@ import { isGigId, parseJsonBody, withGigsDb } from "@/lib/gigs/http";
 import { reviewGigSchema } from "@/lib/gigs/model";
 import { feedTaste } from "@/lib/review/patterns-store";
 import { loadGigReview, saveGigReview } from "@/lib/review/store";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -20,7 +20,8 @@ const notFound = () => NextResponse.json({ error: "Gig not found" }, { status: 4
  */
 export async function GET(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isGigId(id)) return notFound();
   return withGigsDb(async (db) => NextResponse.json(await loadGigReview(db, clientId, id)));
 }
@@ -33,7 +34,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
  */
 export async function PUT(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isGigId(id)) return notFound();
   const parsed = await parseJsonBody(request, reviewGigSchema);
   if ("response" in parsed) return parsed.response;

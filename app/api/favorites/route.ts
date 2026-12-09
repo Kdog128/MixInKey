@@ -20,10 +20,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase";
-import {
-  isMissingClientIdColumnError,
-  readVisitorClientId,
-} from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
+import { isMissingClientIdColumnError } from "@/lib/visitor-id";
 
 interface FavoriteRow {
   client_id: string;
@@ -91,7 +89,8 @@ function toClientTrack(row: FavoriteRow) {
 }
 
 export async function GET(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) {
     return NextResponse.json({ tracks: [] });
   }
@@ -134,7 +133,8 @@ export async function PUT(request: NextRequest) {
 
   try {
     const body = (await request.json()) as { tracks?: unknown; client_id?: unknown };
-    const clientId = readVisitorClientId(request, body.client_id);
+    const { clientId, denied } = await readVisitor(request, body.client_id);
+    if (denied) return denied;
     if (!clientId) {
       return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
     }

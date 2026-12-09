@@ -71,10 +71,17 @@ Mock mode runs the same rules in `lib/mock/db/claim.ts` (one synchronous call
 can't interleave with another, which stands in for the locks), unit-tested
 with concurrent `Promise.all` claims.
 
-**Known limit:** a claimed `client_id` is still a bearer id, exactly as in guest
-mode: a request carrying it reads that data. Accounts add sync across devices,
-not a new lock on the data. Binding a claimed id to its account's session on
-every route is listed for Phase 8's security pass.
+**Claimed ids are bound to the account (Phase 8).** Once a `client_id` is
+claimed (it's in `client_claims`: the account's canonical id, or a device id
+merged into it), every route that reads visitor data accepts it only with that
+account's sealed `mik_account` cookie (`lib/account/visitor.ts`). A request
+without it — a stranger replaying the id, or this browser after its session
+ended — gets a 401 `{ code: "account_required" }` and no data; the app shows a
+toast and Settings offers to sign in again or start fresh as a guest. Guest
+(unclaimed) ids are unchanged bearer ids. The binding is off while `ACCOUNTS`
+is off or the migration isn't applied, so turning accounts off never locks
+anyone out of their data. A claim made on one server instance binds on the
+others within 15 s (the "not claimed" answer is cached that long).
 
 ## 1. Apply the migration
 

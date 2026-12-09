@@ -2,10 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { getCachedTracksAnalysis } from "@/lib/tracks-cache";
 import { resolveTrackMetadataByIds } from "@/lib/track-metadata";
-import {
-  isMissingClientIdColumnError,
-  readVisitorClientId,
-} from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
+import { isMissingClientIdColumnError } from "@/lib/visitor-id";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -28,7 +26,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Setlist ID is required" }, { status: 400 });
     }
 
-    const clientId = readVisitorClientId(request);
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
     if (!clientId) {
       return NextResponse.json({ error: "Setlist not found" }, { status: 404 });
     }
@@ -119,7 +118,8 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     const body = (await request.json()) as UpdateSetlistBody;
     const name = body.name?.trim();
     const tracks = body.tracks ?? [];
-    const clientId = readVisitorClientId(request);
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
 
     if (!clientId) {
       return NextResponse.json({ error: "Setlist not found" }, { status: 404 });
@@ -208,7 +208,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Setlist ID is required" }, { status: 400 });
     }
 
-    const clientId = readVisitorClientId(request);
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
     if (!clientId) {
       return NextResponse.json({ error: "Setlist not found" }, { status: 404 });
     }

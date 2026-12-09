@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, LogOut, Mail, MailCheck, UserRound } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Loader2, LockKeyhole, LogOut, Mail, MailCheck, UserRound } from "lucide-react";
 import { AccountClaim } from "@/components/settings/account-claim";
 import { toast } from "@/components/ui/toast";
 import { providerSignInUrl, sendSignInLink, signOut, takeAccountReturn, useAccountStatus } from "@/lib/account/client";
 import { claimStep } from "@/lib/account/model";
 import { ACCENT_BUTTON_CLASS, COHESIVE_INNER_CARD_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
+import { ACCOUNT_REQUIRED_EVENT } from "@/lib/visitor-id";
 
 const PROVIDER_NAMES: Record<string, string> = { google: "Google", github: "GitHub", apple: "Apple", spotify: "Spotify", discord: "Discord", azure: "Microsoft" };
 const providerName = (id: string) => PROVIDER_NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
@@ -98,6 +100,53 @@ function SignIn({ providers, mock }: { providers: string[]; mock: boolean }) {
 }
 
 /**
+ * This browser still holds an account's visitor id but isn't signed in to it
+ * (the session ended or the cookie went), so the app refuses it: sign in
+ * again, or go back to a guest id here (the account's data stays put).
+ */
+function LockedNotice() {
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-950/30 p-4 sm:flex-row sm:items-center sm:justify-between" role="status" data-testid="account-locked">
+      <p className="flex items-start gap-2 text-sm text-amber-100">
+        <LockKeyhole className="mt-0.5 size-4 flex-shrink-0 text-amber-300" aria-hidden="true" />
+        <span>This browser’s gigs and sets belong to an account. Sign in with it below to open them here, or start fresh as a guest; the account keeps its data.</span>
+      </p>
+      <button
+        type="button"
+        disabled={leaving}
+        onClick={() => {
+          setLeaving(true);
+          void signOut().catch(() => setLeaving(false));
+        }}
+        className={cn(SECONDARY_BUTTON_CLASS, "h-9 flex-shrink-0 self-start px-3.5 sm:self-auto")}
+        style={cohesiveSurfaceStyle()}
+      >
+        {leaving && <Loader2 className="size-4 animate-spin" />}
+        Start fresh as a guest
+      </button>
+    </div>
+  );
+}
+
+/**
+ * App-wide, once per page: when an API refuses this browser's visitor id
+ * because it belongs to an account (`ACCOUNT_REQUIRED_EVENT`), say so and
+ * point to Settings (which shows `LockedNotice`; no toast there).
+ */
+export function AccountRequiredToast() {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (pathname?.startsWith("/settings")) return;
+    const announce = () =>
+      toast({ title: "This browser’s data belongs to an account", description: "Sign in on Settings to open it here, or start fresh there as a guest.", variant: "destructive" });
+    window.addEventListener(ACCOUNT_REQUIRED_EVENT, announce);
+    return () => window.removeEventListener(ACCOUNT_REQUIRED_EVENT, announce);
+  }, [pathname]);
+  return null;
+}
+
+/**
  * Settings → Account (Supabase Auth behind `ACCOUNTS`): guest mode explained,
  * sign in by email link or provider, who's signed in, sign out, and the claim
  * of this browser's data (`AccountClaim`). Renders nothing while the flag is
@@ -136,9 +185,12 @@ export function AccountCard() {
       {status.missing.length > 0 ? (
         <p className="text-sm text-amber-200">Accounts are switched on but not set up on this server yet. Missing: {status.missing.join(", ")}. See docs/ACCOUNTS_SETUP.md.</p>
       ) : !user ? (
-        <div className={cn(COHESIVE_INNER_CARD_CLASS, "p-4")} style={cohesiveSurfaceStyle()}>
-          <SignIn providers={status.providers} mock={status.mock} />
-        </div>
+        <>
+          {status.locked && <LockedNotice />}
+          <div className={cn(COHESIVE_INNER_CARD_CLASS, "p-4")} style={cohesiveSurfaceStyle()}>
+            <SignIn providers={status.providers} mock={status.mock} />
+          </div>
+        </>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">

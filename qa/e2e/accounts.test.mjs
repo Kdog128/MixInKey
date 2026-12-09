@@ -9,8 +9,11 @@
  * "Use my account's data here" → confirm → the laptop's gig is on /gigs →
  * sign out → back to the phone's own guest data. tablet: sign in → Merge →
  * its gig joins the account. A different visitor in guest mode never sees
- * the account's data and still has its own. `pnpm test:e2e` starts the app
- * in mock mode (or uses BASE_URL).
+ * the account's data and still has its own. Phase 8: a stranger replaying
+ * the claimed id without the account's session is refused (401
+ * account_required on every route), sees the toast, and Settings offers a
+ * fresh guest id. `pnpm test:e2e` starts the app in mock mode (or uses
+ * BASE_URL).
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -57,16 +60,16 @@ const api = (page, path, init) =>
 
 const visitorId = (page) => page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
 
-async function signIn(page) {
+async function signIn(page, email = EMAIL) {
   await page.goto("/settings");
   const card = page.getByTestId("account-card");
   await card.getByText("You’re in guest mode").waitFor();
-  await card.getByLabel("Email").fill(EMAIL);
+  await card.getByLabel("Email").fill(email);
   await card.getByRole("button", { name: "Email me a sign-in link" }).click();
   await card.getByTestId("account-link-sent").waitFor();
   await card.getByTestId("account-mock-link").click();
   await page.waitForURL(/\/settings(\?account=signed_in)?$/);
-  await card.getByTestId("account-signed-in").getByText(EMAIL).waitFor();
+  await card.getByTestId("account-signed-in").getByText(email).waitFor();
   return card;
 }
 
@@ -147,5 +150,52 @@ test("sign in → claim with preview → a second device uses the account → me
     assert.equal((await api(guest.page, "/api/account/claim", { method: "POST", body: JSON.stringify({ mode: "claim" }) })).status, 401);
   } finally {
     await Promise.all([laptop, phone, tablet, guest].map(({ context }) => context.close()));
+  }
+});
+
+test("a claimed id is bound to its account: a stranger replaying it gets nothing, a toast and a way back to guest mode (Phase 8)", async () => {
+  const ownerId = clientIdFor(`e2e-accounts-bound:${RUN}`);
+  const owner = await device(ownerId);
+  const stranger = await device(ownerId); // same id in localStorage, no account cookie
+  try {
+    await owner.page.goto("/settings");
+    await owner.page.waitForLoadState("networkidle");
+    await api(owner.page, "/api/gigs", { method: "POST", body: JSON.stringify({ name: `Bound gig ${RUN}` }) });
+    await signIn(owner.page, `bound-${RUN}@example.com`);
+    assert.equal((await api(owner.page, "/api/account/claim", { method: "POST", body: JSON.stringify({ mode: "claim" }) })).body.status, "claimed");
+    assert.ok((await gigNames(owner.page)).includes(`Bound gig ${RUN}`), "the owner, signed in, keeps using the id");
+
+    // The stranger sends the same id without the session: refused everywhere, nothing leaks.
+    await stranger.page.goto("/settings");
+    const refused = await api(stranger.page, "/api/gigs");
+    assert.equal(refused.status, 401);
+    assert.equal(refused.body.code, "account_required");
+    assert.equal(refused.body.gigs, undefined);
+    for (const path of ["/api/setlists", "/api/favorites", "/api/taste", "/api/backup/token"]) {
+      const res = await api(stranger.page, path);
+      assert.equal(res.status, 401, `${path} refuses the claimed id`);
+    }
+    await stranger.page.goto("/gigs");
+    await stranger.page.getByText("This browser’s data belongs to an account").first().waitFor(); // the toast (and its live-region copy)
+    assert.equal(await stranger.page.getByText(`Bound gig ${RUN}`).count(), 0);
+
+    // Settings says why and offers guest mode; that switches to a fresh, empty guest id.
+    await stranger.page.goto("/settings");
+    const locked = stranger.page.getByTestId("account-locked");
+    await locked.waitFor();
+    await locked.getByRole("button", { name: "Start fresh as a guest" }).click();
+    await stranger.page.getByTestId("account-card").getByText("You’re in guest mode").waitFor();
+    await stranger.page.waitForLoadState("networkidle");
+    assert.notEqual(await visitorId(stranger.page), ownerId);
+    assert.equal(await stranger.page.getByTestId("account-locked").count(), 0);
+    const fresh = await api(stranger.page, "/api/gigs");
+    assert.equal(fresh.status, 200);
+    assert.ok(!fresh.body.gigs.some((g) => g.name === `Bound gig ${RUN}`));
+
+    // The owner is untouched.
+    assert.ok((await gigNames(owner.page)).includes(`Bound gig ${RUN}`));
+    assert.deepEqual(owner.errors, []);
+  } finally {
+    await Promise.all([owner, stranger].map(({ context }) => context.close()));
   }
 });

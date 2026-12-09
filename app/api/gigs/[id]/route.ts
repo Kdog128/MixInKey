@@ -3,7 +3,7 @@ import { digForGigPage } from "@/lib/dig/http";
 import { isGigId, parseJsonBody, withGigsDb } from "@/lib/gigs/http";
 import { updateGigSchema } from "@/lib/gigs/model";
 import { deleteGig, getGig, updateGig } from "@/lib/gigs/store";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 // Polling this route may resume a Dig research run in `after()`; seconds it may run (a literal: Next reads it at build time).
 export const maxDuration = 60;
@@ -22,7 +22,8 @@ const notFound = () => NextResponse.json({ error: "Gig not found" }, { status: 4
  */
 export async function GET(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isGigId(id)) return notFound();
   return withGigsDb(async (db) => {
     const gig = await getGig(db, clientId, id);
@@ -33,7 +34,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
 /** Edit fields, change the stage, or link/unlink a saved set (`link_set_id`, `unlink_set_id`). */
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isGigId(id)) return notFound();
   const parsed = await parseJsonBody(request, updateGigSchema);
   if ("response" in parsed) return parsed.response;
@@ -43,7 +45,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 /** Deletes the gig; its linked sets stay saved and are unlinked. */
 export async function DELETE(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isGigId(id)) return notFound();
   return withGigsDb(async (db) => NextResponse.json({ deleted: true, ...(await deleteGig(db, clientId, id)) }));
 }
