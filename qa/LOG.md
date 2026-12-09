@@ -131,6 +131,25 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
   - Mid-session, the dev server's env reload dropped the mock placeholder keys, and Spotify search answered 500. Restarting `pnpm dev:mock` fixed it; it isn't a code issue.
 - 2026-12-09T05:45Z [phase-13] Checks: 540 unit tests (17 new), `pnpm test:db` 219/219, `pnpm test:e2e` 20/20 (new: venues ×3), lint 0 errors / 20 warnings, `tsc` 3 (unchanged), build passes. `pnpm test:e2e` needs its own server: Next 16 refuses a second `next dev` in the same directory, and pointing `BASE_URL` at a long-running preview fails tests whose fixed visitors already ran there. Stop the preview first.
 - 2026-12-09T05:50Z [phase-13] PR open: Kdog128/MixInKey#19 (base `murmur/phase-14-gig-feed`, stacked on #18). Evidence: 14 screenshots and 2 recordings through Murmur uploads; live preview in mock mode on :3000.
+- 2026-12-09T05:55Z [phase-16] Started on `murmur/phase-16-mashups` from `murmur/phase-13-venues` (Kdog128/MixInKey#19, open), the newest branch with gigs and saved sets. `lib/recs` on `main` has `recommendNextTracks` and its providers. The recs agent's Beatport research (`web-research.ts`, `beatport.ts`) is only on `murmur/recs-2b-sets-and-beatport`, which has no PR, so this phase doesn't depend on it.
+- 2026-12-09T05:57Z [phase-16] Judgment call — candidates. The engine only returns keys that mix as a transition (score ≥ 80), and a Phase 11 shift within ±3 semitones never improves those. So "key-shift suggestions when they get closer" needs candidates the engine leaves out. The finder takes the engine's picks plus its cache pool (`providers.cachePool()`), keeps tracks within ±3 BPM, and keeps a clashing key only when `suggestKeyShift` fixes it by pitching the vocal. Scoring is mashup-specific (key 45, BPM 25, genre 15, energy 15). The similarity and verification are all the engine's.
+- 2026-12-09T05:59Z [phase-16] Judgment call — "research for acapella, vocal mix and tool versions on Beatport":
+  - Beatport has no public API, and the recs agent's Claude web research isn't on `main`. So versions are found with one rate-limited Spotify search per song (`spotifyGet`, sharing the engine's budget), classified by title, and each match gets Beatport search links for the versions worth buying.
+  - `beatportSearch()` is the one place to swap in real lookups when that research lands.
+  - Versions share the original's BPM and key.
+- 2026-12-09T06:01Z [phase-16] Judgment call — vocal or instrumental:
+  - ReccoBeats' audio features already carried energy and instrumentalness, but `lib/reccobeats.ts` dropped them; `ReccoBeatsTrackData` now keeps both (additive).
+  - When looking for vocals, a known instrumental with no vocal version is left out. When looking for instrumentals, every track stays, since the Studio splits stems from any track.
+  - Ties go to ready-made parts (acapella, instrumental, tool first).
+- 2026-12-09T06:03Z [phase-16] Ideas: a new `mashup_ideas` table (add-only, RLS). An idea is saved to a gig and/or a saved set, both of which must be the visitor's (policy + server check), and it cascades on delete. A gig shows ideas saved to it and to its linked sets. **Open in Studio** reuses Phase 18's mashup task (`studioTaskHref`): vocal on deck A, instrumental on deck B. `pnpm test:db` 239/239 (20 new).
+- 2026-12-09T06:05Z [phase-16] Mock mode: the engine's fixtures (`lib/recs/mock`, not edited) have no traits or versions, so `lib/mashups/mock.ts` adds them. A 127 BPM 8A catalog track (Backroom Ritual) finds two same-key acapellas, a vocal mix one shift away (Night Bus Theory, 3A, −1), a vocal track, and drops an instrumental with no vocal (Late Checkout).
+- 2026-12-09T06:08Z [phase-16] Visual pass:
+  - Saving failed with a 400 because the engine's mock artwork is an inline `data:` image. Ideas now keep artwork only when it's an http(s) or app URL (`storableImage`), else the placeholder.
+  - The picked track's BPM and key weren't visible until searching; a line under the picker shows them.
+  - On phones, the mode cards truncated ("Find instrum…") and the idea card's two halves cut titles to a few letters; both stack below `sm` now.
+  - Adjacent keys read "Adjacent key" instead of the transition wording "Energy drop".
+  - **Open in Studio** on an idea landed on a banner titled "RMX task from your set". `StudioTask` gained an optional `source`, and the banner says "Mashup idea" for these.
+- 2026-12-09T06:20Z [phase-16] Checks: 570 unit tests (30 new), `pnpm test:db` 239/239, `pnpm test:e2e` 22/22 (new: mashups ×2; the nav tests list Mashups), lint 0 errors / 20 warnings, `tsc` 3 (unchanged), build passes. The only console error in the captures is `/api/spotify/recently-played` answering 401 when the track search opens without a Spotify session. That's pre-existing (the shared `TrackSearch`), not from this phase.
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 

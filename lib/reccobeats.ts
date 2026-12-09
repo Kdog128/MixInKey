@@ -16,6 +16,8 @@ interface ReccoBeatsFeature {
   key?: number;
   mode?: number;
   popularity?: number;
+  energy?: number;
+  instrumentalness?: number;
 }
 
 interface ReccoBeatsTrackArtist {
@@ -35,12 +37,18 @@ export interface ReccoBeatsTrackData {
   analysis: AudioAnalysis | null;
   popularity: number | null;
   genres: string[];
+  /** 0–1, from the audio features. */
+  energy: number | null;
+  /** 0–1; above 0.5 the track is likely instrumental. */
+  instrumentalness: number | null;
 }
 
 function spotifyIdFromHref(href: string): string | null {
   const match = href.match(/track\/([a-zA-Z0-9]+)/);
   return match?.[1] ?? null;
 }
+
+const unit = (value: number | undefined) => (value != null && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null);
 
 function parsePopularity(value: number | undefined): number | null {
   if (value == null || !Number.isFinite(value)) return null;
@@ -79,7 +87,7 @@ function extractGenres(track: ReccoBeatsTrack): string[] {
 }
 
 function emptyTrackData(): ReccoBeatsTrackData {
-  return { analysis: null, popularity: null, genres: [] };
+  return { analysis: null, popularity: null, genres: [], energy: null, instrumentalness: null };
 }
 
 async function fetchReccoBeatsTrackMetadata(
@@ -161,6 +169,8 @@ export async function fetchReccoBeatsBySpotifyIds(
 
       const analysis = featureToAnalysis(feature);
       const entry = result.get(spotifyId) ?? emptyTrackData();
+      entry.energy = unit(feature.energy);
+      entry.instrumentalness = unit(feature.instrumentalness);
 
       if (analysis.popularity == null && entry.popularity != null) {
         analysis.popularity = entry.popularity;

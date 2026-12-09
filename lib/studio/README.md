@@ -1,6 +1,6 @@
 # lib/studio — mashup and re-edit studio
 
-The `/studio` page (Phase 17): split two tracks into stems in the browser, lay track A's vocal on track B's instrumental (tempo- and key-matched), re-edit either track on its bar grid, and export WAVs for Rekordbox. It also takes RMX tasks from the Set Planner (`lib/rmx`). Audio never leaves the browser. The AI assist sends only song structure (sections, bars, BPM, key) to `/api/studio/suggest`.
+The `/studio` page (Phase 17): split two tracks into stems in the browser, lay track A's vocal on track B's instrumental (tempo- and key-matched), re-edit either track on its bar grid, and export WAVs for Rekordbox. It also takes Studio tasks from the Set Planner's RMX moments (`lib/rmx`) and from saved mashup ideas (`lib/mashups`); `StudioTask.source` names which in the banner. Audio never leaves the browser. The AI assist sends only song structure (sections, bars, BPM, key) to `/api/studio/suggest`.
 
 | Module | What it does | Key exports |
 | --- | --- | --- |

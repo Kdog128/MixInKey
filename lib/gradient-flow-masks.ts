@@ -21,7 +21,8 @@ export type GradientFlowIconName =
   | "package-check"
   | "star"
   | "layout-grid"
-  | "audio-waveform";
+  | "audio-waveform"
+  | "blend";
 
 export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
   headphones: lucideIconMaskUrl(
@@ -60,4 +61,5 @@ export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
   "audio-waveform": lucideIconMaskUrl(
     '<path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/>'
   ),
+  blend: lucideIconMaskUrl('<circle cx="9" cy="9" r="7"/><circle cx="15" cy="15" r="7"/>'),
 };
