@@ -293,7 +293,8 @@ export async function getRecentCachedArtworkUrls(limit = 72): Promise<string[]> 
 
     for (const row of data as Pick<TracksCacheRow, "artwork_url">[]) {
       const url = row.artwork_url?.trim();
-      if (!url || !/^https?:\/\//i.test(url)) continue;
+      // Absolute http(s) URLs, or same-origin paths (mock-mode covers from /api/mock/artwork).
+      if (!url || !/^(https?:\/\/|\/(?!\/))/i.test(url)) continue;
       if (seen.has(url)) {
         rowsWithDuplicateArtwork++;
         continue;
