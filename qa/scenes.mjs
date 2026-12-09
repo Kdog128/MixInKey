@@ -2176,6 +2176,68 @@ const PHASE_6B = {
   ],
 };
 
+/** Phase 8a: pipeline reliability (slow lookups, rate-limited search). The base is Phase 7 in mock mode. */
+const PHASE_8A = {
+  labels: {
+    before: "Before — Phase 7 (mock mode)",
+    after: "After — Phase 8a (mock mode)",
+  },
+  scenes: [
+    {
+      id: "still-analyzing",
+      live: true,
+      title: "A slow first lookup no longer looks stuck: 4 s in, Compatibility’s loading card says “Still analyzing…” and that first lookups can take up to 12 seconds (the server now waits 11 s instead of 6 before answering with what it has; the browser gives up at 12 s). Both halves: the same two tracks, 5 s after the second pick, with every features lookup held for 9 s",
+      viewport: "desktop",
+      async steps(page, h) {
+        await page.route("**/api/spotify/features", async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 9000));
+          await route.continue().catch(() => undefined);
+        });
+        await page.goto("/");
+        await h.settle(page);
+        await h.pickTrack(page, "Track 1", "low tide", "Low Tide Signals");
+        await h.pickTrack(page, "Track 2", "rubber floor", "Rubber Floor");
+        await page.getByText("Analyzing tracks…").waitFor(QUICK);
+        await page.mouse.move(5, 5);
+        await page.waitForTimeout(5000);
+      },
+      // The loading card only, right of the sidebar (at 1440×900 the page's content runs under it, on the base too).
+      clip: async (page) => {
+        const card = await page.getByText(/Analyzing tracks…|Still analyzing…/).locator("xpath=ancestor::div[contains(@class, 'p-12')][1]").boundingBox();
+        const left = 248;
+        return card ? fitClip({ x: left, y: card.y - 16, width: card.x + card.width + 16 - left, height: card.height + 32 }) : undefined;
+      },
+    },
+    {
+      id: "search-rate-limited",
+      live: true,
+      title: "A rate-limited search says so instead of “No tracks found”: Spotify search answers 429 (`Retry-After: 9`, injected) — the box says when to try again and keeps what it showed. Typeahead now waits 800 ms after the last key and remembers answers, so far fewer searches reach Spotify",
+      viewport: "desktop",
+      async steps(page) {
+        await page.route("**/api/spotify/search**", (route) =>
+          route.fulfill({
+            status: 429,
+            headers: { "Retry-After": "9" },
+            contentType: "application/json",
+            body: JSON.stringify({ error: "Too many searches. Try again in a moment.", code: "rate_limited", retry_after_ms: 9000 }),
+          })
+        );
+        await page.goto("/");
+        const input = page.getByLabel("Search for Track 1");
+        await input.click();
+        await input.fill("umoya");
+        await page.getByText(/Search is busy|No tracks found/).waitFor(QUICK);
+        await page.waitForTimeout(300);
+      },
+      clip: async (page) => {
+        const picks = await page.getByRole("region", { name: "Track selection" }).boundingBox();
+        const notice = await page.getByText(/Search is busy|No tracks found/).first().boundingBox();
+        return picks && notice ? fitClip({ x: picks.x - 16, y: picks.y - 16, width: picks.width + 32, height: Math.max(notice.y + notice.height + 40, picks.y + picks.height) - picks.y + 32 }) : undefined;
+      },
+    },
+  ],
+};
+
 export const PHASES = {
   "phase-0": PHASE_0,
   "phase-1": PHASE_1,
@@ -2190,4 +2252,5 @@ export const PHASES = {
   "phase-6b": PHASE_6B,
   "phase-7a": PHASE_7A,
   "phase-7b": PHASE_7B,
+  "phase-8a": PHASE_8A,
 };

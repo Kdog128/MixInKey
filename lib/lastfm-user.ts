@@ -12,10 +12,14 @@
  * Messages are ready to show.
  *
  * Periods (`7day` … `overall`) are `LASTFM_PERIODS` in `lib/dig/taste.ts`
- * (client-safe). Key exports: `parseTopArtists`, `fetchLastfmTopArtists`,
+ * (client-safe). 429s back off and cool Last.fm down (`providerFetch`,
+ * `lib/http/backoff.ts`; Last.fm's error 29 in a 200 counts too), and while
+ * it cools down the genre lookups are skipped. Key exports: `parseTopArtists`, `fetchLastfmTopArtists`,
  * `LastfmTopArtist`, `LastfmTopArtistsResult`.
  */
 import type { LastfmPeriod } from "@/lib/dig/taste";
+import { coolDown, providerAvailable, providerFetch } from "@/lib/http/backoff";
+import { errorText } from "@/lib/http/redact";
 import { fetchLastFmArtistGenres } from "@/lib/lastfm";
 
 const API_BASE = "https://ws.audioscrobbler.com/2.0/";
@@ -73,14 +77,15 @@ export async function fetchLastfmTopArtists(username: string, period: LastfmPeri
   let json: unknown;
   let status: number;
   try {
-    const res = await fetch(`${API_BASE}?${query}`, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    const res = await providerFetch("lastfm", `${API_BASE}?${query}`, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     status = res.status;
     json = await res.json().catch(() => null);
   } catch (err) {
-    console.warn("[lastfm] user.gettopartists failed:", err instanceof Error ? err.message : err);
+    console.warn("[lastfm] user.gettopartists failed:", errorText(err));
     return { ok: false, error: "failed", message: "Couldn’t reach Last.fm. Try again later." };
   }
   const code = (json as { error?: unknown } | null)?.error;
+  if (code === 29 && status < 400) coolDown("lastfm", 30_000);
   if (typeof code === "number" || status >= 400 || !json) {
     console.warn("[lastfm] user.gettopartists error:", { status, code });
     return failure(typeof code === "number" ? code : null, status, username);
@@ -88,6 +93,6 @@ export async function fetchLastfmTopArtists(username: string, period: LastfmPeri
 
   const { user, artists } = parseTopArtists(json);
   const top = artists.slice(0, TOP_LIMIT);
-  const genres = await Promise.all(top.slice(0, GENRE_ARTISTS).map((a) => fetchLastFmArtistGenres(a.name).catch(() => [])));
+  const genres = await Promise.all(top.slice(0, GENRE_ARTISTS).map((a) => (providerAvailable("lastfm") ? fetchLastFmArtistGenres(a.name).catch(() => []) : [])));
   return { ok: true, username: user ?? username, period, artists: top.map((a, i) => ({ ...a, genres: genres[i] ?? [] })) };
 }

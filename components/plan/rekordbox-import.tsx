@@ -6,6 +6,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ArrowRight, CheckCircle2, FileUp, Folder, ListMusic, Loader2, X } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import { DigApiError, importToPool } from "@/lib/dig/client";
+import { fetchWaitingOutLimits, waitSeconds } from "@/lib/http/client-retry";
 import { fetchGigs } from "@/lib/gigs/client";
 import type { Gig } from "@/lib/gigs/model";
 import { enrichTrack, pickMatch, searchQuery, REKORDBOX_ID_PREFIX, type PipelineFeatures } from "@/lib/rekordbox/enrich";
@@ -33,18 +34,18 @@ export interface ImportSummary {
 /** How many tracks are looked up at once. */
 const CONCURRENCY = 3;
 
-async function lookUp(track: RekordboxTrack, signal: AbortSignal): Promise<{ track: Track; matched: boolean }> {
+/** Rate limited (429): the import waits out `Retry-After` and carries on, saying so (`onWait`). */
+async function lookUp(track: RekordboxTrack, signal: AbortSignal, onWait: (ms: number) => void): Promise<{ track: Track; matched: boolean }> {
   try {
-    const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(searchQuery(track))}`, { signal });
+    const res = await fetchWaitingOutLimits(`/api/spotify/search?q=${encodeURIComponent(searchQuery(track))}`, { signal }, { onWait });
     const results = ((await res.json().catch(() => ({}))) as { tracks?: TrackResult[] }).tracks ?? [];
     const match = pickMatch(track, results);
     if (!match) return { track: enrichTrack(track, null, null), matched: false };
-    const featuresRes = await fetch("/api/spotify/features", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tracks: [match] }),
-      signal,
-    });
+    const featuresRes = await fetchWaitingOutLimits(
+      "/api/spotify/features",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tracks: [match] }), signal },
+      { onWait }
+    );
     const features = ((await featuresRes.json().catch(() => ({}))) as { features?: PipelineFeatures[] }).features?.[0] ?? null;
     return { track: enrichTrack(track, match, features), matched: true };
   } catch (err) {
@@ -54,7 +55,12 @@ async function lookUp(track: RekordboxTrack, signal: AbortSignal): Promise<{ tra
 }
 
 /** Search → features → Camelot for every track, `CONCURRENCY` at a time, in playlist order. */
-async function enrichAll(tracks: readonly RekordboxTrack[], onProgress: (done: number, current: RekordboxTrack) => void, signal: AbortSignal) {
+async function enrichAll(
+  tracks: readonly RekordboxTrack[],
+  onProgress: (done: number, current: RekordboxTrack) => void,
+  signal: AbortSignal,
+  onWait: (ms: number) => void
+) {
   const out: { track: Track; matched: boolean }[] = new Array(tracks.length);
   let next = 0;
   let done = 0;
@@ -63,7 +69,7 @@ async function enrichAll(tracks: readonly RekordboxTrack[], onProgress: (done: n
       while (next < tracks.length) {
         const i = next++;
         onProgress(done, tracks[i]);
-        out[i] = await lookUp(tracks[i], signal);
+        out[i] = await lookUp(tracks[i], signal, onWait);
         done += 1;
         onProgress(done, tracks[i]);
       }
@@ -77,7 +83,7 @@ const playlistLabel = (p: RekordboxPlaylist) => [...p.path, p.name].join(" / ");
 type Step =
   | { kind: "file"; error: string | null }
   | { kind: "choose"; library: RekordboxLibrary; fileName: string }
-  | { kind: "importing"; playlist: RekordboxPlaylist; done: number; current: string }
+  | { kind: "importing"; playlist: RekordboxPlaylist; done: number; current: string; waiting?: string }
   | { kind: "done"; summary: ImportSummary };
 
 /**
@@ -134,7 +140,8 @@ function ImportFlow({ defaultTarget, onDone, onClose }: { defaultTarget: ImportT
       const enriched = await enrichAll(
         playlist.tracks,
         (done, current) => setStep({ kind: "importing", playlist, done, current: `${current.artist} — ${current.name}` }),
-        controller.signal
+        controller.signal,
+        (ms) => setStep((prev) => (prev.kind === "importing" ? { ...prev, waiting: `Lookups are busy — carrying on in ${waitSeconds(ms)}` } : prev))
       );
       const matched = enriched.filter((e) => e.matched).length;
       const base = { target, playlist: playlist.name, matched, unmatched: enriched.length - matched };
@@ -178,7 +185,7 @@ function ImportFlow({ defaultTarget, onDone, onClose }: { defaultTarget: ImportT
       </div>
       {step.kind === "file" && <FileStep error={step.error} onFile={(f) => void readFile(f)} />}
       {step.kind === "choose" && <ChooseStep library={step.library} fileName={step.fileName} defaultTarget={defaultTarget} onBack={() => setStep({ kind: "file", error: null })} onImport={(p, t) => void run(p, t)} />}
-      {step.kind === "importing" && <ProgressStep playlist={step.playlist} done={step.done} current={step.current} />}
+      {step.kind === "importing" && <ProgressStep playlist={step.playlist} done={step.done} current={step.current} waiting={step.waiting} />}
       {step.kind === "done" && <DoneStep summary={step.summary} onClose={onClose} />}
     </>
   );
@@ -361,7 +368,7 @@ function ChooseStep({
   );
 }
 
-function ProgressStep({ playlist, done, current }: { playlist: RekordboxPlaylist; done: number; current: string }) {
+function ProgressStep({ playlist, done, current, waiting }: { playlist: RekordboxPlaylist; done: number; current: string; waiting?: string }) {
   const total = playlist.tracks.length;
   return (
     <div className="flex flex-col gap-3" role="status" aria-live="polite">
@@ -375,6 +382,7 @@ function ProgressStep({ playlist, done, current }: { playlist: RekordboxPlaylist
       <p className="truncate text-xs text-muted-foreground">
         Search → BPM and key → Camelot · {current || "starting…"}
       </p>
+      {waiting && <p className="text-xs text-amber-300/90">{waiting}</p>}
     </div>
   );
 }

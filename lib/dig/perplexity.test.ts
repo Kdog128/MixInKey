@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { resetCooldowns } from "@/lib/http/backoff";
 import { CANDIDATES_JSON_SCHEMA, dedupeCandidates, parseCandidates } from "@/lib/dig/candidates";
 import { perplexityApi, PerplexityError, searchPerplexity } from "@/lib/dig/perplexity";
 import { buildRefillSearch, buildSearches } from "@/lib/dig/prompts";
@@ -96,6 +97,11 @@ describe("searchPerplexity (mock api.perplexity.ai)", () => {
     const started = Date.now();
     expect(await code(search(user))).toBe("rate_limited");
     expect(Date.now() - started).toBeGreaterThanOrEqual(1900); // two Retry-After: 1 waits
+    // Then Perplexity cools down for its Retry-After: the next search is refused without a request.
+    const coolingStarted = Date.now();
+    expect(await code(search(user))).toBe("rate_limited");
+    expect(Date.now() - coolingStarted).toBeLessThan(200);
+    resetCooldowns();
     vi.stubEnv("MOCK_FAIL", "perplexity");
     expect(await code(search(user))).toBe("bad_response");
     vi.stubEnv("MOCK_FAIL", "perplexity:timeout");

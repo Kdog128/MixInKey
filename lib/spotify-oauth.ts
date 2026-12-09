@@ -18,6 +18,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { isMockMode } from "@/lib/mock/env";
+import { providerFetch } from "@/lib/http/backoff";
 
 /**
  * Recently played (search), top artists and tracks (taste, seeds), public
@@ -112,7 +113,7 @@ interface TokenResponse {
 }
 
 async function tokenRequest(form: Record<string, string>, previous: SpotifyTokens | null, now: number): Promise<SpotifyTokens> {
-  const res = await fetch(TOKEN_URL, {
+  const res = await providerFetch("spotify-accounts", TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(form).toString(),

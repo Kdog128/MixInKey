@@ -18,7 +18,9 @@
  * - `timeout`: no answer within `PERPLEXITY_TIMEOUT_MS` (default 50 s) or
  *   the network failed;
  * - `rate_limited`: 429 after two retries (waits for `Retry-After`, else
- *   1 s then 2 s, at most 8 s);
+ *   ~1 s then ~2 s with jitter, at most 8 s at once), or while Perplexity is
+ *   cooling down after one — then no request is sent at all (`providerFetch`,
+ *   `lib/http/backoff.ts`; Dig research and Festival Match share it);
  * - `bad_response`: any other HTTP error (5xx retried once), or an answer
  *   that isn't the JSON asked for.
  *
@@ -26,12 +28,11 @@
  * `searchPerplexity`, `PerplexityError`, `perplexityModel`,
  * `hasPerplexityKey`, `perplexityApi`, `DEFAULT_PERPLEXITY_MODEL`.
  */
+import { providerFetch } from "@/lib/http/backoff";
 
 export const DEFAULT_PERPLEXITY_MODEL = "sonar-pro";
 const BASE_URL = "https://api.perplexity.ai";
 const DEFAULT_TIMEOUT_MS = 50_000;
-const MAX_RETRIES = 2;
-const MAX_WAIT_MS = 8_000;
 
 export type PerplexityErrorCode = "no_key" | "timeout" | "rate_limited" | "bad_response";
 
@@ -83,19 +84,6 @@ export interface PerplexityAnswer {
   model: string;
   api: "chat" | "agent";
   ms: number;
-}
-
-const wait = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => (clearTimeout(timer), reject(signal.reason)), { once: true });
-  });
-
-function retryAfterMs(response: Response, attempt: number): number {
-  const header = Number.parseFloat(response.headers.get("retry-after") ?? "");
-  const ms = Number.isFinite(header) && header >= 0 ? header * 1000 : 1000 * 2 ** attempt;
-  return Math.min(ms, MAX_WAIT_MS);
 }
 
 function requestBody(search: PerplexitySearch, model: string, api: "chat" | "agent") {
@@ -181,48 +169,39 @@ export async function searchPerplexity(search: PerplexitySearch): Promise<Perple
   const signal = search.signal ? AbortSignal.any([search.signal, deadline]) : deadline;
   const body = JSON.stringify(requestBody(search, model, api));
 
-  for (let attempt = 0; ; attempt++) {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" },
-        body,
-        signal,
-        cache: "no-store",
-      });
-    } catch (err) {
-      if (search.signal?.aborted) throw err;
-      const reason = deadline.aborted ? `no answer within ${Math.round(timeoutMs() / 1000)} s` : "network error";
-      throw new PerplexityError("timeout", `Perplexity ${reason}`);
-    }
+  let response: Response;
+  try {
+    // Retries 429 twice and 5xx once (`PROVIDER_BACKOFF.perplexity`), all inside the deadline.
+    response = await providerFetch("perplexity", url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" },
+      body,
+      signal,
+      cache: "no-store",
+    });
+  } catch (err) {
+    if (search.signal?.aborted) throw err;
+    const reason = deadline.aborted ? `no answer within ${Math.round(timeoutMs() / 1000)} s` : "network error";
+    throw new PerplexityError("timeout", `Perplexity ${reason}`);
+  }
 
-    if (response.ok) {
-      const payload = await response.json().catch(() => null);
-      const { text, citations } = readResponse(payload, api);
-      try {
-        const data = parseJson(text);
-        console.log("[perplexity] Answer:", { model, api, ms: Date.now() - started, citations: citations.length });
-        return { data, citations, model, api, ms: Date.now() - started };
-      } catch {
-        throw new PerplexityError("bad_response", "Perplexity's answer wasn't the JSON asked for", response.status);
-      }
-    }
-
-    const status = response.status;
-    await response.body?.cancel().catch(() => undefined);
-    console.warn("[perplexity] Request failed:", { model, api, status, attempt });
-    if (status === 401 || status === 403) throw new PerplexityError("no_key", "Perplexity rejected the API key", status);
-    const retryable = status === 429 ? attempt < MAX_RETRIES : status >= 500 && attempt < 1;
-    if (!retryable) {
-      throw status === 429
-        ? new PerplexityError("rate_limited", "Perplexity is rate limiting research", status)
-        : new PerplexityError("bad_response", `Perplexity answered ${status}`, status);
-    }
+  if (response.ok) {
+    const payload = await response.json().catch(() => null);
+    const { text, citations } = readResponse(payload, api);
     try {
-      await wait(retryAfterMs(response, attempt), signal);
+      const data = parseJson(text);
+      console.log("[perplexity] Answer:", { model, api, ms: Date.now() - started, citations: citations.length });
+      return { data, citations, model, api, ms: Date.now() - started };
     } catch {
-      throw new PerplexityError("timeout", "Perplexity didn't answer in time");
+      throw new PerplexityError("bad_response", "Perplexity's answer wasn't the JSON asked for", response.status);
     }
   }
+
+  const status = response.status;
+  await response.body?.cancel().catch(() => undefined);
+  console.warn("[perplexity] Request failed:", { model, api, status });
+  if (status === 401 || status === 403) throw new PerplexityError("no_key", "Perplexity rejected the API key", status);
+  throw status === 429
+    ? new PerplexityError("rate_limited", "Perplexity is rate limiting research", status)
+    : new PerplexityError("bad_response", `Perplexity answered ${status}`, status);
 }

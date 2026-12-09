@@ -20,6 +20,7 @@
  */
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
+import { providerFetch } from "@/lib/http/backoff";
 import { seal, unseal } from "@/lib/sealed-cookie";
 import {
   authorizeUrl,
@@ -94,7 +95,7 @@ export async function completeLogin(config: SpotifyOAuthConfig, params: URLSearc
   if (!pending || !code || params.get("state") !== pending.state) return { ok: false, returnTo, reason: "state" };
   try {
     const tokens = await exchangeCode({ code, verifier: pending.verifier, clientId: config.clientId, redirectUri: pending.redirect_uri });
-    const res = await fetch("https://api.spotify.com/v1/me", { headers: { Authorization: `Bearer ${tokens.access_token}` }, cache: "no-store" });
+    const res = await providerFetch("spotify", "https://api.spotify.com/v1/me", { headers: { Authorization: `Bearer ${tokens.access_token}` }, cache: "no-store" });
     // Personal tier: a signed-in account that isn't the owner or allow-listed gets 403 from the Web API.
     if (res.status === 403) return { ok: false, returnTo, reason: "not_allowlisted" };
     if (!res.ok) throw new Error(`Spotify /me failed (${res.status})`);

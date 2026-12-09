@@ -9,6 +9,7 @@
  * - `MOCK_LATENCY=1`         multiplier for simulated provider latency (0 = instant).
  * - `MOCK_LOG=1`             log every intercepted request.
  * - `MOCK_NOW=<ISO time>`    anchor for seeded timestamps (reproducible captures).
+ * - `MOCK_RETRY_AFTER=<s>`   `Retry-After` on forced 429s that don't set their own (default 1).
  */
 
 export type MockFailureMode = "timeout" | number;
@@ -63,4 +64,10 @@ export function mockLogEnabled(): boolean {
 export function mockNow(): number {
   const anchor = Date.parse(process.env.MOCK_NOW ?? "");
   return Number.isFinite(anchor) ? anchor : Date.now();
+}
+
+/** `Retry-After` (seconds, as sent) for a forced 429 whose provider doesn't set one. */
+export function mockRetryAfter(): string {
+  const value = Number.parseFloat(process.env.MOCK_RETRY_AFTER ?? "");
+  return Number.isFinite(value) && value >= 0 ? String(value) : "1";
 }

@@ -8,6 +8,7 @@ import { useStartDig } from "@/components/dig/use-start-dig";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import type { CamelotKey } from "@/lib/camelot";
 import { VIBE_QUESTIONS, vibeBrief, type VibeAnswers, type VibeSeed } from "@/lib/dig/vibe";
+import { requestFeatures } from "@/lib/features-client";
 import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -16,19 +17,10 @@ const ADVANCE_MS = 160;
 
 async function seedFrom(track: TrackResult): Promise<VibeSeed> {
   const seed: VibeSeed = { spotify_id: track.spotify_id === null ? null : track.id, title: track.name, artist: track.artist, bpm: null, camelot: null, genres: [] };
-  try {
-    const res = await fetch("/api/spotify/features", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tracks: [track] }),
-    });
-    const data = (await res.json()) as { features?: { bpm: number | null; camelot: CamelotKey | null; genres: string[] }[] };
-    const features = data.features?.[0];
-    if (features) return { ...seed, bpm: features.bpm, camelot: features.camelot?.label ?? null, genres: features.genres ?? [] };
-  } catch {
-    // The brief still works without BPM/key; it just can't say "stay near 124 BPM".
-  }
-  return seed;
+  // A slow, failed or rate-limited lookup still makes a brief; it just can't say "stay near 124 BPM".
+  const { features } = await requestFeatures<{ bpm: number | null; camelot: CamelotKey | null; genres: string[] }>([track]);
+  const found = features?.[0];
+  return found ? { ...seed, bpm: found.bpm, camelot: found.camelot?.label ?? null, genres: found.genres ?? [] } : seed;
 }
 
 /**

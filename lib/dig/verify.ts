@@ -28,6 +28,7 @@
  */
 import { fetchTrackAudioAnalysis, type AudioAnalysis } from "@/lib/audio-analysis";
 import { findDeezerPreview } from "@/lib/deezer";
+import { providerFetch } from "@/lib/http/backoff";
 import type { Candidate } from "@/lib/dig/candidates";
 import { assessConfidence, providerLabel, type Confidence, type Reading } from "@/lib/dig/confidence";
 import { trackLine, type DigTrackRow } from "@/lib/dig/model";
@@ -71,22 +72,15 @@ function matchScore(result: SpotifyTrackResult, candidate: Candidate): number {
 async function spotifySearch(query: string, token: string, signal: AbortSignal): Promise<SpotifyTrackResult[]> {
   const market = process.env.SPOTIFY_MARKET ?? "US";
   const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&limit=5&market=${encodeURIComponent(market)}`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal });
-    if (res.status === 429 && attempt === 0) {
-      const wait = Math.min(Number.parseFloat(res.headers.get("retry-after") ?? "1") * 1000 || 1000, 3000);
-      await new Promise((resolve) => setTimeout(resolve, wait));
-      continue;
-    }
-    if (!res.ok) throw new Error(`Spotify search ${res.status}`);
-    const data = (await res.json()) as { tracks?: { items?: SpotifyApiTrack[] } };
-    return (data.tracks?.items ?? []).map(mapSpotifyTrack);
-  }
-  throw new Error("Spotify search 429");
+  // One retry within 3 s on a 429, then Spotify cools down for the whole run (`lib/http/backoff.ts`).
+  const res = await providerFetch("spotify", url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal }, { attempts: 2, maxWaitMs: 3000, budgetMs: 3000 });
+  if (!res.ok) throw new Error(`Spotify search ${res.status}`);
+  const data = (await res.json()) as { tracks?: { items?: SpotifyApiTrack[] } };
+  return (data.tracks?.items ?? []).map(mapSpotifyTrack);
 }
 
 async function spotifyTrack(id: string, token: string, signal: AbortSignal): Promise<SpotifyTrackResult | null> {
-  const res = await fetch(`https://api.spotify.com/v1/tracks/${encodeURIComponent(id)}`, {
+  const res = await providerFetch("spotify", `https://api.spotify.com/v1/tracks/${encodeURIComponent(id)}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
     signal,

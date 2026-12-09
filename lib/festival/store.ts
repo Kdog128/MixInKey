@@ -39,6 +39,7 @@ import { festivalSearch, readFestivalAnswer, type FestivalPage } from "@/lib/fes
 import { GigStoreError } from "@/lib/gigs/store";
 import { emptyGraveyard } from "@/lib/graveyard/model";
 import { loadGraveyard } from "@/lib/graveyard/store";
+import { providerAvailable } from "@/lib/http/backoff";
 import { fetchLastFmArtistGenres, fetchLastFmSimilarArtists } from "@/lib/lastfm";
 import { playedSets } from "@/lib/review/patterns-store";
 
@@ -102,6 +103,8 @@ async function lookUp(name: string, now: number): Promise<ArtistFacts> {
   const key = foldText(name);
   const hit = factsCache.get(key);
   if (hit && now - hit.at < FACTS_TTL_MS) return hit.facts;
+  // Last.fm is cooling down after a 429 (`lib/http/backoff.ts`): nothing known this time, and nothing cached.
+  if (!providerAvailable("lastfm")) return { genres: [], similar: [] };
   const [genres, similar] = await Promise.all([fetchLastFmArtistGenres(name), fetchLastFmSimilarArtists(name, SIMILAR_LIMIT)]);
   const facts: ArtistFacts = { genres, similar };
   if (factsCache.size >= FACTS_CACHE_MAX) factsCache.delete(factsCache.keys().next().value!);

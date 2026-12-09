@@ -70,7 +70,7 @@ SECRETS=()
 for name in $(compgen -e); do
   case "$name" in
     SPOTIFY_* | SUPABASE_* | NEXT_PUBLIC_SUPABASE_* | RAPIDAPI_* | GETSONGBPM_* | LASTFM_* | PERPLEXITY_* | \
-    MUSICBRAINZ_* | ACOUSTICBRAINZ_* | ORPHAN_SETLISTS_* | MOCK_APIS | MOCK_DB_FILE | MOCK_NOW)
+    MUSICBRAINZ_* | ORPHAN_SETLISTS_* | MOCK_APIS | MOCK_DB_FILE | MOCK_NOW)
       value="${!name}"
       [ "${#value}" -ge 8 ] && SECRETS+=("$value")
       unset "$name" ;;
