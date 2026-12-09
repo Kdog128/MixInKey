@@ -5,8 +5,9 @@
  * favorites/history/setlists/bridge/next-track routes, also in
  * `qa/db/baseline-inferred.sql`), the DJ set cycle tables from
  * `supabase/migrations/20261209020*_cycle_*.sql` and the public gigs feed
- * tables from `20261209050000_gig_feed.sql` and venues from
- * `20261209060000_venues.sql` (same columns, defaults,
+ * tables from `20261209050000_gig_feed.sql`, venues from
+ * `20261209060000_venues.sql` and mashup ideas from
+ * `20261209070000_mashup_ideas.sql` (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -324,6 +325,14 @@ export const MOCK_TABLES = {
     defaults: { id: uuid, typical_crowd: value(""), residency: value(false), profile: emptyObject, created_at: now, updated_at: now },
     clientScoped: true,
     touch: "updated_at",
+  },
+  mashup_ideas: {
+    columns: ["id", "client_id", "gig_id", "setlist_id", "instrumental", "vocal", "key_shift", "note", "created_at"],
+    primaryKey: ["id"],
+    notNull: ["client_id", "instrumental", "vocal", "note", "created_at"],
+    defaults: { id: uuid, note: value(""), created_at: now },
+    references: { gig_id: gigRef("cascade"), setlist_id: { table: "setlists", column: "id", onDelete: "cascade" } },
+    clientScoped: true,
   },
 } satisfies Record<string, TableSchema>;
 

@@ -4,6 +4,15 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 16 — Mashup and acapella finder
+
+- **Mashups** (new, under Tools): pick a track and choose **Find vocals** (you have the instrumental) or **Find instrumentals** (you have the vocal).
+- **Ranked by fit:** matches are within 3 BPM, in the same or a compatible key, ranked by key fit, tempo, genre and energy. A score and chips show why each one fits.
+- **Key shifts:** when pitching the vocal makes the keys mix (e.g. "Vocal −1 → 8A"), the finder says so. It uses the same key-shift rules as Compatibility and the Set Planner.
+- **Ready-made parts first:** it looks for acapellas and vocal mixes, or instrumentals, tools and dubs, links the ones on Spotify, and searches Beatport for each.
+- **Save idea:** saves a match to a gig or a saved set, with a note. Ideas show as one card with both tracks, on the Mashups page and on the gig's page, with **Open in Studio** to build it.
+- Saving ideas needs the `20261209070000_mashup_ideas.sql` database update. Until it's applied, the finder works and the ideas cards say so.
+
 ### Phase 13 — Venue memory
 
 - **Venues** (Gigs → Venues): every room you play, with its city, room size, typical crowd, usual set times and whether it's a residency. The Blue Light and Question Mark Tavern are already there. Archive a venue to hide it; its past gigs keep it.
