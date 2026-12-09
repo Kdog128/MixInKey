@@ -150,6 +150,7 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
   - Adjacent keys read "Adjacent key" instead of the transition wording "Energy drop".
   - **Open in Studio** on an idea landed on a banner titled "RMX task from your set". `StudioTask` gained an optional `source`, and the banner says "Mashup idea" for these.
 - 2026-12-09T06:20Z [phase-16] Checks: 570 unit tests (30 new), `pnpm test:db` 239/239, `pnpm test:e2e` 22/22 (new: mashups ×2; the nav tests list Mashups), lint 0 errors / 20 warnings, `tsc` 3 (unchanged), build passes. The only console error in the captures is `/api/spotify/recently-played` answering 401 when the track search opens without a Spotify session. That's pre-existing (the shared `TrackSearch`), not from this phase.
+- 2026-12-09T06:30Z [phase-16] PR open: Kdog128/MixInKey#20 (base `murmur/phase-13-venues`, stacked on #19). Evidence: 14 screenshots and 2 recordings through Murmur uploads; live preview in mock mode on :3000.
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 
