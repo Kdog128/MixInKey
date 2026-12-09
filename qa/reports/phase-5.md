@@ -190,11 +190,12 @@ Not pictured separately: Chill mode on a desktop (the same parts side by side; t
 | Check | Before (5b) | After (5c) |
 | --- | --- | --- |
 | Vitest | 1233 passed + 2 todo | 1293 passed + 2 todo (+60: request scoring 12, profanity 5, rate limiter 6, reactions 5, guest routes 11, Chill queue / candidates / playback 17, perform state + model for requests) |
-| e2e (mock mode) | 59 | E2E_COUNT (+3 `qa/e2e/chill-mode.test.mjs`, +4 `guest-requests.test.mjs`, +1 `party-playlist.test.mjs`) |
-| `pnpm test:db` | 189 | DB_COUNT (the event vocabulary assertion covers `request_accepted`, `crowd_reaction`, `queued`) |
-| `pnpm lint` | 0 errors, 19 warnings | LINT_COUNT |
+| e2e (mock mode) | 59 | 67 (+3 `qa/e2e/chill-mode.test.mjs`, +4 `guest-requests.test.mjs`, +1 `party-playlist.test.mjs`): 67/67 with `E2E_SERVER=start` (production build); on `next dev` 66/67 — Phase 17's studio test crashed its tab during the in-browser stem split twice in the full run (memory: it passes alone in 54 s, and on the production server in 50 s) |
+| `pnpm test:db` | 189 | 189 (the event vocabulary assertion covers `request_accepted`, `crowd_reaction`, `queued`) |
+| `pnpm lint` | 0 errors, 19 warnings | 0 errors, 19 warnings |
 | `tsc` | 3 (compatibility-card) | 3 (compatibility-card) |
-| Capture walk (`qa/capture.mjs`, both viewports) | 40 ok (5a) | CAPTURE_COUNT |
+| `pnpm build` | passes | passes |
+| Capture walk (`qa/capture.mjs`, both viewports) | 40 ok (5a) | 44 ok (+ guest requests with a second page as the guest's phone, + Chill mode), 0 failed, 2 skipped (Review); console errors 6, all the known recently-played 401s; warnings only Chrome's known `willReadFrequently` note |
 
 ### Not verified for real
 
