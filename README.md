@@ -30,8 +30,10 @@ Spotify deprecated third-party access to `/v1/audio-features`, so MixInKey canno
 pnpm install
 pnpm dev        # live APIs (needs keys)
 pnpm dev:mock   # MOCK_APIS=1: whole app on fixtures, no keys, no network, no Supabase
-pnpm test       # Vitest
-pnpm test:e2e   # browser tests against a running `pnpm dev:mock` (BASE_URL, default :3000)
+pnpm test       # Vitest (pnpm test:coverage for lib/ coverage)
+pnpm test:e2e   # browser tests; starts the app in mock mode itself (or set BASE_URL to use yours)
+pnpm test:db    # migrations + RLS assertions on a throwaway local Postgres 15 (qa/db/)
+pnpm typecheck  # tsc --noEmit
 pnpm lint       # ESLint
 ```
 
