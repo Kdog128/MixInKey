@@ -34,6 +34,7 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
     ]);
     assert.deepEqual(await links("Tools"), [
       ["Compatibility", "/"],
+      ["Studio", "/studio"],
       ["Favorites", "/favorites"],
       ["Recommendations", "/recommendations"],
       ["History", "/history"],
@@ -66,6 +67,7 @@ test("phone bar: Dig, Plan, Perform, Mix and a Tools sheet with the other tools"
     await tools.click();
     const sheet = page.getByRole("dialog", { name: "Tools" });
     assert.deepEqual(await sheet.getByRole("link").allInnerTexts().then((t) => t.map((s) => s.split("\n")[0])), [
+      "Studio",
       "Favorites",
       "Recommendations",
       "History",
