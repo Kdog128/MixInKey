@@ -128,8 +128,8 @@ const STACK_LINE = "Next.js · Spotify API · Supabase · Essentia.js";
 
 /**
  * Attribution footer: the stack line above the "Live APIs" badges, or with
- * `variant="inline"` one wrapping row of badges then the stack line (for a
- * section already titled Live APIs).
+ * `variant="inline"` one centered, wrapping row of badges then the stack line
+ * (for a section already titled Live APIs).
  */
 export function SourceBadgesFooter({ variant = "stacked" }: { variant?: "stacked" | "inline" }) {
   const badges = LIVE_API_SOURCES.map((source) => (
@@ -148,11 +148,11 @@ export function SourceBadgesFooter({ variant = "stacked" }: { variant?: "stacked
       <footer
         className={cn(
           SOURCE_FOOTER_FONT_CLASS,
-          "relative z-30 flex w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1.5 overflow-visible text-xs leading-normal"
+          "relative z-30 flex w-full min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-1.5 overflow-visible text-xs leading-normal"
         )}
       >
         {badges}
-        <span className="ml-1 text-[10px] text-zinc-400/90">{STACK_LINE}</span>
+        <span className="px-1 text-[10px] text-zinc-400/90">{STACK_LINE}</span>
       </footer>
     );
   }
