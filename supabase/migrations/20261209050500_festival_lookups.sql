@@ -31,7 +31,7 @@ create table if not exists public.festival_lookups (
   status text not null default 'succeeded' check (status in ('succeeded', 'failed')),
   -- Perplexity calls spent (0 for nothing spent). The caps count rows with searches > 0.
   searches smallint not null default 0 check (searches >= 0),
-  -- { name, dates, location, acts: [{ name, artists, day, stage }], truncated, notes, sources }.
+  -- The lineup as read: { festival: { name, dates, location }, acts: [{ name, day, stage }], notes, sources }.
   festival jsonb not null default '{}'::jsonb,
   -- Why a failed lookup failed (not_found, provider_timeout, rate_limited, bad_response).
   error_code text,

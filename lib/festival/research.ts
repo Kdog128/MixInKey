@@ -56,6 +56,7 @@ export function checkFestivalUrl(raw: string): UrlCheck {
   const search = query.length ? `?${new URLSearchParams(query)}` : "";
   const path = url.pathname.replace(/\/+$/, "");
   url.hash = "";
+  if (url.toString().length > MAX_URL_LENGTH) return invalid;
   return { ok: true, url: url.toString(), key: `${bare}${path}${search}` };
 }
 
