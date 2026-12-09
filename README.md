@@ -40,3 +40,7 @@ pnpm lint       # ESLint
 `pnpm dev:mock` (or `pnpm build && pnpm start:mock`) runs the whole app with no API keys, no network and no Supabase project: a server-side fetch interceptor answers every provider with API-shaped fixtures from a ~100-track invented catalog, an in-memory database stands in for Supabase (each new visitor gets demo favorites, setlists and history), and covers and 30-second previews are generated at runtime. The recommendation engine (`lib/recs/`) uses its own fixtures in mock mode. Switches: `MOCK_SEED=demo|cache|0`, `MOCK_FAIL=<provider>[:status|timeout],…|all`, `MOCK_LATENCY=<factor>`, `MOCK_LOG=1`, `MOCK_DB_FILE=<path>`, `MOCK_NOW=<ISO time>`. Architecture and how to add a provider: `lib/mock/install.ts` and `lib/mock/providers/index.ts`.
 
 QA: `qa/run-capture.sh --phase=<phase> [--pairs]` (Playwright walk of the app in mock mode; console log in `qa/console/`).
+
+## Deploys
+
+Vercel builds `main` and human branches. `vercel.json` turns off Vercel builds for `murmur/**` agent branches so they don't use up the Hobby plan's build rate limit. Agent PRs are checked with `pnpm test`, `pnpm lint` and `pnpm build` run locally, plus mock-mode QA.
