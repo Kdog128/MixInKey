@@ -49,7 +49,6 @@ async function startPerformMode(page) {
   return mode;
 }
 
-const nowPlaying = (page) => page.getByTestId("now-playing-title");
 const upNext = (page) => page.getByTestId("up-next-title");
 
 async function expectTracks(page, now, next) {

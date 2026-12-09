@@ -12,7 +12,7 @@ import { formatDuration, type MixCue } from "@/lib/perform/timing";
 import { COHESIVE_INNER_CARD_CLASS, EYEBROW_CLASS, SECONDARY_BUTTON_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-const CARD = cn(COHESIVE_INNER_CARD_CLASS, "relative flex min-w-0 flex-col gap-4 p-4 md:p-6");
+const CARD = cn(COHESIVE_INNER_CARD_CLASS, "relative flex min-w-0 flex-col gap-4 p-4 md:p-5");
 
 function Readings({ track, size }: { track: PerformTrack; size: "lg" | "md" }) {
   const big = size === "lg";
@@ -131,7 +131,7 @@ export function UpNext({
 }) {
   const shift = playing && track ? transitionKeyShift(playing, track) : null;
   return (
-    <section aria-labelledby="up-next-label" className={CARD} style={cohesiveSurfaceStyle()}>
+    <section aria-labelledby="up-next-label" className={cn(CARD, "flex-1")} style={cohesiveSurfaceStyle()}>
       <div className="flex items-center justify-between gap-2">
         <p id="up-next-label" className={cn(EYEBROW_CLASS, "text-xs text-foreground/70")}>
           Up next
@@ -146,7 +146,7 @@ export function UpNext({
       {track ? (
         <>
           <div className="flex min-w-0 items-start gap-4">
-            <Artwork src={track.image} className="size-16 rounded-lg md:size-24" />
+            <Artwork src={track.image} className="size-16 rounded-lg md:size-20" />
             <div className="min-w-0 flex-1">
               <h3 className="line-clamp-2 text-2xl font-bold leading-tight tracking-tight text-foreground md:text-3xl" data-testid="up-next-title">
                 {track.name}

@@ -7,7 +7,7 @@ import { formatDuration } from "@/lib/perform/timing";
 import type { SetTimeline } from "@/lib/perform/intel";
 import { cn } from "@/lib/utils";
 
-const HEIGHT = 56;
+const HEIGHT = 44;
 const PAD = 8;
 
 /**
@@ -122,7 +122,7 @@ function Timer({ label, value, align = "left" }: { label: string; value: string;
   return (
     <div className={cn("flex flex-col", align === "right" && "items-end text-right")}>
       <span className="text-[10px] font-semibold uppercase tracking-widest text-foreground/60 md:text-xs">{label}</span>
-      <span className="font-mono text-2xl font-bold tabular-nums text-foreground md:text-4xl">{value}</span>
+      <span className="font-mono text-2xl font-bold tabular-nums text-foreground md:text-[2rem] md:leading-none">{value}</span>
     </div>
   );
 }

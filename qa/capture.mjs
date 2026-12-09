@@ -232,6 +232,22 @@ const STEPS = [
     fullPage: true,
     run: (page) => page.getByRole("button", { name: "Connect controller" }).waitFor(),
   },
+  {
+    id: "perform-mode",
+    title: "Perform mode — full screen on the working set: start, next, the off-plan picks",
+    addedIn: "Phase 5 (Perform mode)",
+    path: "/perform?set=local",
+    landmark: "Perform",
+    async run(page) {
+      await page.getByRole("button", { name: "Start Perform mode" }).click();
+      const mode = page.getByRole("dialog", { name: /^Perform mode/ });
+      await mode.getByRole("button", { name: "Start set" }).click();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("o");
+      await page.getByRole("dialog", { name: /^Off-plan/ }).getByText(/Play next|Stay on the plan/).first().waitFor();
+      await page.getByRole("button", { name: "Close off-plan" }).click();
+    },
+  },
   { id: "review", title: "Review — post-set review", addedIn: "Phase 6 (Review)", path: "/review", landmark: /review/i },
   { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },
   { id: "recommendations", title: "Recommendations", path: "/recommendations", landmark: "Recommendations", fullPage: true },

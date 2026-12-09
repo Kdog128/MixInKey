@@ -60,7 +60,7 @@ export function IntelChips({
   const fatigue = liveFatigue(state, at, thresholds);
   const peakInMin = peak.peakInMs != null ? peak.peakInMs / 60_000 : null;
   // Time awareness: when the set's peak arrives against the planned peak hour.
-  const drift = moment?.phase === "before_peak" && peakInMin != null && peakInMin > 0 ? peakInMin - moment.minutes : null;
+  const drift = moment?.phase === "before_peak" && peakInMin != null && peak.phase !== "peak" ? peakInMin - moment.minutes : null;
   const late = drift != null && Math.abs(drift) > thresholds.peakToleranceMinutes;
 
   return (
@@ -78,7 +78,7 @@ export function IntelChips({
       {peakInMin != null && (
         <span className={CHIP} style={{ borderColor: `${late ? TONE_COLORS.caution : PHASE_COLORS.peak}80` }} data-chip="set-peak">
           <Mountain className="size-4" style={{ color: late ? TONE_COLORS.caution : PHASE_COLORS.peak }} />
-          {peakInMin === 0 ? "At your peak" : `Your peak in ${formatMinutes(peakInMin)}`}
+          {peak.phase === "peak" ? "At your peak" : peakInMin < 1 ? "Your peak is up next" : `Your peak in ${formatMinutes(peakInMin)}`}
           {late && drift != null && (
             <span className="text-xs font-semibold" style={{ color: TONE_COLORS.caution }}>
               {formatMinutes(Math.abs(drift))} {drift < 0 ? "early" : "late"} for peak hour

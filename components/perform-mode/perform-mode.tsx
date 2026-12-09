@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowLeftRight, Cable, ChevronLeft, ChevronRight, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
 import { DeckStrip } from "@/components/perform/deck-strip";
@@ -96,6 +96,7 @@ export function PerformMode({
   const [offPlan, setOffPlan] = useState<{ open: boolean; contrast: OffPlanContrast | null }>({ open: false, contrast: null });
   const [panel, setPanel] = useState<{ open: boolean; tab: SetPanelTab }>({ open: false, tab: "order" });
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const popupRef = useRef<HTMLDivElement>(null);
 
   const playing = playingIndex(state);
   const next = upNextIndex(state);
@@ -154,13 +155,16 @@ export function PerformMode({
     >
       <Dialog.Portal>
         <Dialog.Popup
+          ref={popupRef}
+          // Focus the dashboard itself, not its first button: the keys work at once and no focus ring sits on a chip.
+          initialFocus={popupRef}
           aria-label={`Perform mode: ${title}`}
           onKeyDown={onKeyDown}
           className="app-texture fixed inset-0 z-[100] flex flex-col overflow-y-auto outline-none"
           data-perform-mode
         >
           <div className="app-grain pointer-events-none fixed inset-0" aria-hidden="true" />
-          <div className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 pt-3 pb-4 md:gap-6 md:px-8 md:pt-5 md:pb-6">
+          <div className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 pt-3 md:px-8 md:pt-4">
             <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-foreground/60 md:text-xs">Perform · {source}</p>
@@ -206,21 +210,24 @@ export function PerformMode({
               <SetDone elapsedMs={clock.elapsedMs} played={state.starts.length} offPlan={state.order.slice(0, state.starts.length).filter((t) => t.off_plan).length} skipped={state.skipped.length} onExit={onExit} onRestart={restart} />
             ) : (
               <>
-                <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-6">
+                <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                   <NowPlaying track={nowTrack} elapsedMs={clock.trackElapsedMs} cue={cue} />
-                  <UpNext playing={nowTrack} track={nextTrack} then={thenTrack} onSkip={() => step({ type: "skip" })} />
+                  <div className="flex min-w-0 flex-col gap-4">
+                    <UpNext playing={nowTrack} track={nextTrack} then={thenTrack} onSkip={() => step({ type: "skip" })} />
+                    {/* The phases 10–18 track's deck strip, as is, under up next: the transport stays on screen. */}
+                    {connected && (
+                      <section aria-label="Decks" className="rounded-xl border border-border p-2.5" style={cohesiveSurfaceStyle()}>
+                        <DeckStrip sync={controller.sync} trackTitle={(p) => `#${p + 1} ${state.order[p]?.name ?? "Unknown track"}`} />
+                      </section>
+                    )}
+                  </div>
                 </div>
-
-                {connected && (
-                  <section aria-label="Decks" className="rounded-xl border border-border p-3" style={cohesiveSurfaceStyle()}>
-                    <DeckStrip sync={controller.sync} trackTitle={(p) => `#${p + 1} ${state.order[p]?.name ?? "Unknown track"}`} />
-                  </section>
-                )}
 
                 <IntelChips state={state} at={at} gig={gig} onFindContrast={findContrast} />
 
-                <nav aria-label="Set controls" className="sticky bottom-0 -mx-4 flex flex-col gap-2 bg-gradient-to-t from-[#08070f] via-[#08070f]/95 to-transparent px-4 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:bg-none md:p-0">
-                  <div className="grid grid-cols-[1fr_1fr_1fr_1.6fr] gap-2 md:flex md:gap-3">
+                {/* Pinned to the bottom on every screen: on a short laptop or a phone the rest scrolls behind it. */}
+                <nav aria-label="Set controls" className="sticky bottom-0 -mx-4 mt-auto border-t border-white/5 bg-[#08070f]/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md md:-mx-8 md:px-8 md:pb-4">
+                  <div className="grid grid-cols-[1fr_1fr_1fr_1.6fr] gap-2 md:flex md:items-stretch md:gap-3">
                     <button type="button" onClick={() => step({ type: "back" })} disabled={playing == null || playing === 0} className={cn(SECONDARY_BUTTON_CLASS, TRANSPORT, SIDE, "md:w-36")} style={cohesiveSurfaceStyle()}>
                       <ChevronLeft className="size-5" />
                       Back
@@ -229,24 +236,24 @@ export function PerformMode({
                       <ArrowLeftRight className="size-5" />
                       Swap
                     </button>
-                    <button type="button" onClick={() => openOffPlan()} disabled={playing == null} className={cn(SECONDARY_BUTTON_CLASS, TRANSPORT, SIDE, "md:order-last md:ml-auto md:w-44")} style={cohesiveSurfaceStyle()}>
+                    <p className="hidden min-w-0 flex-1 flex-wrap content-center items-center justify-center gap-x-4 gap-y-1.5 px-2 text-xs text-foreground/60 md:order-4 md:flex" aria-label="Keyboard shortcuts">
+                      {SHORTCUTS.map(([key, action]) => (
+                        <span key={action} className="inline-flex items-center gap-1.5">
+                          <kbd className="rounded border border-white/20 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">{key}</kbd>
+                          {action}
+                        </span>
+                      ))}
+                    </p>
+                    <button type="button" onClick={() => openOffPlan()} disabled={playing == null} className={cn(SECONDARY_BUTTON_CLASS, TRANSPORT, SIDE, "md:order-last md:w-44")} style={cohesiveSurfaceStyle()}>
                       <Sparkles className="size-5 text-[#c084fc]" />
                       Off-plan
                     </button>
-                    <button type="button" onClick={() => step({ type: "next" })} disabled={next == null} className={cn(ACCENT_BUTTON_CLASS, TRANSPORT, "gap-1 text-lg md:w-72")}>
+                    <button type="button" onClick={() => step({ type: "next" })} disabled={next == null} className={cn(ACCENT_BUTTON_CLASS, TRANSPORT, "gap-1 text-lg md:order-3 md:w-72")}>
                       {playing == null ? <Play className="size-5" /> : null}
                       {playing == null ? "Start set" : "Next"}
                       {playing != null && <ChevronRight className="size-5" />}
                     </button>
                   </div>
-                  <p className="hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs text-foreground/60 md:flex" aria-label="Keyboard shortcuts">
-                    {SHORTCUTS.map(([key, action]) => (
-                      <span key={action} className="inline-flex items-center gap-1.5">
-                        <kbd className="rounded border border-white/20 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">{key}</kbd>
-                        {action}
-                      </span>
-                    ))}
-                  </p>
                 </nav>
               </>
             )}

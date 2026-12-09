@@ -24,6 +24,10 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ddj400 } from "../lib/midi/ddj-400.fixture.ts";
+import { installFakeMidi, playMidi } from "./e2e/fake-midi.mjs";
+import { installFakeWakeLock } from "./e2e/fake-wake-lock.mjs";
+import { CLOCK } from "./harness.mjs";
 import { seedPlannerSet } from "./planner-sets.mjs";
 import { PREP_SET, linkPrepSet, musicFolder, taggedMp3 } from "./prep-fixture.mjs";
 
@@ -1005,4 +1009,168 @@ const PHASE_4 = {
   ],
 };
 
-export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2, "phase-3": PHASE_3, "phase-4": PHASE_4 };
+
+/**
+ * Phase 5a (Perform mode). Both sides in mock mode, base = Phase 4
+ * (`run-capture.sh --base-ref=origin/murmur/phase-4-prep --base-mock`). Every
+ * Perform mode state is new, so they share one "before" (`beforeOnce`): the
+ * Phase 4 launcher on the same gig — which is also what `mode=perform` showed
+ * there. Perform mode rows unfreeze the tab (the stills freeze it as hidden,
+ * which would release the wake lock; Perform mode covers the mosaic anyway)
+ * and use a fake `navigator.wakeLock` (headless Chromium refuses the real
+ * one). Set time moves with `page.clock.setFixedTime` from the QA clock.
+ */
+const PERFORM_T0 = new Date(CLOCK).getTime();
+const performAt = (page, minutes) => page.clock.setFixedTime(new Date(PERFORM_T0 + minutes * 60_000));
+
+async function performPage(page, { midi = false } = {}) {
+  await page.context().addInitScript(() => {
+    Object.defineProperty(Document.prototype, "hidden", { configurable: true, get: () => false });
+    Object.defineProperty(Document.prototype, "visibilityState", { configurable: true, get: () => "visible" });
+  });
+  await installFakeWakeLock(page.context());
+  if (midi) await installFakeMidi(page.context());
+}
+
+async function launcherOnGig(page) {
+  await page.goto("/perform");
+  await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
+  await page.getByRole("region", { name: "UKG Peak Hour" }).waitFor(QUICK);
+}
+
+/** Perform mode on the demo gig, with Next pressed at each of `plays` (minutes into the set). */
+async function performSet(page, plays, options) {
+  await performPage(page, options);
+  await launcherOnGig(page);
+  await page.getByRole("button", { name: "Start Perform mode" }).click(QUICK);
+  const mode = page.getByRole("dialog", { name: /^Perform mode/ });
+  await mode.getByText("Ready when you are").waitFor(QUICK);
+  for (const minute of plays) {
+    await performAt(page, minute);
+    await page.keyboard.press("Space");
+  }
+  return mode;
+}
+
+/** Waits for Perform mode's once-a-second clock to show `minutes` into the set. */
+async function performClock(page, mode, minutes) {
+  await performAt(page, minutes);
+  const elapsed = `${Math.floor(minutes)}:${String(Math.round((minutes % 1) * 60)).padStart(2, "0")}`;
+  await mode.getByRole("region", { name: "Set progress" }).getByText(elapsed, { exact: true }).waitFor(QUICK);
+}
+
+/** The planned length of the playing track in minutes, read off its mix cue. */
+async function playingMinutes(mode) {
+  const [m, s] = (await mode.getByTestId("mix-cue").locator(":scope > div").nth(1).locator("span").last().innerText()).split(":").map(Number);
+  return m + s / 60;
+}
+
+/** A fake DDJ-400 plays the set from the top: deck 1 live with track 1, track 2 cued on deck 2. */
+async function controllerStart(page) {
+  await playMidi(page, [...ddj400.crossfader(64), ...ddj400.fader(1, 127), ...ddj400.fader(2, 0), ...ddj400.load(1), ...ddj400.play(1)]);
+  await playMidi(page, ddj400.load(2));
+}
+
+/** Blends from track `k` into `k + 1` on the other deck, then cues `k + 2` on the deck it left. */
+async function controllerBlend(page, k) {
+  const [from, to] = k % 2 === 0 ? [1, 2] : [2, 1];
+  await playMidi(page, [...ddj400.play(to), ...ddj400.fader(to, 127)]);
+  await playMidi(page, [...ddj400.fader(from, 0), ...ddj400.play(from)]);
+  await playMidi(page, ddj400.load(from));
+}
+
+const PHASE_5 = {
+  labels: {
+    before: "Before — Phase 4 (mock mode)",
+    after: "After — Phase 5a (mock mode)",
+  },
+  scenes: [
+    {
+      id: "perform-mode",
+      title: "Full-screen Perform mode, opened from the /perform launcher on Blue Light Friday (its set UKG Peak Hour): now playing with the mix cue, up next with its mix badge and key-shift advice, elapsed / remaining across the colour-language arc with “you are here”, live chips, big Back / Swap / Next / Off-plan with their keys, the controller’s deck strip",
+      viewport: "desktop",
+      beforeOnce: "Phase 4: /perform on Blue Light Friday is the launcher (Live sync + running order); there is no Perform mode, and ?mode=perform is ignored",
+      rows: [
+        {
+          label: "Launcher: Start Perform mode (full screen, wake lock) on the picked set; the gig’s times; the running order marks played / playing / next",
+          steps: (page) => launcherOnGig(page),
+        },
+        {
+          label: "Warm-up, 2½ minutes into the set: start the mix in 2:22 (a 32-bar blend into a Smooth Mix), peak hour in 2 h 28 min on the rehearsal clock (the gig is Friday), your own peak in 18 min — 2 h 10 min early for it",
+          async steps(page) {
+            const mode = await performSet(page, [0]);
+            await performClock(page, mode, 2.5);
+          },
+        },
+        {
+          label: "Peak, driven by a DDJ-400 (fake MIDI): the controller moved now playing through five blends; deck strip live; inside the blend window the cue says Mix now; an off-plan pick from the gig’s pool is up next",
+          async steps(page) {
+            await performPage(page, { midi: true });
+            await launcherOnGig(page);
+            await page.getByRole("button", { name: "Connect controller" }).click(QUICK);
+            await page.getByText("DDJ-400 mapping").waitFor(QUICK);
+            await page.getByRole("button", { name: "Start Perform mode" }).click(QUICK);
+            const mode = page.getByRole("dialog", { name: /^Perform mode/ });
+            await controllerStart(page);
+            for (let k = 0; k < 5; k++) {
+              await performAt(page, (k + 1) * 5.5);
+              await controllerBlend(page, k);
+            }
+            await mode.getByTestId("now-playing-title").getByText("Lights on Lower Marsh").waitFor(QUICK);
+            await page.keyboard.press("o");
+            const offPlan = page.getByRole("dialog", { name: /^Off-plan/ });
+            await offPlan.getByRole("button", { name: "Play next" }).first().click(QUICK);
+            await offPlan.waitFor({ state: "hidden", ...QUICK });
+            // The confirmation toast would sit over the Off-plan button in the still.
+            await page.getByRole("button", { name: "Dismiss" }).click(QUICK).catch(() => undefined);
+            const length = await playingMinutes(mode);
+            await performClock(page, mode, 27.5 + length - 0.6);
+            await mode.locator("[data-cue=mix]").waitFor(QUICK);
+          },
+        },
+        {
+          label: "A long warm-up (each track left to run 8 minutes): past the planned end, and a live BPM-fatigue chip from what actually played (32 min at 128–132 BPM), opened: find a tempo change off-plan",
+          async steps(page) {
+            const mode = await performSet(page, [0, 8, 16, 24]);
+            await performClock(page, mode, 32.25);
+            await mode.locator("[data-chip=fatigue-bpm]").click(QUICK);
+            await page.getByRole("button", { name: /Find a tempo change off-plan/ }).waitFor(QUICK);
+          },
+        },
+        {
+          label: "Off-plan from that chip: tracks that break the tempo run and mix from Overtime, Perfect Match first, each with its way back into the plan; Play next puts one in as up next",
+          async steps(page) {
+            const mode = await performSet(page, [0, 8, 16, 24]);
+            await performClock(page, mode, 32.25);
+            await mode.locator("[data-chip=fatigue-bpm]").click(QUICK);
+            await page.getByRole("button", { name: /Find a tempo change off-plan/ }).click(QUICK);
+            await page.getByRole("dialog", { name: /^Off-plan: a tempo change/ }).getByText(/Play next|Stay on the plan/).first().waitFor({ timeout: 20_000 });
+          },
+        },
+        {
+          label: "The side panel: the running order (played, playing, up next, Play next for the rest; skipped below) and the Controller tab with the phases 10–18 Live sync panel",
+          async steps(page) {
+            const mode = await performSet(page, [0, 5.5, 11]);
+            await mode.getByRole("button", { name: "Skip it" }).click(QUICK);
+            await mode.getByRole("button", { name: "Running order" }).click(QUICK);
+            await page.getByRole("dialog", { name: "The set" }).getByRole("list", { name: "Running order" }).waitFor(QUICK);
+          },
+        },
+      ],
+    },
+    {
+      id: "perform-mode-phone",
+      title: "Perform mode on a phone: the same dashboard stacked — short status chips, the arc under the timers, now playing with the cue — and Back / Swap / Off-plan / Next pinned within thumb reach",
+      viewport: "mobile",
+      async steps(page) {
+        await launcherOnGig(page);
+        // Phase 4 has no Perform mode: its launcher is the before.
+        if (!(await page.getByRole("button", { name: "Start Perform mode" }).isVisible())) return;
+        const mode = await performSet(page, [0, 5.5, 11, 16.5]);
+        await performClock(page, mode, 19.25);
+      },
+    },
+  ],
+};
+
+export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2, "phase-3": PHASE_3, "phase-4": PHASE_4, "phase-5": PHASE_5 };
