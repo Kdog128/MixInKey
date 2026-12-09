@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyLearned, learnFromReaction, learnedView, readLearned, tasteFingerprint, tasteFragments, tasteWeights } from "@/lib/dig/taste";
 import { rankContext, scoreTrack } from "@/lib/dig/rank";
 import type { TrackSnapshot } from "@/lib/perform/model";
-import { applySetSignals, SET_ARTIST_LIMIT, setSignals } from "@/lib/review/feed";
+import { applySetSignals, MAX_PLAY_WEIGHT, MAX_SET_ARTISTS, SET_ARTIST_LIMIT, setSignals } from "@/lib/review/feed";
 import { readSetLog, type LogEvent } from "@/lib/review/log";
 import { setPatterns, type ReviewedSet } from "@/lib/review/patterns";
 
@@ -35,13 +35,26 @@ describe("setSignals", () => {
   it("leans into the most-played artists and away from always-iced tracks, within ±3", () => {
     const signals = setSignals(setPatterns(["a", "b", "c", "d", "e", "f"].map((g) => set(g, { cold: true }))), NOW)!;
     expect(signals.set_count).toBe(6);
-    expect(signals.artists["dex carrow"]).toBe(SET_ARTIST_LIMIT);
-    expect(signals.artists["odessa kline"]).toBe(SET_ARTIST_LIMIT - 1);
+    expect(signals.artists["dex carrow"]).toBe(MAX_PLAY_WEIGHT);
+    // Played in every set (+2), iced by the crowd every time (−1).
+    expect(signals.artists["odessa kline"]).toBe(1);
+    expect(Object.keys(signals.artists).length).toBeLessThanOrEqual(MAX_SET_ARTISTS + 1);
     expect(signals.updated_at).toBe(NOW.toISOString());
     const iced = setSignals(setPatterns(["a", "b"].map((g) => set(g, { artist: "Dex Carrow", cold: true }))), NOW)!;
     // Odessa Kline: played in 2 sets (+1) and iced every time (−1).
     expect(iced.artists["odessa kline"]).toBeUndefined();
     expect(iced.artists["dex carrow"]).toBe(1);
+    // Five tracks by one artist, iced by the crowd in both sets: 1 − 5, held at −3.
+    const grim = (g: string) => {
+      const base = set(g);
+      const tracks = Array.from({ length: 5 }, (_, i) => snap(`grim${i}`, 124, "8A", "Grim"));
+      const events: LogEvent[] = tracks.flatMap((track, position) => [
+        { type: "track_started", at: T0 + position * 5 * MIN, position, spotify_id: track.spotify_id, track, payload: {} },
+        { type: "crowd_reaction", at: T0 + position * 5 * MIN + MIN, position, spotify_id: track.spotify_id, track: null, payload: { counts: { fire: 0, ice: 3, hands: 0 } } },
+      ]);
+      return { ...base, log: readSetLog({ plan: tracks }, events) };
+    };
+    expect(setSignals(setPatterns([grim("a"), grim("b")]), NOW)!.artists.grim).toBe(-SET_ARTIST_LIMIT);
   });
 
   it("writes plain-English lines from the insights that passed, marking early reads", () => {

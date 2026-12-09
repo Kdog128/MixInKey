@@ -39,7 +39,9 @@
  *   points of off-plan rate.
  *
  * Insights are ordered strongest first (then by `INSIGHT_ORDER`), at most
- * `MAX_INSIGHTS` (8).
+ * `MAX_INSIGHTS` (8), of which up to `EARLY_SLOTS` (2) are kept for early
+ * reads when there are any, so a new pattern (say the first rating
+ * comparison) isn't crowded out by older strong ones.
  *
  * Used by the review routes and `/review` (cards), and by
  * `lib/review/feed.ts` (the taste profile's learned set signals). Key
@@ -96,6 +98,7 @@ export const RATING_SIDE_MIN = 2;
 export const RATING_STRONG_SIDE = 3;
 export const RATING_MARGINS = { peak: 0.1, minutes: 15, requests: 1, off_plan: 0.1 } as const;
 export const MAX_INSIGHTS = 8;
+export const EARLY_SLOTS = 2;
 
 /** Tie-break order of the cards after strength. */
 export const INSIGHT_ORDER = [
@@ -714,8 +717,9 @@ function insights(p: Omit<SetPatterns, "insights">, sets: readonly ReviewedSet[]
     const i = (INSIGHT_ORDER as readonly string[]).indexOf(id);
     return i < 0 ? INSIGHT_ORDER.length : i;
   };
-  return drafts
-    .sort((a, b) => Number(b.strong) - Number(a.strong) || order(a.id) - order(b.id))
-    .slice(0, MAX_INSIGHTS)
-    .map(({ strong, ...insight }) => ({ ...insight, strength: strong ? "strong" : "early" }));
+  const sorted = drafts.sort((a, b) => order(a.id) - order(b.id));
+  const early = sorted.filter((d) => !d.strong).slice(0, EARLY_SLOTS);
+  const strong = sorted.filter((d) => d.strong).slice(0, MAX_INSIGHTS - early.length);
+  const extra = sorted.filter((d) => !d.strong).slice(EARLY_SLOTS, EARLY_SLOTS + MAX_INSIGHTS - early.length - strong.length);
+  return [...strong, ...early, ...extra].map(({ strong, ...insight }) => ({ ...insight, strength: strong ? "strong" : "early" }));
 }

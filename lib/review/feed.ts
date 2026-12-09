@@ -10,9 +10,11 @@
  * accumulating), shown on the Taste page under "From your sets", and cleared
  * by the Taste page's Reset like every other learned signal.
  *
- * - Artists: each artist played in at least `GO_TO_MIN_SETS` sets leans in
- *   by (sets − 1), and each artist of an always-iced track steers away by 1;
- *   weights stay within ±`SET_ARTIST_LIMIT` (3), at most `MAX_SET_ARTISTS`.
+ * - Artists (the `MAX_SET_ARTISTS` (8) most played): one played in at least
+ *   `GO_TO_MIN_SETS` sets leans in by 1, by `MAX_PLAY_WEIGHT` (2) once it is
+ *   in 3+ sets and at least half of them; each artist of an always-iced
+ *   track steers away by 1. Weights stay within ±`SET_ARTIST_LIMIT` (3), so
+ *   a set feed never outweighs a run of 🔥/🧊 reactions (±5).
  * - Lines (at most `MAX_SET_LINES`): plain English for the research prompt,
  *   only from insights that passed their thresholds; an `early` insight's
  *   line says "(early read)".
@@ -20,11 +22,11 @@
  *
  * Used by the review routes (on save) and the Taste page. Key exports:
  * `setSignals`, `applySetSignals`, `SetSignals`,
- * `SET_ARTIST_LIMIT`, `MAX_SET_ARTISTS`, `MAX_SET_LINES`.
+ * `SET_ARTIST_LIMIT`, `MAX_SET_ARTISTS`, `MAX_PLAY_WEIGHT`, `MAX_SET_LINES`.
  */
 import { splitArtistNames, type LearnedSignals } from "@/lib/dig/taste";
 import { foldText } from "@/lib/dig/text";
-import { favouriteMove, GO_TO_MIN_SETS, homeKeys, MIN_SETS, MOVE_WORDS, type Insight, type SetPatterns } from "@/lib/review/patterns";
+import { favouriteMove, GO_TO_MIN_SETS, homeKeys, MIN_SETS, MOVE_WORDS, STRONG_SETS, type Insight, type SetPatterns } from "@/lib/review/patterns";
 
 export interface SetSignals {
   set_count: number;
@@ -36,7 +38,8 @@ export interface SetSignals {
 }
 
 export const SET_ARTIST_LIMIT = 3;
-export const MAX_SET_ARTISTS = 12;
+export const MAX_SET_ARTISTS = 8;
+export const MAX_PLAY_WEIGHT = 2;
 export const MAX_SET_LINES = 6;
 
 const quote = (title: string) => `“${title}”`;
@@ -54,7 +57,9 @@ export function setSignals(patterns: SetPatterns, now: Date = new Date()): SetSi
     if (next === 0) delete artists[key];
     else artists[key] = next;
   };
-  for (const artist of patterns.top_artists.filter((a) => a.sets >= GO_TO_MIN_SETS).slice(0, MAX_SET_ARTISTS)) bump(artist.name, artist.sets - 1);
+  for (const artist of patterns.top_artists.filter((a) => a.sets >= GO_TO_MIN_SETS).slice(0, MAX_SET_ARTISTS)) {
+    bump(artist.name, artist.sets >= STRONG_SETS && artist.sets * 2 >= patterns.set_count ? MAX_PLAY_WEIGHT : 1);
+  }
   for (const track of patterns.always_iced) for (const name of splitArtistNames(track.artist ?? "")) bump(name, -1);
 
   const insights = new Map(patterns.insights.map((insight) => [insight.id, insight]));

@@ -117,6 +117,7 @@ describe("demo gigs", () => {
       .from("gigs")
       .select("name, status, gig_date, start_time, end_time, peak_time, timezone, brief, brief_settings, venue_notes")
       .eq("client_id", A)
+      .gte("gig_date", "2026-12-09")
       .order("gig_date");
     expect(data).toEqual([
       expect.objectContaining({
@@ -150,17 +151,19 @@ describe("demo gigs", () => {
       { name: "UKG Peak Hour", gigs: { name: "Blue Light Friday" } },
     ]);
     const { data: gigs } = await db.from("gigs").select("name, setlists(name)").eq("client_id", A).order("name");
-    expect(gigs).toEqual([
-      { name: "Blue Light Friday", setlists: [{ name: "UKG Peak Hour" }] },
-      { name: "Rooftop Day Party", setlists: [] },
-    ]);
+    expect(gigs).toEqual(
+      ["Blue Light Friday", "Cellar Sessions", "Garage Nation Warm-up", "Halloween Warehouse", "Loft Party", "Rooftop Day Party", "Sunset Terrace"].map((name) => ({
+        name,
+        setlists: name === "Blue Light Friday" ? [{ name: "UKG Peak Hour" }] : [],
+      }))
+    );
   });
 
   it("seeds every visitor separately, so their gigs don't share objects", async () => {
     await db.from("gigs").select("id").eq("client_id", A);
     await db.from("gigs").select("id").eq("client_id", B);
     const rows = mockDb().tables.gigs;
-    expect(rows.map((r) => r.client_id).sort()).toEqual([A, A, B, B]);
+    expect(rows.map((r) => r.client_id).sort()).toEqual([...Array(7).fill(A), ...Array(7).fill(B)]);
     const [a, b] = rows.filter((r) => r.name === "Blue Light Friday");
     expect(a.id).not.toBe(b.id);
     expect(a.brief_settings).not.toBe(b.brief_settings);
@@ -204,5 +207,91 @@ describe("demo dug pool (seed-dig.ts)", () => {
     expect(dig.poll).toBe(false);
     const empty = await loadDigView(db as never, A, id("Rooftop Day Party"));
     expect(empty).toMatchObject({ run: null, pool: [], bench: [] });
+  });
+});
+
+describe("demo past nights (seed-review.ts)", () => {
+  async function reviewedSets(clientId: string) {
+    const { readSetLog } = await import("@/lib/review/log");
+    const { data: gigs } = await db.from("gigs").select("id, name, gig_date, status, review_rating").eq("client_id", clientId).in("status", ["played", "reviewed"]);
+    return Promise.all(
+      (gigs as unknown as Record<string, never>[]).map(async (gig) => {
+        const { data: sessions } = await db.from("perform_sessions").select("*").eq("client_id", clientId).eq("gig_id", gig.id);
+        const session = (sessions as unknown as Record<string, never>[])[0];
+        const { data: events } = await db.from("perform_events").select("*").eq("session_id", session.id).order("at");
+        const { data: pool } = await db.from("gig_pool_tracks").select("spotify_id, title, artist").eq("gig_id", gig.id);
+        const { data: iced } = await db.from("track_reactions").select("spotify_id").eq("gig_id", gig.id).eq("reaction", "ice");
+        return {
+          gig,
+          session,
+          set: {
+            gig_id: gig.id,
+            name: gig.name,
+            date: gig.gig_date,
+            rating: gig.review_rating,
+            log: readSetLog(session, events as never),
+            pool: pool as never,
+            iced: (iced as { spotify_id: string }[]).map((r) => r.spotify_id),
+          },
+        };
+      })
+    );
+  }
+
+  it("gives each visitor five past gigs: four reviewed with notes, the latest played and waiting for its review", async () => {
+    const { data } = await db.from("gigs").select("name, status, gig_date, review_rating, review_notes, reviewed_at").eq("client_id", A).lt("gig_date", "2026-12-09").order("gig_date");
+    expect((data as Record<string, unknown>[]).map((g) => [g.name, g.status, g.gig_date, g.review_rating])).toEqual([
+      ["Cellar Sessions", "reviewed", "2026-10-06", 2],
+      ["Sunset Terrace", "reviewed", "2026-10-18", 5],
+      ["Halloween Warehouse", "reviewed", "2026-10-31", 5],
+      ["Garage Nation Warm-up", "reviewed", "2026-11-21", 3],
+      ["Loft Party", "played", "2026-12-05", null],
+    ]);
+    expect((data as Record<string, unknown>[]).every((g) => (g.status === "reviewed") === (typeof g.review_notes === "string" && typeof g.reviewed_at === "string"))).toBe(true);
+  });
+
+  it("logs each night as Perform mode would: an ended session, its plan, and events that read back into the set", async () => {
+    const nights = await reviewedSets(A);
+    expect(nights).toHaveLength(5);
+    for (const { session, set } of nights) {
+      expect(session).toMatchObject({ mode: "perform", status: "ended", setlist_id: null });
+      const plan = session.plan as unknown as unknown[];
+      expect(Date.parse(session.ended_at)).toBeGreaterThan(Date.parse(session.started_at));
+      expect(set.log.played.length).toBeGreaterThanOrEqual(14);
+      expect(set.log.ended_at).toBe(Date.parse(session.ended_at));
+      expect(set.log.played.every((p) => p.track.bpm && p.track.camelot_label && p.track.image)).toBe(true);
+      // Every planned track that was played is matched to the plan.
+      expect(set.log.played.filter((p) => p.source === "plan").length + set.log.skipped.length).toBeLessThanOrEqual(plan.length);
+    }
+    const halloween = nights.find((n) => n.gig.name === "Halloween Warehouse")!;
+    expect(halloween.session.started_at).toBe("2026-11-01T05:00:00.000Z"); // 22:00 in San Francisco
+    expect(halloween.set.log.swapped).toHaveLength(1);
+    const loft = nights.find((n) => n.gig.name === "Loft Party")!.set.log;
+    expect(loft.requests.map((r) => [r.guest, r.played])).toEqual([
+      ["Priya", true],
+      ["Leo", true],
+    ]);
+    expect(loft.skipped).toHaveLength(2);
+    expect(loft.reactions.fire).toBeGreaterThan(20);
+    const { data: requests } = await db.from("guest_requests").select("guest_name, status").eq("client_id", A).order("guest_name");
+    expect(requests).toEqual(["Jordan", "Leo", "Maya", "Priya"].map((guest_name) => ({ guest_name, status: "played" })));
+  });
+
+  it("holds patterns worth finding: late off-plan, home keys, go-to tracks, a track iced every time, never-played pool tracks, 5-star sets peaking later", async () => {
+    const { setPatterns } = await import("@/lib/review/patterns");
+    const { setSignals } = await import("@/lib/review/feed");
+    const patterns = setPatterns((await reviewedSets(A)).map((n) => n.set));
+    const byId = new Map(patterns.insights.map((i) => [i.id, i]));
+    expect(byId.get("off-plan-when")).toMatchObject({ title: "You leave the plan most in the last 20 minutes.", strength: "strong" });
+    expect(byId.get("home-keys")).toMatchObject({ title: "Your home keys are 8A and 9A.", strength: "strong" });
+    expect(byId.get("always-iced")).toMatchObject({ title: "“Somebody Like You Tonight” gets iced every time.", strength: "strong" });
+    expect(byId.get("never-played")!.title).toBe("3 tracks keep making your pool but never get played.");
+    expect(byId.get("rating-peak")).toMatchObject({ title: "Your 5-star sets peak later.", strength: "early" });
+    expect(byId.get("bpm-ramp")!.title).toMatch(/^You build from \d+ to \d+ BPM/);
+    expect(patterns.top_tracks.filter((t) => t.sets === 5).map((t) => t.title)).toEqual(expect.arrayContaining(["Two Step Romance (feat. Kayla Strand)", "Umoya"]));
+    expect(patterns.insights.length).toBe(8);
+    const signals = setSignals(patterns)!;
+    expect(signals.lines).toContain("Leaves the plan most in the last 20 minutes");
+    expect(signals.lines).toContain("5-star sets peak later (early read)");
   });
 });

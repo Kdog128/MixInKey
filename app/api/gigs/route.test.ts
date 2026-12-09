@@ -35,7 +35,16 @@ describe("/api/gigs (MOCK_APIS=1)", () => {
     const res = await listRoute(request("/api/gigs", { clientId: A }));
     expect(res.status).toBe(200);
     const { gigs } = await res.json();
-    expect(gigs.map((g: { name: string }) => g.name).sort()).toEqual(["Blue Light Friday", "Rooftop Day Party"]);
+    // The demo seed: two upcoming gigs and five past nights (lib/mock/db/seed-review.ts).
+    expect(gigs.map((g: { name: string }) => g.name).sort()).toEqual([
+      "Blue Light Friday",
+      "Cellar Sessions",
+      "Garage Nation Warm-up",
+      "Halloween Warehouse",
+      "Loft Party",
+      "Rooftop Day Party",
+      "Sunset Terrace",
+    ]);
 
     expect(await (await listRoute(request("/api/gigs"))).json()).toEqual({ gigs: [] });
   });
