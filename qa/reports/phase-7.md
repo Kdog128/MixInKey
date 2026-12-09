@@ -134,7 +134,7 @@ Console (`qa/console/phase-7a-pairs.log`): the base logged the recently-played 4
 Two migrations, in apply order:
 
 1. `supabase/migrations/20261209045000_festival_lookups.sql`: the Festival Match lookup ledger and URL cache.
-2. `supabase/migrations/20261209050000_accounts_claim.sql`: accounts and the claim.
+2. `supabase/migrations/20261209046000_accounts_claim.sql`: accounts and the claim.
 
  No new dependency: Supabase Auth is called over REST with `fetch`, and the session is sealed with 7a's `lib/sealed-cookie.ts`. Accounts are behind **`ACCOUNTS=1`**, which is off in production and on by default in mock mode. Setup for the owner is in `docs/ACCOUNTS_SETUP.md`.
 

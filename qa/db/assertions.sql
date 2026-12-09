@@ -833,7 +833,7 @@ select qa.row_count('shared_tracklist: holding the token, anon can''t un-revoke 
 reset role;
 select qa.headers('{}');
 
--- ─── 12. Phase 7b: accounts and the client_id claim (20261209050000_accounts_claim) ──
+-- ─── 12. Phase 7b: accounts and the client_id claim (20261209046000_accounts_claim) ──
 --
 -- Users U1 = aaaaaaaa-…-01, U2 = …-02. Visitors C = 33333333-… (claimed first
 -- by U1, becomes U1's canonical id), D = 44444444-… (U1's second device,

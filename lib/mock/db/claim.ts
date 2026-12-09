@@ -1,6 +1,6 @@
 /**
  * Mock mode's emulation of the accounts migration's functions
- * (`supabase/migrations/20261209050000_accounts_claim.sql`):
+ * (`supabase/migrations/20261209046000_accounts_claim.sql`):
  * `client_data_counts`, `account_claim_preview` and `claim_client_data`,
  * with the same answers and the same rules — first claim links without
  * moving, a repeat is 'already' with the recorded result, another account

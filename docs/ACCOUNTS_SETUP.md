@@ -83,7 +83,7 @@ Apply in order, after the earlier ones (`20261209010000_playlist_scan_cache.sql`
 `20261209020200_cycle_perform.sql` → `20261209020300_cycle_share.sql` →
 `20261209030500_dig_research_state.sql` → `20261209040000_review_share.sql` → `20261209045000_festival_lookups.sql` (Festival Match, same PR)):
 
-- `supabase/migrations/20261209050000_accounts_claim.sql` — additive: two
+- `supabase/migrations/20261209046000_accounts_claim.sql` — additive: two
   tables (`account_links`, `client_claims`) with RLS, and three functions
   (`client_data_counts`, `account_claim_preview`, `claim_client_data`).
 
