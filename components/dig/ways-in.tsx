@@ -28,8 +28,8 @@ export function WaysIn({ current, className }: { current?: WayIn; className?: st
           >
             <Icon className={cn("size-5 flex-shrink-0", active ? "text-[#c084fc]" : "text-muted-foreground")} aria-hidden="true" />
             <span className="min-w-0">
-              <span className={cn("block truncate text-sm font-semibold", active ? "text-[#d8b4fe]" : "text-foreground")}>{label}</span>
-              <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+              <span className={cn("block text-sm leading-tight font-semibold sm:truncate", active ? "text-[#d8b4fe]" : "text-foreground")}>{label}</span>
+              <span className="hidden truncate text-xs text-muted-foreground sm:block">{detail}</span>
             </span>
           </Link>
         );

@@ -257,13 +257,14 @@ const PHASE_2 = {
       title: "Phone, one thumb: 🧊 on a track → Krate's toast, the replacement from the bench highlighted, the pool still 50; reactions in a bottom bar, Bench pill (before: the Phase 1 gig page)",
       viewport: "mobile",
       keepScroll: true,
+      live: true,
       async steps(page) {
         await openGig(page, "Blue Light Friday");
         await poolRows(page).first().waitFor(QUICK);
         await scrollTo(page, poolRows(page).nth(1), 150);
         await poolRows(page).nth(1).getByRole("button", { name: /^Ice:/ }).click(QUICK);
         await page.getByRole("dialog").filter({ hasText: "Iced. Replaced and steering away from that lane." }).first().waitFor(QUICK);
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(300);
       },
     },
     {
@@ -290,17 +291,19 @@ const PHASE_2 = {
         await page.getByRole("button", { name: /Groovy tech house/ }).click(QUICK);
         await page.getByRole("button", { name: /90s \/ 2000s house/ }).click(QUICK);
         await page.getByText("Taste profile · 3 / 10").waitFor(QUICK);
+        await page.mouse.move(1430, 890);
       },
     },
     {
       id: "taste-profile",
-      title: "What MixInKey knows about you: quiz answers with Retake, signals learned from 🔥/🧊 with Reset (before: the 404 on Phase 1)",
+      title: "What MixInKey knows about you (phone): signals learned from 🔥/🧊 with Reset, under the quiz answers with Retake (before: the 404 on Phase 1)",
       viewport: "mobile",
-      fullPage: true,
+      keepScroll: true,
       async steps(page) {
         await seedTaste(page);
         await page.goto("/taste");
         await page.getByRole("heading", { level: 1, name: "What MixInKey knows about you" }).waitFor(QUICK);
+        await scrollTo(page, page.getByRole("region", { name: "Learned from reactions" }), 230);
       },
     },
     {
