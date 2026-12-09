@@ -2,12 +2,19 @@
  * The Set Planner's working set: `SetlistTrack` rows in localStorage
  * (`dj-companion-setlist`), built from the shared track model (`lib/track.ts`).
  *
+ * The working set can belong to a gig (`dj-companion-setlist-gig`: id +
+ * name), e.g. when it was built from a gig's pool or opened as
+ * `/setlist?gig=<id>`; the planner then sends 🔥/🧊 to that gig
+ * (`lib/set-feedback.ts`). New Set and loading a saved set unlink it.
+ *
  * Used by the Set Planner, Compatibility and Recommendations ("Add to set"),
  * the Energy Arc, the track list and the `/perform` launcher. Key exports:
  * `SetlistTrack`, `SETLIST_STORAGE_KEY`, `parseSetlistTracks`,
  * `normalizeSetlistTrack`, `buildSetlistTrack`, `getSetlistTracks`,
  * `setSetlistTracks`, `addTrackToSetlist`, `removeTrackFromSetlist`,
- * `reorderSetlistTracks`, `clearSetlistTracks`, `formatSetDuration`.
+ * `reorderSetlistTracks`, `clearSetlistTracks`, `formatSetDuration`,
+ * `SetlistGig`, `SETLIST_GIG_KEY`, `parseSetlistGig`, `getSetlistGig`,
+ * `setSetlistGig`.
  */
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { emptyTrack, normalizeTrack, type Track, type TrackAnalysis } from "@/lib/track";
@@ -159,8 +166,51 @@ export function reorderSetlistTracks(fromIndex: number, toIndex: number): Setlis
   return setSetlistTracks(tracks);
 }
 
+/** Empties the working set (and unlinks it from its gig). */
 export function clearSetlistTracks(): void {
   localStorage.removeItem(STORAGE_KEY);
+  setSetlistGig(null);
+}
+
+/** The gig the working set belongs to. */
+export interface SetlistGig {
+  id: string;
+  name: string;
+}
+
+export const SETLIST_GIG_KEY = "dj-companion-setlist-gig";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The stored link, or null when missing or malformed. */
+export function parseSetlistGig(raw: string | null): SetlistGig | null {
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== "object") return null;
+    const { id, name } = parsed as Record<string, unknown>;
+    return typeof id === "string" && UUID.test(id) ? { id, name: typeof name === "string" ? name : "" } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getSetlistGig(): SetlistGig | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return parseSetlistGig(localStorage.getItem(SETLIST_GIG_KEY));
+  } catch {
+    return null;
+  }
+}
+
+/** Links the working set to a gig, or with null unlinks it. */
+export function setSetlistGig(gig: SetlistGig | null): void {
+  try {
+    if (gig && UUID.test(gig.id)) localStorage.setItem(SETLIST_GIG_KEY, JSON.stringify({ id: gig.id, name: gig.name }));
+    else localStorage.removeItem(SETLIST_GIG_KEY);
+  } catch {
+    // Storage blocked: the planner just won't remember the gig.
+  }
 }
 
 export function formatSetDuration(trackCount: number, minutesPerTrack = 6): string {

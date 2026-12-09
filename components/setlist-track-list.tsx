@@ -11,6 +11,8 @@ import {
   type DropResult,
 } from "@hello-pangea/dnd";
 import { GripVertical, Trash2, Heart, Music, Loader2 } from "lucide-react";
+import { ReactionButtons } from "@/components/dig/reaction-buttons";
+import type { PlannerFeedback } from "@/components/use-planner-feedback";
 import type { SetlistTrack } from "@/lib/setlist";
 import { CamelotBadge, TransitionBadge } from "@/components/mix-badges";
 import { KeyShiftChip, KeyShiftNote } from "@/components/key-shift";
@@ -23,7 +25,7 @@ import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from
 import { cn } from "@/lib/utils";
 
 const SETLIST_TRACK_GRID_CLASS =
-  "sm:grid sm:grid-cols-[1rem_3rem_1.5rem_minmax(0,1fr)_2.5rem_2.75rem_7.5rem_2rem_2rem] sm:items-center sm:gap-x-2 sm:px-3";
+  "sm:grid sm:grid-cols-[1rem_3rem_1.5rem_minmax(0,1fr)_2.5rem_2.75rem_7.5rem_4.75rem_2rem_2rem] sm:items-center sm:gap-x-2 sm:px-3";
 
 export function SetlistTrackListHeader() {
   return (
@@ -42,6 +44,7 @@ export function SetlistTrackListHeader() {
       <div className="flex justify-end min-w-0">
         <span>Mix</span>
       </div>
+      <span className="text-center">Vibe</span>
       <span aria-hidden="true" />
       <span aria-hidden="true" />
     </div>
@@ -55,7 +58,19 @@ interface SetlistTrackListProps {
   onRemove: (spotifyId: string) => void;
   /** The order the set would have if the dragged row were dropped now (null when no row is dragged), so the Energy Arc can follow live. */
   onDragPreview?: (order: SetlistTrack[] | null) => void;
+  /** 🔥/🧊 per track (`usePlannerFeedback`). */
+  feedback?: PlannerFeedback;
 }
+
+function feedbackHints(feedback: PlannerFeedback, track: SetlistTrack) {
+  if (feedback.gig && feedback.inPool(track)) {
+    const gig = feedback.gig.name || "the gig";
+    return { fire: `Keep it in ${gig}'s pool + find more like this`, ice: `Out of ${gig}'s pool + find less like this; it stays in this set` };
+  }
+  return { fire: "More like this (saved on this device)", ice: "Less like this (saved on this device)" };
+}
+
+const SET_REACTIONS = ["fire", "ice"] as const;
 
 function displayCamelotLabel(track: SetlistTrack): string | null {
   if (track.camelot_label) return track.camelot_label;
@@ -86,6 +101,7 @@ interface SetlistTrackRowProps {
   nextBpm: number | null;
   camelotLabel: string | null;
   audioAnalyzing?: boolean;
+  feedback?: PlannerFeedback;
 }
 
 function SetlistTrackRow({
@@ -103,6 +119,7 @@ function SetlistTrackRow({
   nextBpm,
   camelotLabel,
   audioAnalyzing = false,
+  feedback,
 }: SetlistTrackRowProps) {
   const { style: dragStyle, ...draggableProps } = dragProvided.draggableProps;
   const isDraggingVisual = snapshot.isDragging || snapshot.isClone;
@@ -196,6 +213,17 @@ function SetlistTrackRow({
           )}
         </div>
 
+        {feedback && (
+          <ReactionButtons
+            track={{ title: track.name, reaction: feedback.reactionOf(track) }}
+            busy={feedback.busyId === track.spotify_id}
+            onReact={(reaction) => void feedback.react(track, reaction === "fire" || reaction === "ice" ? reaction : null)}
+            reactions={SET_REACTIONS}
+            hints={feedbackHints(feedback, track)}
+            className="order-last sm:order-none sm:justify-center"
+          />
+        )}
+
         <button
           type="button"
           onClick={() => onFavoriteToggle(track)}
@@ -251,6 +279,7 @@ export function SetlistTrackList({
   onReorder,
   onRemove,
   onDragPreview,
+  feedback,
 }: SetlistTrackListProps) {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
 
@@ -332,6 +361,7 @@ export function SetlistTrackList({
                   onFavoriteToggle={handleFavoriteToggle}
                   onRemove={onRemove}
                   audioAnalyzing={audioAnalyzingIds?.has(context.track.spotify_id) ?? false}
+                  feedback={feedback}
                 />
               );
             }}
@@ -362,6 +392,7 @@ export function SetlistTrackList({
                           onFavoriteToggle={handleFavoriteToggle}
                           onRemove={onRemove}
                           audioAnalyzing={audioAnalyzingIds?.has(track.spotify_id) ?? false}
+                          feedback={feedback}
                         />
                       )}
                     </Draggable>

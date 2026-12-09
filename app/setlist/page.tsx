@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic, ArrowRight } from "lucide-react";
+import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic, ArrowRight, CalendarDays, X } from "lucide-react";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import { SetlistTrackList } from "@/components/setlist-track-list";
 import { SetlistRecommendedNext, type RecommendedNextTrack } from "@/components/setlist-recommended-next";
+import { usePlannerFeedback } from "@/components/use-planner-feedback";
 import { EnergyArc } from "@/components/energy-arc";
 import { PageHeader } from "@/components/page-header";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
@@ -101,6 +102,8 @@ export default function SetlistPage() {
   const [tracks, setTracks] = useState<SetlistTrack[]>([]);
   /** The order while a track-list row is being dragged, so the Energy Arc follows live. */
   const [dragPreview, setDragPreview] = useState<SetlistTrack[] | null>(null);
+  const feedback = usePlannerFeedback();
+  const { link: linkGig } = feedback;
   const [setlistName, setSetlistName] = useState("");
   const [loadedSetlistId, setLoadedSetlistId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -161,6 +164,16 @@ export default function SetlistPage() {
       setLoadingSaved(false);
     }
   }, []);
+
+  // `/setlist?gig=<id>` links the working set to that gig (its 🔥/🧊 go to the gig's pool too).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const gigId = url.searchParams.get("gig");
+    if (!gigId) return;
+    linkGig({ id: gigId, name: "" });
+    url.searchParams.delete("gig");
+    window.history.replaceState(window.history.state, "", url);
+  }, [linkGig]);
 
   useEffect(() => {
     setTracks(getSetlistTracks());
@@ -325,6 +338,7 @@ export default function SetlistPage() {
         })
       );
       persistTracks(loadedTracks);
+      linkGig(null);
       setSetlistName(data.name ?? name);
       setLoadedSetlistId(data.id ?? id);
       setMessage(`Loaded "${data.name ?? name}" with ${loadedTracks.length} tracks`);
@@ -397,6 +411,7 @@ export default function SetlistPage() {
 
   function handleConfirmNewSet() {
     clearSetlistTracks();
+    linkGig(null);
     setTracks([]);
     setSetlistName("");
     setLoadedSetlistId(null);
@@ -594,6 +609,26 @@ export default function SetlistPage() {
                 </span>
                 <span className="text-xs text-muted-foreground/60 ml-1">(~6 min/track)</span>
               </div>
+              {feedback.gig && (
+                <>
+                  <div className="h-4 w-px bg-border hidden sm:block" />
+                  <div className="flex min-w-0 items-center gap-1.5 text-sm">
+                    <CalendarDays className="size-4 flex-shrink-0 text-muted-foreground" />
+                    <span className="text-muted-foreground">Gig:</span>
+                    <Link href={`/gigs/${feedback.gig.id}`} className="truncate font-semibold text-foreground hover:text-[#c084fc]">
+                      {feedback.gig.name || "Linked gig"}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => linkGig(null)}
+                      aria-label="Unlink this set from the gig"
+                      className="flex size-6 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative" ref={savedSetsRef}>
@@ -801,6 +836,7 @@ export default function SetlistPage() {
               onReorder={handleReorder}
               onRemove={handleRemove}
               onDragPreview={setDragPreview}
+              feedback={feedback}
             />
             {tracks.length > 0 && (
               <SetlistRecommendedNext
