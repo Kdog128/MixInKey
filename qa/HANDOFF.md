@@ -32,21 +32,22 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 | 11 Key-shift suggestions | `murmur/phase-11-key-shift` (from `murmur/phase-0-baseline`) | Kdog128/MixInKey#4 (**merged by the owner**, now on `main` via Phase 0) | Shipped for Compatibility and Set Planner. Perform up-next waits for Phase 5 (see open items). |
 | 18 RMX | `murmur/phase-18-rmx` (from phase 11) Kdog128/MixInKey#5 (merged; on `main` through #7) | **Decided by the owner: B, "RMX this set"** (`docs/RMX_PROPOSAL.md`), plus A's quantized loop rolls and echo-outs as an optional Studio re-edit tool; C dropped. Build as Phase 18 on top of Phase 17. |
 | 10 Web MIDI controller sync | `murmur/phase-10-midi` (from `murmur/phase-18-rmx`, `main` merged in) | Kdog128/MixInKey#7 (**merged by the owner**) | Engine, DDJ-400 map, learn mode, inference, deck strip and Live sync panel shipped in the Set Planner. Perform-mode hosting and the `perform_events` writer wait for phases 5 and 1. |
-| 17 Studio | `murmur/phase-17-studio` (from `murmur/phase-10-midi`, `main` merged in) | — (in progress) | Done so far: stem separation worker, track decks with BPM/key, IndexedDB stem cache, fixture synth, WAV encoder. Next: verify model timing in headless Chromium, then the mashup editor, re-edit tools, AI assist and export. |
+| 17 Studio | `murmur/phase-17-studio` (from `murmur/phase-10-midi`, `main` merged in) | being opened | Shipped: stem separation (HTDemucs ONNX in a worker), mashup editor, re-edits, ideas (Claude or rule-based), WAV export, e2e with the real model. See `docs/STUDIO.md`. |
 | 12, 13, 14, 15, 16 | — | — | Wait for phases 1 (gigs, `perform_events`), 2 (Dig), 4 (library match), 5 (Perform) and 6 (review), plus `lib/recs`. |
 
 ## Open items
 
 - **Phase 11 → Perform mode up-next:** when Phase 5 lands, render `KeyShiftNote` (or `KeyShiftChip`) from `components/key-shift.tsx` for now-playing → up-next, using `transitionKeyShift(nowPlaying, upNext)` from `lib/key-shift.ts`.
 - The recommendation engine is in progress on the `murmur/recs-*` stack (Kdog128/MixInKey#3 first; see `lib/recs/README.md` and `qa/RECS_HANDOFF.md` on that branch). Phase 16 calls it through one adapter and doesn't build a second engine.
-- Before starting Phase 18's build, check the Phase 18 PR for the owner's reply.
+- RMX is decided (B). The owner wants it built after Phase 17.
+- **Studio env (optional):** `ANTHROPIC_API_KEY` (Claude ideas), `STUDIO_ASSIST_DAILY_LIMIT` (default 20 per visitor per day), `STUDIO_ASSIST_GLOBAL_DAILY_LIMIT` (default 500), `NEXT_PUBLIC_STEM_MODEL_URL` / `NEXT_PUBLIC_STEM_MODEL_SHA256` (self-hosted model).
 - **Live sync panel:** the main builder (0–9 track) moves it into a new `/perform` page in its Phase 1. **Don't move it from this track, and merge `main` before touching it again** (owner, 2026-12-09).
 - **Compatibility card:** another agent is redesigning it. **Merge `main` before editing `components/compatibility-card.tsx`**; the key-shift advice goes in the new top "verdict" row (owner, 2026-12-09).
 - **Phase 10 → Perform mode:** when Phase 5 lands, mount `LiveSyncPanel` (or `useControllerSync` + `DeckStrip`) in Perform mode, and write `PerformEvent`s to `perform_events` through the hook's `onEvent`. The XDJ-XZ's MIDI message list isn't built in; learn mode covers it.
 
 ## Next action
 
-Continue Phase 17 on `murmur/phase-17-studio`. Time a stem split of the 32-second fixture in headless Chromium (WASM backend on the VM). Then build: the mashup editor (A's vocals stretched and pitched onto B's instrumental, 2 lanes, offset nudge, loop region, section pick), the re-edit tools (extend intro/outro, cut a breakdown, radio-to-extended, drum-only intro), the AI assist route (`/api/studio/suggest`, Claude via `@anthropic-ai/sdk`, structure JSON only, rule-based in mock mode or without a key), and WAV export named with BPM and key. Then Phase 18 (B) on top.
+Phase 18 (RMX, option B: "RMX this set") on `murmur/phase-18-rmx-build` (from `murmur/phase-17-studio`), per `docs/RMX_PROPOSAL.md`. Scan a Set Planner set for RMX moments: clash rescues (key shift, or a vocal over the outgoing instrumental), energy lifts, short mix windows, long breakdowns and mashup drops. Rank them, show them as chips with an "RMX prep" list, and open the Studio pre-loaded for each. Add A's optional quantized loop rolls and echo-outs as a print-to-WAV re-edit tool. Before that, check `git ls-remote origin 'refs/heads/murmur/phase-*'` for the 0–9 track's phase 1–6 branches; Phases 12–16 still depend on them.
 
 Branch rule for this track: the newest `murmur/phase-1[0-8]-*` branch carries the current copy of this file.
 

@@ -4,6 +4,17 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 17 — Studio: mashups and re-edits in the browser
+
+- **New Studio page.** Pick two tracks you own. Everything runs in the browser; nothing is uploaded.
+- **Stem separation** into vocals, drums, bass and other with Meta's HTDemucs v4 (MIT). WebGPU on a real GPU, multi-threaded WASM otherwise, with progress shown. The 172 MB model is downloaded once and checked against its SHA-256; stems are cached in the browser.
+- **Mashup editor:** track A's vocal over track B's instrumental, stretched to B's tempo and pitched into B's key with formants kept. Drag or arrow-key the vocal along B's bars, nudge in 10 ms steps, pick sections, loop-preview and export.
+- **Re-edits:** intro +16 or outro +16, a 16-bar drum-only intro, radio → extended, and a long breakdown cut down to 8 bars, all on the bar grid, with an arrangement strip.
+- **Ideas:** where the vocal should land and which edits help. From Claude when `ANTHROPIC_API_KEY` is set, otherwise rule-based. Only bars, sections, BPM and key are sent, never audio, and nothing changes until you press Apply.
+- **Export:** 24-bit WAV named with BPM and key (`… (MixInKey Mashup) [124 BPM 8A].wav`) and tagged for Rekordbox.
+- BPM and key detection is editable, and bar 1 can be moved by a beat.
+- The mobile nav now fits six items. `docs/STUDIO.md` covers licences, measured processing times and limits.
+
 ### Compatibility dashboard
 
 - **Compatibility:** the two-track result is now a dashboard that fits about one screen instead of one long column. At 1440×900 a compatible pair is 1132 px tall (was 2409) and a clashing pair 1221 px (was 2988).

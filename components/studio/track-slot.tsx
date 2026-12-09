@@ -1,13 +1,14 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { AudioLines, Loader2, Pause, Play, Scissors, Upload, X } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, Loader2, Pause, Play, Scissors, Upload, X } from "lucide-react";
 import { Waveform } from "@/components/studio/waveform";
 import { getCamelotKey, parseMusicalKeyString } from "@/lib/camelot";
 import type { StemName } from "@/lib/studio/separation";
 import { STEM_MODEL } from "@/lib/studio/separator";
 import type { Preview } from "@/lib/studio/use-preview";
 import type { StudioDeck, StudioTrack } from "@/lib/studio/use-studio-track";
+import type { TrackAnalysis } from "@/lib/studio/use-track-analysis";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -31,12 +32,15 @@ export function TrackSlot({
   role,
   color,
   preview,
+  analysis = null,
 }: {
   deck: StudioDeck;
   label: string;
   role: string;
   color: string;
   preview: Preview;
+  /** The deck's bar grid, once it has a BPM; lets the user move bar 1 by a beat. */
+  analysis?: TrackAnalysis | null;
 }) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -112,7 +116,7 @@ export function TrackSlot({
           <span className="text-[11px] text-muted-foreground">WAV, AIFF, FLAC or MP3 you own</span>
         </label>
       ) : (
-        <TrackDetails track={track} deck={deck} color={color} preview={preview} label={label} />
+        <TrackDetails track={track} deck={deck} color={color} preview={preview} label={label} analysis={analysis} />
       )}
       {deck.error && <p className="text-xs text-red-400">{deck.error}</p>}
     </section>
@@ -125,12 +129,14 @@ function TrackDetails({
   color,
   preview,
   label,
+  analysis,
 }: {
   track: StudioTrack;
   deck: StudioDeck;
   color: string;
   preview: Preview;
   label: string;
+  analysis: TrackAnalysis | null;
 }) {
   const { separation } = track;
   const full = `${label}:full`;
@@ -164,6 +170,31 @@ function TrackDetails({
       </div>
 
       <Waveform audio={track.audio} color={`${color}b3`} />
+
+      {analysis && (
+        <div className="-mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+          <span>
+            Bar 1 at <span className="font-mono">{analysis.grid.offset.toFixed(2)} s</span>
+          </span>
+          <button
+            type="button"
+            aria-label="Move bar 1 a beat earlier"
+            onClick={() => analysis.shiftBeats(-1)}
+            className="rounded p-0.5 hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+          >
+            <ChevronLeft className="size-3" />
+          </button>
+          <button
+            type="button"
+            aria-label="Move bar 1 a beat later"
+            onClick={() => analysis.shiftBeats(1)}
+            className="rounded p-0.5 hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+          >
+            <ChevronRight className="size-3" />
+          </button>
+          <span className="ml-1">{analysis.bars} bars</span>
+        </div>
+      )}
 
       {separation.status === "idle" && (
         <div className="flex flex-wrap items-center gap-2">

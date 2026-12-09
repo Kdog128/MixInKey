@@ -81,8 +81,8 @@ export default function StudioPage() {
         </p>
 
         <div className="grid items-start gap-3 md:grid-cols-2">
-          <TrackSlot deck={deckA} label="Track A" role="the vocal" color={COLORS.a} preview={preview} />
-          <TrackSlot deck={deckB} label="Track B" role="the instrumental" color={COLORS.b} preview={preview} />
+          <TrackSlot deck={deckA} label="Track A" role="the vocal" color={COLORS.a} preview={preview} analysis={analysisA} />
+          <TrackSlot deck={deckB} label="Track B" role="the instrumental" color={COLORS.b} preview={preview} analysis={analysisB} />
         </div>
 
         {assistInput && <AssistPanel input={assistInput} onApply={apply} />}
