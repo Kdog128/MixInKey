@@ -6,7 +6,7 @@ Live at [mixinkey.vercel.app](https://mixinkey.vercel.app)
 
 ## Features
 
-- **Compatibility** — scores two tracks on Camelot key, BPM, and whatever metadata is available (popularity, duration, genres, release date). No score until both tracks have BPM and key.
+- **Compatibility** — scores two tracks on Camelot key, BPM, and whatever metadata is available (popularity, duration, genres, release date). No score until both tracks have BPM and key. Results are a one-screen dashboard with collapsible sections that the browser remembers. On phones they are split into Overview, Details and Next tabs.
 - **Camelot wheel** — visual key relationship between the pair.
 - **Live sync** — connect a DJ controller (DDJ-400 built in, anything else via learn mode) over Web MIDI; now playing and up next follow the decks. See `docs/CONTROLLERS.md`.
 - **Key shift** — when two keys clash, the smallest pitch shift (key lock on) that makes them mix, its pitch-fader cost with key lock off, and optional energy moves (+1, +2, +7, −1, −2). Shown on Compatibility and on clashing Set Planner transitions.
