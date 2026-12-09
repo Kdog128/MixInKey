@@ -9,13 +9,14 @@
  * and the taste page (`/taste`). Key exports: `DigApiError`, `fetchDigStatus`,
  * `fetchGigDig`, `startResearch`, `reactToTrack`, `lockTrack`, `saveTrackReading`,
  * `promoteTrack`, `reorderPool`, `sortPool`, `importToPool`, `fetchTaste`, `saveTaste`,
- * `resetTaste`, `DigStatus`, `GigDigResponse`, `TasteResponse`.
+ * `resetTaste`, `syncListening`, `removeListening`, `DigStatus`, `GigDigResponse`,
+ * `TasteResponse`, `ListeningSync`.
  */
 import type { Toast } from "@/lib/dig/copy";
 import type { BenchTrack, DigView, PoolTrack, Reaction, ResearchRunView } from "@/lib/dig/model";
 import type { ImportTrack } from "@/lib/dig/pool";
 import type { PoolSort } from "@/lib/dig/sort";
-import type { QuizAnswers, tasteBody } from "@/lib/dig/taste";
+import type { LastfmPeriod, ListeningSource, QuizAnswers, tasteBody } from "@/lib/dig/taste";
 import type { Gig } from "@/lib/gigs/model";
 import { visitorFetch } from "@/lib/visitor-id";
 
@@ -109,3 +110,12 @@ export const fetchTaste = () => call<TasteResponse>("/api/taste");
 export const saveTaste = (answers: QuizAnswers) => call<TasteResponse>("/api/taste", { method: "PUT", body: { answers } });
 
 export const resetTaste = () => post<TasteResponse>("/api/taste/reset");
+
+/** What `POST /api/taste/listening` syncs: one listening source. */
+export type ListeningSync = { source: "lastfm"; username: string; period: LastfmPeriod };
+
+/** Fetches a source's top artists into the taste profile (replacing that source's last sync). */
+export const syncListening = (body: ListeningSync) => post<TasteResponse>("/api/taste/listening", body);
+
+/** Drops one source's listening signals. */
+export const removeListening = (source: ListeningSource) => call<TasteResponse>(`/api/taste/listening?source=${source}`, { method: "DELETE" });
