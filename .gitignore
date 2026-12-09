@@ -29,3 +29,4 @@ qa/**/*.webm
 .mock-db.json
 # Vitest coverage reports (pnpm test:coverage)
 coverage/
+qa/bench/out/
