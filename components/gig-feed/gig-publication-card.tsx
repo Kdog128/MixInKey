@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, DatabaseZap, Loader2, Rss, Save } from "lucide-react";
+import { LabeledField } from "@/components/labeled-field";
 import { deletePublication, fetchPublication, savePublication } from "@/lib/gig-feed/client";
 import type { Publication } from "@/lib/gig-feed/model";
 import { isGigsUnavailable } from "@/lib/gigs/client";
@@ -139,12 +140,12 @@ export function GigPublicationCard({ gig }: { gig: Gig }) {
 
           <fieldset disabled={!form.on || saving} className="flex flex-col gap-3 disabled:opacity-50">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Labeled label="Venue (public)" hint="Your venue notes stay private.">
+              <LabeledField label="Venue (public)" hint="Your venue notes stay private.">
                 <input value={form.venue} onChange={(e) => update("venue", e.target.value)} maxLength={200} placeholder="e.g. The Blue Light, San Francisco" className={FIELD_CLASS} />
-              </Labeled>
-              <Labeled label="Flyer link">
+              </LabeledField>
+              <LabeledField label="Flyer link">
                 <input type="url" value={form.flyer_url} onChange={(e) => update("flyer_url", e.target.value)} placeholder="https://" className={FIELD_CLASS} />
-              </Labeled>
+              </LabeledField>
             </div>
             <label className="flex items-center gap-2.5 text-sm text-foreground">
               <input type="checkbox" checked={form.show_times} onChange={(e) => update("show_times", e.target.checked)} className="size-4 accent-[#a855f7] [color-scheme:dark]" />
@@ -152,7 +153,7 @@ export function GigPublicationCard({ gig }: { gig: Gig }) {
               <span className="text-xs text-muted-foreground">(off: the date only)</span>
             </label>
             {past && (
-              <Labeled
+              <LabeledField
                 label="Tracklist link"
                 hint={
                   ready.sharedTracklistUrl
@@ -167,7 +168,7 @@ export function GigPublicationCard({ gig }: { gig: Gig }) {
                   placeholder={ready.sharedTracklistUrl ?? "https://"}
                   className={FIELD_CLASS}
                 />
-              </Labeled>
+              </LabeledField>
             )}
           </fieldset>
 
@@ -203,15 +204,5 @@ export function GigPublicationCard({ gig }: { gig: Gig }) {
         </>
       )}
     </form>
-  );
-}
-
-function Labeled({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-      {hint && <span className="text-[11px] leading-snug text-muted-foreground/70">{hint}</span>}
-    </label>
   );
 }

@@ -5,7 +5,8 @@
  * favorites/history/setlists/bridge/next-track routes, also in
  * `qa/db/baseline-inferred.sql`), the DJ set cycle tables from
  * `supabase/migrations/20261209020*_cycle_*.sql` and the public gigs feed
- * tables from `20261209050000_gig_feed.sql` (same columns, defaults,
+ * tables from `20261209050000_gig_feed.sql` and venues from
+ * `20261209060000_venues.sql` (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -134,6 +135,8 @@ export const MOCK_TABLES = {
       "id", "client_id", "name", "brief", "brief_settings", "gig_date", "start_time", "end_time",
       "peak_time", "timezone", "venue_notes", "vibe_notes", "status", "pool_ordered", "refilling",
       "prep", "review_rating", "review_notes", "reviewed_at", "mix_url", "created_at", "updated_at",
+      // 20261209060000_venues.sql
+      "venue_id",
     ],
     primaryKey: ["id"],
     notNull: [
@@ -151,6 +154,7 @@ export const MOCK_TABLES = {
       created_at: now,
       updated_at: now,
     },
+    references: { venue_id: { table: "venues", column: "id", onDelete: "set null" } },
     clientScoped: true,
     touch: "updated_at",
   },
@@ -304,6 +308,20 @@ export const MOCK_TABLES = {
     notNull: ["client_id", "show_times", "created_at", "updated_at"],
     defaults: { show_times: value(true), created_at: now, updated_at: now },
     references: { gig_id: gigRef("cascade") },
+    clientScoped: true,
+    touch: "updated_at",
+  },
+
+  // ─── Venue memory (supabase/migrations/20261209060000_venues.sql) ─────────
+  venues: {
+    columns: [
+      "id", "client_id", "name", "city", "room_size", "typical_crowd", "usual_start", "usual_end", "timezone",
+      "residency", "profile", "seed_key", "archived_at", "created_at", "updated_at",
+    ],
+    primaryKey: ["id"],
+    unique: [["client_id", "seed_key"]],
+    notNull: ["client_id", "name", "typical_crowd", "residency", "profile", "created_at", "updated_at"],
+    defaults: { id: uuid, typical_crowd: value(""), residency: value(false), profile: emptyObject, created_at: now, updated_at: now },
     clientScoped: true,
     touch: "updated_at",
   },

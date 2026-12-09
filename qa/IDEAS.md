@@ -2,6 +2,8 @@
 
 Ideas that came up during the build but aren't part of any phase. Newest first.
 
+- **Profiles per night at a venue** (Phase 13; noticed in the residency seed). A residency's Thursday and Friday crowds can differ more than two venues do. Group the learned profile by weekday (or by promoter night) when a venue has enough reviewed gigs, and let the brief start from the matching night.
+
 - **Ticket links and sold-out flags in the gigs feed** (Phase 14). The brief's optional fields are venue, date, time and a flyer link; a `ticket_url` and a `sold_out` flag per publication would let the DJ site show "Get tickets" or "Sold out" without editing the site. Additive to the feed (`version` stays 1).
 
 - **A hosted public gigs page** (Phase 14). `/feeds/<token>` could render the same feed as a page in the app's style, for DJs without their own site, linkable from a bio. The JSON and iCal already carry everything it needs.

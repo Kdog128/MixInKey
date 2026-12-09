@@ -4,6 +4,15 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 13 — Venue memory
+
+- **Venues** (Gigs → Venues): every room you play, with its city, room size, typical crowd, usual set times and whether it's a residency. The Blue Light and Question Mark Tavern are already there. Archive a venue to hide it; its past gigs keep it.
+- **What the room has taught you:** each venue learns from the gigs you've reviewed there. It shows when the night peaks, the tempo at the peak, the genres that work, the tracks that landed with the crowd, and what got iced. It updates as soon as a gig is reviewed.
+- **Your read of the room** wins: set the peak BPM range, genres, what works and what to avoid yourself, and they replace what was learned.
+- **Gig page → Venue:** pick where you're playing and see the venue's profile. **Start the brief from this venue** writes it at the top of the gig's brief for you to edit.
+- **Tracks that fit this room:** recommendations that mix out of the track that landed best there, with tracks iced at the venue left out and the room's peak tempo first.
+- Needs the `20261209060000_venues.sql` database update. Until it's applied, the Venue card says so and gigs work as before.
+
 ### Phase 14 — Public gigs feed for your DJ site
 
 - **Public gigs feed** (Gigs page): turn it on under the name you play as, and get two links. One is JSON for your DJ site; the other is a calendar (iCal) fans can subscribe to in Google, Apple or Outlook calendars. Only gigs you make public are in it.
