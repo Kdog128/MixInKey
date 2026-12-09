@@ -28,7 +28,7 @@ import { candidateKey } from "@/lib/dig/candidates";
 import { TOASTS, type Toast } from "@/lib/dig/copy";
 import { BENCH_MIN, POOL_SIZE, toPoolTrack, trackLine, type DigView, type PoolTrack, type Reaction } from "@/lib/dig/model";
 import { check, moveToBench, moveToPool, rankBench, renumber } from "@/lib/dig/bench";
-import { queueRefill } from "@/lib/dig/research";
+import { queueRefill } from "@/lib/dig/refill";
 import { sortPool, type PoolSort } from "@/lib/dig/sort";
 import { benchRows, DigError, getTaste, gigReactions, loadDigView, loadGig, poolRows, saveTaste, type Db } from "@/lib/dig/store";
 import { learnFromReaction, type LearnedSignals } from "@/lib/dig/taste";

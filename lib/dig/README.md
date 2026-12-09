@@ -18,7 +18,9 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `prompts.ts` | server | The three research angles, popularity-shaped; the refill search | `buildSearches`, `buildRefillSearch`, `angleCounts` |
 | `perplexity.ts` | server | Perplexity client (Chat Completions or Agent API), timeouts, 429 backoff, typed errors | `searchPerplexity`, `PerplexityError`, `hasPerplexityKey` |
 | `verify.ts` | server | Spotify → ReccoBeats → BPM/key pipeline → Deezer preview → confidence, per candidate | `verifyCandidates`, `recommendationRow` |
-| `research.ts` | server | Durable runs: start, queue a refill, one worker step | `startResearch`, `queueRefill`, `stepRun`, `isStalled` |
+| `research.ts` | server | Durable runs: start a dig/re-dig, one worker step (dispatches refills) | `startResearch`, `stepRun`, `isStalled` |
+| `job.ts` | server | The worker's machinery: claimed-run state with lease-checked saves, verification into pool/bench, searches with heartbeats, mock pacing | `Job`, `verifyFromCursor`, `runSearches` |
+| `refill.ts` | server | Bench refills: recommendation engine → leftovers → one small search; pool top-up | `queueRefill`, `stepRefill` |
 | `pool.ts` | server | Reactions, lock, promote, reorder/sort | `reactToTrack`, `setLocked`, `promoteFromBench`, `reorderPool` |
 | `bench.ts` | server | Pool stays at 50, bench stays ranked | `topUpPool`, `rankBench` |
 | `caps.ts` | server | Daily caps, `GET /api/dig/status`, brief cache | `digStatus`, `checkCaps`, `briefHash`, `findCachedRun` |
