@@ -140,7 +140,7 @@ describe("POST /api/festival/match — a festival page", () => {
     await ok({ url: "https://one.example.org/lineup" });
     const res = await match({ url: "https://two.example.org/lineup" });
     expect(res.status).toBe(429);
-    expect(await res.json()).toMatchObject({ code: "cap_visitor", paused: true, error: expect.stringMatching(/^Research is paused for today.*Paste the lineup instead/) });
+    expect(await res.json()).toMatchObject({ code: "cap_visitor", paused: true, error: expect.stringMatching(/^Research is paused for today.*Pasting a lineup always works/) });
     expect((await ok({ url: "https://one.example.org/lineup" })).festival?.cached).toBe(true); // a cache hit spends nothing
     expect((await ok({ lineup: "Kayla Strand" })).match.must_see).toHaveLength(1); // pasting always works
     const status = await (await setup(new NextRequest("http://localhost/api/festival", { headers: { "x-client-id": A } }))).json();
