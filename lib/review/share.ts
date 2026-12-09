@@ -12,7 +12,9 @@
  *   request. Plus the set's length and the mix player when the DJ added a
  *   SoundCloud or Mixcloud link.
  * - **Pool** (`/s/<token>`): `poolShareView` keeps `shared_gig(token)`'s
- *   name, date and pool rows (artwork, BPM, key) — not the brief.
+ *   name, date and pool rows (artwork, BPM, key, and the SoundCloud/Hypeddit
+ *   pages among their sources, checked by `lib/track-links.ts`; never the
+ *   other sources) — not the brief.
  * - The mix player comes from `gigs.mix_url` through `lib/mix-embed.ts`.
  *
  * The URL shapes `/t/<token>` and `/s/<token>` are stable: Phase 14's public
@@ -28,6 +30,7 @@ import { mixEmbed, type MixEmbed } from "@/lib/mix-embed";
 import type { TrackSnapshot } from "@/lib/perform/model";
 import { formatDuration } from "@/lib/perform/timing";
 import { readSetLog, type LogEvent, type PlayedSource } from "@/lib/review/log";
+import { trackLinks, type TrackLinks } from "@/lib/track-links";
 
 /** What a stranger sees for a revoked, expired or unknown link. */
 export const SHARE_GONE_MESSAGE = "This link was turned off or never existed.";
@@ -149,6 +152,7 @@ export interface SharedPoolRow {
     genres: string[] | null;
     artwork_url: string | null;
     is_wildcard: boolean | null;
+    sources?: unknown;
   }[];
 }
 
@@ -162,6 +166,8 @@ export interface PoolShareTrack {
   camelot: string | null;
   musical_key: string | null;
   genres: string[];
+  /** SoundCloud/Hypeddit pages only. */
+  links: TrackLinks;
 }
 
 export interface PoolShareView {
@@ -185,6 +191,7 @@ export function poolShareView(row: SharedPoolRow): PoolShareView {
         camelot: key?.label ?? str(track.camelot),
         musical_key: key?.musicalKey ?? str(track.musical_key),
         genres: Array.isArray(track.genres) ? track.genres.slice(0, 3) : [],
+        links: trackLinks(track.sources),
       };
     }),
   };

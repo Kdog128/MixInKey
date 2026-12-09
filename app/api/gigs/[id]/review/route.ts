@@ -12,10 +12,11 @@ interface RouteContext {
 const notFound = () => NextResponse.json({ error: "Gig not found" }, { status: 404 });
 
 /**
- * The gig's post-set review: `{ gig, session, runs, review, log }` — the
- * review built from its latest ended Perform-mode set (`review: null` when
- * nothing was played), `log: "needs_migration"` when the perform log can't be
- * read on this site yet.
+ * The gig's post-set review: `{ gig, session, runs, review, log, links }` —
+ * the review built from its latest ended Perform-mode set (`review: null`
+ * when nothing was played), `log: "needs_migration"` when the perform log
+ * can't be read on this site yet, and the SoundCloud/Hypeddit pages research
+ * found for the gig's tracks (by Spotify id).
  */
 export async function GET(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;

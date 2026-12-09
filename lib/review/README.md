@@ -8,13 +8,13 @@ Phase 6 of the DJ set cycle (Review). After a set, the review page (`/gigs/[id]/
 | `review.ts` | One set's review: planned vs played (with each plan slot's fate), transitions with their mix badge and how they came about, the key journey, BPM/energy curves planned vs actual on one scale, the biggest crowd responses, length and counts; and a one-line summary. Pure. | `buildSetReview`, `summarizeSet`, `SetReview`, `ReviewTransition`, `wheelSteps` |
 | `patterns.ts` | Pattern recognition across sets: home keys and key moves, the BPM ramp, go-to tracks and artists, always iced / never played, off-plan rate and when, rating correlations — as insight cards with documented thresholds. Pure. | `setPatterns`, `ReviewedSet`, `SetPatterns`, `Insight`, the thresholds |
 | `feed.ts` | What the sets teach the taste profile: go-to (and always-iced) artists as ranking weights and plain-English prompt lines, stored as `taste_profiles.learned.sets`. Pure. | `setSignals`, `applySetSignals`, `SetSignals` |
-| `store.ts` | Server: which session a gig's review reads (its last ended Perform-mode set), logs for many gigs in two queries, the review page's data, saving the rating → reviewed, pools and Dig 🧊 for patterns. | `loadGigReview`, `saveGigReview`, `gigLogs`, `gigDigTracks`, `pickSession` |
+| `store.ts` | Server: which session a gig's review reads (its last ended Perform-mode set), logs for many gigs in two queries, the review page's data, saving the rating → reviewed, pools and Dig 🧊 for patterns, the SoundCloud/Hypeddit pages of the gig's pool and bench (`lib/track-links.ts`). | `loadGigReview`, `saveGigReview`, `gigLogs`, `gigDigTracks`, `gigTrackLinks`, `pickSession` |
 | `patterns-store.ts` | Server: the played/reviewed gigs with their sets, `/review`'s data, and `feedTaste` (run on every review save). | `reviewOverview`, `feedTaste`, `playedSets` |
 | `client.ts` | Browser calls, and `localSetLog` — a gig's set from this browser's outbox when the site can't store perform logs yet. | `fetchGigReview`, `saveGigReview`, `fetchReviewOverview`, `localSetLog` |
 | `share.ts` | The public share pages' data: the tracklist from `shared_tracklist`'s JSON through `readSetLog` (timestamps, BPM, Camelot + key, the mix badge into each track, off-plan/request, set length, the mix player) and the pool from `shared_gig`'s. Pure. | `tracklistView`, `poolShareView`, `TracklistView`, `PoolShareView`, `ShareView`, `SHARE_GONE_MESSAGE` |
 | `share-store.ts` | Server: a gig's tracklist and pool links (get, mint or rotate, turn off; the gig must be the caller's) and what a stranger's token opens. | `shareLink`, `currentShareLink`, `revokeShareLinks`, `readShare`, `sharePath` |
 
-Routes: `GET /api/gigs/[id]/review` (`{ gig, session, runs, review, log }`), `PUT /api/gigs/[id]/review` (`{ rating, notes }` → `{ gig, learned }`), `GET /api/review` (`{ gigs, patterns, insights }`). All scoped by `x-client-id`, Zod-validated, errors through `withGigsDb`.
+Routes: `GET /api/gigs/[id]/review` (`{ gig, session, runs, review, log, links }` — `links`: SoundCloud/Hypeddit pages by Spotify id, shown on the transitions), `PUT /api/gigs/[id]/review` (`{ rating, notes }` → `{ gig, learned }`), `GET /api/review` (`{ gigs, patterns, insights }`). All scoped by `x-client-id`, Zod-validated, errors through `withGigsDb`.
 
 ## Share pages (6b)
 
@@ -25,7 +25,7 @@ A DJ shares a played set's **tracklist** from the review page's "Share the track
 | URL | What it shows | Who links to it |
 | --- | --- | --- |
 | `/t/<token>` | The played set, 1001Tracklists-style: the night (name, date, track count, set length), the recorded mix when the DJ added one (SoundCloud/Mixcloud official player, loaded only when the listener presses play), then numbered rows with when each track came in ("0:00", "1:02:03"), cover, title, artist, BPM, Camelot + key, off-plan/request and the mix badge into it. | The review page; **Phase 14's public gigs feed** attaches it to a gig. |
-| `/s/<token>` | A gig's pool: name, date, the tracks with cover, BPM, Camelot + key and up to three genres. Never the brief, notes, bench or reactions. | The gig page's pool toolbar. |
+| `/s/<token>` | A gig's pool: name, date, the tracks with cover, BPM, Camelot + key, up to three genres and SoundCloud/Hypeddit link-outs where research found them. Never the brief, notes, bench, reactions or other sources. | The gig page's pool toolbar. |
 
 `<token>` is base64url, 22–64 characters (`lib/share-tokens.ts`). A revoked, expired or unknown token, or a token of the other kind (a pool token at `/t/`), shows "This link was turned off or never existed."
 
@@ -39,7 +39,8 @@ A DJ shares a played set's **tracklist** from the review page's "Share the track
     tracks: [{ number, offset_ms, timestamp, title, artist, artwork_url, bpm, camelot, musical_key,
                source: "plan" | "off_plan" | "request", transition: MixBadge | null }] } }
 | { kind: "pool", pool: { gig: { name, gig_date },
-    tracks: [{ number, title, artist, mix, artwork_url, bpm, camelot, musical_key, genres }] } }
+    tracks: [{ number, title, artist, mix, artwork_url, bpm, camelot, musical_key, genres,
+               links: { soundcloud?, hypeddit? } }] } }
 ```
 
 or `404 { error, code: "not_found" }` (one message for revoked and unknown links) or `503 { code: "needs_migration" }`. Owner routes: `GET/POST/DELETE /api/gigs/[id]/share?scope=tracklist|pool` (`POST { rotate? }` → `{ scope, token, path }`; `GET` answers `token: null` while off). The mix link is `gigs.mix_url` (Phase 1 column), set through `PATCH /api/gigs/[id]` `{ mix_url }` and validated by `lib/mix-embed.ts` (https SoundCloud track/set or Mixcloud show only; empty clears it).

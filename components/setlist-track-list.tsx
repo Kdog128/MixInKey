@@ -18,6 +18,7 @@ import type { SetlistTrack } from "@/lib/setlist";
 import { CamelotBadge, TransitionBadge } from "@/components/mix-badges";
 import { KeyShiftChip, KeyShiftNote } from "@/components/key-shift";
 import { TapTempo } from "@/components/tap-tempo";
+import { TrackLinkOuts } from "@/components/track-links";
 import { useWaveformReveal, WaveformPeek } from "@/components/waveform-peek";
 import { parseMusicalKeyString, type KeyCompatibility } from "@/lib/camelot";
 import { moveItem } from "@/lib/dig/view";
@@ -192,8 +193,11 @@ function SetlistTrackRow({
           >
             {track.name}
           </p>
-          <p className="text-sm text-muted-foreground truncate" title={track.artist}>
-            {track.artist}
+          <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+            <span className="truncate" title={track.artist}>
+              {track.artist}
+            </span>
+            <TrackLinkOuts links={feedback?.links.get(track.spotify_id) ?? {}} title={track.name} />
           </p>
           {audioAnalyzing && (
             <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
