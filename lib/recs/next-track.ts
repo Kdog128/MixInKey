@@ -291,22 +291,19 @@ async function verify(run: Run, candidates: Candidate[], source: NextTrackSource
       return track && claim(run, track.id, track.name, track.artist) ? [{ candidate, track }] : [];
     });
 
-    const known = resolved.filter((r) => r.candidate.analysis);
-    const unknown = resolved.filter((r) => !r.candidate.analysis);
-    const cached = await run.providers.cachedAnalysis(unknown.map(({ track }) => track.id));
-    await consider([
-      ...known.map((r) => ({ ...r, analysis: r.candidate.analysis! })),
-      ...unknown.flatMap((r) => {
-        const analysis = cached.get(r.track.id);
-        return analysis?.camelot ? [{ ...r, analysis }] : [];
-      }),
-    ]);
-    const pending = unknown.filter((r) => !cached.get(r.track.id)?.camelot);
-
-    for (let j = 0; j < pending.length && passing.length < needed; j += ANALYSIS_BATCH) {
-      const slice = pending.slice(j, j + ANALYSIS_BATCH);
-      const analyses = await Promise.all(slice.map(({ track }) => run.providers.lookupAnalysis(track.id)));
-      await consider(slice.map((r, k) => ({ ...r, analysis: analyses[k] })));
+    // Analyse in rank order and stop once there are enough picks, so a cached
+    // lower-ranked track can't crowd out a stronger one that needs a lookup.
+    const cached = await run.providers.cachedAnalysis(resolved.filter((r) => !r.candidate.analysis).map((r) => r.track.id));
+    for (let k = 0; k < resolved.length && passing.length < needed; ) {
+      const batch = resolved.slice(k, k + ANALYSIS_BATCH);
+      k += batch.length;
+      const analyses = await Promise.all(
+        batch.map((r) => {
+          const known = r.candidate.analysis ?? cached.get(r.track.id);
+          return known?.camelot ? known : run.providers.lookupAnalysis(r.track.id);
+        })
+      );
+      await consider(batch.map((r, j) => ({ ...r, analysis: analyses[j] })));
     }
   }
 

@@ -61,8 +61,8 @@ describe("production pair: DON'T BELIEVE IT (no Last.fm track data)", () => {
     expect(outcome.sources_used).toEqual(["playlists"]);
     expect(outcome.tracks.map((t) => [t.name, t.reason])).toEqual([
       ["Late Checkout", "Next to “DON'T BELIEVE IT” in 1 public playlist · close to John Summit"],
-      ["Fever Logic", "Next to “DON'T BELIEVE IT” in 2 public playlists · close to John Summit"],
       ["Pressure Point", "Played right after “DON'T BELIEVE IT” in 2 public playlists · close to John Summit"],
+      ["Hold The Floor", "Next to “DON'T BELIEVE IT” in 1 public playlist · close to John Summit"],
     ]);
     expectVerified(outcome.tracks, seed);
   });
@@ -73,7 +73,7 @@ describe("production pair: DON'T BELIEVE IT (no Last.fm track data)", () => {
     expect(outcome.tracks.map((t) => [t.name, t.source])).toEqual([
       ["Warehouse Prayer", "own_playlists"],
       ["Second Wind", "own_playlists"],
-      ["Late Checkout", "playlists"],
+      ["Pressure Point", "playlists"],
     ]);
     expect(outcome.tracks[0].reason).toBe("Next to “DON'T BELIEVE IT” in your playlist “Closing sets”");
   });
@@ -314,6 +314,12 @@ describe("guardrails", () => {
       })
     );
     expect(searchTrack.mock.calls.length).toBeLessThanOrEqual(MAX_SEARCHES_PER_REQUEST);
+  });
+
+  it("analyses candidates in rank order, so a cached weaker one can't crowd out a stronger one", async () => {
+    // Pressure Point (right after the seed in 2 playlists) isn't cached; Late Checkout is.
+    const outcome = await run(seedOf(TRACK_2), providers(), { count: 2 });
+    expect(outcome.tracks.map((t) => t.name)).toContain("Pressure Point");
   });
 
   it("stops external BPM/key lookups once it has enough picks", async () => {
