@@ -162,8 +162,13 @@ describe("edits", () => {
     expect(radioToExtended(8).map(describeEdit)).toEqual(["16-bar drum intro (from bar 9)", "Outro +16 bars (looped)"]);
   });
 
-  it("uses shorter loops on short tracks", () => {
+  it("uses shorter, phrase-sized loops on short tracks", () => {
     expect(arrange(16, [{ kind: "extend-intro", bars: 8 }])[0]).toEqual({ source: "mix", from: 0, bars: 4 });
+    expect(arrange(15, [{ kind: "extend-intro", bars: 8 }])[0]).toEqual({ source: "mix", from: 0, bars: 2 });
+    expect(arrange(15, [{ kind: "drum-intro", bars: 4, from: 0 }]).slice(0, 2)).toEqual([
+      { source: "drums", from: 0, bars: 2 },
+      { source: "drums", from: 0, bars: 2 },
+    ]);
   });
 
   it("renders segments with crossfades and the right length", () => {

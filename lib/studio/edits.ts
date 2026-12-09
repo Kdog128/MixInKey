@@ -46,7 +46,8 @@ function cut(segments: Segment[], from: number, to: number): Segment[] {
 
 /** The arrangement after applying `ops` in order to an untouched track of `total` bars. */
 export function arrange(total: number, ops: EditOp[]): Segment[] {
-  const unit = Math.min(LOOP_BARS, Math.max(1, Math.floor(total / 4)));
+  // Phrase-sized loops: the longest of 8, 4, 2 or 1 bars that fits four times.
+  const unit = [LOOP_BARS, 4, 2, 1].find((u) => u * 4 <= total) ?? 1;
   let segments: Segment[] = [{ source: "mix", from: 0, bars: total }];
   for (const op of ops) {
     if (op.kind === "extend-intro") segments = [...loop("mix", 0, unit, op.bars), ...segments];
