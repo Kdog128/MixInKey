@@ -1,0 +1,181 @@
+=== next start :3100 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 68ms
+[mock] MOCK_APIS=1: 11 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer, perplexity), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Requesting new access token...
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
+[spotify/search] Incoming query: Say It Twice
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Say%20It%20Twice&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[tracks-cache] Hit: { spotifyId: 'nUmlf4It1aVJMoVXSmH7Ls', bpm: 131, key: 'F#m' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'nUmlf4It1aVJMoVXSmH7Ls',
+  bpm: 131,
+  musical_key: 'F#m',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+… 445 routine lines trimmed by qa/run-capture.sh; 0 error/warning lines kept …
+…
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[spotify/search] Incoming query: Say It Twice
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Say%20It%20Twice&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[tracks-cache] Hit: { spotifyId: 'nUmlf4It1aVJMoVXSmH7Ls', bpm: 131, key: 'F#m' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'nUmlf4It1aVJMoVXSmH7Ls',
+  bpm: 131,
+  musical_key: 'F#m',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }

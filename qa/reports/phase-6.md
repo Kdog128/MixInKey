@@ -35,7 +35,14 @@ Judgment calls (also in `qa/LOG.md`):
 
 Both sides in mock mode with the same clock (2026-12-09 21:30 PT), seed and per-scene visitor (`qa/run-capture.sh --phase=phase-6a --pairs --base-mock --base-dir=/home/murmur/wt-phase6-before --base-ref=origin/murmur/phase-5-perform`; scenes `phase-6a` in `qa/scenes.mjs`). Base = Phase 5 (`origin/murmur/phase-5-perform` at 99cdc0b).
 
-PAIRS_TABLE
+| # | Change | Viewport | Upload |
+| --- | --- | --- | --- |
+| 01 | **New post-set review pages**, one before (Phase 5's 404 at `/gigs/<id>/review` — `/review` is the same 404) against seven afters from the same 32-minute set on Blue Light Friday (6 of 8 planned tracks, an off-plan pick, a skip, Ana's request, 25 crowd taps): the review's top (numbers + planned vs played timelines); the key journey stepped to its last move; BPM and energy planned vs actual; every transition with its badge and how it came about; the crowd per track + biggest response, and the request taken; Rate the set (4 stars + a note, saved); `/review`'s insight cards (the demo's past nights + this set) | desktop 1440×900 | [01-review-pages](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/d538f666-87b9-45ba-831f-4d37f8e2f2de) |
+| 02 | **The status flow:** Set done gains "Review the set" (before: Back to the launcher only); after that set Blue Light Friday's Stage card reads Perform with "Review the set" (before: still Plan); a gig still digging gets "Mark as played" | desktop 1440×900 | [02-set-done-gig-stage](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/13446376-bcc9-436d-991d-069761875114) |
+| 03 | **Review in the phone's bottom bar** (Dig, Plan, Prep, Perform, Review + Tools), clipped to the bar | mobile 390×844 | [03-nav-review-phone](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/a8033915-66e8-4f81-acca-3774337351b9) |
+| 04 | **The Taste page's "From your sets"** after a review is saved: the lines fed to research prompts and the artist weights fed to bench ranking (before: the same card without it) | desktop 1440×900 | [04-taste-from-sets](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/6705c368-82de-4085-b48e-aeea406e12b4) |
+
+Inspected before upload: every composite and its raw halves (`qa/screenshots/phase-6a/`, gitignored). Not shot separately (no look-alikes / not this phase's change): the desktop sidebar's Review entry (the same nav change as 03), `/gigs` listing the demo's five past nights (mock seed data, not a product change). Console (`qa/console/phase-6a-pairs.log`): the only error is the expected 404 on the base; failed requests are aborted Next prefetches when a scene's context closes.
 
 ### Numbers
 
