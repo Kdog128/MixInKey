@@ -27,7 +27,7 @@ export function SetCurves({ review }: { review: SetReview }) {
   const { planned, played } = review.curve;
   const [focus, setFocus] = useState<{ line: "planned" | "played"; index: number } | null>(null);
   const bpms = [...planned, ...played].flatMap((p) => (p.bpm != null ? [p.bpm] : []));
-  if (bpms.length === 0) return <p className="text-sm text-muted-foreground">No BPMs were logged for this set, so there's no curve to draw.</p>;
+  if (bpms.length === 0) return <p className="text-sm text-muted-foreground">No BPMs were logged for this set, so there’s no curve to draw.</p>;
 
   const total = Math.max(review.length.planned_ms, review.length.played_ms, 1);
   const { yMin, yMax } = computeYAxisRange(Math.min(...bpms), Math.max(...bpms));

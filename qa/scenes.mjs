@@ -1612,6 +1612,7 @@ const PHASE_6A = {
       title: "New post-set review, built from the perform log: /gigs/<id>/review (the set in numbers, planned vs played timelines, transitions with their badges, the key journey on the glowing wheel, BPM and energy planned vs actual, the crowd, requests taken, rate 1–5 + notes) and /review (insight cards from every set played + the played gigs)",
       viewport: "desktop",
       beforeOnce: "Phase 5: /gigs/<id>/review and /review don’t exist (the app’s 404); a set ended in Perform mode had nowhere to be looked back on",
+      keepScroll: true,
       rows: [
         {
           label: "/gigs/<id>/review, top: 32:00 played vs the plan’s 40:55, 6 tracks of 8 planned, 1 off-plan, Ana’s request, 25 crowd taps; planned vs played on one clock (lines join each planned track to where it played, hatched = skipped or not reached, amber = off-plan, green = request)",
@@ -1722,6 +1723,7 @@ const PHASE_6A = {
     },
     {
       id: "taste-from-sets",
+      keepScroll: true,
       title: "The loop closes: saving a review feeds what your sets show into the taste profile — “From your sets” on the Taste page (home keys, tempo ramp, when you leave the plan, go-to artists as ranking weights), used by research prompts and bench ranking, cleared by Reset",
       viewport: "desktop",
       async steps(page) {

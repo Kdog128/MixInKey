@@ -105,7 +105,7 @@ function ReviewBody({ gig, review, source, runs, onSaved }: Extract<Load, { kind
       <CycleIndicator status={gig.status} variant="compact" />
       {source === "browser" && (
         <p className={cn(COHESIVE_INNER_CARD_CLASS, "px-4 py-3 text-sm text-muted-foreground")} style={cohesiveSurfaceStyle()} role="status">
-          Built from the log kept in this browser: this site&rsquo;s database can&rsquo;t store perform logs yet, so other devices won&rsquo;t see this set.
+          Built from the log kept in this browser: this site’s database can’t store perform logs yet, so other devices won’t see this set.
         </p>
       )}
 

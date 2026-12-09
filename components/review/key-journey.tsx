@@ -61,7 +61,7 @@ export function KeyJourney({ review }: { review: SetReview }) {
   }, [moves]);
 
   if (journey.length === 0) {
-    return <p className="text-sm text-muted-foreground">No keys were logged for the tracks played, so there's no journey to draw.</p>;
+    return <p className="text-sm text-muted-foreground">No keys were logged for the tracks played, so there’s no journey to draw.</p>;
   }
 
   const current = journey[step];

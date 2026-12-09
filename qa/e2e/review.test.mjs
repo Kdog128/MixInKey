@@ -18,7 +18,6 @@ import { installFakeWakeLock } from "./fake-wake-lock.mjs";
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const T0 = new Date(CLOCK).getTime();
 const RUN = Date.now();
-const SET = ["Tension Wire", "Pirate Radio Sunday", "Rooftop in Peckham", "Overtime", "Wobble Theory", "Lights on Lower Marsh", "Sheffield Shuffle", "Speed Trap"];
 
 let browser;
 before(async () => {
