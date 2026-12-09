@@ -4,6 +4,28 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 4 — Prep
+
+Phase 4 PR (stacked on Kdog128/MixInKey#21).
+
+#### Added
+
+- **Prep**, the third stage of the cycle, in the sidebar and the phone bar (Compatibility moves into the phone's Tools sheet, first in its list). `/prep` lists every upcoming gig with its checklist at a glance.
+- **Prep checklist on every gig page:** every track owned, no missing BPM or key, no red transitions left (or each one acknowledged), an export downloaded. Each item opens its fix; when all four are ticked the gig moves to **prepped**, with "Perform this set". It checks the gig's linked set, or its pool when no set is linked.
+- **Exports** from the gig's Prep and the Set Planner, built in your browser: **Rekordbox XML** (a playlist in a folder named after you, with BPM, key and file paths; set your library folder, a filename pattern and your DJ name — saved for you), an **M3U8** playlist, a **CSV with every field**, and a **Beatport buy list** of what you don't own, as a page of search links or a CSV. The dialog explains how the XML gets onto a USB stick for the XDJ-XZ through Rekordbox.
+- **Match your music folder:** pick it (or choose its files on browsers without folder access) and MixInKey reads the tags of every audio file **in your browser** — MP3, M4A/MP4, FLAC, WAV and AIFF tags, with the filename as a fallback (and for Ogg/Opus) — then tells you "You own 4 of 6; 2 to buy", for the set or the set and pool. Nothing is uploaded; a rescan only rereads changed files. Tracks you own keep their real file path in the exports.
+- **BPM and key from your own file:** drop your copy of a track into Prep and Essentia reads its tempo and key in the browser, with progress; you choose whether it replaces a missing or low-confidence reading.
+- **Tap tempo on every BPM** (pool and bench rows, set rows, track cards, Favorites, the Perform launcher, Prep): tap or press T along to the track; it compares with the listed BPM, half and double time included.
+- **Waveform on hover** for any track with a preview (pool and set rows, track cards): drawn from the 30-second preview in your browser and cached, so it shows instantly next time. Keyboard focus and a tap show it too.
+
+#### Fixed
+
+- Text after an icon or a bold label no longer loses its space ("Adding the recs engine's picks").
+
+#### For developers
+
+- `lib/export/` (every format behind `exportList`, each parsed back in its tests; see `lib/export/README.md`), `lib/rekordbox/serialize.ts` (the writer Phase 12 can reuse), `lib/library/` (tag readers, filename parsing, folder scan, matcher), `lib/prep/` (the checklist and `gigs.prep`), `lib/tap-tempo.ts`, `lib/waveform.ts`, `lib/idb-store.ts`. New routes: `GET/PUT /api/export-settings`, `POST /api/gigs/[id]/pool/[trackId]/reading`; `PATCH /api/gigs/[id]` takes `prep`. No migration: Phase 1's `gigs.prep` and `taste_profiles.export_settings` columns hold it. e2e: `qa/e2e/prep.test.mjs`.
+
 ### Phase 3 — Plan
 
 Kdog128/MixInKey#21 (stacked on Kdog128/MixInKey#15).

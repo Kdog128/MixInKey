@@ -38,7 +38,9 @@ Step log for this phase (newest last):
 
 - `qa/e2e/prep.test.mjs` (4 tests) pushed and passing against a mock dev server; it found and fixed: library panel counting set ∪ pool while the checklist counts the set (now a Set / Set + pool switch), a confirmed reading's "Saved" line vanishing, a lost space in "8A with your file's reading".
 
-Still to do: evidence pairs (phase-4 scenes in `qa/scenes.mjs`; base worktree `/home/murmur/wt-phase4-before` at `origin/murmur/phase-3-plan`), `qa/reports/phase-4.md`, `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md` (`#### Phase 4 — Prep`), this file, `qa/LOG.md`, final checks, merge, PR.
+- Evidence done: 6 pairs (scenes `phase-4` in `qa/scenes.mjs`, fixture `qa/prep-fixture.mjs`, base worktree `/home/murmur/wt-phase4-before` at c9e13df), inspected and uploaded; links in `qa/reports/phase-4.md`. Report, coverage (57 shipped / 7 partial / 49 planned of 113) and CHANGELOG written. Also fixed: the auto-opened checklist item no longer folds away when its item gets done; SWC's dropped space before entity text; tap tempo on Favorites and the Perform launcher.
+
+Still to do: final checks (`pnpm lint`, `pnpm test`, `pnpm test:db`, `pnpm test:e2e`, `pnpm build`, media check), merge `origin/main` + `origin/murmur/phase-3-plan`, open the PR, record its number here and in the report/CHANGELOG/coverage.
 
 ## Exact next action
 
