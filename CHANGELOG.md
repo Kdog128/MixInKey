@@ -4,6 +4,26 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### What's Next: quality bar, DJ sets and Beatport — Kdog128/MixInKey#9
+
+#### Added
+
+- **Played in sets:** tracks DJs played next to Track 2 in real sets, found with low-volume web research on 1001Tracklists and similar public sites (no pages behind logins, results cached for 7+ days). Played right after it counts most, then right before, then nearby; recent sets and better-known DJs count more. Each pick links back to its source tracklist.
+- **Add a DJ set tracklist** under What's Next: paste a 1001Tracklists, YouTube or SoundCloud link, or the tracklist itself, and it feeds the same source.
+- **Beatport chart:** tracks that share a Beatport genre or DJ chart with Track 2 get a boost, and the reason names the chart ("On Mara Vey's April chart with …"). Picks show their Beatport release, record label and a Beatport link.
+- What's Next rows show where each pick came from as a badge: Played in sets, Beatport chart, Your playlists, Playlists, Last.fm or Your cache.
+- Web research needs `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` and a new migration (`dj_sets`, `recs_research_cache`, `recs_ai_usage`; file only, not applied). On Vercel it stays off until the migration is applied, so the daily cap holds across instances. Without them What's Next works as before.
+
+#### Changed
+
+- What's Next holds every pick to a style bar: a shared specific genre, a similar artist, or co-occurrence chosen by people (DJ sets, your playlists, Last.fm listeners). Broad tags like "electronic" don't count. Picks rank by style, then key, then BPM, and must clear a minimum quality score; the card shows fewer picks or says why instead of padding.
+- The reason line says why a pick fits ("Tech House, like “DON'T BELIEVE IT”", "Kilo Harbor is close to John Summit's sound"); where it came from moved to the badge.
+
+#### Fixed
+
+- What's Next suggested Radiohead, a radio-stream upload and Track 1 itself for "DON'T BELIEVE IT". It now excludes both tracks of the pair and every song inside a mashup, filters radio rips, stream uploads, catalogue-coded uploads and DJ-mix cuts, prefers the original or extended release, and cleans display titles.
+- Broken cover art in What's Next falls back to the placeholder.
+
 ### Phase 18 — RMX this set
 
 - **RMX this set** on the Set Planner, under the track list: where a key shift, an edit or a mashup would make your set better, best first.
