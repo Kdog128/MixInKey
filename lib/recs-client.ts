@@ -19,12 +19,21 @@
  * runs a small research query of its own, or reports that the bench
  * couldn't refill).
  *
+ * Our side of the call also applies the DJ's never-play / always-play lists
+ * (`lists`, `lib/graveyard/model.ts`): never-play tracks are excluded (their
+ * ids go into the engine's exclude list, and any that come back anyway are
+ * dropped), and picks on the always-play list or by an always-play artist
+ * move to the front (stable). That is filtering by the DJ's preferences, not
+ * ranking of our own; `lib/recs/` is untouched.
+ *
  * In mock mode the engine uses its own fixture catalog (`lib/recs/mock/`),
  * so refill picks come from that catalog. Key exports: `getRecommendations`,
- * `RecommendationInput`, `Recommendation`, `RecommendationResult`.
+ * `applyTrackLists`, `RecommendationInput`, `Recommendation`,
+ * `RecommendationResult`.
  */
 import { recommendNextTracks } from "@/lib/recs/next-track";
 import { getProviders } from "@/lib/recs/providers";
+import { emptyGraveyard, graveyardIndex, type GraveyardLists } from "@/lib/graveyard/model";
 import type { Track } from "@/lib/track";
 
 const MAX_SEEDS = 3;
@@ -38,6 +47,8 @@ export interface RecommendationInput {
   count?: number;
   /** Re-roll breadth (looser BPM, wider Last.fm). */
   widen?: boolean;
+  /** The DJ's never-play / always-play lists. */
+  lists?: GraveyardLists;
 }
 
 export interface Recommendation {
@@ -66,7 +77,8 @@ export interface RecommendationResult {
 
 export async function getRecommendations(input: RecommendationInput): Promise<RecommendationResult> {
   const providers = getProviders();
-  const exclude = new Set(input.exclude ?? []);
+  const lists = input.lists ?? emptyGraveyard();
+  const exclude = new Set([...(input.exclude ?? []), ...lists.never.flatMap((mark) => (mark.spotify_id ? [mark.spotify_id] : []))]);
   const picks: Recommendation[] = [];
   const skipped: string[] = [];
   const notes: string[] = [];
@@ -114,5 +126,13 @@ export async function getRecommendations(input: RecommendationInput): Promise<Re
       notes.push(`${name}: the recommendation engine failed (${err instanceof Error ? err.message : String(err)})`);
     }
   }
-  return { picks, skipped, notes };
+  return { picks: applyTrackLists(picks, lists), skipped, notes };
+}
+
+/** Drops never-play picks and moves always-play tracks and artists to the front, keeping the engine's order otherwise. */
+export function applyTrackLists<T extends Pick<Recommendation, "spotify_id" | "title" | "artist">>(picks: readonly T[], lists: GraveyardLists): T[] {
+  const index = graveyardIndex(lists);
+  const kept = picks.filter((pick) => index.listOf(pick) !== "never");
+  const lifted = (pick: T) => index.listOf(pick) === "always" || index.alwaysArtist(pick.artist) != null;
+  return [...kept.filter(lifted), ...kept.filter((pick) => !lifted(pick))];
 }

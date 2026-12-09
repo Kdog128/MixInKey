@@ -47,6 +47,8 @@ import { orderCandidates } from "@/lib/dig/rank";
 import { queueRefill, stepRefill } from "@/lib/dig/refill";
 import { claimRun, DigError, getRun, getTaste, gigReactions, insertRun, loadGig, poolRows, type Db } from "@/lib/dig/store";
 import { tasteFingerprint, tasteFragments } from "@/lib/dig/taste";
+import { graveyardFingerprint, graveyardFragments } from "@/lib/graveyard/model";
+import { loadGraveyard } from "@/lib/graveyard/store";
 
 export { queueRefill } from "@/lib/dig/refill";
 export { LEASE_SECONDS, MOCK_POOL_FILL_MS } from "@/lib/dig/job";
@@ -82,10 +84,11 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
   const brief = String(gig.brief ?? "").trim();
   if (brief.length < 5 && !settings.wanted?.length) throw new DigError("no_brief");
 
-  const [taste, pool, reactions] = await Promise.all([
+  const [taste, pool, reactions, graveyard] = await Promise.all([
     getTaste(db, clientId),
     poolRows(db, clientId, gigId),
     gigReactions(db, clientId, gigId),
+    loadGraveyard(db, clientId),
   ]);
   const kind = pool.length > 0 ? "redig" : "dig";
   const kept = pool.filter((row) => row.locked === true || reactions.standing.get(String(row.spotify_id)) === "fire");
@@ -93,15 +96,16 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
   const input: RunInput = {
     brief,
     settings,
-    taste: tasteFragments(taste.answers, taste.learned),
+    taste: [...tasteFragments(taste.answers, taste.learned), ...graveyardFragments(graveyard)],
     answers: taste.answers,
     learned: taste.learned,
-    avoid: [...keptNames, ...reactions.removedNames],
-    avoid_keys: kept.map((row) => candidateKey({ artist: String(row.artist), title: String(row.title), mix: (row.mix as string | null) ?? null })),
-    avoid_ids: [...kept.map((row) => String(row.spotify_id)), ...reactions.removed],
+    graveyard,
+    avoid: [...keptNames, ...reactions.removedNames, ...graveyard.never.map(trackLine)],
+    avoid_keys: [...kept.map((row) => candidateKey({ artist: String(row.artist), title: String(row.title), mix: (row.mix as string | null) ?? null })), ...graveyard.never.map((mark) => mark.track_key)],
+    avoid_ids: [...kept.map((row) => String(row.spotify_id)), ...reactions.removed, ...graveyard.never.flatMap((mark) => (mark.spotify_id ? [mark.spotify_id] : []))],
     ...(kind === "redig" && { keep_ids: kept.map((row) => String(row.id)) }),
   };
-  const hash = briefHash(brief, settings, tasteFingerprint(taste.answers, taste.learned));
+  const hash = briefHash(brief, settings, tasteFingerprint(taste.answers, taste.learned) + graveyardFingerprint(graveyard));
   const base = { client_id: clientId, gig_id: gigId, kind, status: "queued", input, brief_hash: hash };
 
   if (kind === "dig") {

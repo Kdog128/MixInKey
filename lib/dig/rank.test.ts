@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate } from "@/lib/dig/candidates";
-import { orderCandidates, rankContext, rankTracks, scoreTrack } from "@/lib/dig/rank";
+import { NEVER_PLAY_SCORE, orderCandidates, rankContext, rankTracks, scoreTrack } from "@/lib/dig/rank";
+import { markKey, readMarks } from "@/lib/graveyard/model";
 import { emptyLearned, learnFromReaction } from "@/lib/dig/taste";
 
 const learned = learnFromReaction(
@@ -68,5 +69,35 @@ describe("orderCandidates", () => {
     expect(orderCandidates(list, ctx).map((x) => x.title)).toEqual(["W", "U1", "E2", "R1", "E1"]);
     const mainstream = rankContext({}, emptyLearned(), { popularity: 100 });
     expect(orderCandidates(list, mainstream).map((x) => x.title)).toEqual(["W", "E1", "E2", "R1", "U1"]);
+  });
+});
+
+describe("the never-play / always-play lists", () => {
+  const lists = readMarks([
+    { reaction: "never", title: "Drop", artist: "Big Room Bro", spotify_id: "sp-drop", track_key: markKey({ title: "Drop", artist: "Big Room Bro" }), created_at: "2026-12-01" },
+    { reaction: "always", title: "Finally", artist: "Kings of Tomorrow", spotify_id: "sp-finally", track_key: markKey({ title: "Finally", artist: "Kings of Tomorrow" }), created_at: "2026-12-02" },
+  ]);
+  const marked = rankContext({ q7: "b" }, learned, { genres: ["UK Garage"], popularity: 30 }, lists);
+
+  it("sinks a never-play track to the bottom of the bench and lifts always-play tracks and artists", () => {
+    expect(scoreTrack({ spotify_id: "sp-drop", title: "Drop", artist: "Big Room Bro", genres: ["uk garage"], popularity: 30, confidence_score: 1 }, marked)).toEqual({ score: NEVER_PLAY_SCORE, reason: "On your never-play list" });
+    expect(scoreTrack({ spotify_id: "sp-finally", title: "Finally", artist: "Kings of Tomorrow", genres: [], popularity: null }, marked)).toEqual({ score: 3, reason: "On your always-play list" });
+    expect(scoreTrack({ spotify_id: "sp-other", title: "Fade", artist: "Kings of Tomorrow", genres: [], popularity: null }, marked)).toEqual({ score: 1, reason: "You always play Kings of Tomorrow" });
+    const ranked = rankTracks(
+      [
+        { id: "never", spotify_id: "sp-drop", title: "Drop", artist: "Big Room Bro", genres: ["uk garage"], popularity: 30 },
+        { id: "plain", artist: "Nobody", genres: [], popularity: null },
+        { id: "always", spotify_id: "sp-finally", title: "Finally", artist: "Kings of Tomorrow", genres: [], popularity: null },
+      ],
+      marked
+    );
+    expect(ranked.map((t) => t.id)).toEqual(["always", "plain", "never"]);
+    // Without the lists the same tracks rank as before.
+    expect(scoreTrack({ spotify_id: "sp-finally", title: "Finally", artist: "Kings of Tomorrow", genres: [], popularity: null }, ctx).score).toBe(0);
+  });
+
+  it("drops never-play candidates before verification", () => {
+    const candidate = (title: string, artist: string): Candidate => ({ artist, title, mix: null, label: null, year: null, genre: null, energy: null, why: "", wildcard: false, sources: [], readings: [], angles: ["era"] });
+    expect(orderCandidates([candidate("Drop", "Big Room Bro"), candidate("Finally", "Kings of Tomorrow")], marked).map((x) => x.title)).toEqual(["Finally"]);
   });
 });

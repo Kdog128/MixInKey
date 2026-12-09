@@ -24,6 +24,8 @@ import { scoreTrack } from "@/lib/dig/rank";
 import { getTaste, gigReactions, insertRun, latestRuns, loadGig, poolRows, type Db } from "@/lib/dig/store";
 import { foldText } from "@/lib/dig/text";
 import { readLearned, splitArtistNames, tasteFragments } from "@/lib/dig/taste";
+import { emptyGraveyard, graveyardFragments } from "@/lib/graveyard/model";
+import { loadGraveyard } from "@/lib/graveyard/store";
 import { recommendationRow } from "@/lib/dig/verify";
 import { getRecommendations } from "@/lib/recs-client";
 
@@ -75,7 +77,7 @@ async function gatherRefill(job: Job, deadline: number): Promise<boolean> {
 
   job.stage = "Asking the recommendation engine for more like your 🔥 tracks";
   const exclude = [...state.poolIds, ...state.benchIds, ...state.removed];
-  const result = await getRecommendations({ seeds, exclude, count: Math.min(10, need) });
+  const result = await getRecommendations({ seeds, exclude, count: Math.min(10, need), lists: job.input.graveyard ?? emptyGraveyard() });
   const learned = readLearned(job.input.learned);
   const ctx = job.rankContext();
   let added = 0;
@@ -145,13 +147,14 @@ async function gatherRefill(job: Job, deadline: number): Promise<boolean> {
 export async function stepRefill(job: Job, deadline: number): Promise<boolean> {
   if (!job.input.brief) {
     const gig = await loadGig(job.db, job.clientId, job.gigId);
-    const taste = await getTaste(job.db, job.clientId);
+    const [taste, graveyard] = await Promise.all([getTaste(job.db, job.clientId), loadGraveyard(job.db, job.clientId)]);
     Object.assign(job.input, {
       brief: String(gig.brief ?? ""),
       settings: readBriefSettings(gig.brief_settings),
-      taste: tasteFragments(taste.answers, taste.learned),
+      taste: [...tasteFragments(taste.answers, taste.learned), ...graveyardFragments(graveyard)],
       answers: taste.answers,
       learned: taste.learned,
+      graveyard,
     });
   }
   if (!job.input.gathered && !(await gatherRefill(job, deadline))) return true;

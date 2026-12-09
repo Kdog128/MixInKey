@@ -1,7 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/gigs/http";
+import { emptyGraveyard } from "@/lib/graveyard/model";
+import { loadGraveyard } from "@/lib/graveyard/store";
 import { getRecommendations } from "@/lib/recs-client";
+import { createSupabaseServerClient } from "@/lib/supabase";
+import { readVisitorClientId } from "@/lib/visitor-id";
 
 const seed = z.object({
   spotify_id: z.string().trim().min(1).max(120),
@@ -27,16 +31,28 @@ const bodySchema = z
  * fit your set", or both sides of a rough transition for gap filling. The
  * engine finds them (cache, Last.fm similar tracks, playlists); the planner
  * ranks and filters them (`lib/plan/fits.ts`, `lib/plan/gap-fill.ts`).
- * Answers `{ picks, skipped, notes }`.
+ * The visitor's never-play / always-play lists ride along (the adapter drops
+ * and lifts on our side); without a client id or the Dig tables they're
+ * empty. Answers `{ picks, skipped, notes }`.
  */
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;
   const { seeds, exclude, count } = parsed.data;
   try {
-    return NextResponse.json(await getRecommendations({ seeds, exclude, count }));
+    return NextResponse.json(await getRecommendations({ seeds, exclude, count, lists: await visitorLists(request) }));
   } catch (err) {
     console.warn("[plan] recommendation engine failed:", err);
     return NextResponse.json({ error: "The recommendation engine didn't answer", picks: [], skipped: [], notes: [] }, { status: 502 });
   }
+}
+
+async function visitorLists(request: NextRequest) {
+  const clientId = readVisitorClientId(request);
+  const db = clientId ? createSupabaseServerClient() : null;
+  if (!clientId || !db) return emptyGraveyard();
+  return loadGraveyard(db, clientId).catch((err) => {
+    console.warn("[plan] couldn't load the never/always lists:", err);
+    return emptyGraveyard();
+  });
 }
