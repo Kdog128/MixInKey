@@ -1,0 +1,181 @@
+=== next start :3100 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 75ms
+[mock] MOCK_APIS=1: 11 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer, perplexity), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Requesting new access token...
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
+[spotify/search] Incoming query: Quay Lights
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Quay%20Lights&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[reccobeats] No features returned for ids: [ 'C8JL8chBuEGJlegBZImH0y' ]
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Quay Lights artist:South Quay Sound',
+  body: '{"search":[{"id":"71eo0oug","title":"Quay Lights","uri":"https://getsongbpm.com/song/quay-lights/71eo0oug","artist":{"id":"58mzh9j7","name":"South Quay Sound","uri":"https://getsongbpm.com/artist/south-quay-sound/58mzh9j7","img":null,"genres":["uk garage","2-step"],"from":"GB","mbid":"ca148e94-fed9-4996-b8be-31e5a24e712d"},"album":{"title":"Quay Lights","uri":null,"year":"2019"},"tempo":"131","time_sig":"4/4","key_of":"Dm","open_key":"12m","danceability":78,"acousticness":6}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'C8JL8chBuEGJlegBZImH0y',
+  bpm: 131,
+  key: 'Dm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'C8JL8chBuEGJlegBZImH0y', bpm: 131, key: 'Dm' }
+[spotify/search] Incoming query: Garage Gospel
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Garage%20Gospel&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[soundnet] Request failed: { spotifyId: 'C8JL8chBuEGJlegBZImH0y', status: 404 }
+[reccobeats] Match: {
+  spotifyId: 'wMnX6wV1swwjFuYlxegT44',
+  bpm: 130,
+  key: 'C',
+  camelot: '8B',
+  popularity: 28,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'wMnX6wV1swwjFuYlxegT44',
+  bpm: 130,
+  key: 'C',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'wMnX6wV1swwjFuYlxegT44', bpm: 130, key: 'C' }
+[spotify/search] Incoming query: Ngiyabonga
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Ngiyabonga&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[reccobeats] Match: {
+  spotifyId: 'pQgNNMIzb0p5YSZnqYXR3g',
+… 445 routine lines trimmed by qa/run-capture.sh; 0 error/warning lines kept …
+…
+[tracks-cache] Hit: { spotifyId: 'WmDxagfP6UcVhEyPHaMp4e', bpm: 127, key: 'Cm' }
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Low End Theory Club artist:Ezra Holm',
+  body: '{"search":[{"id":"1fb7oup1","title":"Low End Theory Club","uri":"https://getsongbpm.com/song/low-end-theory-club/1fb7oup1","artist":{"id":"lahznfsy","name":"Ezra Holm","uri":"https://getsongbpm.com/artist/ezra-holm/lahznfsy","img":null,"genres":["tech house","minimal tech house"],"from":"NL","mbid":"f56fd00a-f9d7-4fb2-bd26-956727359395"},"album":{"title":"Low End Theory Club","uri":null,"year":"2024"},"tempo":"127","time_sig":"4/4","key_of":"Cm","open_key":"10m","danceability":82,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'WmDxagfP6UcVhEyPHaMp4e',
+  bpm: 127,
+  key: 'Cm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[soundnet] Match: {
+  spotifyId: 'WmDxagfP6UcVhEyPHaMp4e',
+  bpm: 127,
+  key: 'Cm',
+  camelot: '5A'
+}
+[spotify-auth] Using cached token
+[deezer] Preview request: {
+  title: 'Low End Theory Club',
+  artist: 'Ezra Holm, Kito Reyes',
+  isrc: 'GBMKD2470282',
+  isrcSource: 'spotify_track',
+  spotifyId: 'WmDxagfP6UcVhEyPHaMp4e',
+  duration_ms: 361000
+}
+[deezer] Lookup: {
+  isrc: 'GBMKD2470282',
+  title: 'Low End Theory Club',
+  artist: 'Ezra Holm, Kito Reyes',
+  queries: [ 'isrc:GBMKD2470282', 'Low End Theory Club Ezra Holm' ],
+  durationSec: 361
+}
+[deezer] Search: { query: 'isrc:GBMKD2470282', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKD2470282', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Low End Theory Club Ezra Holm',
+  resultCount: 1,
+  titles: [ 'Low End Theory Club' ]
+}
+[deezer] Match accepted: {
+  query: 'Low End Theory Club Ezra Holm',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Low End Theory Club',
+  artist: 'Ezra Holm'
+}
+[deezer] Preview audio: {
+  spotifyId: 'WmDxagfP6UcVhEyPHaMp4e',
+  deezerId: 740226830,
+  title: 'Low End Theory Club',
+  artist: 'Ezra Holm',
+  previewUrl: 'https://cdnt-preview.dzcdn.net/api/1/1/5/0/8/0/508e34e5da0b2232f967b19ec063db0d.mp3?hdnea=exp=1796818191~acl=/api/1/1/5/0/8/0/508e34e5da0b2232f967b19ec063db0d.mp3*~data=user_id=0,application_id=42~hmac=056aba8b7c57f5520f0da0903da0ab512cec116b85875ce6a4fe4588fe031f15',
+  byteLength: 2646044
+}
