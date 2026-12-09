@@ -26,7 +26,7 @@ import type { Recommendation } from "@/lib/recs-client";
 const RECS_COUNT = 8;
 
 export interface CandidateSources {
-  dig: (gigId: string) => Promise<{ dig: Pick<DigView, "pool" | "bench"> } | null>;
+  dig: (gigId: string) => Promise<{ dig: Pick<DigView, "pool" | "bench"> | null } | null>;
   recs: (seeds: CandidateSeed[], exclude: string[], count: number) => Promise<Recommendation[]>;
 }
 

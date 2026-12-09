@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MonitorUp, Music, Pencil, Play } from "lucide-react";
+import { ChillLauncher } from "@/components/chill-mode/chill-launcher";
 import { CrowdControls, CrowdStatus } from "@/components/crowd/crowd-controls";
 import { RemoteCrowdControls } from "@/components/crowd/remote-crowd";
 import { useCrowdLink } from "@/components/crowd/use-crowd-link";
@@ -15,6 +16,7 @@ import { formatGigTimes, type Gig } from "@/lib/gigs/model";
 import { playingIndex, upNextIndex, type PerformTrack } from "@/lib/perform/state";
 import { usePerformSession } from "@/lib/perform/use-perform-session";
 import { enterFullscreen } from "@/lib/perform/use-screen";
+import { parsePerformMode, type LaunchMode } from "@/lib/perform-pick";
 import { formatSetDuration, type SetlistTrack } from "@/lib/setlist";
 import {
   ACCENT_BUTTON_CLASS,
@@ -54,25 +56,26 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute:
  * goes back in. The set's visuals (`usePerformVisuals`) and its crowd screen
  * link (`useCrowdLink`, "Open crowd screen" here and in Perform mode) live
  * here too, so a crowd screen stays paired while the DJ is on the launcher.
+ * Chill mode on the same set is its own session (`ChillLauncher`).
  * The launcher remounts this per set.
  */
 export function PerformSession({
   set,
   pickKey,
-  startOpen,
+  startMode,
   href,
 }: {
   set: PerformSet;
   pickKey: string;
-  startOpen: boolean;
-  href: (perform: boolean) => string;
+  startMode: LaunchMode | null;
+  href: (mode: LaunchMode | null) => string;
 }) {
   const { tracks } = set;
   const session = usePerformSession({ key: pickKey, tracks, gigId: set.gigId, setlistId: set.setlistId });
   const { state, controller } = session;
   const visuals = usePerformVisuals(state);
   const crowd = useCrowdLink({ link: pickKey, state, clock: visuals.clock, visuals: visuals.choice, showTrack: visuals.choice.showTrack });
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(startMode === "perform");
   const pushed = useRef(false);
   const playing = playingIndex(state);
   const next = upNextIndex(state);
@@ -83,14 +86,14 @@ export function PerformSession({
   const times = set.gig ? formatGigTimes(set.gig) : null;
 
   useEffect(() => {
-    const onPop = () => setOpen(new URLSearchParams(window.location.search).get("mode") === "perform");
+    const onPop = () => setOpen(parsePerformMode(Object.fromEntries(new URLSearchParams(window.location.search))) === "perform");
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   function enter() {
     enterFullscreen();
-    window.history.pushState(null, "", href(true));
+    window.history.pushState(null, "", href("perform"));
     pushed.current = true;
     setOpen(true);
   }
@@ -102,7 +105,7 @@ export function PerformSession({
       pushed.current = false;
       window.history.back();
     } else {
-      window.history.replaceState(null, "", href(false));
+      window.history.replaceState(null, "", href(null));
     }
   }
 
@@ -148,6 +151,7 @@ export function PerformSession({
             The live visualizer for the room, in a second window.
           </p>
         </div>
+        <ChillLauncher set={set} pickKey={pickKey} startOpen={startMode === "chill"} href={href} />
         <div className="border-t border-border/50 pt-5">
           <LiveSyncPanel controller={controller} tracks={state.order} />
         </div>

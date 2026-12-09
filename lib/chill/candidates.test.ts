@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { chillSeeds, loadChillCandidates, type CandidateSources } from "@/lib/chill/candidates";
 import type { BenchTrack, PoolTrack } from "@/lib/dig/model";
+import type { Recommendation } from "@/lib/recs-client";
 import { initialPerformState, perform } from "@/lib/perform/state";
 import type { SetlistTrack } from "@/lib/setlist";
 
 const row = (name: string): SetlistTrack => ({ spotify_id: `id-${name}`, position: 0, name, artist: "x", album: "", image: null, bpm: 124, original_bpm: 124, musical_key: null, camelot_label: "8A", duration_ms: 0 });
 const dig = (title: string) => ({ spotify_id: `id-${title}`, title, artist: "y", artwork_url: null, bpm: 124, camelot: "8A", popularity: 40, duration_ms: 1, reason: "dig" }) as unknown as PoolTrack & BenchTrack;
-const rec = (title: string) => ({ spotify_id: `id-${title}`, title, artist: "z", artwork_url: null, bpm: 124, camelot: "9A", reason: "engine" });
+const rec = (title: string) => ({ spotify_id: `id-${title}`, title, artist: "z", artwork_url: null, bpm: 124, camelot: "9A", reason: "engine" }) as unknown as Recommendation;
 
 const ctx = { at: 1, newId: () => crypto.randomUUID() };
 

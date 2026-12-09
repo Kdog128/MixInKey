@@ -11,17 +11,19 @@ describe("perform pick", () => {
     expect(parsePerformPick({ set: "nope", gig: "1" })).toBeNull();
   });
 
-  it("writes it back, with the working set's name and Perform mode when asked", () => {
+  it("writes it back, with the working set's name and the full-screen mode when asked", () => {
     expect(performHref({ kind: "gig", id: GIG })).toBe(`/perform?gig=${GIG}`);
-    expect(performHref({ kind: "local" }, " Friday ", { perform: true })).toBe("/perform?set=local&name=Friday&mode=perform");
+    expect(performHref({ kind: "local" }, " Friday ", { mode: "perform" })).toBe("/perform?set=local&name=Friday&mode=perform");
+    expect(performHref({ kind: "gig", id: GIG }, null, { mode: "chill" })).toBe(`/perform?gig=${GIG}&mode=chill`);
     expect(performHref({ kind: "set", id: GIG }, "ignored")).toBe(`/perform?set=${GIG}`);
     expect(performPickKey({ kind: "set", id: GIG })).toBe(`set:${GIG}`);
   });
 
-  it("opens Perform mode only for mode=perform", () => {
-    expect(parsePerformMode({ mode: "perform" })).toBe(true);
-    expect(parsePerformMode({ mode: ["perform"] })).toBe(true);
-    expect(parsePerformMode({ mode: "chill" })).toBe(false);
-    expect(parsePerformMode({})).toBe(false);
+  it("opens Perform mode for mode=perform and Chill mode for mode=chill, nothing else", () => {
+    expect(parsePerformMode({ mode: "perform" })).toBe("perform");
+    expect(parsePerformMode({ mode: ["perform"] })).toBe("perform");
+    expect(parsePerformMode({ mode: "chill" })).toBe("chill");
+    expect(parsePerformMode({ mode: "crowd" })).toBeNull();
+    expect(parsePerformMode({})).toBeNull();
   });
 });

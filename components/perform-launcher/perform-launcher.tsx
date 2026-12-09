@@ -7,7 +7,7 @@ import { PerformSession, type PerformSet } from "@/components/perform-launcher/p
 import { SetPicker, type SavedSetOption } from "@/components/perform-launcher/set-picker";
 import { fetchGigs } from "@/lib/gigs/client";
 import { localIsoDate, splitGigsByDate, type Gig } from "@/lib/gigs/model";
-import { performHref, performPickKey, type PerformPick } from "@/lib/perform-pick";
+import { performHref, performPickKey, type LaunchMode, type PerformPick } from "@/lib/perform-pick";
 import { getSetlistGig, normalizeSetlistTrack, parseSetlistTracks, SETLIST_STORAGE_KEY, type SetlistTrack } from "@/lib/setlist";
 import { visitorFetch } from "@/lib/visitor-id";
 import { PAGE_CONTENT_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
@@ -36,17 +36,17 @@ async function fetchSavedSet(id: string): Promise<{ name: string; tracks: Setlis
 /**
  * `/perform`, the launcher: pick the working set, a gig or a saved set,
  * connect a controller, follow the set live, and open full-screen Perform
- * mode on it. The choice lives in the URL (`lib/perform-pick.ts`) so the Set
- * Planner and gig pages can open it preselected, and `mode=perform` reopens
- * Perform mode after a reload.
+ * mode or Chill mode on it. The choice lives in the URL
+ * (`lib/perform-pick.ts`) so the Set Planner and gig pages can open it
+ * preselected, and `mode=perform` / `mode=chill` reopens it after a reload.
  */
 export function PerformLauncher({
   initialPick,
-  startInPerformMode,
+  startMode,
   workingSetName,
 }: {
   initialPick: PerformPick | null;
-  startInPerformMode: boolean;
+  startMode: LaunchMode | null;
   workingSetName: string | null;
 }) {
   const [pick, setPick] = useState(initialPick);
@@ -153,8 +153,8 @@ export function PerformLauncher({
             key={current.key}
             set={current.set}
             pickKey={current.key}
-            startOpen={startInPerformMode && initialPick != null && performPickKey(initialPick) === current.key}
-            href={(perform) => performHref(pick, pick.kind === "local" ? workingSetName : null, { perform })}
+            startMode={initialPick != null && performPickKey(initialPick) === current.key ? startMode : null}
+            href={(mode) => performHref(pick, pick.kind === "local" ? workingSetName : null, { mode })}
           />
         )}
       </div>

@@ -10,7 +10,7 @@ export default async function PerformPage({ searchParams }: { searchParams: Sear
   return (
     <PerformLauncher
       initialPick={pick}
-      startInPerformMode={pick != null && parsePerformMode(params)}
+      startMode={pick ? parsePerformMode(params) : null}
       workingSetName={name?.trim().slice(0, 200) || null}
     />
   );

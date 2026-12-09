@@ -16,7 +16,7 @@ const TONE: Record<Tone, { chip: string; dot: string }> = {
 
 const CHIP = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium";
 
-function Chip({ tone, title, children, onClick }: { tone: Tone; title?: string; children: React.ReactNode; onClick?: () => void }) {
+export function Chip({ tone, title, children, onClick }: { tone: Tone; title?: string; children: React.ReactNode; onClick?: () => void }) {
   const body = (
     <>
       <span aria-hidden="true" className={cn("size-1.5 rounded-full", TONE[tone].dot)} />
@@ -35,7 +35,7 @@ function Chip({ tone, title, children, onClick }: { tone: Tone; title?: string; 
 }
 
 /** A short label on phones, the full one from `sm`. */
-function Short({ short, long }: { short: string; long: string }) {
+export function Short({ short, long }: { short: string; long: string }) {
   return (
     <>
       <span className="sm:hidden">{short}</span>
@@ -44,7 +44,7 @@ function Short({ short, long }: { short: string; long: string }) {
   );
 }
 
-const LOG: Record<LogStatus, { tone: Tone; short: string; label: (pending: number) => string; title: string }> = {
+export const LOG: Record<LogStatus, { tone: Tone; short: string; label: (pending: number) => string; title: string }> = {
   saved: { tone: "ok", short: "Saved", label: () => "Log saved", title: "Every step of the set is saved with its time." },
   saving: { tone: "idle", short: "Saving", label: () => "Saving log…", title: "Sending the latest steps." },
   offline: { tone: "warn", short: "Offline", label: (n) => `Offline · ${n} waiting`, title: "Can't reach MixInKey. The log is kept in this browser and goes up when the connection is back." },
@@ -60,6 +60,7 @@ const LOG: Record<LogStatus, { tone: Tone; short: string; label: (pending: numbe
  * Perform mode's status line: whether the screen is kept awake (with the
  * fallback advice when the browser can't), whether the perform log is saved,
  * the controller (opens its panel) and the crowd screen (opens Visuals).
+ * `Chip`, `Short` and `LOG` are shared with Chill mode's status line.
  */
 export function StatusChips({
   wake,
