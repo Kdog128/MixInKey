@@ -30,21 +30,30 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 | Phase | Branch | PR | Status |
 | --- | --- | --- | --- |
 | 11 Key-shift suggestions | `murmur/phase-11-key-shift` (from `murmur/phase-0-baseline`) | Kdog128/MixInKey#4 (**merged by the owner**, now on `main` via Phase 0) | Shipped for Compatibility and Set Planner. Perform up-next waits for Phase 5 (see open items). |
-| 18 RMX | `murmur/phase-18-rmx` (from phase 11) | Kdog128/MixInKey#5 (merged by the owner into the Phase 11 branch after that branch had gone into `main`, so it reaches `main` through Phase 10's PR; there's no reply choosing an option yet) | Proposal only (`docs/RMX_PROPOSAL.md`, recommends B, "RMX this set"). Waiting for the owner's choice; if there's no reply by the end of Phase 17, build B on top of Phase 17. |
-| 10 Web MIDI controller sync | `murmur/phase-10-midi` (from `murmur/phase-18-rmx`, `main` merged in) | Kdog128/MixInKey#7 (base `main`) | Engine, DDJ-400 map, learn mode, inference, deck strip and Live sync panel shipped in the Set Planner. Perform-mode hosting and the `perform_events` writer wait for phases 5 and 1. |
-| 17 Studio | — | — | Independent of phases 1–9; can start now. |
-| 12, 13, 14, 15, 16 | — | — | Wait for phases 1 (gigs, `perform_events`), 2 (Dig), 4 (library match), 5 (Perform) and 6 (review), plus `lib/recs`. |
+| 18 RMX proposal | `murmur/phase-18-rmx` (from phase 11) | Kdog128/MixInKey#5 (merged; on `main` through #7) | **Decided by the owner: B, "RMX this set"**, plus A's quantized loop rolls and echo-outs as an optional Studio re-edit tool; C dropped. |
+| 10 Web MIDI controller sync | `murmur/phase-10-midi` (from `murmur/phase-18-rmx`, `main` merged in) | Kdog128/MixInKey#7 (**merged by the owner**) | Engine, DDJ-400 map, learn mode, inference, deck strip and Live sync panel shipped in the Set Planner. Perform-mode hosting and the `perform_events` writer wait for phases 5 and 1. |
+| 17 Studio | `murmur/phase-17-studio` (from `murmur/phase-10-midi`, `main` merged in) | Kdog128/MixInKey#13 (base `main`) | Shipped: stem separation (HTDemucs ONNX in a worker), mashup editor, re-edits, ideas (Claude or rule-based), WAV export, e2e with the real model. See `docs/STUDIO.md`. |
+| 18 RMX this set | `murmur/phase-18-rmx-build` (from `murmur/phase-17-studio`) | Kdog128/MixInKey#14 (base `murmur/phase-17-studio`, stacked on #13) | Shipped: ranked RMX moments on the Set Planner (clash rescue, energy lift, extended edit, trim, mashup drop), prep checklist in localStorage, Studio tasks with a file check and a one-click preset, loop rolls and echo-outs in Re-edit. What waits for other phases: `docs/RMX_PROPOSAL.md` → "Built". |
+| 12, 13, 14, 15, 16 | — | — | Phase 1 (gigs, `perform_events`, share) is in review as Kdog128/MixInKey#12 on `murmur/phase-1-foundations`; Phase 2 (Dig) is on `murmur/phase-2-dig`. Phases 4 (library match), 5 (Perform) and 6 (review) don't exist yet. `lib/recs` is on `main`. |
 
 ## Open items
 
 - **Phase 11 → Perform mode up-next:** when Phase 5 lands, render `KeyShiftNote` (or `KeyShiftChip`) from `components/key-shift.tsx` for now-playing → up-next, using `transitionKeyShift(nowPlaying, upNext)` from `lib/key-shift.ts`.
 - The recommendation engine is in progress on the `murmur/recs-*` stack (Kdog128/MixInKey#3 first; see `lib/recs/README.md` and `qa/RECS_HANDOFF.md` on that branch). Phase 16 calls it through one adapter and doesn't build a second engine.
-- Before starting Phase 18's build, check the Phase 18 PR for the owner's reply.
+- **Phase 18 → later phases:** move RMX status from localStorage to a table once sets belong to gigs; rank by file ownership after Phase 4; add the Prep checklist block and the Perform up-next cue after those exist; feed Phase 16's saved mashup ideas into mashup drops. The list is in `docs/RMX_PROPOSAL.md` under "Built".
+- **Studio env (optional):** `ANTHROPIC_API_KEY` (Claude ideas), `STUDIO_ASSIST_DAILY_LIMIT` (default 20 per visitor per day), `STUDIO_ASSIST_GLOBAL_DAILY_LIMIT` (default 500), `NEXT_PUBLIC_STEM_MODEL_URL` / `NEXT_PUBLIC_STEM_MODEL_SHA256` (self-hosted model).
+- **Live sync panel:** the main builder (0–9 track) moves it into a new `/perform` page in its Phase 1. **Don't move it from this track, and merge `main` before touching it again** (owner, 2026-12-09).
+- **Compatibility card:** another agent is redesigning it. **Merge `main` before editing `components/compatibility-card.tsx`**; the key-shift advice goes in the new top "verdict" row (owner, 2026-12-09).
 - **Phase 10 → Perform mode:** when Phase 5 lands, mount `LiveSyncPanel` (or `useControllerSync` + `DeckStrip`) in Perform mode, and write `PerformEvent`s to `perform_events` through the hook's `onEvent`. The XDJ-XZ's MIDI message list isn't built in; learn mode covers it.
 
 ## Next action
 
-Start Phase 17 (studio) on `murmur/phase-17-studio` (from `murmur/phase-10-midi`). Check licences first. Candidates: a Demucs-family ONNX build or Open-Unmix for stems, running in a Web Worker with WebGPU and a WASM fallback; and a WASM time-stretch library (Rubber Band is GPL, SoundTouch is LGPL, Signalsmith Stretch is MIT). Fixtures must be generated or royalty-free. Before Phases 12–16, check whether the 0–9 track has pushed `murmur/phase-1-*` … `murmur/phase-6-*`.
+Wait for owner review of Kdog128/MixInKey#13 (Phase 17) and Kdog128/MixInKey#14 (Phase 18), and handle comments. Then, in this order:
+
+1. **Phase 14 (gig feed and `docs/DJ_SITE_SYNC.md`)**, stacked on `murmur/phase-1-foundations` (Kdog128/MixInKey#12). It has the gigs and share migrations (`20261209020000_cycle_gigs.sql`, `20261209020300_cycle_share.sql`); read `qa/CYCLE_HANDOFF.md` there first, and add only new migrations.
+2. **Phase 13 (venues)** on the same base: venues, the two seeded residencies and Dig briefs from the venue profile. The post-gig profile update waits for Phase 6 (review).
+3. **Phase 16 (mashup and acapella finder)** through `lib/recs` on `main`, saving ideas to a gig or set from Phase 1.
+4. Phases 12 and 15 wait for phases 6 and 4. Check `git ls-remote origin 'refs/heads/murmur/phase-*'` first.
 
 Branch rule for this track: the newest `murmur/phase-1[0-8]-*` branch carries the current copy of this file.
 

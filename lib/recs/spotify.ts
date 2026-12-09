@@ -14,7 +14,7 @@
  */
 import { createLimiter, createWindowBudget, fetchWithBackoff } from "@/lib/recs/limiter";
 import { detectMixSegment } from "@/lib/recs/mix-segment";
-import { cleanTitle, foldText, primaryArtist, splitArtists } from "@/lib/recs/normalize";
+import { cleanTitle, foldText, isNonRelease, primaryArtist, splitArtists, versionRank } from "@/lib/recs/normalize";
 import { getSpotifyToken } from "@/lib/spotify-auth";
 import { mapSpotifyTrack, type SpotifyApiTrack, type SpotifyTrackResult } from "@/lib/spotify-track";
 
@@ -96,16 +96,19 @@ function remember(key: string, track: SpotifyTrackResult | null): SpotifyTrackRe
   return track;
 }
 
-/** Best item credited to `artist`, preferring the original over DJ-mix segments. */
+/**
+ * Best item credited to `artist`: a real release (no DJ-mix cuts or stream
+ * uploads), preferring the original or extended mix over edits and remixes.
+ */
 export function pickSearchMatch(items: SpotifyApiTrack[], artist: string): SpotifyTrackResult | null {
   const wanted = foldText(primaryArtist(artist));
-  const credited = items
+  const releases = items
     .filter((item) => item?.id)
     .map(mapSpotifyTrack)
-    .filter((track) => splitArtists(track.artist).some((name) => foldText(name) === wanted));
-  return (
-    credited.find((track) => !detectMixSegment(track).lowConfidence) ?? credited[0] ?? null
-  );
+    .filter((track) => splitArtists(track.artist).some((name) => foldText(name) === wanted))
+    .filter((track) => !detectMixSegment(track).lowConfidence && !isNonRelease(track.name, track.album));
+  return releases.map((track, i) => ({ track, rank: versionRank(track.name) * 100 + i })).sort((a, b) => a.rank - b.rank)[0]
+    ?.track ?? null;
 }
 
 const market = () => process.env.SPOTIFY_MARKET ?? "US";

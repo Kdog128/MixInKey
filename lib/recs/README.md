@@ -4,8 +4,12 @@ Server-side code that finds tracks to play next and proves they mix. Used by
 `app/api/recommendations/next-track` (the "What's Next" card on Compatibility
 and the Set Planner's cache-pool suggestion).
 
-Every suggestion must exist on Spotify and have a known BPM and Camelot key
-that mix from the seed. Nothing unverified reaches the UI.
+Every suggestion must exist on Spotify, be a real release (no radio rips,
+stream uploads or DJ-mix cuts), not be either track of the pair or a song
+inside a mashup in it, have a known BPM and Camelot key that mix from the seed,
+and match the seed's style. Picks rank by style, then key, then BPM, then the
+source's own signal (`QUALITY_WEIGHTS` in `next-track.ts`), and must clear
+`MIN_QUALITY`; fewer picks beat filler. Nothing unverified reaches the UI.
 
 | Module | What it does |
 | --- | --- |
@@ -14,7 +18,13 @@ that mix from the seed. Nothing unverified reaches the UI.
 | `playlists.ts` | `rankCooccurrence` ("people who played X also played Y": closeness, directly-after bonus, own playlists ×2, artist anchors ×0.35). `scanPublicPlaylists` (Spotify if the app may read playlist contents, else Deezer) and `scanOwnPlaylists` (the DJ's Spotify playlists). |
 | `deezer-playlists.ts` | Deezer public playlist search and track lists (no key; 4 in flight, 40 per 5 s). |
 | `scan-cache.ts` | `cachedScan`: memory in front of the `playlist_scan_cache` table (3-day TTL, 1 day for empty results); works without the table. |
-| `normalize.ts` | Title/artist cleanup: straight quotes, mix/edit/feat suffix stripping, credit splitting, `trackKey` for dedupe. |
+| `sets.ts` | `rankSetCooccurrence` (right after ×3, right before ×1.5, same set; weighted by recency and notability), `setReason`, tracklist parsing for pasted text and 1001Tracklists / YouTube / SoundCloud / MixesDB pages, `songKeys`. |
+| `set-store.ts` | DJ sets stored once (`dj_sets`) and found by any track in them. |
+| `beatport.ts` | `rankChartNeighbours`, `chartLabel`/`chartReason` ("Mara Vey's April chart"), `beatportKey`, `releaseFor`. |
+| `web-research.ts` | Low-volume Claude web research behind the DJ-set and Beatport sources (allow-listed sites, 2 searches and 3 page reads per lookup, daily cap, cached 7–30 days), run in the background with `after()`. |
+| `ai/` | `config.ts` (provider, model, limits from env; Anthropic API or Vercel AI Gateway), `usage.ts` (daily caps), `research.ts` (search → fetch → strict `report` tool). |
+| `style.ts` | `styleMatch(profile, candidate)`: same artist, Last.fm similar artist, shared specific genre, or shared genre family; broad tags ("electronic", "dance") never count. |
+| `normalize.ts` | Title/artist cleanup: straight quotes, mix/edit/feat/upload-junk stripping, credit splitting, `trackKey` for dedupe, `displayTitle`, `isNonRelease` (radio/stream uploads, catalogue codes, DJ-mix cuts), `versionRank` (original/extended first). |
 | `mix-segment.ts` | `detectMixSegment`: flags DJ-mix segments ("- Mixed", "(DJ Mix)" albums) and mashups ("A / B"), and splits out the original songs. |
 | `spotify.ts` | `spotifyGet` and the calls built on it (`searchSpotifyTrack`, `searchSpotifyPlaylists`, `getSpotifyPlaylistTracks`, `getUserPlaylists`): at most 5 in flight, `SPOTIFY_RECS_BUDGET` per 30 s, 429 backoff with `Retry-After`, a cooldown after rate limiting, memoized track searches. |
 | `limiter.ts` | `createLimiter(n)`, `createWindowBudget`, `fetchWithBackoff`. |
@@ -30,8 +40,10 @@ counts as a connected DJ with one fixture playlist.
 ## Database
 
 `supabase/migrations/20261209010000_playlist_scan_cache.sql` adds
-`playlist_scan_cache` (RLS on, no policies; server-only). Until it's applied,
-scans are cached in memory only.
+`playlist_scan_cache`; `20261209030000_recs_research.sql` adds `dj_sets`,
+`recs_research_cache`, `recs_ai_usage` and `recs_ai_take_run`. RLS is on with
+no policies (server-only). Until they're applied, everything is kept in memory
+per instance.
 
 ## Tests
 

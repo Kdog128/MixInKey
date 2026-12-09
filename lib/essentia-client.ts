@@ -79,6 +79,18 @@ async function markEssentiaFailed(track: EssentiaTrackInput): Promise<void> {
   });
 }
 
+/**
+ * BPM and key of in-memory audio (mono samples), via the same worker.
+ * Used by the Studio for files the user picks; nothing is cached server-side.
+ */
+export async function detectBpmAndKey(
+  samples: Float32Array,
+  sampleRate: number
+): Promise<{ bpm: number; key: string } | null> {
+  const result = await analyzeInWorker(samples, sampleRate);
+  return result.ok ? { bpm: result.bpm, key: `${result.key} ${result.scale}` } : null;
+}
+
 /** Returns true when BPM/key were detected and cached. */
 export async function analyzeTrackWithEssentia(track: EssentiaTrackInput): Promise<boolean> {
   if (!track.id) return false;

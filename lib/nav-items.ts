@@ -1,7 +1,7 @@
 /**
  * App navigation, organised around the DJ set cycle (`lib/cycle.ts`): the
  * cycle stages that are built, in cycle order, then the tools (Compatibility,
- * Favorites, Recommendations, History, Taste).
+ * Studio, Favorites, Recommendations, History, Taste).
  *
  * Used by `components/app-sidebar.tsx` (desktop: two groups) and
  * `components/app-mobile-nav.tsx` (phone: `mobileNavLayout()` — a bottom bar
@@ -48,6 +48,14 @@ export const TOOL_NAV_ITEMS: readonly NavItem[] = [
     icon: "disc-3",
     description: "Score two tracks on key and BPM",
     match: (path) => path === "/",
+  },
+  {
+    href: "/studio",
+    label: "Studio",
+    mobileLabel: "Studio",
+    icon: "audio-waveform",
+    description: "Mashups and re-edits in the browser",
+    match: (path) => path.startsWith("/studio"),
   },
   {
     href: "/favorites",
