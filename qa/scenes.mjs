@@ -1719,10 +1719,8 @@ const PHASE_6A = {
         await page.goto("/gigs");
         await page.getByRole("heading", { level: 1, name: "Gigs" }).waitFor(QUICK).catch(() => undefined);
       },
-      clip: async (page) => {
-        const vp = page.viewportSize();
-        return { x: 0, y: vp.height - 96, width: vp.width, height: 96 };
-      },
+      // Just the bar: /gigs above it differs (the demo seed's past nights), which isn't this change.
+      clip: async (page) => (await page.locator("nav").filter({ has: page.getByRole("link", { name: "Perform" }) }).last().boundingBox()) ?? undefined,
     },
     {
       id: "taste-from-sets",

@@ -43,7 +43,11 @@ export const MAX_PLAY_WEIGHT = 2;
 export const MAX_SET_LINES = 6;
 
 const quote = (title: string) => `“${title}”`;
-const sentence = (text: string) => text.replace(/\.$/, "");
+/** An insight title as a prompt line: no full stop, capitalised ("Your 5-star sets …" → "5-star sets …"). */
+const sentence = (text: string) => {
+  const line = text.replace(/\.$/, "");
+  return line.charAt(0).toUpperCase() + line.slice(1);
+};
 
 /** What the played sets teach the taste profile, or null below `MIN_SETS` sets. */
 export function setSignals(patterns: SetPatterns, now: Date = new Date()): SetSignals | null {
