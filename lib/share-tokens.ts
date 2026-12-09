@@ -4,10 +4,13 @@
  * the old ones revoked on `rotate`), turning a scope off, and resolving a
  * token a stranger presents.
  *
- * Scopes used so far: `crowd` (a crowd screen on another device, per perform
- * session), `requests` (the guest request page, per perform or Chill
- * session), `collab` (the party playlist, per gig). A token opens only its own
- * scope; every caller checks `scope` on what `resolveShareToken` returns.
+ * Scopes: `crowd` (a crowd screen on another device, per perform session),
+ * `requests` (the guest request page, per perform or Chill session),
+ * `collab` (the party playlist, per gig), `pool` and `tracklist` (the
+ * read-only pool and tracklist pages, per gig) and `backup` (pulling the
+ * visitor's backup on another device; owner `"visitor"`, no gig or session).
+ * A token opens only its own scope; every caller checks `scope` on what
+ * `resolveShareToken` returns.
  *
  * The routes use the service key, so owner paths filter by the caller's
  * client_id (callers check the session or gig is theirs first) and public
@@ -25,8 +28,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 type Db = Pick<SupabaseClient, "from">;
 export type DbFail = (error: { code?: string; message: string }, context: string) => never;
 
-export type ShareScope = "crowd" | "requests" | "collab";
-export type ShareOwner = { session_id: string } | { gig_id: string };
+export type ShareScope = "crowd" | "requests" | "collab" | "pool" | "tracklist" | "backup";
+/** What a token hangs off: a session, a gig, or the visitor as a whole (`backup`). */
+export type ShareOwner = { session_id: string } | { gig_id: string } | "visitor";
 
 export interface ResolvedShareToken {
   client_id: string;
@@ -41,24 +45,26 @@ const newToken = () => randomBytes(18).toString("base64url");
 /** Tokens we make: base64url, 22–64 characters. Anything else is not worth a query. */
 export const isShareToken = (token: string | undefined): token is string => typeof token === "string" && /^[A-Za-z0-9_-]{22,64}$/.test(token);
 
-const ownerColumn = (owner: ShareOwner): ["session_id" | "gig_id", string] => ("session_id" in owner ? ["session_id", owner.session_id] : ["gig_id", owner.gig_id]);
+const ownerColumns = (owner: ShareOwner): { session_id: string | null; gig_id: string | null } =>
+  owner === "visitor" ? { session_id: null, gig_id: null } : "session_id" in owner ? { session_id: owner.session_id, gig_id: null } : { session_id: null, gig_id: owner.gig_id };
+
+/** The owner's column filter; a visitor-wide token (`backup`) is found by its scope alone. */
+const ownerFilter = (owner: ShareOwner): Record<string, string> => (owner === "visitor" ? {} : { ...owner });
 
 const isLive = (row: { revoked_at: string | null; expires_at: string | null }, now: Date) => row.revoked_at == null && (row.expires_at == null || new Date(row.expires_at) > now);
 
 export async function revokeShareTokens(db: Db, clientId: string, owner: ShareOwner, scope: ShareScope, fail: DbFail, now = new Date()): Promise<void> {
-  const [column, id] = ownerColumn(owner);
-  const { error } = await db.from("share_tokens").update({ revoked_at: now.toISOString() }).eq("client_id", clientId).eq(column, id).eq("scope", scope).is("revoked_at", null);
+  const { error } = await db.from("share_tokens").update({ revoked_at: now.toISOString() }).eq("client_id", clientId).match(ownerFilter(owner)).eq("scope", scope).is("revoked_at", null);
   if (error) fail(error, "revoke tokens");
 }
 
 /** The live token for `owner` + `scope`, or null when there is none. */
 export async function currentShareToken(db: Db, clientId: string, owner: ShareOwner, scope: ShareScope, fail: DbFail, now = new Date()): Promise<string | null> {
-  const [column, id] = ownerColumn(owner);
   const { data, error } = await db
     .from("share_tokens")
     .select("token, revoked_at, expires_at, created_at")
     .eq("client_id", clientId)
-    .eq(column, id)
+    .match(ownerFilter(owner))
     .eq("scope", scope)
     .order("created_at", { ascending: false });
   if (error) fail(error, "load tokens");
@@ -80,7 +86,7 @@ export async function liveShareToken(
     if (current) return current;
   }
   const token = newToken();
-  const { error } = await db.from("share_tokens").insert({ token, client_id: clientId, scope, ...Object.fromEntries([ownerColumn(owner)]) });
+  const { error } = await db.from("share_tokens").insert({ token, client_id: clientId, scope, ...ownerColumns(owner) });
   if (error) fail(error, "mint token");
   return token;
 }
