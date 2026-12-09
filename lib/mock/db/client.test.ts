@@ -754,8 +754,99 @@ describe("rpc (research run claims)", () => {
   });
 
   it("unknown functions fail like PostgREST before a migration", async () => {
-    const { data, error } = await db.rpc("shared_gig", { token: "x" });
+    const { data, error } = await db.rpc("shared_backup", { p_token: "x" });
     expect(data).toBeNull();
     expect(error).toMatchObject({ code: "PGRST202" });
+  });
+});
+
+describe("rpc (share reads, like 20261209020300_cycle_share.sql and 20261209040000_review_share.sql)", () => {
+  const T = (name: string) => `tok-${name}-0123456789abcdefghij`;
+  const snap = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ spotify_id: id, name, artist: "Artist", image: null, bpm: 124, camelot_label: "8A", duration_ms: 300000, ...extra });
+
+  async function playedGig(client: string, name: string) {
+    const gig = ok(await db.from("gigs").insert({ client_id: client, name, brief: "private brief", venue_notes: "door code", mix_url: "https://soundcloud.com/dj/set" }).select("id").single());
+    ok(await db.from("gig_pool_tracks").insert([
+      { client_id: client, gig_id: gig.id, position: 1, spotify_id: "p2", title: "Pool Two", artist: "A" },
+      { client_id: client, gig_id: gig.id, position: 0, spotify_id: "p1", title: "Pool One", artist: "A" },
+    ]).select("id"));
+    ok(await db.from("gig_bench_tracks").insert({ client_id: client, gig_id: gig.id, spotify_id: "b1", title: "Bench Secret", artist: "B" }).select("id"));
+    const session = (mode: string, status: string, started_at: string, plan: unknown[] = []) =>
+      db.from("perform_sessions").insert({ client_id: client, gig_id: gig.id, mode, status, started_at, plan }).select("id").single();
+    const early = ok(await session("perform", "ended", "2026-12-05T21:00:00Z"));
+    const set = ok(await session("perform", "ended", "2026-12-05T22:00:00Z", [snap("s1", "One"), snap("unplayed", "Never Played Secret")]));
+    const live = ok(await session("perform", "live", "2026-12-06T10:00:00Z"));
+    const chill = ok(await session("chill", "ended", "2026-12-07T10:00:00Z"));
+    const event = (session_id: string, type: string, at: string, position: number | null, track: unknown, payload: Record<string, unknown> = {}) => ({ client_id: client, session_id, type, at, position, track, payload, spotify_id: (track as { spotify_id?: string } | null)?.spotify_id ?? null });
+    ok(await db.from("perform_events").insert([
+      event(early.id, "track_started", "2026-12-05T21:00:00Z", 0, snap("e1", "Early")),
+      event(set.id, "track_started", "2026-12-05T22:10:00Z", 1, snap("s2", "Request", { secret: "extra-field" }), { request_id: "req-uuid-secret", guest: "Guest Secret" }),
+      event(set.id, "track_started", "2026-12-05T22:00:00Z", 0, snap("s1", "One")),
+      event(set.id, "request_accepted", "2026-12-05T22:09:00Z", 1, snap("s2", "Request"), { request_id: "req-uuid-secret", guest: "Guest Secret", score: 80 }),
+      event(set.id, "crowd_reaction", "2026-12-05T22:11:00Z", 1, null, { counts: { fire: 2, ice: 0, hands: 0 } }),
+      event(set.id, "track_started", "2026-12-05T22:20:00Z", 2, snap("s3", "Off"), { off_plan: "bench" }),
+      event(set.id, "session_ended", "2026-12-05T23:00:00Z", null, null, { counts: { played: 3 } }),
+      event(live.id, "track_started", "2026-12-06T10:00:00Z", 0, snap("l1", "Rehearsal")),
+      event(chill.id, "track_started", "2026-12-07T10:00:00Z", 0, snap("c1", "Chill")),
+    ]).select("id"));
+    return gig.id as string;
+  }
+
+  async function token(client: string, gigId: string, scope: string, name: string, extra: Record<string, unknown> = {}) {
+    ok(await db.from("share_tokens").insert({ token: T(name), client_id: client, gig_id: gigId, scope, ...extra }).select("token"));
+    return T(name);
+  }
+
+  it("shared_tracklist: the gig's public fields and its latest ended Perform-mode set, nothing private", async () => {
+    const gig = await playedGig(A, "Played Night");
+    const tok = await token(A, gig, "tracklist", "a-tl");
+    const view = ok(await db.rpc("shared_tracklist", { p_token: tok })) as Record<string, any>;
+    expect(Object.keys(view).sort()).toEqual(["events", "gig", "session"]);
+    expect(view.gig).toEqual({ name: "Played Night", gig_date: null, start_time: null, end_time: null, status: "digging", mix_url: "https://soundcloud.com/dj/set" });
+    expect(view.session).toMatchObject({ started_at: "2026-12-05T22:00:00Z", status: "ended", plan: ["s1", "unplayed"] });
+    expect(view.events.map((e: any) => `${e.type}:${e.track?.name ?? ""}`)).toEqual(["track_started:One", "track_started:Request", "track_started:Off", "session_ended:"]);
+    expect(view.events[1].payload).toEqual({ off_plan: null, request: true });
+    expect(view.events[2].payload).toEqual({ off_plan: "bench", request: false });
+    expect(Object.keys(view.events[1].track).sort()).toEqual(["artist", "bpm", "camelot_label", "duration_ms", "image", "name", "spotify_id"]);
+    const text = JSON.stringify(view);
+    for (const secret of ["client_id", A, gig, "private brief", "door code", "Guest Secret", "req-uuid-secret", "Never Played Secret", "extra-field", "counts", "Bench Secret"]) expect(text).not.toContain(secret);
+  });
+
+  it("shared_tracklist: null for pool, revoked, expired, unknown tokens; scoped to exactly its gig", async () => {
+    const gig = await playedGig(A, "Played Night");
+    const other = await playedGig(A, "Other Night");
+    const theirs = await playedGig(B, "B Night");
+    expect(ok(await db.rpc("shared_tracklist", { p_token: await token(A, other, "tracklist", "a-other") })) as any).toMatchObject({ gig: { name: "Other Night" } });
+    expect((ok(await db.rpc("shared_tracklist", { p_token: await token(B, theirs, "tracklist", "b-tl") })) as any).gig.name).toBe("B Night");
+    for (const tok of [
+      await token(A, gig, "pool", "a-pool"),
+      await token(A, gig, "tracklist", "a-revoked", { revoked_at: new Date().toISOString() }),
+      await token(A, gig, "tracklist", "a-expired", { expires_at: new Date(Date.now() - 1000).toISOString() }),
+      T("unknown"),
+      null,
+    ]) {
+      const { data, error } = await db.rpc("shared_tracklist", { p_token: tok });
+      expect(error).toBeNull();
+      expect(data).toBeNull();
+    }
+  });
+
+  it("shared_tracklist: an unplayed gig has session null and no events", async () => {
+    const gig = ok(await db.from("gigs").insert({ client_id: A, name: "Soon" }).select("id").single());
+    expect(ok(await db.rpc("shared_tracklist", { p_token: await token(A, gig.id, "tracklist", "a-soon") }))).toMatchObject({ gig: { name: "Soon" }, session: null, events: [] });
+  });
+
+  it("shared_gig: the pool in order for a pool or tracklist token; no bench, notes or ids", async () => {
+    const gig = await playedGig(A, "Played Night");
+    const view = ok(await db.rpc("shared_gig", { p_token: await token(A, gig, "pool", "a-pool") })) as Record<string, any>;
+    expect(Object.keys(view).sort()).toEqual(["gig", "pool", "scope"]);
+    expect(view.scope).toBe("pool");
+    expect(view.gig.name).toBe("Played Night");
+    expect(view.pool.map((p: any) => p.title)).toEqual(["Pool One", "Pool Two"]);
+    expect(view.pool[0]).not.toHaveProperty("id");
+    const text = JSON.stringify(view);
+    for (const secret of ["client_id", A, gig, "door code", "Bench Secret", "mix_url"]) expect(text).not.toContain(secret);
+    expect((ok(await db.rpc("shared_gig", { p_token: await token(A, gig, "tracklist", "a-tl") })) as any).scope).toBe("tracklist");
+    expect((await db.rpc("shared_gig", { p_token: await token(A, gig, "crowd", "a-crowd", { session_id: null }) })).data).toBeNull();
   });
 });
