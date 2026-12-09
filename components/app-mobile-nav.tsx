@@ -43,7 +43,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
       aria-label="Main navigation"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="grid h-[4.25rem] grid-cols-5">
+      <ul className="grid h-[4.25rem] grid-flow-col auto-cols-fr">
         {NAV_ITEMS.map(({ href, label, mobileLabel, icon }) => {
           const active = activeHref === href;
 

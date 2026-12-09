@@ -10,9 +10,9 @@ export const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 export const SET_QUERIES = ["Midnight Telephone", "Bongo Fever", "Lagos Heat"];
 
 /** Set Planner tracks built from the mock catalog through the real search and features routes. */
-export async function mockSetlist(baseURL = BASE_URL) {
+export async function mockSetlist(baseURL = BASE_URL, queries = SET_QUERIES) {
   const found = await Promise.all(
-    SET_QUERIES.map(async (q) => {
+    queries.map(async (q) => {
       const res = await fetch(`${baseURL}/api/spotify/search?q=${encodeURIComponent(q)}`);
       return (await res.json()).tracks[0];
     })
