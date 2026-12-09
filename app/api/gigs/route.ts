@@ -1,14 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
+import { digSummaries } from "@/lib/dig/store";
 import { parseJsonBody, withGigsDb } from "@/lib/gigs/http";
 import { createGigSchema } from "@/lib/gigs/model";
 import { createGig, listGigs } from "@/lib/gigs/store";
 import { readVisitorClientId } from "@/lib/visitor-id";
 
-/** The visitor's gigs, newest first, each with its linked sets. Tables: supabase/migrations/*_cycle_*.sql. */
+/**
+ * The visitor's gigs, newest first, each with its linked sets and its Dig
+ * summary (`dig: { pool_count, researching }`, or null before the Dig
+ * migration). Tables: supabase/migrations/*_cycle_*.sql.
+ */
 export async function GET(request: NextRequest) {
   const clientId = readVisitorClientId(request);
   if (!clientId) return NextResponse.json({ gigs: [] });
-  return withGigsDb(async (db) => NextResponse.json({ gigs: await listGigs(db, clientId) }));
+  return withGigsDb(async (db) => {
+    const gigs = await listGigs(db, clientId);
+    const dig = await digSummaries(db, clientId, gigs.map((gig) => gig.id));
+    return NextResponse.json({ gigs: gigs.map((gig) => ({ ...gig, dig: dig.get(gig.id) ?? null })) });
+  });
 }
 
 export async function POST(request: NextRequest) {

@@ -40,6 +40,8 @@ export interface Gig {
   updated_at: string;
   /** Linked saved sets, newest first. */
   sets: GigSet[];
+  /** On `GET /api/gigs` only: pool size and whether research is running (null before the Dig migration). */
+  dig?: { pool_count: number; researching: boolean } | null;
 }
 
 /** Columns read from `gigs` (never `client_id`). */

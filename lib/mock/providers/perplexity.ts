@@ -96,8 +96,8 @@ const fit = (track: MockTrack, styles: Set<string>) => track.genres.filter((g) =
 const year = (track: MockTrack) => Number(track.album.releaseDate.slice(0, 4));
 const hash = (track: MockTrack, salt: string) => hashInts(`${salt}:${track.id}`, 1)[0];
 
-/** What the web says about a track's BPM and key (deliberately imperfect). */
-function webReading(track: MockTrack): { bpm: number | null; key: string | null } {
+/** What the web says about a track's BPM and key (deliberately imperfect). Also used by the demo pool seed. */
+export function webReading(track: MockTrack): { bpm: number | null; key: string | null } {
   const roll = hash(track, "web") % 100;
   const { number, letter } = track.camelot;
   const relative = `${number}${letter === "A" ? "B" : "A"}`;
@@ -123,7 +123,7 @@ function why(track: MockTrack, angle: Angle): string {
   return lines[angle];
 }
 
-function sources(track: MockTrack, angle: Angle): { label: string; url: string }[] {
+export function sources(track: MockTrack, angle: Angle): { label: string; url: string }[] {
   const [n] = hashInts(`src:${track.id}`, 1);
   const list = [{ label: "Beatport", url: `https://www.beatport.com/track/${slug(baseTitle(track.title))}/${10_000_000 + (n % 9_000_000)}` }];
   if (n % 3 === 0) list.push({ label: "Traxsource", url: `https://www.traxsource.com/track/${1_000_000 + (n % 9_000_000)}/${slug(baseTitle(track.title))}` });
@@ -266,5 +266,5 @@ export const perplexity: MockProvider = {
     ),
 };
 
-/** For tests: the catalog track a mock candidate refers to. */
+/** The catalog track a mock candidate refers to (tests, demo seed). */
 export const mockCatalogTrack = (artist: string, title: string) => findTrack({ artist, title });

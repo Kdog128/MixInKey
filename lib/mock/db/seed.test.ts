@@ -189,3 +189,20 @@ describe("other MOCK_SEED modes", () => {
     expect(mockDb().seededClients.has(A)).toBe(true);
   });
 });
+
+describe("demo dug pool (seed-dig.ts)", () => {
+  it("gives the planned gig a finished dig: 50 in the pool, a ranked bench, 🔥, a lock and wildcards", async () => {
+    const { loadDigView } = await import("@/lib/dig/store");
+    const { data: gigs } = await db.from("gigs").select("id, name").eq("client_id", A);
+    const id = (name: string) => (gigs as { id: string; name: string }[]).find((g) => g.name === name)!.id;
+    const dig = await loadDigView(db as never, A, id("Blue Light Friday"));
+    expect(dig.run).toMatchObject({ kind: "dig", status: "succeeded", stage: "Pool ready", active: false });
+    expect(dig.run!.log.at(-1)?.message).toBe("Done: 50/50 in the pool, 10 on the bench, 4 rejected.");
+    expect(dig.counts).toEqual({ pool: 50, bench: 10, wildcards: 3, fire: 2, locked: 1, target: 50 });
+    expect(new Set(dig.pool.map((t) => t.confidence))).toEqual(new Set(["high", "medium", "low"]));
+    expect(dig.pool.every((t) => t.bpm && t.camelot && t.note && t.artwork_url && t.energy != null)).toBe(true);
+    expect(dig.poll).toBe(false);
+    const empty = await loadDigView(db as never, A, id("Rooftop Day Party"));
+    expect(empty).toMatchObject({ run: null, pool: [], bench: [] });
+  });
+});

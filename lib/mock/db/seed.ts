@@ -4,7 +4,8 @@
  *
  * - `demo` (default): `tracks_cache` from the fixture catalog, plus a lazy
  *   per-visitor seed — `DEMO_SEED`'s gigs, favorites, setlists and
- *   comparison history — given to each client_id the first time it touches a
+ *   comparison history, and a dug pool for the planned gig (`seed-dig.ts`) —
+ *   given to each client_id the first time it touches a
  *   per-visitor table (`ensureClientSeeded` in `store.ts`). Any fresh browser
  *   therefore lands on populated Gigs, Favorites, Set Planner and History
  *   pages. Gig dates are local dates in the gig's time zone, counted from
@@ -30,6 +31,7 @@ import {
 } from "@/lib/mock/catalog";
 import { MOCK_TABLES, materializeRow, type MockTables, type Row } from "@/lib/mock/db/schema";
 import { mockNow, mockSeed } from "@/lib/mock/env";
+import { seedDemoPool } from "@/lib/mock/db/seed-dig";
 import { computeOverallCompatibility } from "@/lib/compatibility-score";
 
 const HOUR = 60 * 60 * 1000;
@@ -50,6 +52,8 @@ export const DEMO_SEED = {
       venueNotes: "The Blue Light, Union St. Main room, about 150. XDJ-XZ, bring USB.",
       vibeNotes: "Starts deep, peaks with UKG around half past midnight, ends on vocal house.",
       setlist: "UKG Peak Hour",
+      /** Planned, so it was dug: a finished research run, pool and bench (`seed-dig.ts`). */
+      dug: true,
     },
     {
       name: "Rooftop Day Party",
@@ -63,6 +67,7 @@ export const DEMO_SEED = {
       venueNotes: null,
       vibeNotes: "Golden hour, dancing in sunglasses.",
       setlist: null,
+      dug: false,
     },
   ],
   favorites: [
@@ -212,6 +217,7 @@ export function seedClientTables(tables: MockTables, clientId: string): void {
       updated_at: created,
     });
     if (gig.setlist) gigIdForSetlist.set(gig.setlist, id);
+    if (gig.dug) seedDemoPool(tables, clientId, id, Date.parse(created) + HOUR);
   }
 
   DEMO_SEED.favorites.map(seedTrack).forEach((track, i) => {

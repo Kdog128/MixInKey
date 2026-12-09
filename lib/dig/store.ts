@@ -10,7 +10,7 @@
  * database yet (logged once), `not_found`, or a plain `Error` for anything
  * else. Used by `research.ts`, `pool.ts`, `caps.ts` and the Dig routes.
  *
- * Key exports: `Db`, `DigError`, `fail`, `loadGig`, `loadDigView`,
+ * Key exports: `Db`, `DigError`, `fail`, `loadGig`, `loadDigView`, `digSummaries`,
  * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
  * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
  * `saveTaste`, `RUN_COLUMNS`, `TRACK_SELECT`.
@@ -246,4 +246,34 @@ export async function loadDigView(db: Db, clientId: string, gigId: string): Prom
     },
     poll: run?.active === true || refilling,
   };
+}
+
+export interface DigSummary {
+  pool_count: number;
+  /** A dig, re-dig or refill is queued or running (the gig list polls while any is). */
+  researching: boolean;
+}
+
+/**
+ * Pool size and research state per gig, for the gig list; an empty map when
+ * the Dig tables aren't there yet (the list still loads).
+ */
+export async function digSummaries(db: Db, clientId: string, gigIds: string[]): Promise<Map<string, DigSummary>> {
+  const summaries = new Map<string, DigSummary>(gigIds.map((id) => [id, { pool_count: 0, researching: false }]));
+  if (gigIds.length === 0) return summaries;
+  const [pool, runs] = await Promise.all([
+    db.from("gig_pool_tracks").select("gig_id").eq("client_id", clientId).in("gig_id", gigIds),
+    db.from("research_runs").select("gig_id").eq("client_id", clientId).in("gig_id", gigIds).in("status", ["queued", "running"]),
+  ]);
+  const error = pool.error ?? runs.error;
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      warnMissingSchemaOnce("dig", error);
+      return new Map();
+    }
+    fail(error, "gig summaries");
+  }
+  for (const row of (pool.data ?? []) as Row[]) summaries.get(String(row.gig_id))!.pool_count++;
+  for (const row of (runs.data ?? []) as Row[]) summaries.get(String(row.gig_id))!.researching = true;
+  return summaries;
 }
