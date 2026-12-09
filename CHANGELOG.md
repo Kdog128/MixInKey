@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 6 — Review
 
-Branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey#23). Pass 6a: the post-set review, pattern recognition and the gig's last two stages. Pass 6b: the graveyard, sharing a set or a pool, and backup & restore.
+Kdog128/MixInKey#24, branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey#23). Pass 6a: the post-set review, pattern recognition and the gig's last two stages. Pass 6b: the graveyard, sharing a set or a pool, and backup & restore.
 
 #### Added
 

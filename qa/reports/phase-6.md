@@ -1,6 +1,6 @@
 # Phase 6 report — Review
 
-Branch `murmur/phase-6-review` (from `murmur/phase-5-perform`; `origin/main` and `origin/murmur/phase-5-perform` had nothing new when Phase 6 started). Stacked on Kdog128/MixInKey#23. Phase 6 is built in two passes on this branch: **6a** — the post-set review, pattern recognition and the status flow; **6b** — the graveyard, share pages, backup/restore, a Phase 5 focus fix and the PR.
+Branch `murmur/phase-6-review` (from `murmur/phase-5-perform`; `origin/main` and `origin/murmur/phase-5-perform` had nothing new when Phase 6 started). PR Kdog128/MixInKey#24 (base `murmur/phase-5-perform`, stacked on Kdog128/MixInKey#23). Phase 6 is built in two passes on this branch: **6a** — the post-set review, pattern recognition and the status flow; **6b** — the graveyard, share pages, backup/restore, a Phase 5 focus fix and the PR.
 
 ## 6a — Post-set review + pattern recognition
 
