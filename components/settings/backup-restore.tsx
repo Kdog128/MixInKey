@@ -252,7 +252,7 @@ export function BackupRestore() {
         <p className="text-sm text-muted-foreground">{hint}</p>
 
         <div className="grid gap-3 md:grid-cols-[auto_1fr] md:items-end">
-          <button type="button" className={cn(BUTTON, "self-start")} style={cohesiveSurfaceStyle()} disabled={busy != null} onClick={() => fileInput.current?.click()}>
+          <button type="button" className={BUTTON} style={cohesiveSurfaceStyle()} disabled={busy != null} onClick={() => fileInput.current?.click()}>
             {busy === "restore" ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
             Restore from a file…
           </button>
