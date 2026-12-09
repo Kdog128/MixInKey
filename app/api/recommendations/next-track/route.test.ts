@@ -36,7 +36,8 @@ describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.empty).toBeNull();
-    expect(data.sources_used).toEqual(["lastfm_artist"]);
+    expect(data.notes).toEqual([]);
+    expect(data.sources_used).toEqual(["playlists"]);
     expect(data.tracks).toHaveLength(3);
     expect(data.tracks[0]).toMatchObject({
       name: "Late Checkout",
@@ -44,8 +45,8 @@ describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
       bpm: 127,
       camelot: "8A",
       compatibility: { type: "perfect" },
-      source: "lastfm_artist",
-      reason: "Kilo Harbor is similar to John Summit on Last.fm",
+      source: "playlists",
+      reason: "Next to “DON'T BELIEVE IT” in 1 public playlist",
     });
   });
 

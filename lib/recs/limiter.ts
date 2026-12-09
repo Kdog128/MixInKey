@@ -1,9 +1,10 @@
 /**
- * Concurrency limiting and 429 backoff for outbound provider calls.
+ * Concurrency limiting, request budgets and 429 backoff for outbound provider calls.
  *
- * `createLimiter(n)` runs at most n tasks at once. `fetchWithBackoff` retries
- * 429/503 responses, honouring `Retry-After`, and reports a cooldown so callers
- * can stop sending requests to a provider that is rate-limiting them.
+ * `createLimiter(n)` runs at most n tasks at once. `createWindowBudget` caps
+ * calls per rolling window. `fetchWithBackoff` retries 429/503 responses,
+ * honouring `Retry-After`, and reports a cooldown so callers can stop sending
+ * requests to a provider that is rate-limiting them.
  */
 
 export type Limiter = <T>(task: () => Promise<T>) => Promise<T>;
@@ -82,4 +83,24 @@ export async function fetchWithBackoff(
     if (attempt >= retries || delay > maxDelayMs) return res;
     await wait(delay);
   }
+}
+
+/**
+ * At most `max` calls per rolling `windowMs`. `take()` returns false instead of
+ * waiting, so callers skip optional work rather than queueing behind it.
+ */
+export function createWindowBudget(max: number, windowMs: number, now: () => number = Date.now) {
+  const stamps: number[] = [];
+  return {
+    take(): boolean {
+      const t = now();
+      while (stamps.length > 0 && t - stamps[0] >= windowMs) stamps.shift();
+      if (stamps.length >= max) return false;
+      stamps.push(t);
+      return true;
+    },
+    reset(): void {
+      stamps.length = 0;
+    },
+  };
 }

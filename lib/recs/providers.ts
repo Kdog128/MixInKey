@@ -4,11 +4,13 @@
  * test fakes.
  *
  * `getProviders()` picks live or mock. The live implementation wraps the
- * app's existing modules: Last.fm, rate-limited Spotify search, the
- * `tracks_cache` table, and the ReccoBeats → SoundNet BPM/key chain.
+ * app's existing modules: Last.fm, rate-limited Spotify search, playlist
+ * scans (Spotify or Deezer public playlists, the DJ's own Spotify playlists),
+ * the `tracks_cache` table, and the ReccoBeats → SoundNet BPM/key chain.
  */
 import type { CamelotKey } from "@/lib/camelot";
 import {
+  fetchLastFmArtistGenres,
   fetchLastFmArtistTopTracks,
   fetchLastFmSimilarArtists,
   fetchLastFmSimilarTracks,
@@ -17,6 +19,7 @@ import {
 } from "@/lib/lastfm";
 import { fetchReccoBeatsBySpotifyIds } from "@/lib/reccobeats";
 import { isMockMode, mockProviders } from "@/lib/recs/mock/providers";
+import { scanOwnPlaylists, scanPublicPlaylists, type ScannedPlaylist } from "@/lib/recs/playlists";
 import { searchSpotifyTrack, spotifyCoolingDown } from "@/lib/recs/spotify";
 import { fetchSoundNetAnalysis } from "@/lib/soundnet";
 import type { SpotifyTrackResult } from "@/lib/spotify-track";
@@ -44,6 +47,11 @@ export interface RecsProviders {
   similarTracks(title: string, artist: string, limit: number): Promise<LastFmSimilarTrack[]>;
   similarArtists(artist: string, limit: number): Promise<LastFmSimilarArtist[]>;
   artistTopTracks(artist: string, limit: number): Promise<LastFmSimilarTrack[]>;
+  artistGenres(artist: string): Promise<string[]>;
+  /** User-made public playlists matching a search (Spotify if allowed, else Deezer). */
+  publicPlaylists(query: string): Promise<ScannedPlaylist[]>;
+  /** The signed-in DJ's own Spotify playlists; null when not allowed. */
+  ownPlaylists(userToken: string): Promise<ScannedPlaylist[] | null>;
   searchTrack(title: string, artist: string): Promise<SpotifyTrackResult | null>;
   /** BPM/key already in `tracks_cache`, by Spotify id. */
   cachedAnalysis(spotifyIds: string[]): Promise<Map<string, TrackAnalysis>>;
@@ -77,6 +85,9 @@ export const liveProviders: RecsProviders = {
   similarTracks: fetchLastFmSimilarTracks,
   similarArtists: fetchLastFmSimilarArtists,
   artistTopTracks: fetchLastFmArtistTopTracks,
+  artistGenres: fetchLastFmArtistGenres,
+  publicPlaylists: scanPublicPlaylists,
+  ownPlaylists: scanOwnPlaylists,
   searchTrack: searchSpotifyTrack,
   async cachedAnalysis(spotifyIds) {
     const rows = await getCachedTracksAnalysis(spotifyIds);
