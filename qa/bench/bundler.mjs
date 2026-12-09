@@ -433,6 +433,7 @@ async function foreign(bundler) {
     old = startNext("dev", bundler, { logFile: join(OUT, `foreign-old-${bundler}.log`) });
     await waitForOutput(old, /Ready in/);
     const oldStatuses = await loadPages(PORT, ["/", "/gigs", "/setlist"]);
+    await settleCache();
     await stop(old);
     record("stress", { scenario: "foreign-seed", bundler, from, oldStatuses, devMb: sizeMb(join(DIST, "dev")) });
   } finally {
