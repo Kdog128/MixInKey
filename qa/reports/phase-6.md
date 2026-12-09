@@ -1,6 +1,6 @@
 # Phase 6 report — Review
 
-Branch `murmur/phase-6-review` (from `murmur/phase-5-perform`; `origin/main` and `origin/murmur/phase-5-perform` had nothing new when Phase 6 started). Stacked on Kdog128/MixInKey#23; the PR opens after pass 6b. Phase 6 is built in two passes on this branch: **6a** — the post-set review, pattern recognition and the status flow (this section); **6b** — the graveyard, share pages, backup/restore and the PR.
+Branch `murmur/phase-6-review` (from `murmur/phase-5-perform`; `origin/main` and `origin/murmur/phase-5-perform` had nothing new when Phase 6 started). Stacked on Kdog128/MixInKey#23. Phase 6 is built in two passes on this branch: **6a** — the post-set review, pattern recognition and the status flow; **6b** — the graveyard, share pages, backup/restore, a Phase 5 focus fix and the PR.
 
 ## 6a — Post-set review + pattern recognition
 
@@ -58,4 +58,41 @@ Inspected before upload: every composite and its raw halves (`qa/screenshots/pha
 
 - Mock mode only, like every phase: the review reads logs from Perform mode in mock mode; no real club set has been reviewed.
 - Pattern recognition is only as good as the logs: a set played outside Perform mode (marked as played by hand) can be rated but adds nothing to the patterns.
-- The 6b items (graveyard, tracklist and pool share pages, backup/restore) aren't in this pass.
+- The 6b items (graveyard, tracklist and pool share pages, backup/restore) aren't in this pass (see 6b below).
+
+## 6b — Graveyard, share pages, backup & restore
+
+One migration: `supabase/migrations/20261209040000_review_share.sql` (`shared_tracklist(token)`, a stable `security definer` read; test:db 210/210). No new dependency. Built partly by two helper forks in worktrees (share pages, backup), merged at 2912eb5; the graveyard UI, archive and focus fix were finished by a fresh agent after an orchestrator crash at 13:28Z.
+
+### What changed, and why
+
+1. **Never play again / always play** (brief items 3 + 7; `lib/graveyard/`, README there). A track sits on at most one list (a `track_reactions` row, reaction `never` / `always`, no gig, latest wins; no migration). **Editable from every track card in our territory** through one list menu (`components/graveyard/track-mark-menu.tsx`: ⋮ when unmarked, ∞ always, ⃠ never): pool rows (on phones on the title line — the bottom bar has no room beside the 44 px reactions), bench rows, set rows in the planner, Perform mode's now playing and up next, the review's transitions, and the graveyard page. One shared copy of the lists per page (`useGraveyard`), so a mark shows everywhere at once; a toast says what changed.
+   - **Effects:** research prompts get "Always-play staples …" / "Never play again …" lines and never-play tracks join the don't-suggest lists (the brief cache key includes the lists, so a cached dig can't bring one back); the research and refill logs say "Your lists: leaving out …; leaning toward …"; **bench ranking** sinks never-play (−10, last) and lifts always-play (+3) and their artists (+1), dropping never-play candidates; **recommendations** — on our side of the boundary, in `lib/recs-client.ts` (`lib/recs/` untouched) — drop never-play picks and put always-play ones first; plan candidates carry the lists.
+2. **The track graveyard** `/review/graveyard` (linked from `/review`): the two lists (marks editable in place), then every track **iced** in Dig, **skipped** at the decks or **never played** from a played gig's pool, as headstones in three plots (`lib/graveyard/archive.ts`: one plot per track, most repeated first; tracks on a list leave the plots). Covers stay faded until hover or focus; a slow ground fog drifts behind each plot and holds still with `prefers-reduced-motion`. **Bring back**: clear the ice (deletes the Dig 🧊s and undoes what they taught the taste profile), always play, add to an upcoming gig's pool (`importToPool`, the bench when the pool is full), or lay it to rest on the never-play list. A headstone whose track is in an upcoming gig's pool says so ("In Blue Light Friday's pool").
+3. **Share a played set** (brief item 4, 1001Tracklists-style): the review's "Share the tracklist" card (get / copy / open / new link / turn off, and the SoundCloud or Mixcloud mix link, checked as you type) → `/t/<token>`: the night, the recording behind a play button (the provider's official player loads only on press; `lib/mix-embed.ts` takes strict https SoundCloud track/set and Mixcloud show URLs only), numbered rows with timestamp, cover, BPM, Camelot + key, the mix badge into each, off-plan / request marks (no guest names). `GET /api/share/<token>` is the JSON. **Phase 14 links `/t/<token>`** from its public feed (`lib/review/README.md`).
+4. **Share a pool** (Krate's read-only share, moved here from Phase 2): Share on the gig page's pool toolbar → `/s/<token>` (tracks, BPM, key, covers; no brief, bench or reactions).
+5. **Backup & restore** (brief item 5; `lib/backup/`, README there): Tools → **Settings** → Backup & restore — download the visitor's data as one versioned JSON file (every visitor table but live share tokens and research job state), restore a file or a backup link (merge, or replace after a confirmation; idempotent; ids of rows that belong to another visitor are re-derived), and a rotatable `backup` link (`/api/backup/pull/<token>`, 12 pulls an hour per link, 30 per IP). No migration.
+6. **Perform mode focus fix** (Phase 5 nit): closing the side panel used to leave focus on the first status chip (Base UI's own focus return), so Space pressed the chip instead of Next. The panel now puts focus back on the dashboard once it has closed (`onOpenChangeComplete`); the review e2e plays on from the keyboard and asserts it (the click-Next workaround is gone).
+
+Judgment calls (also in `qa/LOG.md`):
+- A graveyard track that's back in an upcoming pool stays in its plot with where it went: the plots are history, and the demo's upcoming pools hold most of the past tracks. Tracks on either list leave the plots (they're shown as the lists).
+- Lists are visitor-wide (no gig) and one per track: putting a track on one list takes it off the other.
+- Thawing undoes the ice's learned taste once per 🧊 removed, the inverse of what the 🧊 taught.
+- One 404 message for revoked and unknown share links; the plan on `/t` is exposed as ids only and requests as a flag.
+- Scenes still press Next by button after closing the side panel: the same scene runs on the Phase 5 base, which doesn't have the fix.
+
+### Before/after pairs
+
+PAIRS_6B
+
+### Numbers
+
+NUMBERS_6B
+
+### Limits
+
+- Mock mode only: no real Perplexity research has been steered by the lists, and no real SoundCloud/Mixcloud embed has been loaded (the player is the providers' documented embed URL).
+- Phase 1's `shared_gig()` also answers a pool for a tracklist token when called with the anon key directly; our API never does. Replacing it isn't additive, so it stays (noted for Phase 8's security pass).
+- Backup covers this app's tables; files picked in Prep's library match stay in the browser and aren't in the backup by design.
+- The review's first played track has no transition row, so its list mark is made from the set row, Perform mode or the graveyard.
+- `perform-mode` e2e's off-plan test can drop its first key presses against `next dev` (seen with and without this pass's Perform-mode changes); the full run uses `E2E_SERVER=start`.

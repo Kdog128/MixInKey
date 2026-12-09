@@ -316,6 +316,44 @@ const STEPS = [
       await page.getByRole("heading", { name: "Planned vs played" }).waitFor();
     },
   },
+  {
+    id: "share-tracklist",
+    title: "Review — Share the tracklist from a past night's review, then the public /t/<token> page a stranger sees",
+    addedIn: "Phase 6b (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByTestId("played-gig").filter({ hasText: "Sunset Terrace" }).click();
+      const panel = page.getByTestId("share-tracklist");
+      await panel.getByRole("button", { name: "Share the tracklist" }).click();
+      const url = await panel.getByTestId("share-tracklist-url").textContent();
+      await page.goto(new URL(url).pathname);
+      await page.getByTestId("tracklist-row").first().waitFor();
+    },
+  },
+  {
+    id: "graveyard",
+    title: "Review — the track graveyard: never/always lists, iced / skipped / never-played plots, Bring back",
+    addedIn: "Phase 6b (Review)",
+    path: "/review/graveyard",
+    landmark: "Track graveyard",
+    fullPage: true,
+    async run(page) {
+      await page.locator("[data-plot]").first().waitFor();
+      await page.getByRole("button", { name: /^Bring back/ }).first().click();
+      await page.getByRole("menu").waitFor();
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    id: "settings",
+    title: "Settings — Backup & restore (download, restore, backup link)",
+    addedIn: "Phase 6b (Review)",
+    path: "/settings",
+    landmark: "Settings",
+    fullPage: true,
+  },
   { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },
   { id: "recommendations", title: "Recommendations", path: "/recommendations", landmark: "Recommendations", fullPage: true },
   { id: "history", title: "History", path: "/history", landmark: "History", fullPage: true },
