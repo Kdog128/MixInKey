@@ -367,6 +367,168 @@ describe("app call chains", () => {
   });
 });
 
+describe("DJ set cycle tables", () => {
+  const CYCLE_TABLES = [
+    "gigs", "gig_pool_tracks", "gig_bench_tracks", "track_reactions", "taste_profiles",
+    "research_runs", "perform_sessions", "perform_events", "guest_requests", "share_tokens",
+  ];
+
+  async function gig(client = A, extra: Record<string, unknown> = {}) {
+    return ok(await db.from("gigs").insert({ client_id: client, name: "Friday", ...extra }).select("*").single());
+  }
+
+  it("exist with the migrations' defaults", async () => {
+    for (const table of CYCLE_TABLES) expect((await db.from(table).select("*")).error).toBeNull();
+
+    const created = await gig();
+    expect(created).toMatchObject({
+      name: "Friday",
+      brief: "",
+      brief_settings: {},
+      status: "digging",
+      pool_ordered: false,
+      refilling: false,
+      prep: {},
+      gig_date: null,
+      review_rating: null,
+    });
+    expect(created.created_at).toBe(created.updated_at);
+
+    const pool = ok(
+      await db.from("gig_pool_tracks").insert({ client_id: A, gig_id: created.id, title: "T", artist: "A" }).select("*").single()
+    );
+    expect(pool).toMatchObject({ position: 0, genres: [], sources: [], provider_data: {}, is_wildcard: false, locked: false });
+    const bench = ok(
+      await db.from("gig_bench_tracks").insert({ client_id: A, gig_id: created.id, title: "T", artist: "A" }).select("*").single()
+    );
+    expect(bench).toMatchObject({ origin: "research", rank_score: null });
+    expect(bench).not.toHaveProperty("locked");
+
+    const run = ok(await db.from("research_runs").insert({ client_id: A, gig_id: created.id }).select("*").single());
+    expect(run).toMatchObject({ kind: "dig", status: "queued", stage: "", log: [], counts: {}, attempts: 0, lease_owner: null });
+
+    const taste = ok(await db.from("taste_profiles").insert({ client_id: A }).select("*").single());
+    expect(taste).toMatchObject({ answers: {}, learned: { artists: {}, styles: {}, notes: [] }, export_settings: {} });
+
+    const session = ok(await db.from("perform_sessions").insert({ client_id: A, gig_id: created.id }).select("*").single());
+    expect(session).toMatchObject({ mode: "perform", status: "live", plan: [], settings: {} });
+    const event = ok(
+      await db.from("perform_events").insert({ client_id: A, session_id: session.id, type: "track_started" }).select("*").single()
+    );
+    expect(event).toMatchObject({ source: "manual", payload: {}, deck: null });
+    const reaction = ok(
+      await db.from("track_reactions").insert({ client_id: A, reaction: "fire", title: "T", artist: "A" }).select("*").single()
+    );
+    expect(reaction).toMatchObject({ context: "dig", track: {}, gig_id: null });
+    const request = ok(
+      await db.from("guest_requests").insert({ client_id: A, session_id: session.id, title: "T", artist: "A" }).select("*").single()
+    );
+    expect(request).toMatchObject({ kind: "request", status: "pending" });
+    const token = ok(
+      await db.from("share_tokens").insert({ token: "tok-0123456789abcdefghij", client_id: A, gig_id: created.id, scope: "pool" }).select("*").single()
+    );
+    expect(token).toMatchObject({ revoked_at: null, expires_at: null });
+  });
+
+  it("enforces not-nulls, unique track per gig and foreign keys", async () => {
+    const created = await gig();
+    expect((await db.from("gigs").insert({ client_id: A })).error?.code).toBe("23502");
+    expect((await db.from("gigs").insert({ client_id: A, name: "x", status: null })).error?.code).toBe("23502");
+
+    const row = { client_id: A, gig_id: created.id, title: "T", artist: "A", spotify_id: "sp1" };
+    ok(await db.from("gig_pool_tracks").insert(row));
+    expect((await db.from("gig_pool_tracks").insert(row)).error?.code).toBe("23505");
+    ok(await db.from("gig_pool_tracks").insert([{ ...row, spotify_id: null }, { ...row, spotify_id: null }]));
+    ok(await db.from("gig_bench_tracks").insert(row));
+
+    const orphan = await db.from("gig_pool_tracks").insert({ ...row, spotify_id: "sp2", gig_id: crypto.randomUUID() });
+    expect(orphan.error?.code).toBe("23503");
+    const badSession = await db.from("perform_events").insert({ client_id: A, session_id: crypto.randomUUID(), type: "x" });
+    expect(badSession.error?.code).toBe("23503");
+  });
+
+  it("sets updated_at on update and upsert, like the migrations' trigger", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-09T10:00:00.000Z") });
+    try {
+      const created = await gig();
+      vi.setSystemTime(new Date("2026-12-09T11:00:00.000Z"));
+      const renamed = ok(
+        await db.from("gigs").update({ name: "Saturday", updated_at: "2000-01-01T00:00:00.000Z" }).eq("id", created.id).select("*").single()
+      );
+      expect(renamed).toMatchObject({ name: "Saturday", created_at: "2026-12-09T10:00:00.000Z", updated_at: "2026-12-09T11:00:00.000Z" });
+
+      vi.setSystemTime(new Date("2026-12-09T12:00:00.000Z"));
+      const taste = ok(
+        await db.from("taste_profiles").upsert({ client_id: A, answers: { q1: "a" } }, { onConflict: "client_id" }).select("*").single()
+      );
+      expect(taste.updated_at).toBe("2026-12-09T12:00:00.000Z");
+      vi.setSystemTime(new Date("2026-12-09T13:00:00.000Z"));
+      const retaken = ok(
+        await db.from("taste_profiles").upsert({ client_id: A, answers: { q1: "b" } }, { onConflict: "client_id" }).select("*").single()
+      );
+      expect(retaken).toMatchObject({ answers: { q1: "b" }, created_at: "2026-12-09T12:00:00.000Z", updated_at: "2026-12-09T13:00:00.000Z" });
+
+      const event = ok(await db.from("favorites").insert({ client_id: A, spotify_id: "f" }).select("*").single());
+      const touched = ok(await db.from("favorites").update({ name: "n" }).eq("id", event.id).select("*").single());
+      expect(touched).not.toHaveProperty("updated_at");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("deleting a gig cascades its rows and unlinks sets and reactions (set null)", async () => {
+    const created = await gig();
+    const other = await gig(A, { name: "Other" });
+    const set = ok(await db.from("setlists").insert({ name: "Set", client_id: A, gig_id: created.id }).select("id").single());
+    ok(await db.from("setlist_tracks").insert({ setlist_id: set.id, spotify_id: "s", position: 1 }));
+    ok(await db.from("gig_pool_tracks").insert({ client_id: A, gig_id: created.id, title: "T", artist: "A" }));
+    ok(await db.from("gig_pool_tracks").insert({ client_id: A, gig_id: other.id, title: "Kept", artist: "A" }));
+    ok(await db.from("gig_bench_tracks").insert({ client_id: A, gig_id: created.id, title: "T", artist: "A" }));
+    ok(await db.from("research_runs").insert({ client_id: A, gig_id: created.id }));
+    ok(await db.from("track_reactions").insert({ client_id: A, gig_id: created.id, reaction: "ice", title: "T", artist: "A" }));
+    const session = ok(await db.from("perform_sessions").insert({ client_id: A, gig_id: created.id }).select("id").single());
+    ok(await db.from("perform_events").insert({ client_id: A, session_id: session.id, type: "track_started" }));
+    ok(await db.from("guest_requests").insert({ client_id: A, session_id: session.id, title: "T", artist: "A" }));
+    ok(await db.from("share_tokens").insert({ token: "tok-0123456789abcdefghij", client_id: A, gig_id: created.id, scope: "pool" }));
+    const chill = ok(await db.from("perform_sessions").insert({ client_id: A, setlist_id: set.id, mode: "chill" }).select("id").single());
+
+    const { data: embedded } = await db.from("gigs").select("name, setlists(name), gig_pool_tracks(count)").eq("id", created.id).single();
+    expect(embedded).toEqual({ name: "Friday", setlists: [{ name: "Set" }], gig_pool_tracks: [{ count: 1 }] });
+
+    ok(await db.from("gigs").delete().eq("id", created.id));
+    const tables = mockDb().tables;
+    expect(tables.setlists).toEqual([expect.objectContaining({ id: set.id, gig_id: null })]);
+    expect(tables.setlist_tracks).toHaveLength(1);
+    expect(tables.gig_pool_tracks.map((r) => r.title)).toEqual(["Kept"]);
+    for (const table of ["gig_bench_tracks", "research_runs", "perform_events", "guest_requests", "share_tokens"] as const) {
+      expect(tables[table]).toEqual([]);
+    }
+    expect(tables.perform_sessions.map((r) => r.id)).toEqual([chill.id]);
+    expect(tables.track_reactions).toEqual([expect.objectContaining({ reaction: "ice", gig_id: null })]);
+
+    ok(await db.from("setlists").delete().eq("id", set.id));
+    expect(mockDb().tables.perform_sessions).toEqual([expect.objectContaining({ id: chill.id, setlist_id: null })]);
+  });
+
+  it("set null on delete doesn't leak into the committed DB when the delete fails", async () => {
+    const created = await gig();
+    await gig(A, { name: "Second" });
+    ok(await db.from("setlists").insert({ name: "Set", client_id: A, gig_id: created.id }));
+    const before = mockDb().tables.setlists[0];
+    // The delete stages a set-null, then .single() on two deleted rows fails before commit.
+    const failed = await db.from("gigs").delete().eq("client_id", A).select("id").single();
+    expect(failed.error?.code).toBe("PGRST116");
+    expect(mockDb().tables.gigs).toHaveLength(2);
+    expect(mockDb().tables.setlists[0]).toBe(before);
+    expect(before.gig_id).toBe(created.id);
+  });
+
+  it("returns null for a column missing from an older persisted row", async () => {
+    mockDb().tables.setlists.push({ id: "legacy", name: "Old", created_at: null, client_id: A });
+    expect(ok(await db.from("setlists").select("id, gig_id").eq("id", "legacy").single())).toEqual({ id: "legacy", gig_id: null });
+  });
+});
+
 describe("filters and modifiers", () => {
   beforeEach(async () => {
     await db.from("tracks_cache").insert([
@@ -446,11 +608,11 @@ describe("filters and modifiers", () => {
 
 describe("errors", () => {
   it("are PostgREST-shaped and leave the DB unchanged", async () => {
-    const missingTable = await db.from("gigs").select("*");
+    const missingTable = await db.from("venues").select("*");
     expect(missingTable).toMatchObject({
       data: null,
       status: 404,
-      error: { code: "42P01", message: 'relation "public.gigs" does not exist' },
+      error: { code: "42P01", message: 'relation "public.venues" does not exist' },
     });
 
     expect((await db.from("favorites").select("nope")).error).toMatchObject({

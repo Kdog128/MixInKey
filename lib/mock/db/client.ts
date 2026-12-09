@@ -23,6 +23,9 @@
  *   key 23503 (`on delete cascade` honoured), bad `onConflict` 42P10,
  *   `single()` on ≠ 1 row PGRST116, unfiltered update/delete 21000
  *   (Supabase's safeupdate).
+ * - Foreign keys `on delete cascade | restrict | set null`, and a schema
+ *   `touch` column (`updated_at`) set to now() on every update, like the
+ *   migrations' trigger.
  *
  * Per-visitor tables trigger the lazy demo seed for every client_id the query
  * names (an `eq`/`match` on `client_id`, or `client_id` in written rows).
@@ -276,7 +279,7 @@ function project(tables: MockTables, table: TableName, row: Row, items: SelectIt
   const out: Row = {};
   for (const item of items) {
     if (item.kind === "all") Object.assign(out, row);
-    else if (item.kind === "column") out[item.alias] = row[item.name];
+    else if (item.kind === "column") out[item.alias] = row[item.name] ?? null;
     else {
       const { many, local, foreign } = relation(table, item.table);
       const related = tables[item.table].filter(
@@ -338,13 +341,14 @@ function checkConstraints(tables: MockTables, table: TableName, next: Row[], cha
   }
 }
 
-/** Deletes `doomed` from `tables[table]`, cascading (or refusing) per foreign keys. */
+/** Deletes `doomed` from `tables[table]`, cascading, nulling or refusing per foreign keys. */
 function removeRows(tables: MockTables, table: TableName, doomed: Set<Row>): void {
   for (const [child, schema] of Object.entries(MOCK_TABLES) as [TableName, TableSchema][]) {
     for (const [column, fk] of Object.entries(schema.references ?? {})) {
       if (fk.table !== table) continue;
       const keys = [...doomed].map((row) => row[fk.column]).filter((key) => !isNull(key));
-      const children = tables[child].filter((row) => !isNull(row[column]) && has(keys, row[column]));
+      const references = (row: Row) => !isNull(row[column]) && has(keys, row[column]);
+      const children = tables[child].filter(references);
       if (children.length === 0) continue;
       if (fk.onDelete === "restrict") {
         throw new DbError(
@@ -353,7 +357,12 @@ function removeRows(tables: MockTables, table: TableName, doomed: Set<Row>): voi
           `update or delete on table "${table}" violates foreign key constraint "${child}_${column}_fkey" on table "${child}"`
         );
       }
-      removeRows(tables, child, new Set(children));
+      if (fk.onDelete === "set null") {
+        // New row objects: the staged tables must not share mutations with the committed ones.
+        tables[child] = tables[child].map((row) => (references(row) ? { ...row, [column]: null } : row));
+      } else {
+        removeRows(tables, child, new Set(children));
+      }
     }
   }
   tables[table] = tables[table].filter((row) => !doomed.has(row));
@@ -637,7 +646,7 @@ class MockQuery implements PromiseLike<MockResult> {
             next.push(materializeRow(schema, value));
             rows.push(next[next.length - 1]);
           } else if (!this.ignoreDuplicates) {
-            next[index] = { ...next[index], ...value };
+            next[index] = this.touched({ ...next[index], ...value });
             rows.push(next[index]);
           }
         }
@@ -650,7 +659,7 @@ class MockQuery implements PromiseLike<MockResult> {
         const rows: Row[] = [];
         staged[table] = current.map((row) => {
           if (!matches(row)) return row;
-          rows.push({ ...row, ...this.values[0] });
+          rows.push(this.touched({ ...row, ...this.values[0] }));
           return rows[rows.length - 1];
         });
         checkConstraints(staged, table, staged[table], rows);
@@ -663,6 +672,12 @@ class MockQuery implements PromiseLike<MockResult> {
         return { rows, count: rows.length, tables: staged, commit };
       }
     }
+  }
+
+  /** An updated row with the schema's `touch` column set to now (the updated_at trigger). */
+  private touched(row: Row): Row {
+    const column = this.schema?.touch;
+    return column ? { ...row, [column]: new Date().toISOString() } : row;
   }
 
   private requireFilter(): void {

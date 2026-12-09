@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockArtworkUrl } from "@/lib/mock/artwork";
 import { MOCK_TRACKS } from "@/lib/mock/catalog";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
-import { DEMO_SEED } from "@/lib/mock/db/seed";
+import { DEMO_GIG_TIMEZONE, DEMO_SEED, localDate } from "@/lib/mock/db/seed";
 import { mockDb, resetMockDb } from "@/lib/mock/db/store";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -111,11 +111,75 @@ describe("MOCK_SEED=demo (default)", () => {
   });
 });
 
+describe("demo gigs", () => {
+  it("gives each visitor Blue Light Friday (planned, in 2 days) and Rooftop Day Party (digging, 17 days out)", async () => {
+    const { data } = await db
+      .from("gigs")
+      .select("name, status, gig_date, start_time, end_time, peak_time, timezone, brief, brief_settings, venue_notes")
+      .eq("client_id", A)
+      .order("gig_date");
+    expect(data).toEqual([
+      expect.objectContaining({
+        name: "Blue Light Friday",
+        status: "planned",
+        // NOW is 2026-12-09 13:30 in San Francisco.
+        gig_date: "2026-12-11",
+        start_time: "22:00:00",
+        end_time: "02:00:00",
+        peak_time: "00:30:00",
+        timezone: DEMO_GIG_TIMEZONE,
+        brief_settings: { genres: ["UK garage", "house", "Afro house"], popularity: 40 },
+      }),
+      expect.objectContaining({
+        name: "Rooftop Day Party",
+        status: "digging",
+        gig_date: "2026-12-26",
+        start_time: "14:00:00",
+        end_time: "20:00:00",
+        peak_time: null,
+        venue_notes: null,
+      }),
+    ]);
+    expect(data?.[1].brief.split(". ")).toHaveLength(2);
+  });
+
+  it("links UKG Peak Hour to Blue Light Friday and leaves the other set unlinked", async () => {
+    const { data: sets } = await db.from("setlists").select("name, gigs(name)").eq("client_id", A).order("name");
+    expect(sets).toEqual([
+      { name: "Friday Warm-up — Deep & Afro", gigs: null },
+      { name: "UKG Peak Hour", gigs: { name: "Blue Light Friday" } },
+    ]);
+    const { data: gigs } = await db.from("gigs").select("name, setlists(name)").eq("client_id", A).order("name");
+    expect(gigs).toEqual([
+      { name: "Blue Light Friday", setlists: [{ name: "UKG Peak Hour" }] },
+      { name: "Rooftop Day Party", setlists: [] },
+    ]);
+  });
+
+  it("seeds every visitor separately, so their gigs don't share objects", async () => {
+    await db.from("gigs").select("id").eq("client_id", A);
+    await db.from("gigs").select("id").eq("client_id", B);
+    const rows = mockDb().tables.gigs;
+    expect(rows.map((r) => r.client_id).sort()).toEqual([A, A, B, B]);
+    const [a, b] = rows.filter((r) => r.name === "Blue Light Friday");
+    expect(a.id).not.toBe(b.id);
+    expect(a.brief_settings).not.toBe(b.brief_settings);
+    expect(a.brief_settings).toEqual(b.brief_settings);
+  });
+
+  it("dates gigs in the gig's time zone, not the server's", () => {
+    // 05:30 UTC on Dec 10 is still Dec 9 in San Francisco.
+    expect(localDate(Date.parse("2026-12-10T05:30:00Z"), DEMO_GIG_TIMEZONE)).toBe("2026-12-09");
+    expect(localDate(Date.parse("2026-12-10T05:30:00Z"), "UTC")).toBe("2026-12-10");
+  });
+});
+
 describe("other MOCK_SEED modes", () => {
   it("cache: tracks_cache only", async () => {
     vi.stubEnv("MOCK_SEED", "cache");
     expect(mockDb().tables.tracks_cache.length).toBeGreaterThan(50);
     expect((await db.from("favorites").select("*").eq("client_id", A)).data).toEqual([]);
+    expect((await db.from("gigs").select("*").eq("client_id", A)).data).toEqual([]);
   });
 
   it("0: everything empty", async () => {

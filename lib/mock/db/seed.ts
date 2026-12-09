@@ -3,10 +3,12 @@
  * (`lib/mock/env.ts`):
  *
  * - `demo` (default): `tracks_cache` from the fixture catalog, plus a lazy
- *   per-visitor seed — `DEMO_SEED`'s favorites, setlists and comparison
- *   history — given to each client_id the first time it touches a
+ *   per-visitor seed — `DEMO_SEED`'s gigs, favorites, setlists and
+ *   comparison history — given to each client_id the first time it touches a
  *   per-visitor table (`ensureClientSeeded` in `store.ts`). Any fresh browser
- *   therefore lands on populated Favorites, Set Planner and History pages.
+ *   therefore lands on populated Gigs, Favorites, Set Planner and History
+ *   pages. Gig dates are local dates in the gig's time zone, counted from
+ *   `mockNow()`; the "UKG Peak Hour" set is linked to "Blue Light Friday".
  * - `cache`: `tracks_cache` only; per-visitor pages start empty.
  * - `none` (`MOCK_SEED=0`): every table starts empty.
  *
@@ -15,7 +17,7 @@
  * to every provider (empty `missing`) so their BPM/key are cached.
  *
  * Used by `store.ts`. Key exports: `seedGlobalTables`, `seedClientTables`,
- * `DEMO_SEED`.
+ * `DEMO_SEED`, `DEMO_GIG_TIMEZONE`, `localDate`.
  */
 import { mockArtworkUrl } from "@/lib/mock/artwork";
 import {
@@ -35,6 +37,34 @@ const DAY = 24 * HOUR;
 
 /** Per-visitor demo content, by catalog title. */
 export const DEMO_SEED = {
+  gigs: [
+    {
+      name: "Blue Light Friday",
+      status: "planned",
+      daysAhead: 2,
+      createdDaysAgo: 6,
+      times: { start: "22:00:00", end: "02:00:00", peak: "00:30:00" },
+      brief:
+        "Friday residency at The Blue Light. Deep and Afro house to warm up, UK garage and 2-step at peak.",
+      briefSettings: { genres: ["UK garage", "house", "Afro house"], popularity: 40 },
+      venueNotes: "The Blue Light, Union St. Main room, about 150. XDJ-XZ, bring USB.",
+      vibeNotes: "Starts deep, peaks with UKG around half past midnight, ends on vocal house.",
+      setlist: "UKG Peak Hour",
+    },
+    {
+      name: "Rooftop Day Party",
+      status: "digging",
+      daysAhead: 17,
+      createdDaysAgo: 1,
+      times: { start: "14:00:00", end: "20:00:00", peak: null },
+      brief:
+        "Rooftop day party for about 80 friends, with the sun going down halfway through. Afro house and soulful house, nothing too heavy until the last hour.",
+      briefSettings: { genres: ["Afro house", "soulful house"], popularity: 55 },
+      venueNotes: null,
+      vibeNotes: "Golden hour, dancing in sunglasses.",
+      setlist: null,
+    },
+  ],
   favorites: [
     "Umoya",
     "Hold the Light - Extended Mix",
@@ -82,6 +112,14 @@ export const DEMO_SEED = {
 } as const;
 
 const CACHE_PROVIDERS: MockProviderName[] = ["reccobeats", "getsongbpm", "soundnet"];
+
+/** Demo gigs are in San Francisco (DJ KYN's city). */
+export const DEMO_GIG_TIMEZONE = "America/Los_Angeles";
+
+/** `YYYY-MM-DD` of an instant in `timeZone` (a Postgres `date`). */
+export function localDate(ms: number, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
+}
 
 function seedTrack(title: string): MockTrack {
   const track = MOCK_TRACKS.find((t) => t.title === title);
@@ -152,6 +190,30 @@ export function seedClientTables(tables: MockTables, clientId: string): void {
   const rows = (table: keyof typeof MOCK_TABLES, values: Row) =>
     tables[table].push(materializeRow(MOCK_TABLES[table], values));
 
+  const gigIdForSetlist = new Map<string, string>();
+  for (const gig of DEMO_SEED.gigs) {
+    const id = crypto.randomUUID();
+    const created = iso(now - gig.createdDaysAgo * DAY);
+    rows("gigs", {
+      id,
+      client_id: clientId,
+      name: gig.name,
+      brief: gig.brief,
+      brief_settings: structuredClone(gig.briefSettings),
+      gig_date: localDate(now + gig.daysAhead * DAY, DEMO_GIG_TIMEZONE),
+      start_time: gig.times.start,
+      end_time: gig.times.end,
+      peak_time: gig.times.peak,
+      timezone: DEMO_GIG_TIMEZONE,
+      venue_notes: gig.venueNotes,
+      vibe_notes: gig.vibeNotes,
+      status: gig.status,
+      created_at: created,
+      updated_at: created,
+    });
+    if (gig.setlist) gigIdForSetlist.set(gig.setlist, id);
+  }
+
   DEMO_SEED.favorites.map(seedTrack).forEach((track, i) => {
     const { reading } = cachedReading(track);
     rows("favorites", {
@@ -174,6 +236,7 @@ export function seedClientTables(tables: MockTables, clientId: string): void {
       name: setlist.name,
       created_at: iso(now - setlist.daysAgo * DAY),
       client_id: clientId,
+      gig_id: gigIdForSetlist.get(setlist.name) ?? null,
     });
     // 1-based, like the Set Planner writes them (lib/setlist.ts withPositions).
     setlist.tracks.forEach((title, index) =>
