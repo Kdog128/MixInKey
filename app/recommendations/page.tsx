@@ -7,7 +7,6 @@ import { CompatibleTrackRow } from "@/components/compatible-track-row";
 import { PageHeader } from "@/components/page-header";
 import { PopularitySlider } from "@/components/popularity-slider";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
-import { getTransitionAnalysis } from "@/lib/camelot";
 import { compatibilityPairHref } from "@/lib/compatibility-pair";
 import {
   enrichFavoritesWithAnalysis,
@@ -194,54 +193,41 @@ export default function RecommendationsPage() {
                     <span className="font-semibold uppercase tracking-widest">After</span>{" "}
                     <span className="font-medium text-foreground">{group.seed.name}</span>
                   </p>
-                  {group.tracks.map((track) => {
-                    const transition = getTransitionAnalysis(
-                      {
-                        bpm: group.seed.bpm,
-                        camelot_label: group.seed.camelot,
-                      },
-                      {
-                        bpm: track.bpm,
-                        camelot_label: track.camelot,
+                  {group.tracks.map((track) => (
+                    <CompatibleTrackRow
+                      key={`${group.seed.spotify_id}-${track.spotify_id}`}
+                      track={track}
+                      from={group.seed}
+                      actions={
+                        <>
+                          <Link
+                            href={compatibilityPairHref(
+                              group.seed.spotify_id,
+                              track.spotify_id
+                            )}
+                            aria-label={`Open ${track.name} in Compatibility with ${group.seed.name}`}
+                            className={ACTION_BUTTON_CLASS}
+                          >
+                            <Disc3 className="size-3.5" />
+                            Mix
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleAddToSet(track)}
+                            disabled={addingId === track.spotify_id}
+                            className={ACTION_BUTTON_CLASS}
+                          >
+                            {addingId === track.spotify_id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <ListPlus className="size-3.5" />
+                            )}
+                            Add to Set
+                          </button>
+                        </>
                       }
-                    );
-
-                    return (
-                      <CompatibleTrackRow
-                        key={`${group.seed.spotify_id}-${track.spotify_id}`}
-                        track={track}
-                        transition={transition}
-                        actions={
-                          <>
-                            <Link
-                              href={compatibilityPairHref(
-                                group.seed.spotify_id,
-                                track.spotify_id
-                              )}
-                              aria-label={`Open ${track.name} in Compatibility with ${group.seed.name}`}
-                              className={ACTION_BUTTON_CLASS}
-                            >
-                              <Disc3 className="size-3.5" />
-                              Mix
-                            </Link>
-                            <button
-                              type="button"
-                              onClick={() => handleAddToSet(track)}
-                              disabled={addingId === track.spotify_id}
-                              className={ACTION_BUTTON_CLASS}
-                            >
-                              {addingId === track.spotify_id ? (
-                                <Loader2 className="size-3.5 animate-spin" />
-                              ) : (
-                                <ListPlus className="size-3.5" />
-                              )}
-                              Add to Set
-                            </button>
-                          </>
-                        }
-                      />
-                    );
-                  })}
+                    />
+                  ))}
                 </div>
               ))}
 

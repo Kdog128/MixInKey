@@ -37,7 +37,7 @@ Outside this folder: `lib/recs-client.ts` (the recommendation-engine adapter), `
 | Route | What it is | Components |
 | --- | --- | --- |
 | `/gigs/new` | The brief composer; `?from=track` is the seed-one-track flow | `brief-composer`, `brief-settings`, `wanted-tracks`, `seed-track-flow`, `ways-in`, `research-paused`, `use-start-dig` (create the gig → start research → open it) |
-| `/gigs/[id]` | The gig page's Dig section under the Phase 1 stage card | `dig-section`, `use-gig-dig` (load, poll every `POLL_MS` while `dig.poll`, mutations that swap in the returned `DigView`), `research-bar`, `pool-board` (pool + bench, drag), `pool-toolbar`, `dig-track-row`, `reaction-buttons`, `confidence`, `transition-badge`, `preview-player` (one shared 30-second player) |
+| `/gigs/[id]` | The gig page's Dig section under the Phase 1 stage card | `dig-section`, `use-gig-dig` (load, poll every `POLL_MS` while `dig.poll`, mutations that swap in the returned `DigView`), `research-bar`, `pool-board` (pool + bench, drag), `pool-toolbar`, `dig-track-row`, `reaction-buttons`, `confidence`, `TransitionBadge` (`components/mix-badges.tsx`, shared with the Set Planner), `preview-player` (one shared 30-second player) |
 | `/taste` | Quiz, then "What MixInKey knows about you" | `taste-quiz`, `taste-profile` |
 | `/gigs` | Gig cards show pool size / researching | `components/gigs/gig-card.tsx` |
 

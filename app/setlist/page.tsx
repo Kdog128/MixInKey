@@ -99,6 +99,8 @@ function formatSavedDate(iso: string): string {
 
 export default function SetlistPage() {
   const [tracks, setTracks] = useState<SetlistTrack[]>([]);
+  /** The order while a track-list row is being dragged, so the Energy Arc follows live. */
+  const [dragPreview, setDragPreview] = useState<SetlistTrack[] | null>(null);
   const [setlistName, setSetlistName] = useState("");
   const [loadedSetlistId, setLoadedSetlistId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -775,7 +777,7 @@ export default function SetlistPage() {
           className={cn(PAGE_SECTION_CARD_CLASS, "min-w-0")}
           style={cohesiveCardStyle(COHESIVE_ENERGY_SHADOW)}
         >
-          <EnergyArc tracks={tracks} onBpmChange={handleBpmChange} />
+          <EnergyArc tracks={dragPreview ?? tracks} onBpmChange={handleBpmChange} />
         </section>
 
         <section
@@ -798,6 +800,7 @@ export default function SetlistPage() {
               audioAnalyzingIds={audioAnalyzingIds}
               onReorder={handleReorder}
               onRemove={handleRemove}
+              onDragPreview={setDragPreview}
             />
             {tracks.length > 0 && (
               <SetlistRecommendedNext

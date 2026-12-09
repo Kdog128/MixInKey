@@ -5,7 +5,7 @@ import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-p
 import { Layers, Loader2, X } from "lucide-react";
 import { BenchTrackRow, PoolTrackRow } from "@/components/dig/dig-track-row";
 import { PoolToolbar } from "@/components/dig/pool-toolbar";
-import { TransitionBadge } from "@/components/dig/transition-badge";
+import { TransitionBadge } from "@/components/mix-badges";
 import type { BenchTrack, DigView, PoolTrack, Reaction } from "@/lib/dig/model";
 import type { PoolSort } from "@/lib/dig/sort";
 import { DIGGING_COPY, skeletonRows } from "@/lib/dig/view";

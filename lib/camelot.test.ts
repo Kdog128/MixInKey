@@ -2,21 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   COMPATIBILITY_FACTOR_TOTAL,
   getBpmCompatibility,
-  getBpmDirection,
   getCamelotKey,
   getDurationCompatibility,
   getGenreCompatibility,
   getKeyCompatStyle,
   getKeyCompatibility,
-  getMixBadgeTooltip,
   getMixingTip,
   getOverallCompatibility,
   getOverallCompatibilityFromAvailableFactors,
   getPopularityCompatibility,
   getReleaseDateCompatibility,
   getStatBadgeStyle,
-  getTransitionAnalysis,
-  getTransitionTooltip,
   parseMusicalKeyString,
   resolveTransitionCamelotKey,
   type CamelotKey,
@@ -235,9 +231,7 @@ describe("badge styles, tooltips and tips", () => {
     }
   });
 
-  it("has a distinct tooltip and a mixing tip for every type", () => {
-    const tooltips = TYPES.map(getMixBadgeTooltip);
-    expect(new Set(tooltips).size).toBe(TYPES.length);
+  it("has a mixing tip for every type", () => {
     for (const type of TYPES) expect(getMixingTip({ type, label: "", score: 0, description: "" })).not.toBe("");
     expect(getMixingTip(getKeyCompatibility(key("8A"), key("2A")))).toMatch(/transition track/);
     expect(getMixingTip(getKeyCompatibility(key("8A"), key("9A")))).toMatch(/^Energy boost/);
@@ -254,22 +248,6 @@ describe("badge styles, tooltips and tips", () => {
   });
 });
 
-describe("getBpmDirection", () => {
-  it("is unknown without both BPMs", () => {
-    expect(getBpmDirection(null, 124)).toBe("unknown");
-    expect(getBpmDirection(124, null)).toBe("unknown");
-    expect(getBpmDirection(null, null)).toBe("unknown");
-  });
-
-  it("holds steady within 2 BPM either way, inclusive", () => {
-    expect(getBpmDirection(124, 124)).toBe("steady");
-    expect(getBpmDirection(124, 126)).toBe("steady");
-    expect(getBpmDirection(124, 122)).toBe("steady");
-    expect(getBpmDirection(124, 126.5)).toBe("rising");
-    expect(getBpmDirection(124, 121.5)).toBe("falling");
-  });
-});
-
 describe("resolveTransitionCamelotKey", () => {
   it("prefers the Camelot label, then the musical key", () => {
     expect(resolveTransitionCamelotKey({ bpm: null, camelot_label: "8A", musical_key: "C" })?.label).toBe("8A");
@@ -281,50 +259,6 @@ describe("resolveTransitionCamelotKey", () => {
   it("does not fall back to the musical key when the label is present but unreadable", () => {
     // Current behaviour: a non-empty label wins even if it doesn't parse.
     expect(resolveTransitionCamelotKey({ bpm: null, camelot_label: "junk", musical_key: "Am" })).toBeNull();
-  });
-});
-
-describe("getTransitionAnalysis", () => {
-  const track = (camelot_label: string | null, bpm: number | null) => ({ camelot_label, bpm });
-
-  it("is null when either key is unknown", () => {
-    expect(getTransitionAnalysis(track(null, 124), track("8A", 124))).toBeNull();
-    expect(getTransitionAnalysis(track("8A", 124), track("zz", 124))).toBeNull();
-  });
-
-  it("labels BPM moves on perfect, relative and ±2 keys as building or winding down", () => {
-    expect(getTransitionAnalysis(track("8A", 120), track("8A", 126))?.energyLabel).toBe("Building Energy");
-    expect(getTransitionAnalysis(track("8A", 126), track("8B", 120))?.energyLabel).toBe("Winding Down");
-    expect(getTransitionAnalysis(track("8A", 120), track("10A", 126))?.energyLabel).toBe("Building Energy");
-    expect(getTransitionAnalysis(track("8A", 124), track("8A", 125))?.energyLabel).toBe("Perfect Match");
-    expect(getTransitionAnalysis(track("8A", null), track("8B", 125))?.energyLabel).toBe("Relative Key");
-  });
-
-  it("keeps the key label for boosts, drops, adjacent and clashing keys whatever the BPM does", () => {
-    expect(getTransitionAnalysis(track("8A", 120), track("9A", 128))?.energyLabel).toBe("Energy Boost");
-    expect(getTransitionAnalysis(track("8A", 128), track("7A", 120))?.energyLabel).toBe("Energy Drop");
-    expect(getTransitionAnalysis(track("8A", 120), track("9B", 128))?.energyLabel).toBe("Adjacent Key");
-    expect(getTransitionAnalysis(track("8A", 120), track("2A", 128))?.energyLabel).toBe("Incompatible");
-  });
-
-  it("explains each case in the tooltip", () => {
-    const tip = (a: [string, number | null], b: [string, number | null]) =>
-      getTransitionAnalysis(track(...a), track(...b))!.tooltip;
-    expect(tip(["8A", 120], ["2A", 128])).toMatch(/^Keys too far apart.*won't fix/);
-    expect(tip(["8A", 120], ["8A", 126])).toBe("Same Camelot key. BPM rises by more than 2 — builds energy into the next track.");
-    expect(tip(["8A", 126], ["8B", 120])).toBe("Relative major/minor pair. BPM falls by more than 2 — eases energy into the next track.");
-    expect(tip(["8A", 120], ["10A", 126])).toMatch(/^Harmonically compatible keys\. BPM rises/);
-    expect(tip(["8A", 126], ["10A", 120])).toMatch(/^Harmonically compatible keys\. BPM falls/);
-    expect(tip(["8A", null], ["9A", 124])).toBe(getMixBadgeTooltip("energy_boost"));
-    expect(tip(["8A", 124], ["9A", 125])).toMatch(/BPM stays within 2 — energy level holds\.$/);
-    expect(tip(["8A", 120], ["9B", 128])).toMatch(/BPM rises to the next track — adds pace\.$/);
-    expect(tip(["8A", 128], ["9B", 120])).toMatch(/BPM drops to the next track — slows the groove\.$/);
-  });
-
-  it("builds the tooltip with getTransitionTooltip", () => {
-    const analysis = getTransitionAnalysis(track("8A", 124), track("9A", 124))!;
-    const { tooltip, ...core } = analysis;
-    expect(getTransitionTooltip(core)).toBe(tooltip);
   });
 });
 

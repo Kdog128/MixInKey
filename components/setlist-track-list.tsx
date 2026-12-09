@@ -7,18 +7,17 @@ import {
   Draggable,
   type DraggableProvided,
   type DraggableStateSnapshot,
+  type DragUpdate,
   type DropResult,
 } from "@hello-pangea/dnd";
 import { GripVertical, Trash2, Heart, Music, Loader2 } from "lucide-react";
 import type { SetlistTrack } from "@/lib/setlist";
-import { CamelotBadge, MixBadge } from "@/components/mix-badges";
+import { CamelotBadge, TransitionBadge } from "@/components/mix-badges";
 import { KeyShiftChip, KeyShiftNote } from "@/components/key-shift";
-import {
-  getTransitionAnalysis,
-  parseMusicalKeyString,
-  type TransitionAnalysis,
-} from "@/lib/camelot";
+import { parseMusicalKeyString, type KeyCompatibility } from "@/lib/camelot";
+import { moveItem } from "@/lib/dig/view";
 import { transitionKeyShift } from "@/lib/key-shift";
+import { keyCompatBetween } from "@/lib/mix-badges";
 import { hydrateFavoritesFromServer, isFavorite, toggleFavorite } from "@/lib/favorites";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -54,6 +53,8 @@ interface SetlistTrackListProps {
   audioAnalyzingIds?: Set<string>;
   onReorder: (fromIndex: number, toIndex: number) => void;
   onRemove: (spotifyId: string) => void;
+  /** The order the set would have if the dragged row were dropped now (null when no row is dragged), so the Energy Arc can follow live. */
+  onDragPreview?: (order: SetlistTrack[] | null) => void;
 }
 
 function displayCamelotLabel(track: SetlistTrack): string | null {
@@ -79,7 +80,8 @@ interface SetlistTrackRowProps {
   favoriteIds: Set<string>;
   onFavoriteToggle: (track: SetlistTrack) => void;
   onRemove: (spotifyId: string) => void;
-  outgoingTransition: TransitionAnalysis | null;
+  nextTrack: SetlistTrack | null;
+  keyCompat: KeyCompatibility | null;
   keyShift: ReturnType<typeof transitionKeyShift>;
   nextBpm: number | null;
   camelotLabel: string | null;
@@ -95,7 +97,8 @@ function SetlistTrackRow({
   favoriteIds,
   onFavoriteToggle,
   onRemove,
-  outgoingTransition,
+  nextTrack,
+  keyCompat,
   keyShift,
   nextBpm,
   camelotLabel,
@@ -167,7 +170,7 @@ function SetlistTrackRow({
               {track.bpm != null ? `${track.bpm} BPM` : "— BPM"}
             </span>
             {camelotLabel && (
-              <CamelotBadge label={camelotLabel} transition={outgoingTransition} />
+              <CamelotBadge label={camelotLabel} compat={keyCompat} />
             )}
           </div>
         </div>
@@ -178,14 +181,14 @@ function SetlistTrackRow({
 
         <div className="hidden sm:flex justify-center">
             {camelotLabel ? (
-              <CamelotBadge label={camelotLabel} transition={outgoingTransition} />
+              <CamelotBadge label={camelotLabel} compat={keyCompat} />
             ) : (
               <span className="text-sm text-muted-foreground">—</span>
             )}
         </div>
 
         <div className="hidden sm:flex flex-col items-end gap-0.5 min-w-0">
-          {outgoingTransition ? <MixBadge transition={outgoingTransition} /> : null}
+          {nextTrack ? <TransitionBadge from={track} to={nextTrack} variant="compact" /> : null}
           {keyShift && (
             <KeyShiftChip from={keyShift.from} shift={keyShift.shift} bpm={nextBpm} />
           )}
@@ -229,12 +232,15 @@ function SetlistTrackRow({
 
 function getTrackRowContext(tracks: SetlistTrack[], index: number) {
   const track = tracks[index];
-  const nextTrack = tracks[index + 1];
-  const outgoingTransition = nextTrack ? getTransitionAnalysis(track, nextTrack) : null;
-  const keyShift = nextTrack ? transitionKeyShift(track, nextTrack) : null;
-  const camelotLabel = displayCamelotLabel(track);
-
-  return { track, outgoingTransition, keyShift, nextBpm: nextTrack?.bpm ?? null, camelotLabel };
+  const nextTrack = tracks[index + 1] ?? null;
+  return {
+    track,
+    nextTrack,
+    keyCompat: nextTrack ? keyCompatBetween(track, nextTrack) : null,
+    keyShift: nextTrack ? transitionKeyShift(track, nextTrack) : null,
+    nextBpm: nextTrack?.bpm ?? null,
+    camelotLabel: displayCamelotLabel(track),
+  };
 }
 
 export function SetlistTrackList({
@@ -242,6 +248,7 @@ export function SetlistTrackList({
   audioAnalyzingIds,
   onReorder,
   onRemove,
+  onDragPreview,
 }: SetlistTrackListProps) {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
 
@@ -258,7 +265,13 @@ export function SetlistTrackList({
     };
   }, [tracks]);
 
+  function handleDragUpdate(update: DragUpdate) {
+    const to = update.destination?.index ?? update.source.index;
+    onDragPreview?.(moveItem(tracks, update.source.index, to));
+  }
+
   function handleDragEnd(result: DropResult) {
+    onDragPreview?.(null);
     if (!result.destination) return;
     onReorder(result.source.index, result.destination.index);
   }
@@ -299,7 +312,7 @@ export function SetlistTrackList({
     <>
       <SetlistTrackListHeader />
       <TrackRowsBox>
-        <DragDropContext onDragEnd={handleDragEnd}>
+        <DragDropContext onDragUpdate={handleDragUpdate} onDragEnd={handleDragEnd}>
           <Droppable
             droppableId="setlist"
             getContainerForClone={() => document.body}

@@ -27,12 +27,15 @@
  * - Δ is rounded to 0.1 BPM before comparing, so 2.96 counts as 3.0.
  * - Missing BPM or key on either side → no badge (null).
  *
- * Used by the Dig pool's transition badges (Phase 2); Phase 3 moves the Set
- * Planner and every other badge onto it. Key exports: `mixBadge`,
+ * Every mix badge in the app comes from here (`TransitionBadge` in
+ * `components/mix-badges.tsx`): the Dig pool, the Set Planner's track list,
+ * What's Next and Recommendations, and the Energy Arc's node rings
+ * (`lib/arc-colors.ts`). Key exports: `mixBadge`, `keyCompatBetween`,
  * `MIX_BADGES`, `effectiveBpmDelta`, `keyRelation`, `SMALL_BPM_CHANGE`,
- * `LARGE_BPM_CHANGE`, `MixBadge`, `MixBadgeKind`, `KeyRelation`.
+ * `LARGE_BPM_CHANGE`, `MixBadge`, `MixBadgeKind`, `MixBadgeTone`,
+ * `MixBadgeTrack`, `KeyRelation`.
  */
-import { getKeyCompatibility, parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
+import { getKeyCompatibility, parseMusicalKeyString, type CamelotKey, type KeyCompatibility } from "@/lib/camelot";
 
 export type MixBadgeKind =
   | "smooth_mix"
@@ -74,11 +77,14 @@ export interface MixBadge {
   tooltip: string;
 }
 
+/** Any track shape with a tempo and a key: Dig/pool tracks (`camelot`), set rows (`camelot_label`), search results. */
 export interface MixBadgeTrack {
   bpm: number | null;
   /** Camelot label ("8A") or a parsed key. */
-  camelot: string | CamelotKey | null;
-  /** Used when `camelot` is missing, e.g. "Am". */
+  camelot?: string | CamelotKey | null;
+  /** The Set Planner's name for `camelot`. */
+  camelot_label?: string | null;
+  /** Used when neither Camelot field is set, e.g. "Am". */
   musical_key?: string | null;
 }
 
@@ -101,10 +107,14 @@ export function keyRelation(a: CamelotKey, b: CamelotKey): KeyRelation {
 
 function camelotOf(track: MixBadgeTrack): CamelotKey | null {
   if (track.camelot && typeof track.camelot === "object") return track.camelot;
-  return (
-    (track.camelot ? parseMusicalKeyString(track.camelot) : null) ??
-    (track.musical_key ? parseMusicalKeyString(track.musical_key) : null)
-  );
+  const label = track.camelot || track.camelot_label;
+  return (label ? parseMusicalKeyString(label) : null) ?? (track.musical_key ? parseMusicalKeyString(track.musical_key) : null);
+}
+
+/** How `from`'s key sits with `to`'s on the wheel (needs only the keys), for colouring a Camelot badge; null when either key is unknown. */
+export function keyCompatBetween(from: MixBadgeTrack, to: MixBadgeTrack): KeyCompatibility | null {
+  const [a, b] = [camelotOf(from), camelotOf(to)];
+  return a && b ? getKeyCompatibility(a, b) : null;
 }
 
 function badgeKind(delta: number, relation: KeyRelation): MixBadgeKind {

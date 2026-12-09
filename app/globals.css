@@ -307,3 +307,19 @@
     font-size: 10px;
   }
 }
+
+/** Glowing Camelot wheel (`<CamelotWheel glow>`): a static purple→blue halo behind the wheel. */
+.camelot-wheel-glow::before {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(168, 85, 247, 0.28) 0%,
+    rgba(99, 102, 241, 0.16) 45%,
+    rgba(59, 130, 246, 0.08) 62%,
+    transparent 72%
+  );
+  pointer-events: none;
+}

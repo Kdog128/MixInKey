@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMusicalKeyString } from "@/lib/camelot";
-import { effectiveBpmDelta, keyRelation, MIX_BADGES, mixBadge, type MixBadgeKind } from "@/lib/mix-badges";
+import { effectiveBpmDelta, keyCompatBetween, keyRelation, MIX_BADGES, mixBadge, type MixBadgeKind } from "@/lib/mix-badges";
 
 const t = (bpm: number | null, camelot: string | null) => ({ bpm, camelot });
 const kind = (fromBpm: number, fromKey: string, toBpm: number, toKey: string) =>
@@ -97,5 +97,28 @@ describe("mixBadge — every rule in the table", () => {
     expect(Object.keys(MIX_BADGES).sort()).toEqual(
       ["building_energy", "energy_drop", "energy_push", "hard_transition", "smooth_mix", "subtle_shift", "wind_down"]
     );
+  });
+});
+
+describe("badge wiring: every surface's track shape", () => {
+  const setRow = (bpm: number | null, camelot_label: string | null, musical_key: string | null = null) => ({ bpm, camelot_label, musical_key });
+
+  it("reads Set Planner rows (camelot_label, else musical_key) the same as pool tracks (camelot)", () => {
+    expect(mixBadge(setRow(124, "8A"), setRow(126, "9A"))?.kind).toBe(mixBadge(t(124, "8A"), t(126, "9A"))?.kind);
+    expect(mixBadge(setRow(124, null, "Am"), setRow(124, null, "C"))?.kind).toBe("smooth_mix");
+    expect(mixBadge(setRow(124, "8A"), t(131, "8A"))?.kind).toBe("hard_transition");
+    expect(mixBadge(setRow(null, "8A"), setRow(124, "8A"))).toBeNull();
+  });
+
+  it("replaces the old BPM-only labels: a clash is Hard Transition whatever the tempo, a 6 BPM drop on a matching key is Energy Drop", () => {
+    expect(mixBadge(setRow(124, "8A"), setRow(124, "2A"))?.label).toBe("Hard Transition");
+    expect(mixBadge(setRow(128, "8A"), setRow(120, "8B"))?.label).toBe("Energy Drop");
+    expect(mixBadge(setRow(124, "8A"), setRow(120, "9A"))?.label).toBe("Wind Down");
+  });
+
+  it("keyCompatBetween tints Camelot badges from the keys alone (no BPM needed)", () => {
+    expect(keyCompatBetween(setRow(null, "8A"), setRow(null, "9A"))?.type).toBe("energy_boost");
+    expect(keyCompatBetween(setRow(124, "8A"), t(124, "8B"))?.type).toBe("relative");
+    expect(keyCompatBetween(setRow(124, null), setRow(124, "8A"))).toBeNull();
   });
 });

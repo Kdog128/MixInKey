@@ -64,9 +64,14 @@ function measure() {
     return Math.round(r.left + r.width / 2 + scroller.scrollLeft);
   });
   scroller.scrollLeft = 0;
+  const gutter = card.querySelector("svg[data-axis-min]");
   return {
     axisLabels: svgTexts,
-    axis: svgTexts.length ? [Math.min(...svgTexts), Math.max(...svgTexts)] : null,
+    axis: gutter
+      ? [Number(gutter.dataset.axisMin), Number(gutter.dataset.axisMax)]
+      : svgTexts.length
+        ? [Math.min(...svgTexts), Math.max(...svgTexts)]
+        : null,
     nodeCount: markers.length,
     nodeX: xs,
     spacing: xs.slice(1).map((x, i) => x - xs[i]),

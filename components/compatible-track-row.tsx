@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { Music } from "lucide-react";
-import { CamelotBadge, MixBadge } from "@/components/mix-badges";
-import type { TransitionAnalysis } from "@/lib/camelot";
+import { CamelotBadge, TransitionBadge } from "@/components/mix-badges";
+import { keyCompatBetween, type MixBadgeTrack } from "@/lib/mix-badges";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -19,17 +19,21 @@ export interface CompatibleTrackDisplay {
 export const COMPATIBLE_TRACK_ROW_GRID_CLASS =
   "sm:grid sm:grid-cols-[3rem_minmax(0,1fr)_2.5rem_2.75rem_7.5rem_auto] sm:items-center sm:gap-x-2";
 
+/** A suggested track after `from` (What's Next, Recommendations), with its mix badge from `from` into it. */
 export function CompatibleTrackRow({
   track,
-  transition,
+  from,
   actions,
   className,
 }: {
   track: CompatibleTrackDisplay;
-  transition: TransitionAnalysis | null;
+  from: MixBadgeTrack;
   actions?: ReactNode;
   className?: string;
 }) {
+  const compat = keyCompatBetween(from, track);
+  const badge = <TransitionBadge from={from} to={track} variant="compact" />;
+
   return (
     <div
       className={cn(
@@ -64,8 +68,8 @@ export function CompatibleTrackRow({
           <span className="text-xs font-mono text-muted-foreground">
             {track.bpm != null ? `${track.bpm} BPM` : "— BPM"}
           </span>
-          {track.camelot ? <CamelotBadge label={track.camelot} transition={transition} /> : null}
-          {transition ? <MixBadge transition={transition} /> : null}
+          {track.camelot ? <CamelotBadge label={track.camelot} compat={compat} /> : null}
+          {badge}
         </div>
       </div>
 
@@ -75,15 +79,13 @@ export function CompatibleTrackRow({
 
       <div className="hidden sm:flex justify-center">
         {track.camelot ? (
-          <CamelotBadge label={track.camelot} transition={transition} />
+          <CamelotBadge label={track.camelot} compat={compat} />
         ) : (
           <span className="text-sm text-muted-foreground">—</span>
         )}
       </div>
 
-      <div className="hidden sm:flex justify-end min-w-0">
-        {transition ? <MixBadge transition={transition} /> : null}
-      </div>
+      <div className="hidden sm:flex justify-end min-w-0">{badge}</div>
 
       {actions ? (
         <div className="ml-auto sm:ml-0 flex items-center justify-end gap-1.5 flex-shrink-0">
