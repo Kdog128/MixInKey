@@ -529,16 +529,18 @@ begin
 end
 $$;
 
--- Phase 5a (Perform mode): the perform log's whole vocabulary (lib/perform/model.ts) passes
--- perform_events' checks, written through RLS as the visitor into their own session.
+-- Phase 5a/5c (Perform mode, guests, Chill mode): the perform log's whole vocabulary
+-- (lib/perform/model.ts) passes perform_events' checks, written through RLS as the visitor
+-- into their own session.
 set role anon;
 select qa.visitor('11111111-1111-4111-8111-111111111111');
-select qa.row_count('perform log: every Phase 5a event type with each source is accepted for the visitor''s own session',
+select qa.row_count('perform log: every Phase 5 event type with each source is accepted for the visitor''s own session',
   $sql$insert into public.perform_events (id, client_id, session_id, type, source, position, payload)
     select gen_random_uuid(), '11111111-1111-4111-8111-111111111111', 'a5000000-0000-4000-8000-000000000001', t, s, 0, '{"qa": "phase-5a"}'
       from unnest(array['session_started', 'track_started', 'back', 'skipped', 'swapped', 'off_plan', 'session_ended',
-                        'track_loaded', 'deck_started', 'transition_started', 'transition_ended', 'track_stopped']) t
-      cross join unnest(array['manual', 'controller']) s$sql$, 24);
+                        'track_loaded', 'deck_started', 'transition_started', 'transition_ended', 'track_stopped',
+                        'request_accepted', 'crowd_reaction']) t
+      cross join unnest(array['manual', 'controller', 'auto', 'crowd']) s$sql$, 56);
 select qa.visitor('22222222-2222-4222-8222-222222222222');
 select qa.row_count('perform log: another visitor can''t read those events',
   $sql$update public.perform_events set position = 1 where payload ->> 'qa' = 'phase-5a'$sql$, 0);

@@ -20,7 +20,14 @@
  *   `track_stopped`. Phase 10's `now_playing_changed` isn't logged as is: it
  *   drives the set state, which logs `track_started` with the same deck and
  *   confidence.
- * - Phase 5c adds `request_accepted` and `crowd_reaction`.
+ * - Guests (Phase 5c): `request_accepted` (the DJ took a guest request; it
+ *   went into the set at `position`, payload `{ request_id, score, guest }`),
+ *   `crowd_reaction` (taps on the request page during the playing track,
+ *   source `crowd`, written by the server; payload `{ counts: { fire, ice,
+ *   hands } }` — a row holds one guest's batch, so per-track totals are the
+ *   sum of `counts` over the rows for that `position`/`spotify_id`).
+ * - Chill mode (`mode: "chill"`) logs `track_started` with source `auto`
+ *   when a preview ends and the queue moves on.
  *
  * Key exports: `PERFORM_EVENT_TYPES`, `PerformEventType`, `PerformLogEvent`,
  * `TrackSnapshot`, `snapshotTrack`, `controllerLogEvent`,
@@ -44,11 +51,13 @@ export const PERFORM_EVENT_TYPES = [
   "transition_started",
   "transition_ended",
   "track_stopped",
+  "request_accepted",
+  "crowd_reaction",
 ] as const;
 
 export type PerformEventType = (typeof PERFORM_EVENT_TYPES)[number];
 
-export const PERFORM_SOURCES = ["manual", "controller"] as const;
+export const PERFORM_SOURCES = ["manual", "controller", "auto", "crowd"] as const;
 
 export type PerformSource = (typeof PERFORM_SOURCES)[number];
 
@@ -184,7 +193,7 @@ export const createSessionSchema = z
     id: z.uuid(),
     gig_id: z.uuid().nullable().default(null),
     setlist_id: z.uuid().nullable().default(null),
-    mode: z.enum(["perform"]).default("perform"),
+    mode: z.enum(["perform", "chill"]).default("perform"),
     plan: z.array(trackSnapshotSchema).max(MAX_PLAN_TRACKS).default([]),
     settings: smallJson.default({}),
     started_at: z.iso.datetime({ offset: true }),
