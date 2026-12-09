@@ -137,7 +137,7 @@ Tests: `app/api/me/spotify/spotify-routes.test.ts`, `lib/spotify-oauth.test.ts`,
 ## Security notes
 
 - **Rotate `SPOTIFY_CLIENT_SECRET`.** It was flagged as readable in Vercel.
-  Phase 8 writes the full key rotation checklist. Sign-in doesn't use the
+  The full key rotation checklist is in `docs/SECRETS.md`. Sign-in doesn’t use the
   secret, so rotating it doesn't sign anyone out; rotating
   `SPOTIFY_TOKEN_SECRET` does.
 - PKCE codes are bound to a verifier kept in a second sealed cookie
