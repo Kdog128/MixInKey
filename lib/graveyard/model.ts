@@ -12,7 +12,8 @@
  *
  * Effects, all through `GraveyardIndex`:
  * - research: `graveyardFragments` adds prompt lines, and never-play tracks
- *   join the run's "don't suggest" lists (`lib/dig/research.ts`);
+ *   join the run's "don't suggest" lists (`lib/dig/research.ts`); the run's
+ *   log says so (`graveyardNote`);
  * - bench ranking: `lib/dig/rank.ts` sinks never-play tracks and lifts
  *   always-play tracks and their artists;
  * - recommendations: `lib/recs-client.ts` drops never-play picks and puts
@@ -20,7 +21,8 @@
  *
  * Key exports: `TrackList`, `TrackMark`, `GraveyardLists`, `MarkableTrack`,
  * `emptyGraveyard`, `markKey`, `readMarks`, `markOf`, `graveyardIndex`,
- * `GraveyardIndex`, `graveyardFragments`, `graveyardFingerprint`, `LIST_COPY`.
+ * `GraveyardIndex`, `graveyardFragments`, `graveyardFingerprint`,
+ * `graveyardNote`, `LIST_COPY`.
  */
 import { candidateKey } from "@/lib/dig/candidates";
 import { foldText } from "@/lib/dig/text";
@@ -151,4 +153,14 @@ export function graveyardFingerprint(lists: GraveyardLists): string {
   if (lists.never.length + lists.always.length === 0) return "";
   const keys = (marks: TrackMark[]) => marks.map((m) => m.spotify_id ?? m.track_key).sort();
   return JSON.stringify({ never: keys(lists.never), always: keys(lists.always) });
+}
+
+const MAX_NOTE_TRACKS = 3;
+const named = (marks: TrackMark[]) =>
+  marks.slice(0, MAX_NOTE_TRACKS).map(line).join(", ") + (marks.length > MAX_NOTE_TRACKS ? ` and ${marks.length - MAX_NOTE_TRACKS} more` : "");
+
+/** The research log's line about the lists ("Your lists: leaving out …; leaning toward …."), or null when both are empty. */
+export function graveyardNote(lists: GraveyardLists): string | null {
+  const parts = [lists.never.length > 0 ? `leaving out ${named(lists.never)}` : null, lists.always.length > 0 ? `leaning toward ${named(lists.always)}` : null].filter(Boolean);
+  return parts.length > 0 ? `Your lists: ${parts.join("; ")}.` : null;
 }

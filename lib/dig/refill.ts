@@ -24,7 +24,7 @@ import { scoreTrack } from "@/lib/dig/rank";
 import { getTaste, gigReactions, insertRun, latestRuns, loadGig, poolRows, type Db } from "@/lib/dig/store";
 import { foldText } from "@/lib/dig/text";
 import { readLearned, splitArtistNames, tasteFragments } from "@/lib/dig/taste";
-import { emptyGraveyard, graveyardFragments } from "@/lib/graveyard/model";
+import { emptyGraveyard, graveyardFragments, graveyardNote } from "@/lib/graveyard/model";
 import { loadGraveyard } from "@/lib/graveyard/store";
 import { recommendationRow } from "@/lib/dig/verify";
 import { getRecommendations } from "@/lib/recs-client";
@@ -156,6 +156,8 @@ export async function stepRefill(job: Job, deadline: number): Promise<boolean> {
       learned: taste.learned,
       graveyard,
     });
+    const note = graveyardNote(graveyard);
+    if (note) job.note("info", note);
   }
   if (!job.input.gathered && !(await gatherRefill(job, deadline))) return true;
   if (!(await verifyFromCursor(job, deadline, BENCH_MAX))) return false;

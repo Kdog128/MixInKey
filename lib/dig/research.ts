@@ -47,7 +47,7 @@ import { orderCandidates } from "@/lib/dig/rank";
 import { queueRefill, stepRefill } from "@/lib/dig/refill";
 import { claimRun, DigError, getRun, getTaste, gigReactions, insertRun, loadGig, poolRows, type Db } from "@/lib/dig/store";
 import { tasteFingerprint, tasteFragments } from "@/lib/dig/taste";
-import { graveyardFingerprint, graveyardFragments } from "@/lib/graveyard/model";
+import { graveyardFingerprint, graveyardFragments, graveyardNote } from "@/lib/graveyard/model";
 import { loadGraveyard } from "@/lib/graveyard/store";
 
 export { queueRefill } from "@/lib/dig/refill";
@@ -106,6 +106,8 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
     ...(kind === "redig" && { keep_ids: kept.map((row) => String(row.id)) }),
   };
   const hash = briefHash(brief, settings, tasteFingerprint(taste.answers, taste.learned) + graveyardFingerprint(graveyard));
+  const listsNote = graveyardNote(graveyard);
+  const listsLog = listsNote ? [line("info", listsNote)] : [];
   const base = { client_id: clientId, gig_id: gigId, kind, status: "queued", input, brief_hash: hash };
 
   if (kind === "dig") {
@@ -119,7 +121,7 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
         notes: cached.notes ?? null,
         stage: "Reusing research from an identical brief",
         counts: { candidates: candidates.length },
-        log: [line("info", `Same brief, settings and taste as a dig from ${String(cached.created_at).slice(0, 16).replace("T", " ")} UTC: reusing its ${candidates.length} candidates. No web searches spent.`)],
+        log: [line("info", `Same brief, settings and taste as a dig from ${String(cached.created_at).slice(0, 16).replace("T", " ")} UTC: reusing its ${candidates.length} candidates. No web searches spent.`), ...listsLog],
       });
       if (active) await cancelRun(db, active);
       return { run: toRunView(row), created: true, cached: true };
@@ -133,7 +135,7 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
   const row = await insertRun(db, {
     ...base,
     stage: "Queued",
-    log: [line("info", kind === "redig" ? `Re-dig queued. Keeping ${kept.length} locked/🔥 track${kept.length === 1 ? "" : "s"}.` : "Research queued.")],
+    log: [line("info", kind === "redig" ? `Re-dig queued. Keeping ${kept.length} locked/🔥 track${kept.length === 1 ? "" : "s"}.` : "Research queued."), ...listsLog],
   });
   // A refill in flight would race the new research for the bench; the dig fills it anyway.
   if (active) await cancelRun(db, active);

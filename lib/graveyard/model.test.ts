@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { graveyardFingerprint, graveyardFragments, graveyardIndex, markKey, markOf, readMarks } from "@/lib/graveyard/model";
+import { graveyardFingerprint, graveyardFragments, graveyardNote, graveyardIndex, markKey, markOf, readMarks } from "@/lib/graveyard/model";
 
 const row = (reaction: string, title: string, artist: string, spotify_id: string | null, created_at: string, extra: Record<string, unknown> = {}) => ({
   reaction,
@@ -34,6 +34,12 @@ describe("never-play / always-play lists", () => {
     const index = graveyardIndex(lists);
     expect(index.alwaysArtist("Kings of Tomorrow, Julie McKnight")).toBe("Kings of Tomorrow");
     expect(index.alwaysArtist("Robin S")).toBeNull();
+  });
+
+  it("the research log's note names the lists", () => {
+    expect(graveyardNote(readMarks([]))).toBeNull();
+    const lists = readMarks([row("never", "Show Me Love", "Robin S", null, "2026-12-05T00:00:00Z"), row("always", "Finally", "Kings of Tomorrow", "sp2", "2026-12-03T00:00:00Z")]);
+    expect(graveyardNote(lists)).toBe("Your lists: leaving out Robin S — Show Me Love; leaning toward Kings of Tomorrow — Finally.");
   });
 
   it("prompt lines and the cache fingerprint follow the lists", () => {
