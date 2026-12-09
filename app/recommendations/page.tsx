@@ -6,7 +6,7 @@ import { Disc3, Heart, ListPlus, Loader2 } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
 import { PageHeader } from "@/components/page-header";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
-import { getTransitionAnalysis, parseMusicalKeyString } from "@/lib/camelot";
+import { getTransitionAnalysis } from "@/lib/camelot";
 import { compatibilityPairHref } from "@/lib/compatibility-pair";
 import {
   enrichFavoritesWithAnalysis,
@@ -43,30 +43,7 @@ function favoriteHasMixData(track: FavoriteTrack): boolean {
 }
 
 function addRecommendedToSet(track: CacheNextTrackResult): boolean {
-  const camelot = parseMusicalKeyString(track.camelot);
-  const { added } = addTrackToSetlist(
-    buildSetlistTrack(
-      {
-        id: track.spotify_id,
-        name: track.name,
-        artist: track.artist,
-        artist_id: null,
-        album: "",
-        image: track.image,
-        preview_url: null,
-        duration_ms: 0,
-        popularity: 0,
-        explicit: false,
-        release_date: null,
-      },
-      {
-        bpm: track.bpm,
-        musical_key: camelot?.musicalKey ?? null,
-        camelot,
-      }
-    )
-  );
-  return added;
+  return addTrackToSetlist(buildSetlistTrack(track)).added;
 }
 
 export default function RecommendationsPage() {

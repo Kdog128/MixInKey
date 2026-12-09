@@ -8,22 +8,9 @@ import {
   NEUTRAL_SURFACE_STYLE,
 } from "@/lib/ui-surfaces";
 import { isFavorite, toggleFavorite, enrichFavoritesWithImages, hydrateFavoritesFromServer } from "@/lib/favorites";
+import { emptyTrack, normalizeTrack, toTrackResult, type TrackResult } from "@/lib/track";
 
-export interface TrackResult {
-  id: string;
-  spotify_id?: string | null;
-  name: string;
-  artist: string;
-  artist_id: string | null;
-  album: string;
-  image: string | null;
-  preview_url: string | null;
-  duration_ms: number;
-  popularity: number;
-  explicit: boolean;
-  release_date: string | null;
-  isrc?: string | null;
-}
+export type { TrackResult };
 
 interface TrackSearchProps {
   label: string;
@@ -203,20 +190,7 @@ export function TrackSearch({
     setLoading(true);
     try {
       const favorites = await enrichFavoritesWithImages(await hydrateFavoritesFromServer());
-      const tracks: TrackResult[] = favorites.map((f) => ({
-        id: f.spotify_id,
-        name: f.name,
-        artist: f.artist,
-        artist_id: null,
-        album: "",
-        image: f.image ?? null,
-        preview_url: null,
-        duration_ms: 0,
-        popularity: 0,
-        explicit: false,
-        release_date: null,
-        isrc: null,
-      }));
+      const tracks = favorites.map((f) => toTrackResult(normalizeTrack(f) ?? emptyTrack()));
       setResults(tracks);
       setOpen(true);
       setFocusedIndex(-1);

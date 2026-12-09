@@ -1,5 +1,15 @@
-import type { TrackFeatures } from "@/components/compatibility-card";
-import type { TrackResult } from "@/components/track-search";
+/**
+ * The Set Planner's working set: `SetlistTrack` rows in localStorage
+ * (`dj-companion-setlist`), built from the shared track model (`lib/track.ts`).
+ *
+ * Used by the Set Planner, Compatibility and Recommendations ("Add to set"),
+ * the Energy Arc and the track list. Key exports: `SetlistTrack`,
+ * `normalizeSetlistTrack`, `buildSetlistTrack`, `getSetlistTracks`,
+ * `setSetlistTracks`, `addTrackToSetlist`, `removeTrackFromSetlist`,
+ * `reorderSetlistTracks`, `clearSetlistTracks`, `formatSetDuration`.
+ */
+import { parseMusicalKeyString } from "@/lib/camelot";
+import { emptyTrack, normalizeTrack, type Track, type TrackAnalysis } from "@/lib/track";
 
 export interface SetlistTrack {
   spotify_id: string;
@@ -17,14 +27,32 @@ export interface SetlistTrack {
 
 const STORAGE_KEY = "dj-companion-setlist";
 
-export function normalizeSetlistTrack(track: SetlistTrack): SetlistTrack {
-  const bpm = track.bpm ?? null;
-  const image = track.image?.trim() || null;
+function toSetlistTrack(
+  track: Track,
+  position: number,
+  core: Pick<SetlistTrack, "bpm" | "original_bpm" | "musical_key" | "camelot_label">
+): SetlistTrack {
   return {
-    ...track,
-    image,
-    original_bpm: track.original_bpm ?? bpm,
+    spotify_id: track.spotify_id ?? "",
+    position,
+    name: track.title,
+    artist: track.artist,
+    album: track.album,
+    image: track.artwork_url,
+    ...core,
+    duration_ms: track.duration_ms ?? 0,
   };
+}
+
+/** A stored or loaded row (localStorage, `/api/setlists/[id]`), with legacy gaps filled: `original_bpm` defaults to `bpm`, blank images are null. */
+export function normalizeSetlistTrack(raw: SetlistTrack): SetlistTrack {
+  const track = normalizeTrack(raw) ?? emptyTrack();
+  return toSetlistTrack(track, raw.position, {
+    bpm: track.bpm,
+    original_bpm: typeof raw.original_bpm === "number" ? raw.original_bpm : track.bpm,
+    musical_key: track.musical_key,
+    camelot_label: track.camelot,
+  });
 }
 
 function readTracks(): SetlistTrack[] {
@@ -59,24 +87,33 @@ export function setSetlistTracks(tracks: SetlistTrack[]): SetlistTrack[] {
   return normalized;
 }
 
+/**
+ * A new set row from any track shape `normalizeTrack` reads. With `analysis`
+ * (Compatibility's features) its BPM/key are used as given; without it the
+ * track's own BPM and key are used, and its Camelot label (else musical key)
+ * is parsed into the canonical label and key name, as What's Next picks need.
+ */
 export function buildSetlistTrack(
-  track: TrackResult,
-  features?: Pick<TrackFeatures, "bpm" | "musical_key" | "camelot"> | null,
+  input: object,
+  analysis?: TrackAnalysis | null,
   position = 0
 ): SetlistTrack {
-  return {
-    spotify_id: track.id,
-    position,
-    name: track.name,
-    artist: track.artist,
-    album: track.album,
-    image: track.image,
-    bpm: features?.bpm ?? null,
-    original_bpm: features?.bpm ?? null,
-    musical_key: features?.musical_key ?? null,
-    camelot_label: features?.camelot?.label ?? null,
-    duration_ms: track.duration_ms,
-  };
+  const track = normalizeTrack(input) ?? emptyTrack();
+  if (analysis) {
+    return toSetlistTrack(track, position, {
+      bpm: analysis.bpm ?? null,
+      original_bpm: analysis.bpm ?? null,
+      musical_key: analysis.musical_key ?? null,
+      camelot_label: analysis.camelot?.label ?? null,
+    });
+  }
+  const key = parseMusicalKeyString(track.camelot ?? track.musical_key ?? "");
+  return toSetlistTrack(track, position, {
+    bpm: track.bpm,
+    original_bpm: track.bpm,
+    musical_key: track.musical_key ?? key?.musicalKey ?? null,
+    camelot_label: key?.label ?? null,
+  });
 }
 
 export function addTrackToSetlist(track: SetlistTrack): {
