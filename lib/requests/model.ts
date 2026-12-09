@@ -10,7 +10,7 @@
  * their rows are written by the server under the DJ's client_id.
  *
  * Key exports: `GuestTrack`, `GuestRequest`, `GuestKind`, `RequestStatus`,
- * `guestSubmitSchema`, `reactSchema`, `decideSchema`, `nowPlayingSchema`,
+ * `guestSubmitSchema`, `GuestSubmit`, `GuestSubmitInput`, `reactSchema`, `decideSchema`, `nowPlayingSchema`,
  * `REACTIONS`, `ReactionKind`, `ReactionCounts`, `EMPTY_COUNTS`,
  * `REQUEST_COLUMNS`, `toGuestRequest`, `GUEST_NAME_MAX`, `MESSAGE_MAX`.
  */
@@ -61,6 +61,8 @@ export const guestSubmitSchema = z
   .strict();
 
 export type GuestSubmit = z.infer<typeof guestSubmitSchema>;
+/** What a guest's page sends (before the schema's defaults). */
+export type GuestSubmitInput = z.input<typeof guestSubmitSchema>;
 
 export const REACTIONS = [
   { kind: "fire", emoji: "🔥", label: "Fire" },
