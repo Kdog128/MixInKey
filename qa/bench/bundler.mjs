@@ -263,7 +263,7 @@ async function hmr() {
           const t0 = performance.now();
           setHeading(marker);
           const [log, browserMs] = await Promise.all([
-            waitForOutput(server, /Compiled|compiling|✓/i, { since: t0, timeoutMs: 30_000 }),
+            waitForOutput(server, /Compiled|compiling|✓/i, { since: t0, timeoutMs: 10_000 }),
             page
               .locator("h1", { hasText: marker })
               .first()
