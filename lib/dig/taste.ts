@@ -17,7 +17,8 @@
  * (`rank.ts`) and the brief cache (`tasteFingerprint`). Key exports: `QUIZ`,
  * `QuizAnswers`, `quizAnswersSchema`, `LearnedSignals`, `emptyLearned`,
  * `readLearned`, `learnFromReaction`, `tasteFragments`, `tasteWeights`,
- * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`.
+ * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`,
+ * `tasteBody`.
  */
 import { z } from "zod";
 import { foldText } from "@/lib/dig/text";
@@ -203,4 +204,16 @@ export function tasteWeights(answers: QuizAnswers, learned: LearnedSignals): Tas
 export function tasteFingerprint(answers: QuizAnswers, learned: LearnedSignals): string {
   const sorted = (map: Record<string, number>) => Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
   return JSON.stringify([QUIZ_IDS.map((id) => answers[id] ?? "-").join(""), sorted(learned.artists), sorted(learned.styles)]);
+}
+
+/** What `GET/PUT /api/taste` answer: the quiz, the answers, and what reactions taught. */
+export function tasteBody(profile: { answers: QuizAnswers; learned: LearnedSignals; quiz_completed_at: string | null }) {
+  return {
+    quiz: QUIZ,
+    answers: profile.answers,
+    complete: isQuizComplete(profile.answers),
+    quiz_completed_at: profile.quiz_completed_at,
+    learned: profile.learned,
+    view: learnedView(profile.learned),
+  };
 }

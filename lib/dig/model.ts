@@ -98,6 +98,8 @@ export interface ResearchRunView {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  /** While running: when the current worker's lease ends (a run past it is picked up by the next poll). */
+  lease_expires_at: string | null;
 }
 
 export interface DigView {
@@ -210,6 +212,7 @@ export function toRunView(row: Row): ResearchRunView {
     created_at: String(row.created_at ?? ""),
     started_at: str(row.started_at),
     finished_at: str(row.finished_at),
+    lease_expires_at: str(row.lease_expires_at),
   };
 }
 

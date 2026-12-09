@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { GIG_STATUSES, type GigStatus } from "@/lib/cycle";
+import { briefSettingsSchema } from "@/lib/dig/brief";
 
 /** A saved set linked to the gig through `setlists.gig_id`. */
 export interface GigSet {
@@ -22,7 +23,7 @@ export interface Gig {
   id: string;
   name: string;
   brief: string;
-  /** Brief settings (Krate's keys plus popularity); shaped by Phase 2. */
+  /** Brief settings: Krate's keys plus popularity and wanted tracks (`lib/dig/brief.ts`). */
   brief_settings: Record<string, unknown>;
   /** `YYYY-MM-DD`. */
   gig_date: string | null;
@@ -64,6 +65,8 @@ const timezone = z
 const gigFields = z.object({
   name: z.string().trim().min(1, "Give the gig a name").max(200, "Keep the name under 200 characters"),
   brief: z.string().trim().max(4000),
+  /** Krate's optional settings plus popularity and wanted tracks (`lib/dig/brief.ts`). */
+  brief_settings: briefSettingsSchema,
   gig_date: z.iso.date().nullable(),
   start_time: time,
   end_time: time,
