@@ -14,7 +14,7 @@
  *
  * Key exports: `MOCK_TRACKS`, `MOCK_ARTISTS`, `findTrackById`, `findTrackByIsrc`,
  * `findTrackByAlbumId`, `searchTracks`, `matchTrack`, `providerView`,
- * `normalizeText`, `pitchClassAndMode`. Each track names the synthesized preview
+ * `normalizeText`, `baseTitle`, `pitchClassAndMode`, `mockUuid`, `hashInts`. Each track names the synthesized preview
  * clip (`lib/mock/audio.ts`) its Deezer preview resolves to.
  */
 import { getCamelotKey, parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
@@ -102,7 +102,8 @@ function spotifyId(kind: string, key: string): string {
     .join("");
 }
 
-function uuidFrom(key: string): string {
+/** Deterministic RFC 4122–shaped uuid for a key (MusicBrainz ids, ReccoBeats ids…). */
+export function mockUuid(key: string): string {
   const hex = hashInts(key, 4)
     .map((n) => n.toString(16).padStart(8, "0"))
     .join("");
@@ -393,7 +394,7 @@ function buildTrack(row: TrackRow, index: number): MockTrack {
     durationMs: durationMs(duration),
     explicit: options.explicit ?? false,
     isrc: `${country}MK${"ABCDEFGHJK"[h0 % 10]}${released.slice(2, 4)}${String(h1 % 100000).padStart(5, "0")}`,
-    mbid: uuidFrom(`mbid:${identity}`),
+    mbid: mockUuid(`mbid:${identity}`),
     deezerId: 100_000_000 + (h2 % 900_000_000),
     itunesId: 1_000_000_000 + (h3 % 900_000_000),
     energy: Math.round(Math.min(0.95, Math.max(0.3, energyBase + ((h4 % 100) - 50) / 500)) * 1000) / 1000,
