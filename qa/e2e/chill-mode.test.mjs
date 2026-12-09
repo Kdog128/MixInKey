@@ -5,7 +5,8 @@
  * the fits for what's playing carry their mix badges and "Play next", rolling
  * recommendations keep three compatible tracks queued, and the session is
  * logged with `mode: "chill"` (read back through the API). Also a reload
- * coming back to it, Exit/Resume, End, and the phone layout. `pnpm test:e2e`
+ * coming back to it, Exit/Resume, End, the phone layout, and a guest
+ * request from a phone joining the queue at its best slot. `pnpm test:e2e`
  * starts the app in mock mode (or uses BASE_URL).
  */
 import assert from "node:assert/strict";
@@ -162,6 +163,76 @@ test("Chill mode on a phone: now playing and Skip on the first screen, the queue
     await mode.getByTestId("chill-queue").waitFor();
     assert.deepEqual(errors, []);
   } finally {
+    await context.close();
+  }
+});
+
+test("Chill mode takes a guest request: previews play and move on, fits roll, a phone requests a track, Accept queues it at its best slot and logs request_accepted", async () => {
+  const { context, page, clientId, errors } = await open("request");
+  const guest = await openPage(browser, { baseURL: BASE_URL, viewport: "mobile", clientId: clientIdFor(`e2e-chill-mode:guest:${RUN}`) });
+  try {
+    const mode = await startChill(page);
+    await playing(page);
+    await nearEnd(page);
+    await waitForNow(page, "Pirate Radio Sunday");
+    await playing(page);
+    await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20_000 });
+    await mode.getByRole("switch", { name: "Rolling recommendations", checked: true }).waitFor();
+
+    // Requests open from the side panel; the QR shows on screen for the room.
+    await page.locator("[data-testid=log-status][data-log=saved]").waitFor();
+    await mode.getByRole("button", { name: "Open requests" }).click();
+    const url = new URL(await mode.getByTestId("request-url").textContent());
+    assert.equal(await mode.getByTestId("request-qr").locator("[data-qr]").getAttribute("data-qr"), url.href);
+
+    // A guest's phone: what's playing (Chill mode always shows it), search, request.
+    await guest.page.goto(url.pathname);
+    await guest.page.getByTestId("guest-now").getByText("Pirate Radio Sunday").waitFor();
+    await guest.page.getByTestId("guest-search").fill("garage gospel");
+    await guest.page.getByTestId("guest-results").getByRole("button").filter({ hasText: "Garage Gospel" }).first().click();
+    await guest.page.getByTestId("guest-name").fill("Ana");
+    await guest.page.getByRole("button", { name: "Send request" }).click();
+    await guest.page.getByTestId("guest-sent").getByText("Sent to the DJ").waitFor();
+
+    const row = mode.getByTestId("guest-request").filter({ hasText: "Garage Gospel" });
+    await row.waitFor();
+    const score = Number(await row.getAttribute("data-score"));
+    const slot = Number(await row.getAttribute("data-slot"));
+    assert.ok(Number.isInteger(score) && score >= 0 && score <= 100, `score ${score}`);
+    assert.match(await row.innerText(), /Best slot: (up next|in \d+ tracks?)/);
+
+    // Accept: it joins the queue at that slot (the queue lists what's after now playing, track 2 of the set).
+    const before = await queueTitles(page);
+    await row.getByRole("button", { name: "Accept Garage Gospel" }).click();
+    const at = slot - 2;
+    await page.waitForFunction(
+      ([i, t]) => document.querySelectorAll("[data-testid=chill-queue] > li .truncate.font-medium")[i]?.textContent === t,
+      [at, "Garage Gospel"]
+    );
+    const queued = await queueTitles(page);
+    assert.deepEqual(queued.filter((t) => t !== "Garage Gospel"), before.slice(0, queued.length - 1));
+    assert.match(await mode.getByTestId("chill-queue").locator(":scope > li").nth(at).innerText(), /Request · Ana/);
+
+    // Logged with its score; the guest's page says it's in.
+    await page.locator("[data-testid=log-status][data-log=saved]").waitFor();
+    const accepted = await (async () => {
+      const deadline = Date.now() + 20_000;
+      for (;;) {
+        const { events } = await readSession(await chillSession(page), clientId);
+        const event = events.find((e) => e.type === "request_accepted");
+        if (event || Date.now() > deadline) return event;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    })();
+    assert.ok(accepted, "request_accepted in the chill session's log");
+    assert.equal(accepted.position, slot);
+    assert.equal(accepted.track.name, "Garage Gospel");
+    assert.equal(accepted.payload.score, score);
+    assert.equal(accepted.payload.guest, "Ana");
+    await guest.page.getByTestId("guest-mine").getByRole("listitem").filter({ hasText: "Garage Gospel" }).getByText("In the set").waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await guest.context.close();
     await context.close();
   }
 });
