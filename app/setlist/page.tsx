@@ -54,6 +54,9 @@ import {
   cohesiveSurfaceStyle,
 } from "@/lib/ui-surfaces";
 import { analyzeTrackWithEssentia } from "@/lib/essentia-client";
+import { STILL_ANALYZING_COPY } from "@/lib/analysis-timing";
+import { requestFeatures } from "@/lib/features-client";
+import { useStillAnalyzing } from "@/lib/use-still-analyzing";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { cn } from "@/lib/utils";
 
@@ -71,24 +74,14 @@ async function fetchTrackFeatures(track: TrackResult): Promise<TrackFeatures> {
     needs_audio_analysis: Boolean(track.id),
   };
 
-  try {
-    const res = await fetch("/api/spotify/features", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tracks: [track] }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      features?: TrackFeatures[];
-      error?: string;
-    };
-    if (data.features?.[0]) return data.features[0];
-    console.warn("[features] No setlist features in response, using unavailable state:", {
-      ok: res.ok,
-      error: data.error,
-    });
-  } catch (err) {
-    console.warn("[features] Setlist request failed, using unavailable state:", err);
-  }
+  // Waits up to CLIENT_ANALYSIS_TIMEOUT_MS (~12 s); Add Track says "Still analyzing…" meanwhile.
+  const reply = await requestFeatures<TrackFeatures>([track]);
+  if (reply.features?.[0]) return reply.features[0];
+  console.warn("[features] No setlist features in response, using unavailable state:", {
+    error: reply.error,
+    timedOut: reply.timedOut,
+    rateLimited: reply.rateLimited,
+  });
   return fallback;
 }
 
@@ -127,6 +120,7 @@ export default function SetlistPage() {
   const [setlistName, setSetlistName] = useState("");
   const [loadedSetlistId, setLoadedSetlistId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const stillAdding = useStillAnalyzing(adding);
   const [saving, setSaving] = useState(false);
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [savedSets, setSavedSets] = useState<SavedSetlist[]>([]);
@@ -892,8 +886,14 @@ export default function SetlistPage() {
               enableFavoritesFilter
             />
             {adding && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/60 backdrop-blur-sm">
-                <Loader2 className="size-5 animate-spin text-[#a855f7]" />
+              <div
+                className="absolute inset-0 flex items-center justify-center gap-2 rounded-xl bg-background/60 px-3 text-xs text-muted-foreground backdrop-blur-sm"
+                role="status"
+                aria-live="polite"
+                title={stillAdding ? STILL_ANALYZING_COPY.detail : undefined}
+              >
+                <Loader2 className="size-4 shrink-0 animate-spin text-[#a855f7]" />
+                <span className="truncate">{stillAdding ? STILL_ANALYZING_COPY.title : "Looking up BPM and key…"}</span>
               </div>
             )}
           </div>

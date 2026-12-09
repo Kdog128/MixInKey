@@ -11,6 +11,8 @@ import { PopularitySlider } from "@/components/popularity-slider";
 import { isFavorite, toggleFavorite, enrichFavoritesWithImages, hydrateFavoritesFromServer } from "@/lib/favorites";
 import { filterByPopularity } from "@/lib/popularity";
 import { fetchSpotifyStatus } from "@/lib/spotify-client";
+import { rateLimitWait, waitSeconds } from "@/lib/http/client-retry";
+import { SEARCH_DEBOUNCE_MS, searchMemory } from "@/lib/search-cache";
 import { emptyTrack, normalizeTrack, toTrackResult, type TrackResult } from "@/lib/track";
 
 export type { TrackResult };
@@ -78,6 +80,12 @@ export function TrackSearch({
   const [isFavorites, setIsFavorites] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [favorited, setFavorited] = useState(false);
+  /** Why the latest search has no fresh answer (rate limited, failed); old results stay. */
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
+  /** What's typed now: answers for older queries arriving late aren't shown. */
+  const latestQueryRef = useRef("");
+  /** Searches in flight (the spinner shows while any is). */
+  const pendingRef = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -168,28 +176,59 @@ export function TrackSearch({
     }
   }, []);
 
-  const search = useCallback(async (q: string) => {
-    if (q.trim().length < 2) return;
+  const showResults = useCallback((tracks: TrackResult[]) => {
     setIsRecent(false);
     setIsFavorites(false);
+    setResults(tracks);
+    setOpen(true);
+    setFocusedIndex(-1);
+  }, []);
+
+  /** Asks the server (after the debounce); a 429 or failure keeps what's shown and says why. Late answers are remembered but not shown. */
+  const search = useCallback(async (q: string) => {
+    if (q.trim().length < 2) return;
+    pendingRef.current += 1;
     setLoading(true);
     try {
       const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`);
-      const data = await res.json();
-      setResults(data.tracks ?? []);
-      setOpen(true);
-      setFocusedIndex(-1);
+      const data = (await res.json().catch(() => ({}))) as { tracks?: TrackResult[]; error?: string };
+      if (res.ok) searchMemory.remember(q, data.tracks ?? []);
+      if (latestQueryRef.current !== q) return;
+      const wait = rateLimitWait(res);
+      if (wait != null) {
+        setSearchNotice(`Search is busy. Try again in ${waitSeconds(wait)}.`);
+      } else if (!res.ok) {
+        setSearchNotice(data.error ?? "Search failed. Try again.");
+      } else {
+        setSearchNotice(null);
+        showResults(data.tracks ?? []);
+      }
     } catch {
-      setResults([]);
+      if (latestQueryRef.current === q) setSearchNotice("Search failed. Check your connection.");
     } finally {
-      setLoading(false);
+      pendingRef.current -= 1;
+      setLoading(pendingRef.current > 0);
     }
-  }, []);
+  }, [showResults]);
+
+  /** Typing: an answered query shows at once with no request; otherwise its cached prefix narrows instantly while the debounced search waits. */
+  const handleQueryChange = useCallback(
+    (next: string) => {
+      setQuery(next);
+      latestQueryRef.current = next;
+      setSearchNotice(null);
+      if (next.trim().length < 2) return;
+      const known = searchMemory.exact(next) ?? searchMemory.preview(next);
+      if (known) showResults(known as TrackResult[]);
+    },
+    [showResults]
+  );
 
   const loadFavorites = useCallback(async () => {
     setIsRecent(false);
     setIsFavorites(true);
     setQuery("");
+    latestQueryRef.current = "";
     setLoading(true);
     try {
       const favorites = await enrichFavoritesWithImages(await hydrateFavoritesFromServer());
@@ -239,7 +278,9 @@ export function TrackSearch({
   useEffect(() => {
     if (query.trim().length < 2) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(query), 350);
+    // Already answered (shown by handleQueryChange): no request at all.
+    if (searchMemory.exact(query)) return;
+    debounceRef.current = setTimeout(() => search(query), SEARCH_DEBOUNCE_MS);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
@@ -280,6 +321,7 @@ export function TrackSearch({
     inputRef.current?.blur();
     onSelect(track);
     setQuery("");
+    latestQueryRef.current = "";
     setOpen(false);
     setResults([]);
     setIsRecent(false);
@@ -483,7 +525,7 @@ export function TrackSearch({
                 ref={inputRef}
                 value={query}
                 onChange={(e) => {
-                  setQuery(e.target.value);
+                  handleQueryChange(e.target.value);
                   if (isFavorites) setIsFavorites(false);
                 }}
                 onKeyDown={handleKeyDown}
@@ -506,6 +548,8 @@ export function TrackSearch({
                 type="button"
                 onClick={() => {
                   setQuery("");
+                  latestQueryRef.current = "";
+                  setSearchNotice(null);
                   setResults([]);
                   setOpen(false);
                   setIsRecent(false);
@@ -557,6 +601,11 @@ export function TrackSearch({
                 <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground border-b border-border/50">
                   Recently Played
                 </div>
+              )}
+              {searchNotice && !isFavorites && (
+                <p className="border-b border-border/50 px-3 py-2 text-xs text-amber-300/90" role="status">
+                  {searchNotice}
+                </p>
               )}
               {filtered.available && (
                 <div className="border-b border-border/50 px-3 pt-2 pb-1.5">
@@ -628,9 +677,11 @@ export function TrackSearch({
             </div>
           )}
 
-          {open && query.length >= 2 && results.length === 0 && !loading && !isFavorites && (
+          {query.trim().length >= 2 && results.length === 0 && !loading && !isFavorites && (open || searchNotice) && (
             <div className={cn(SEARCH_DROPDOWN_CLASS, "p-6 text-center")}>
-              <p className="text-sm text-muted-foreground">No tracks found for &ldquo;{query}&rdquo;</p>
+              <p className="text-sm text-muted-foreground" role="status">
+                {searchNotice ?? <>No tracks found for &ldquo;{query}&rdquo;</>}
+              </p>
             </div>
           )}
         </div>
