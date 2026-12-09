@@ -4,6 +4,14 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 14 — Public gigs feed for your DJ site
+
+- **Public gigs feed** (Gigs page): turn it on under the name you play as, and get two links. One is JSON for your DJ site; the other is a calendar (iCal) fans can subscribe to in Google, Apple or Outlook calendars. Only gigs you make public are in it.
+- **Per gig** (gig page → Public feed): tick "Show this gig on my public feed" and choose what the public sees. That's the venue (your venue notes stay private), a flyer link, whether to show set times or the date only, and after the show a tracklist link. When MixInKey's shareable tracklist page arrives (Phase 6), a shared tracklist is attached automatically. A preview line shows exactly what your site will show.
+- **Copy Lovable prompt** fills your feed links into a ready-to-paste prompt that adds a Gigs section to a Lovable site (kyn-gigs.lovable.app): upcoming gigs, past sets with tracklists, and a subscribe link. Also in `docs/DJ_SITE_SYNC.md`.
+- **New links** replaces both URLs if one leaks; **Turn off** stops them. The feed is cached for 5 minutes, open to any site (CORS), and kept out of search engines.
+- Needs the `20261209050000_gig_feed.sql` database update. Until it's applied, the feed cards say so and gigs work as before.
+
 ### Phase 1 — Foundations
 
 Kdog128/MixInKey#12.

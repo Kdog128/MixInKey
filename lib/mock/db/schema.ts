@@ -3,8 +3,9 @@
  * the Supabase tables the app uses: the pre-cycle tables (columns from the
  * `create table` comments in `lib/tracks-cache.ts` and the
  * favorites/history/setlists/bridge/next-track routes, also in
- * `qa/db/baseline-inferred.sql`) and the DJ set cycle tables from
- * `supabase/migrations/20261209020*_cycle_*.sql` (same columns, defaults,
+ * `qa/db/baseline-inferred.sql`), the DJ set cycle tables from
+ * `supabase/migrations/20261209020*_cycle_*.sql` and the public gigs feed
+ * tables from `20261209050000_gig_feed.sql` (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -285,6 +286,26 @@ export const MOCK_TABLES = {
       session_id: { table: "perform_sessions", column: "id", onDelete: "cascade" },
     },
     clientScoped: true,
+  },
+
+  // ─── Public gigs feed (supabase/migrations/20261209050000_gig_feed.sql) ────
+  gig_feeds: {
+    columns: ["client_id", "token", "title", "created_at", "updated_at"],
+    primaryKey: ["client_id"],
+    unique: [["token"]],
+    notNull: ["token", "title", "created_at", "updated_at"],
+    defaults: { title: value(""), created_at: now, updated_at: now },
+    clientScoped: true,
+    touch: "updated_at",
+  },
+  gig_publications: {
+    columns: ["gig_id", "client_id", "venue", "show_times", "flyer_url", "tracklist_url", "created_at", "updated_at"],
+    primaryKey: ["gig_id"],
+    notNull: ["client_id", "show_times", "created_at", "updated_at"],
+    defaults: { show_times: value(true), created_at: now, updated_at: now },
+    references: { gig_id: gigRef("cascade") },
+    clientScoped: true,
+    touch: "updated_at",
   },
 } satisfies Record<string, TableSchema>;
 

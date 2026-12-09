@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus } from "lucide-react";
+import { GigFeedCard } from "@/components/gig-feed/gig-feed-card";
 import { GigCard } from "@/components/gigs/gig-card";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
@@ -71,6 +72,8 @@ export default function GigsPage() {
                 </>
               )}
             </section>
+
+            <GigFeedCard />
           </>
         )}
       </div>
