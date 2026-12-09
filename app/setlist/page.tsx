@@ -36,6 +36,7 @@ import {
 } from "@/lib/example-track-placeholders";
 import { PLACEHOLDER_ROTATE_MS } from "@/lib/example-artist-placeholders";
 import { performHref } from "@/lib/perform-pick";
+import { readPlannerLink } from "@/lib/planner-link";
 import { autoBuild, peakCurve } from "@/lib/plan/auto-build";
 import { planTrackFromRow } from "@/lib/plan/client";
 import type { PacingAlert } from "@/lib/plan/pacing";
@@ -95,6 +96,15 @@ interface SavedSetlist {
   name: string;
   created_at: string;
   track_count: number;
+}
+
+/** A saved set's rows from `/api/setlists/[id]`, normalized; throws with the API's message. */
+async function fetchSavedSet(id: string, name = ""): Promise<{ id: string; name: string; tracks: SetlistTrack[] }> {
+  const res = await visitorFetch(`/api/setlists/${encodeURIComponent(id)}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? "Failed to load setlist");
+  const tracks = ((data.tracks ?? []) as SetlistTrack[]).map((track) => normalizeSetlistTrack({ ...track, image: track.image?.trim() || null }));
+  return { id: data.id ?? id, name: data.name ?? name, tracks };
 }
 
 function formatSavedDate(iso: string): string {
@@ -186,16 +196,6 @@ export default function SetlistPage() {
       setLoadingSaved(false);
     }
   }, []);
-
-  // `/setlist?gig=<id>` links the working set to that gig (its 🔥/🧊 go to the gig's pool too).
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const gigId = url.searchParams.get("gig");
-    if (!gigId) return;
-    linkGig({ id: gigId, name: "" });
-    url.searchParams.delete("gig");
-    window.history.replaceState(window.history.state, "", url);
-  }, [linkGig]);
 
   useEffect(() => {
     setTracks(getSetlistTracks());
@@ -365,6 +365,31 @@ export default function SetlistPage() {
     document.querySelector(`[data-set-index="${from}"]`)?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
   }, []);
 
+  // `/setlist?set=<id>&gig=<id>&at=<n>` (`lib/planner-link.ts`): load a saved set, link the working set
+  // to the gig (its 🔥/🧊 go to the gig's pool too) and point out the transition at row n (Prep's fixes).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const link = readPlannerLink(url.searchParams);
+    if (!link.set && !link.gig) return;
+    for (const key of ["set", "gig", "at"]) url.searchParams.delete(key);
+    window.history.replaceState(window.history.state, "", url);
+    void (async () => {
+      if (link.set) {
+        try {
+          const saved = await fetchSavedSet(link.set);
+          persistTracks(saved.tracks);
+          setSetlistName(saved.name);
+          setLoadedSetlistId(saved.id);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Failed to load setlist");
+          return;
+        }
+      }
+      if (link.gig) linkGig({ id: link.gig, name: "" });
+      if (link.at != null) window.requestAnimationFrame(() => showRows(link.at!, link.at! + 1));
+    })();
+  }, [linkGig, persistTracks, showRows]);
+
   /** A pacing alert's suggested fix: move a track into the run, reorder for the peak hour, search for a track, or show the spot. */
   function handlePacingFix(alert: PacingAlert) {
     const fix = alert.fix;
@@ -391,23 +416,12 @@ export default function SetlistPage() {
     setMessage(null);
 
     try {
-      const res = await visitorFetch(`/api/setlists/${encodeURIComponent(id)}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error ?? "Failed to load setlist");
-      }
-
-      const loadedTracks = ((data.tracks ?? []) as SetlistTrack[]).map((track) =>
-        normalizeSetlistTrack({
-          ...track,
-          image: track.image?.trim() || null,
-        })
-      );
-      persistTracks(loadedTracks);
+      const saved = await fetchSavedSet(id, name);
+      persistTracks(saved.tracks);
       linkGig(null);
-      setSetlistName(data.name ?? name);
-      setLoadedSetlistId(data.id ?? id);
-      setMessage(`Loaded "${data.name ?? name}" with ${loadedTracks.length} tracks`);
+      setSetlistName(saved.name);
+      setLoadedSetlistId(saved.id);
+      setMessage(`Loaded "${saved.name}" with ${saved.tracks.length} tracks`);
       setSavedSetsOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load setlist");

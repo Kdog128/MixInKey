@@ -56,7 +56,8 @@ export const CYCLE_STAGES: readonly CycleStage[] = [
     status: "prepped",
     summary: "Get the set ready for the decks",
     icon: "package-check",
-    href: null,
+    href: "/prep",
+    match: (path) => path.startsWith("/prep"),
   },
   {
     id: "perform",

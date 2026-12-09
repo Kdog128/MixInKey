@@ -21,6 +21,7 @@ describe("nav items", () => {
     expect(NAV_ITEMS.map((i) => [i.label, i.href])).toEqual([
       ["Dig", "/gigs"],
       ["Plan", "/setlist"],
+      ["Prep", "/prep"],
       ["Perform", "/perform"],
       ["Compatibility", "/"],
       ["Studio", "/studio"],
@@ -34,7 +35,7 @@ describe("nav items", () => {
   it("only shows stages that have a route", () => {
     const built = CYCLE_STAGES.filter((s) => s.href).map((s) => s.label);
     expect(CYCLE_NAV_ITEMS.map((i) => i.label)).toEqual(built);
-    expect(built).not.toContain("Prep");
+    expect(built).toContain("Prep");
     expect(built).not.toContain("Review");
   });
 
@@ -45,6 +46,7 @@ describe("nav items", () => {
     ["/gigs/6f9a3c1e-2b7d-4e8a-9c41-0d5e7f3a1b2c", "/gigs"],
     ["/gigsx", null],
     ["/setlist", "/setlist"],
+    ["/prep", "/prep"],
     ["/perform?set=local", "/perform"],
     ["/favorites/", "/favorites"],
     ["/history", "/history"],
@@ -56,10 +58,10 @@ describe("nav items", () => {
 });
 
 describe("mobileNavLayout", () => {
-  it("today: Dig, Plan, Perform, Mix in the bar; the other tools in the sheet", () => {
+  it("today: Dig, Plan, Prep, Perform in the bar; every tool in the sheet", () => {
     const { bar, sheet } = mobileNavLayout();
-    expect(bar.map((i) => i.mobileLabel)).toEqual(["Dig", "Plan", "Perform", "Mix"]);
-    expect(sheet.map((i) => i.label)).toEqual(["Studio", "Favorites", "Recommendations", "History", "Taste"]);
+    expect(bar.map((i) => i.mobileLabel)).toEqual(["Dig", "Plan", "Prep", "Perform"]);
+    expect(sheet.map((i) => i.label)).toEqual(["Compatibility", "Studio", "Favorites", "Recommendations", "History", "Taste"]);
   });
 
   it("with all five stages built, the bar holds the stages and every tool moves to the sheet", () => {

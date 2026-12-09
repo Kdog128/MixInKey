@@ -7,7 +7,7 @@
  *
  * Used by the Dig UI: the composer (`/gigs/new`), the gig page's Dig section
  * and the taste page (`/taste`). Key exports: `DigApiError`, `fetchDigStatus`,
- * `fetchGigDig`, `startResearch`, `reactToTrack`, `lockTrack`,
+ * `fetchGigDig`, `startResearch`, `reactToTrack`, `lockTrack`, `saveTrackReading`,
  * `promoteTrack`, `reorderPool`, `sortPool`, `importToPool`, `fetchTaste`, `saveTaste`,
  * `resetTaste`, `DigStatus`, `GigDigResponse`, `TasteResponse`.
  */
@@ -72,6 +72,10 @@ export interface DigMutation {
   dig: DigView;
   toast: Toast | null;
 }
+
+/** A BPM/key the DJ confirmed for a pool track (Prep: Essentia on their own file). */
+export const saveTrackReading = (gigId: string, trackId: string, reading: { bpm: number; musical_key: string }) =>
+  post<DigMutation>(`${gigPath(gigId)}/pool/${encodeURIComponent(trackId)}/reading`, reading);
 
 export const reactToTrack = (gigId: string, trackId: string, reaction: Reaction | null) =>
   post<DigMutation & { replacement?: PoolTrack; refill_run_id?: string }>(

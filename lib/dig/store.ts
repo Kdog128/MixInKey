@@ -1,6 +1,7 @@
 /**
  * Dig's server-side data access: the gig's research runs, pool and bench
- * rows, reactions and the visitor's taste profile. Every query is filtered
+ * rows, reactions and the visitor's taste profile (and, from Phase 4, the
+ * export settings stored with it). Every query is filtered
  * by the visitor's client_id (the routes use the service key, which
  * bypasses RLS), except the two documented cross-visitor reads in `caps.ts`
  * (cap counts, brief cache).
@@ -13,7 +14,8 @@
  * Key exports: `Db`, `DigError`, `fail`, `loadGig`, `loadDigView`, `digSummaries`,
  * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
  * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
- * `saveTaste`, `RUN_COLUMNS`, `TRACK_SELECT`.
+ * `saveTaste`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
+ * `TRACK_SELECT`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
@@ -214,6 +216,18 @@ export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answe
   const { error } = await db.from("taste_profiles").upsert({ client_id: clientId, ...patch }, { onConflict: "client_id" });
   if (error) fail(error, "save taste");
   return getTaste(db, clientId);
+}
+
+/** The visitor's export settings (`taste_profiles.export_settings`, Phase 4), as stored: unread fields are the caller's to default. */
+export async function getExportSettings(db: Db, clientId: string): Promise<unknown> {
+  const { data, error } = await db.from("taste_profiles").select("export_settings").eq("client_id", clientId).maybeSingle();
+  if (error) fail(error, "load export settings");
+  return (data as Row | null)?.export_settings ?? null;
+}
+
+export async function saveExportSettings(db: Db, clientId: string, settings: Record<string, unknown>): Promise<void> {
+  const { error } = await db.from("taste_profiles").upsert({ client_id: clientId, export_settings: settings }, { onConflict: "client_id" });
+  if (error) fail(error, "save export settings");
 }
 
 /** Everything the gig page renders from Dig. */

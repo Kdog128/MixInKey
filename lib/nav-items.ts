@@ -113,8 +113,9 @@ const MOBILE_BAR_SLOTS = 4;
 /**
  * Phone layout: every built cycle stage in the bar, then tools in their order
  * until the bar holds four items, then a Tools button whose sheet lists the
- * rest. Today that's Dig · Plan · Perform · Mix · Tools; with all five stages
- * built it becomes the five stages + Tools.
+ * rest. Today that's Dig · Plan · Prep · Perform · Tools (Compatibility is
+ * first in the sheet); with all five stages built it becomes the five stages
+ * + Tools.
  */
 export function mobileNavLayout(
   stages: readonly NavItem[] = CYCLE_NAV_ITEMS,
