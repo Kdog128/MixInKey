@@ -113,7 +113,8 @@ describe("Last.fm + Deezer", () => {
     expect(match?.preview).toMatch(/^https:\/\/cdnt-preview\.dzcdn\.net\/api\/1\/1\//);
     const audio = await fetchDeezerPreviewAudio(match!.preview);
     expect(new TextDecoder().decode(new Uint8Array(audio!).slice(0, 4))).toBe("RIFF");
-  });
+    // Synthesizing the clip is CPU-bound: give it room under coverage while other suites run.
+  }, 20_000);
 });
 
 describe("interceptor", () => {

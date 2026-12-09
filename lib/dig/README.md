@@ -65,6 +65,8 @@ Why not Vercel Workflow: it would add a new dependency and a second execution mo
 
 Caps count `research_runs` with `searches > 0` since midnight UTC (a dig spends 3 searches and counts once; cache hits and engine-only refills count zero). The brief cache key is SHA-256 of the folded brief, the sorted settings (minus the seed flow's vibe answers) and the taste fingerprint; a hit copies the earlier run's candidates, from any visitor (they're web research output, not anyone's gig), and still verifies them against this visitor's gig. Re-digs always research afresh. Cache hits run even when research is paused.
 
+The per-visitor cap is per anonymous `client_id`, which a determined visitor can rotate, so the global cap is the hard spending limit; set it to what a day of research may cost (a dig is 3 Sonar searches).
+
 ## Recommendation engine boundary
 
 Dig doesn't rank or generate candidates beyond its own Perplexity research. Bench refills call `getRecommendations()` in `lib/recs-client.ts`, the single adapter. Until the recs agent publishes the official interface it calls their `recommendNextTracks(seed, { providers: getProviders() })` read-only, once per seed (🔥 / locked tracks with BPM and key). Dig then applies its own filters and ordering (`rank.ts`). Nothing in `lib/recs/` is edited. In mock mode the engine answers from its own fixture catalog, so refilled bench tracks are recs-catalog tracks.

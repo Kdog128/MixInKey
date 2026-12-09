@@ -100,7 +100,7 @@ function retryAfterMs(response: Response, attempt: number): number {
 
 function requestBody(search: PerplexitySearch, model: string, api: "chat" | "agent") {
   const responseFormat = { type: "json_schema", json_schema: { name: search.schemaName, schema: search.schema } };
-  const maxTokens = search.maxTokens ?? 6000;
+  const maxTokens = search.maxTokens ?? 8000;
   if (api === "chat") {
     return {
       model,
