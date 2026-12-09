@@ -420,11 +420,17 @@ function git(...args) {
   return execFileSync("git", args, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
 }
 
+/** Refuses to switch branches over real edits; `next-env.d.ts` (rewritten by every build/dev) is reset. */
+function assertClean(what) {
+  git("checkout", "--", "next-env.d.ts");
+  if (git("status", "--porcelain", "--untracked-files=no")) throw new Error(`commit or stash first: ${what} switches branches`);
+}
+
 /** Dev on another branch's code (in this checkout), then back on ours with its `.next/dev` left in place. */
 async function foreign(bundler) {
   const from = opts.from ?? "origin/murmur/phase-3-plan";
   const here = git("rev-parse", "--abbrev-ref", "HEAD");
-  if (git("status", "--porcelain", "--untracked-files=no")) throw new Error("commit or stash first: foreign switches branches");
+  assertClean("foreign");
   const before = panicLogs();
   rmSync(join(DIST, "dev"), { recursive: true, force: true });
   git("switch", "--detach", from);
@@ -455,7 +461,7 @@ async function foreign(bundler) {
 async function switchUnderDev(bundler, cycles) {
   const from = opts.from ?? "origin/murmur/phase-3-plan";
   const here = git("rev-parse", "--abbrev-ref", "HEAD");
-  if (git("status", "--porcelain", "--untracked-files=no")) throw new Error("commit or stash first: switch changes branches");
+  assertClean("switch");
   const before = panicLogs();
   const server = startNext("dev", bundler, { logFile: join(OUT, `switch-${bundler}.log`) });
   await waitForOutput(server, /Ready in/);
