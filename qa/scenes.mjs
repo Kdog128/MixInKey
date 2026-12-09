@@ -57,4 +57,83 @@ const PHASE_0 = {
   ],
 };
 
-export const PHASES = { "phase-0": PHASE_0 };
+/**
+ * Phase 1: both sides run in mock mode (`run-capture.sh --base-mock`) so the
+ * only difference is the phase's own change. Brand-new routes (/gigs,
+ * /gigs/[id], /perform) show main's 404 as their "before".
+ */
+const PHASE_1 = {
+  labels: {
+    before: "Before — main (mock mode)",
+    after: "After — Phase 1 (mock mode)",
+  },
+  scenes: [
+    {
+      id: "sidebar",
+      title: "Sidebar organised around the cycle: Dig, Plan, Perform, then the tools (shown expanded on hover)",
+      viewport: "desktop",
+      async steps(page, h) {
+        await page.goto("/setlist");
+        await h.settle(page);
+        await page.locator("aside.app-sidebar").hover();
+        await page.waitForTimeout(600);
+      },
+    },
+    {
+      id: "phone-nav",
+      title: "Phone bar: Dig · Plan · Perform · Mix, with Favorites, Recommendations and History in a Tools sheet",
+      viewport: "mobile",
+      async steps(page, h) {
+        await page.goto("/favorites");
+        await h.settle(page);
+        await page.getByRole("button", { name: "Tools", exact: true }).click({ timeout: 3000 });
+      },
+    },
+    {
+      id: "set-planner-perform",
+      title: "Set Planner: the Live sync panel moves to /perform; a 'Perform this set →' button opens it there",
+      viewport: "desktop",
+      async steps(page, h) {
+        await page.goto("/setlist");
+        await h.settle(page);
+        await h.loadLargestSavedSet(page);
+        await page.getByRole("button", { name: "Live sync" }).click({ timeout: 3000 });
+      },
+    },
+    {
+      id: "perform-launcher",
+      title: "New /perform launcher: pick a set or gig, connect a controller, Live sync follows the set (before: 404 on main)",
+      viewport: "desktop",
+      fullPage: true,
+      async steps(page, h) {
+        await page.goto("/setlist");
+        await h.settle(page);
+        await h.loadLargestSavedSet(page);
+        await page.goto("/perform?set=local&name=UKG+Peak+Hour");
+        await page.getByRole("button", { name: "Connect controller" }).waitFor({ timeout: 5000 });
+      },
+    },
+    {
+      id: "gig-list",
+      title: "New gig list (Dig): upcoming gigs with their set and a cycle indicator each (before: 404 on main)",
+      viewport: "desktop",
+      async steps(page) {
+        await page.goto("/gigs");
+        await page.getByRole("link", { name: /Blue Light Friday/ }).waitFor({ timeout: 5000 });
+      },
+    },
+    {
+      id: "gig-page",
+      title: "New gig page: the cycle indicator (Dig done, Plan current), its linked set and details (before: 404 on main)",
+      viewport: "mobile",
+      fullPage: true,
+      async steps(page) {
+        await page.goto("/gigs");
+        await page.getByRole("link", { name: /Blue Light Friday/ }).click({ timeout: 5000 });
+        await page.getByRole("list", { name: /^Gig stage:/ }).waitFor();
+      },
+    },
+  ],
+};
+
+export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1 };

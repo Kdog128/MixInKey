@@ -2,7 +2,7 @@
 # Build, start, capture, stop — all in the foreground.
 #
 #   qa/run-capture.sh --phase=phase-0 [--pairs] [--no-build] [--skip-capture]
-#                     [--base-dir=/home/murmur/wt-phase0-before] [--base-ref=main]
+#                     [--base-dir=/home/murmur/wt-phase0-before] [--base-ref=main] [--base-mock]
 #                     [--strict] [--viewport=desktop|mobile|both] [--no-screenshots] [--only=scene-id,…]
 #
 # 1. Head = this checkout: `pnpm build`, then `next start` on :3100 (HEAD_PORT) with
@@ -11,6 +11,8 @@
 # 2. With --pairs, base = the git worktree at --base-dir (created from --base-ref
 #    if missing; deps installed if missing), built and started on :3200
 #    (BASE_PORT) with no API keys and no mock mode — today's keyless experience.
+#    --base-mock runs the base in mock mode too (same env as head), for phases
+#    whose change isn't mock mode itself.
 # 3. Runs qa/capture.mjs against head, then (with --pairs) qa/pairs.mjs base vs head.
 # 4. Always stops both servers (whole process group) and restores
 #    next-env.d.ts / tsconfig.tsbuildinfo churn in both trees.
@@ -30,6 +32,7 @@ BUILD=1
 CAPTURE=1
 BASE_DIR=/home/murmur/wt-phase0-before
 BASE_REF=main
+BASE_MOCK=0
 HEAD_PORT="${HEAD_PORT:-3100}"
 BASE_PORT="${BASE_PORT:-3200}"
 CAPTURE_ARGS=()
@@ -43,9 +46,10 @@ for arg in "$@"; do
     --skip-capture) CAPTURE=0 ;;
     --base-dir=*) BASE_DIR="${arg#*=}" ;;
     --base-ref=*) BASE_REF="${arg#*=}" ;;
+    --base-mock) BASE_MOCK=1 ;;
     --strict | --viewport=* | --no-screenshots) CAPTURE_ARGS+=("$arg") ;;
     --only=*) PAIRS_ARGS+=("$arg") ;;
-    -h | --help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "run-capture: unknown argument $arg" >&2; exit 2 ;;
   esac
 done
@@ -161,8 +165,10 @@ start "$REPO" "$HEAD_PORT" "$HEAD_LOG" "${HEAD_ENV[@]}"
 if [ "$PAIRS" = 1 ]; then
   : >"$BASE_LOG"
   [ -d "$BASE_DIR/node_modules" ] || (cd "$BASE_DIR" && pnpm install --frozen-lockfile) >>"$BASE_LOG" 2>&1
-  build "$BASE_DIR" "$BASE_LOG"
-  start "$BASE_DIR" "$BASE_PORT" "$BASE_LOG"
+  BASE_ENV=()
+  [ "$BASE_MOCK" = 1 ] && BASE_ENV=("${HEAD_ENV[@]}")
+  build "$BASE_DIR" "$BASE_LOG" "${BASE_ENV[@]}"
+  start "$BASE_DIR" "$BASE_PORT" "$BASE_LOG" "${BASE_ENV[@]}"
 fi
 
 # ── Capture ──────────────────────────────────────────────────────────────────

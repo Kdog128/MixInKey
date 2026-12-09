@@ -6,8 +6,8 @@
  *                       [--viewport=desktop|mobile|both] [--no-screenshots] [--strict]
  *
  * Walks today's pages (Compatibility empty → one track → two-track report),
- * then the DJ set cycle brief → pool → reactions → set → exports → perform →
- * review, then Favorites, Recommendations and History. Cycle stages that don't
+ * then the DJ set cycle gigs → gig page → brief → pool → reactions → set →
+ * exports → perform → review, then Favorites, Recommendations and History. Cycle stages that don't
  * exist yet (route 404s or its landmark is missing) are skipped with a log line
  * naming the phase that adds them; that phase replaces the stage's `path`,
  * `landmark` and `run` below with the real ones.
@@ -70,6 +70,17 @@ const STEPS = [
       await waitForCompatibility(page);
     },
   },
+  { id: "gigs", title: "Dig — gig list", addedIn: "Phase 1 (Foundations)", path: "/gigs", landmark: "Gigs", fullPage: true },
+  {
+    id: "gig",
+    title: "Dig — gig page with the cycle indicator",
+    addedIn: "Phase 1 (Foundations)",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+      await page.getByRole("list", { name: /^Gig stage:/ }).waitFor();
+    },
+  },
   { id: "brief", title: "Dig — gig brief", addedIn: "Phase 2 (Dig)", path: "/dig", landmark: /describe the night/i },
   { id: "pool", title: "Dig — research pool", addedIn: "Phase 2 (Dig)", path: "/dig/pool", landmark: /pool/i },
   { id: "reactions", title: "Dig — reactions + bench", addedIn: "Phase 2 (Dig)", path: "/dig/bench", landmark: /bench/i },
@@ -83,7 +94,15 @@ const STEPS = [
     run: loadLargestSavedSet,
   },
   { id: "exports", title: "Prep — exports", addedIn: "Phase 4 (Prep)", path: "/prep", landmark: /export/i },
-  { id: "perform", title: "Play — Perform mode", addedIn: "Phase 5 (Play)", path: "/play", landmark: /perform/i },
+  {
+    id: "perform",
+    title: "Perform — launcher with the working set and Live sync",
+    addedIn: "Phase 1 (launcher; full-screen Perform mode in Phase 5)",
+    path: "/perform?set=local",
+    landmark: "Perform",
+    fullPage: true,
+    run: (page) => page.getByRole("button", { name: "Connect controller" }).waitFor(),
+  },
   { id: "review", title: "Review — post-set review", addedIn: "Phase 6 (Review)", path: "/review", landmark: /review/i },
   { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },
   { id: "recommendations", title: "Recommendations", path: "/recommendations", landmark: "Recommendations", fullPage: true },
