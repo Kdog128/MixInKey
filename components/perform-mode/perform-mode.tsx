@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowLeftRight, Cable, ChevronLeft, ChevronRight, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
 import { DeckStrip } from "@/components/perform/deck-strip";
@@ -21,9 +21,10 @@ import type { PacingAlert } from "@/lib/plan/pacing";
 import { ACCENT_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-/** Re-renders every `ms` while `active`, returning the time. */
-function useNow(active: boolean, ms = 1000): number {
+/** Re-renders every `ms` while `active`; returns the time and a way to read it again now (after a step). */
+function useNow(active: boolean, ms = 1000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
+  const refresh = useCallback(() => setNow(Date.now()), []);
   useEffect(() => {
     if (!active) return;
     const tick = () => setNow(Date.now());
@@ -34,7 +35,7 @@ function useNow(active: boolean, ms = 1000): number {
       window.clearInterval(id);
     };
   }, [active, ms]);
-  return now;
+  return [now, refresh];
 }
 
 /** Big transport buttons; on phones the side ones stack their icon over a small label so four fit across. */
@@ -50,7 +51,7 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 /** Keys typed into a field, or with a modifier, aren't shortcuts. */
-function isShortcut(event: KeyboardEvent): boolean {
+function isShortcut(event: globalThis.KeyboardEvent): boolean {
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   const target = event.target as HTMLElement | null;
   return !target?.closest("input, textarea, select, [contenteditable='true']");
@@ -89,13 +90,12 @@ export function PerformMode({
 }) {
   const { state, act, controller, log, restart } = session;
   const ended = state.endedAt != null;
-  const at = useNow(open && !ended);
+  const [at, refreshNow] = useNow(open && !ended);
   const wake = useWakeLock(open && !ended);
   const fullscreen = useFullscreen();
   const [offPlan, setOffPlan] = useState<{ open: boolean; contrast: OffPlanContrast | null }>({ open: false, contrast: null });
   const [panel, setPanel] = useState<{ open: boolean; tab: SetPanelTab }>({ open: false, tab: "order" });
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const popupRef = useRef<HTMLDivElement>(null);
 
   const playing = playingIndex(state);
   const next = upNextIndex(state);
@@ -109,46 +109,36 @@ export function PerformMode({
 
   const step = (action: PerformAction) => {
     setConfirmEnd(false);
-    act(action);
+    if (act(action)) refreshNow();
   };
   const openOffPlan = (contrast: OffPlanContrast | null = null) => playing != null && setOffPlan({ open: true, contrast });
 
-  // Shortcuts: only for keys pressed in Perform mode itself, so the off-plan dialog, the side panel and tap tempo keep their own keys.
-  const keys = useRef({ step, openOffPlan, toggleFullscreen: fullscreen.toggle });
-  useEffect(() => {
-    keys.current = { step, openOffPlan, toggleFullscreen: fullscreen.toggle };
-  });
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as Node | null;
-      const inside = target === document.body || (target != null && popupRef.current?.contains(target));
-      if (!inside || !isShortcut(event)) return;
-      const run = (fn: () => void) => {
-        event.preventDefault();
-        // Holding a key down must not race through the set.
-        if (!event.repeat) fn();
-      };
-      switch (event.key) {
-        case " ":
-        case "ArrowRight":
-          return run(() => keys.current.step({ type: "next" }));
-        case "ArrowLeft":
-          return run(() => keys.current.step({ type: "back" }));
-        case "s":
-        case "S":
-          return run(() => keys.current.step({ type: "swap" }));
-        case "o":
-        case "O":
-          return run(() => keys.current.openOffPlan());
-        case "f":
-        case "F":
-          return run(() => keys.current.toggleFullscreen());
-      }
+  // Shortcuts: only for keys pressed in Perform mode itself (its DOM), so the off-plan dialog, the side panel and tap tempo keep their own keys.
+  // React bubbles events out of portals, so the check is on the DOM, not the React tree.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.target as Node) || !isShortcut(event.nativeEvent)) return;
+    const run = (fn: () => void) => {
+      event.preventDefault();
+      // Holding a key down must not race through the set.
+      if (!event.repeat) fn();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+    switch (event.key) {
+      case " ":
+      case "ArrowRight":
+        return run(() => step({ type: "next" }));
+      case "ArrowLeft":
+        return run(() => step({ type: "back" }));
+      case "s":
+      case "S":
+        return run(() => step({ type: "swap" }));
+      case "o":
+      case "O":
+        return run(() => openOffPlan());
+      case "f":
+      case "F":
+        return run(fullscreen.toggle);
+    }
+  };
 
   const findContrast = (alert: PacingAlert) =>
     alert.contrast && openOffPlan({ label: CONTRAST_LABEL[alert.kind] ?? "a contrast", reason: alert.title, filter: alert.contrast });
@@ -164,8 +154,8 @@ export function PerformMode({
     >
       <Dialog.Portal>
         <Dialog.Popup
-          ref={popupRef}
           aria-label={`Perform mode: ${title}`}
+          onKeyDown={onKeyDown}
           className="app-texture fixed inset-0 z-[100] flex flex-col overflow-y-auto outline-none"
           data-perform-mode
         >
@@ -174,7 +164,7 @@ export function PerformMode({
             <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-foreground/60 md:text-xs">Perform · {source}</p>
-                <Dialog.Title className="gradient-flow-text truncate text-lg font-bold tracking-tight md:text-2xl">{title}</Dialog.Title>
+                <h1 className="gradient-flow-text truncate text-lg font-bold tracking-tight md:text-2xl">{title}</h1>
               </div>
               <div className="order-last w-full md:order-none md:w-auto">
                 <StatusChips wake={wake} log={log} started={playing != null} controller={controller} onController={() => setPanel({ open: true, tab: "controller" })} />
