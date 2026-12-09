@@ -22,7 +22,10 @@
  * stack `rows` ([{ label, steps }]) in one composite (see `qa/pairs.mjs`).
  */
 
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { seedPlannerSet } from "./planner-sets.mjs";
+import { PREP_SET, linkPrepSet, musicFolder, taggedMp3 } from "./prep-fixture.mjs";
 
 const PHASE_0 = {
   labels: {
@@ -818,4 +821,183 @@ const PHASE_3 = {
   ],
 };
 
-export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2, "phase-3": PHASE_3 };
+
+/**
+ * Phase 4: both sides in mock mode; base = Phase 3's head. The gig-page
+ * scenes link the six-track Prep set (`qa/prep-fixture.mjs`: two hard
+ * transitions, two low-confidence readings) to Blue Light Friday on both
+ * sides (Phase 3 links sets too) and shoot the card after the Build card:
+ * Prep on this branch, the start of the Dig section on the base. Library
+ * scans go through the folder input (the File System Access picker can't be
+ * driven headless) with synthetic tagged files; Essentia reads a synthesized
+ * mock clip in the browser.
+ */
+const prepSection = (page) => page.locator("#prep");
+/** Prep, or on the base the card where it would be (the one after the Build card). */
+const prepOrNext = async (page) =>
+  (await prepSection(page).count()) ? prepSection(page) : page.locator("section[aria-labelledby=gig-plan-title]").locator("xpath=following-sibling::*[1]");
+
+async function prepGig(page, h, scan) {
+  await page.goto("/gigs");
+  const { gig } = await linkPrepSet(page);
+  await page.goto(`/gigs/${gig.id}`);
+  await page.getByRole("heading", { level: 1, name: "Blue Light Friday" }).waitFor(QUICK);
+  await page.mouse.move(700, 5);
+  const prep = prepSection(page);
+  if (await prep.count()) {
+    await prep.locator('[aria-label="Prep checklist"][aria-busy=false]').waitFor(QUICK);
+    if (scan) {
+      const music = musicFolder();
+      try {
+        await scan(music.dir);
+        await prep.locator("input[type=file][webkitdirectory]").setInputFiles(music.dir);
+        await prep.locator("[data-library-summary]").waitFor(QUICK);
+      } finally {
+        music.remove();
+      }
+    }
+  }
+  await h.settle(page, { timeout: 4000 });
+  await scrollTo(page, await prepOrNext(page), 12);
+  return prep;
+}
+
+/** Opens a checklist item unless it's open. */
+async function expandPrep(prep, id) {
+  const button = prep.locator(`[data-prep-item=${id}] button`).first();
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click(QUICK);
+}
+
+const prepClip = async (page) => boxOf(await prepOrNext(page), { height: (await prepSection(page).count()) ? undefined : 560 });
+
+const PHASE_4 = {
+  labels: {
+    before: "Before — Phase 3 (mock mode)",
+    after: "After — Phase 4 (mock mode)",
+  },
+  scenes: [
+    {
+      id: "prep-page",
+      title: "New Prep stage (/prep, now in the sidebar): every upcoming gig with its four-item checklist at a glance, each opening the gig's Prep (before: 404 on Phase 3)",
+      viewport: "desktop",
+      async steps(page) {
+        await page.goto("/prep");
+        await page.getByText(/of 4 ready/).first().waitFor(QUICK);
+      },
+    },
+    {
+      id: "phone-nav",
+      title: "Phone bar: Prep joins Dig · Plan · Perform (it was hidden until built)",
+      viewport: "mobile",
+      clip: () => ({ x: 0, y: 844 - 96, width: 390, height: 96 }),
+      async steps(page, h) {
+        await page.goto("/gigs");
+        await h.settle(page, { timeout: 4000 });
+      },
+    },
+    {
+      id: "gig-prep",
+      title: "The gig page's Prep step (Blue Light Friday with a six-track set): the checklist — every track owned, no missing BPM/key, no red transitions left, an export — each with its fix, until the gig moves to prepped",
+      viewport: "desktop",
+      keepScroll: true,
+      beforeOnce: "Blue Light Friday with the same set linked: no Prep step; the Dig section follows the Build card",
+      clip: prepClip,
+      rows: [
+        {
+          label: "At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser",
+          steps: (page, h) => prepGig(page, h),
+        },
+        {
+          label: "Library scanned (two files by their tags, two by filename): You own 4 of 6 in the set; 2 to buy, each a Beatport search",
+          steps: (page, h) => prepGig(page, h, async () => undefined),
+        },
+        {
+          label: "Your own file: Essentia reads it in a worker (123.9 BPM · 11A from a 124 BPM F♯ minor clip) and replaces the listed 122 · 8A only if you say so",
+          async steps(page, h) {
+            const prep = await prepGig(page, h);
+            await expandPrep(prep, "analysed");
+            const wav = await page.request.get("/api/mock/audio/afro-house-124-fsm.wav").then((res) => res.body());
+            await prep.getByLabel("Audio file for Salt on the Window").setInputFiles({ name: "Salt on the Window.wav", mimeType: "audio/wav", buffer: wav });
+            await prep.getByRole("group", { name: /Your file's reading/ }).waitFor({ timeout: 60_000 });
+            await scrollTo(page, prep, 12);
+          },
+        },
+        {
+          label: "Red transitions: acknowledge each (“I'll handle it live”) or fix it in the planner; RMX's key-shift fix shows where it has one",
+          async steps(page, h) {
+            const prep = await prepGig(page, h);
+            await expandPrep(prep, "transitions");
+            await prep.getByRole("button", { name: "I'll handle it live" }).first().click(QUICK);
+            await prep.getByRole("button", { name: "Undo" }).waitFor(QUICK);
+            await page.mouse.move(700, 5);
+          },
+        },
+        {
+          label: "Every box ticked (all six owned, both transitions acknowledged, Rekordbox XML downloaded): the gig moves to prepped",
+          async steps(page, h) {
+            const prep = await prepGig(page, h, async (dir) => {
+              writeFileSync(join(dir, "Marlowe Vance - Late Checkout.mp3"), Buffer.alloc(4096));
+              writeFileSync(join(dir, "Beatport", "03 track.mp3"), taggedMp3({ TIT2: "Copper Skies", TPE1: "Saffron Hill" }));
+            });
+            await expandPrep(prep, "transitions");
+            for (let i = 0; i < 2; i++) await prep.getByRole("button", { name: "I'll handle it live" }).first().click(QUICK);
+            await prep.locator("[data-prep-item=transitions][data-done=true]").waitFor(QUICK);
+            await prep.getByRole("button", { name: "Export", exact: true }).click(QUICK);
+            await Promise.all([page.waitForEvent("download"), page.getByRole("dialog").getByRole("button", { name: /^Rekordbox XML/ }).click(QUICK)]);
+            await page.keyboard.press("Escape");
+            await prep.getByText("Prepped. Every track owned, analysed and exported.").waitFor(QUICK);
+            await page.mouse.move(700, 5);
+            await page.waitForTimeout(6000); // the "Prepped" toast goes
+            await scrollTo(page, prep, 12);
+          },
+        },
+      ],
+    },
+    {
+      id: "planner-export",
+      title: "Export from the Set Planner (and the gig's Prep): Rekordbox XML with library folder, filename pattern and DJ name, M3U8, CSV with every field, a Beatport buy list as a page or CSV — and how it gets onto the XDJ-XZ",
+      viewport: "desktop",
+      async steps(page, h) {
+        await linkedPlanner(page, h, (pool) => PREP_SET.map((s) => pool.find((t) => t.spotify_id === s.id)));
+        await page.mouse.move(700, 5);
+        await page.getByRole("button", { name: "Export", exact: true }).click(QUICK);
+        await page.getByRole("dialog").getByText("Rekordbox settings").waitFor(QUICK);
+      },
+    },
+    {
+      id: "tap-tempo",
+      title: "Tap tempo on every BPM (pool and bench rows, set rows, track cards, Prep): tap or press T along to the track — 119 against the listed 121 reads as a match, with half and double time",
+      viewport: "desktop",
+      keepScroll: true,
+      clip: async (page) => boxOf(page.locator("[data-track-id]").filter({ hasText: "Low Tide Signals" }).first(), { pad: 8, height: 360 }),
+      async steps(page, h) {
+        await openGig(page, "Blue Light Friday");
+        await h.settle(page, { timeout: 4000 });
+        const row = page.locator("[data-track-id]").filter({ hasText: "Low Tide Signals" }).first();
+        await scrollTo(page, row, 160);
+        await row.getByRole("button", { name: /^Tap tempo/ }).first().click({ timeout: 3000 });
+        for (let i = 0; i < 6; i++) {
+          await page.keyboard.press("t");
+          await page.waitForTimeout(500);
+        }
+      },
+    },
+    {
+      id: "waveform-hover",
+      title: "Waveform preview on hover (set rows here; pool rows and track cards too): the 30-second preview decoded in the browser, cached in memory and IndexedDB, drawn behind the row",
+      viewport: "desktop",
+      keepScroll: true,
+      clip: async (page) => boxOf(page.locator("[data-rfd-draggable-id]").nth(1), { pad: 12 }),
+      async steps(page, h) {
+        await linkedPlanner(page, h, (pool) => PREP_SET.map((s) => pool.find((t) => t.spotify_id === s.id)));
+        const row = page.locator("[data-rfd-draggable-id]").nth(1);
+        await scrollTo(page, row, 300);
+        await row.hover();
+        await row.locator("[data-waveform=ready]").waitFor({ timeout: 15_000 }).catch(() => undefined);
+        await page.waitForTimeout(400);
+      },
+    },
+  ],
+};
+
+export const PHASES = { "phase-0": PHASE_0, "phase-1": PHASE_1, "phase-2": PHASE_2, "phase-3": PHASE_3, "phase-4": PHASE_4 };

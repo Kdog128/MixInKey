@@ -7,7 +7,7 @@
  *
  * Walks today's pages (Compatibility empty → one track → two-track report),
  * then the DJ set cycle gigs → gig page → brief → research → pool →
- * reactions → taste → seed track → set → exports → perform → review, then
+ * reactions → taste → seed track → set → prep (library scan, export) → perform → review, then
  * Favorites, Recommendations and History. Cycle stages that don't
  * exist yet (route 404s or its landmark is missing) are skipped with a log line
  * naming the phase that adds them; that phase replaces the stage's `path`,
@@ -41,6 +41,7 @@ import {
   settle,
   waitForCompatibility,
 } from "./harness.mjs";
+import { musicFolder } from "./prep-fixture.mjs";
 
 const args = parseArgs();
 const phase = args.phase ?? "phase-0";
@@ -198,7 +199,30 @@ const STEPS = [
     fullPage: true,
     run: loadLargestSavedSet,
   },
-  { id: "exports", title: "Prep — exports", addedIn: "Phase 4 (Prep)", path: "/prep", landmark: /export/i },
+  {
+    id: "prep",
+    title: "Prep — /prep → Blue Light Friday's checklist: scan a music folder (synthetic tagged files), export Rekordbox XML",
+    addedIn: "Phase 4 (Prep)",
+    path: "/prep",
+    landmark: "Prep",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+      const prep = page.locator("#prep");
+      await prep.locator('[aria-label="Prep checklist"][aria-busy=false]').waitFor();
+      const music = musicFolder();
+      try {
+        await prep.locator("input[type=file][webkitdirectory]").setInputFiles(music.dir);
+        await prep.locator("[data-library-summary]").waitFor();
+      } finally {
+        music.remove();
+      }
+      await prep.getByRole("button", { name: "Export", exact: true }).click();
+      await Promise.all([page.waitForEvent("download"), page.getByRole("dialog").getByRole("button", { name: /^Rekordbox XML/ }).click()]);
+      await page.keyboard.press("Escape");
+      await prep.locator("[data-prep-item=exported][data-done=true]").waitFor();
+    },
+  },
   {
     id: "perform",
     title: "Perform — launcher with the working set and Live sync",

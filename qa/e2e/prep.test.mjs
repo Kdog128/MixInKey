@@ -12,29 +12,19 @@
  * `pnpm test:e2e` starts the app in mock mode (or uses BASE_URL).
  */
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { parseCsv } from "../../lib/export/csv.ts";
 import { parseM3u8 } from "../../lib/export/m3u8.ts";
-import { clientIdFor, openPage, settle } from "../harness.mjs";
+import { clientIdFor, openPage } from "../harness.mjs";
+import { PREP_SET, linkPrepSet, musicFolder, taggedMp3 } from "../prep-fixture.mjs";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 /** Fresh visitors per run, so a rerun against a long-lived server starts from the seed again. */
 const RUN = Date.now().toString(36);
 const visitor = (key) => clientIdFor(`e2e-prep:${key}:${RUN}`);
-
-/** The set, in order: 122 → 132 and 131 → 123 (8A → 3A) are hard; 2 and 3 are low confidence. */
-const SET = [
-  { id: "Oyj3cenZUQ6lXuoXpqcV46", artist: "Marlowe Vance", title: "Low Tide Signals" },
-  { id: "5A0BVsaJN8TDsIB1wi3Bna", artist: "Saffron Hill", title: "Salt on the Window" },
-  { id: "pK0vdAK1BWvzW2fx6Udbh8", artist: "Dex Carrow", title: "Southside Rewind" },
-  { id: "yMF1KaFRQM0RxCGHTMkhiw", artist: "Dex Carrow, Kayla Strand", title: "Two Step Romance (feat. Kayla Strand)" },
-  { id: "r6W1zC6hhOlPyAtPQ67lVS", artist: "Marlowe Vance", title: "Late Checkout" },
-  { id: "lEMRJ8KbH2Hzcs3500B7rS", artist: "Saffron Hill", title: "Copper Skies" },
-];
 
 let browser;
 let music;
@@ -44,39 +34,8 @@ before(async () => {
 });
 after(async () => {
   await browser?.close();
-  if (music) rmSync(music.root, { recursive: true, force: true });
+  music?.remove();
 });
-
-// ── A music folder: the first four set tracks (two by tags, two by filename), plus noise ──
-
-const syncsafe = (n) => [(n >>> 21) & 0x7f, (n >>> 14) & 0x7f, (n >>> 7) & 0x7f, n & 0x7f];
-const frame = (id, text) => {
-  const body = Buffer.concat([Buffer.from([3]), Buffer.from(text, "utf8")]);
-  return Buffer.concat([Buffer.from(id, "latin1"), Buffer.from(syncsafe(body.length)), Buffer.from([0, 0]), body]);
-};
-/** An ID3v2.4 tag (UTF-8 text frames) on a few bytes of silence-shaped junk: tags only, no real audio. */
-function taggedMp3(tags) {
-  const frames = Buffer.concat(Object.entries(tags).map(([id, text]) => frame(id, String(text))));
-  return Buffer.concat([Buffer.from("ID3"), Buffer.from([4, 0, 0]), Buffer.from(syncsafe(frames.length)), frames, Buffer.alloc(2048, 0)]);
-}
-
-function musicFolder() {
-  const root = mkdtempSync(join(tmpdir(), "mixinkey-e2e-library-"));
-  const dir = join(root, "Music");
-  mkdirSync(join(dir, "Beatport"), { recursive: true });
-  const files = {
-    // Tagged: the tags win over a meaningless filename.
-    "Beatport/01 track.mp3": taggedMp3({ TIT2: "Low Tide Signals", TPE1: "Marlowe Vance", TBPM: 121, TKEY: "Am" }),
-    "Beatport/02 track.mp3": taggedMp3({ TIT2: "Salt on the Window (Original Mix)", TPE1: "Saffron Hill", TBPM: 122 }),
-    // Untagged: matched by "Artist - Title" filenames.
-    "Dex Carrow - Southside Rewind.mp3": Buffer.alloc(4096, 0),
-    "Dex Carrow, Kayla Strand - Two Step Romance (feat. Kayla Strand).mp3": Buffer.alloc(4096, 0),
-    "Somebody Else - Not In The Set.mp3": taggedMp3({ TIT2: "Not In The Set", TPE1: "Somebody Else" }),
-    "notes.txt": Buffer.from("not audio"),
-  };
-  for (const [name, data] of Object.entries(files)) writeFileSync(join(dir, name), data);
-  return { root, dir };
-}
 
 // ── Helpers ──
 
@@ -93,10 +52,7 @@ const api = (page, path, init) =>
 async function withSet(key, viewport = "desktop") {
   const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport, clientId: visitor(key) });
   await page.goto("/gigs");
-  const { gigs } = await api(page, "/api/gigs");
-  const gig = gigs.find((g) => g.name === "Blue Light Friday");
-  const saved = await api(page, "/api/setlists", { method: "POST", body: JSON.stringify({ name: "Prep test set", tracks: SET.map((t, i) => ({ spotify_id: t.id, position: i + 1 })) }) });
-  await api(page, `/api/gigs/${gig.id}`, { method: "PATCH", body: JSON.stringify({ link_set_id: saved.id }) });
+  const { gig } = await linkPrepSet(page);
   return { context, page, gig };
 }
 
@@ -164,7 +120,7 @@ test("prep a gig: library scan and buy list, a file's reading, acknowledged tran
     await use.click();
     await salt.getByText(`Saved ${bpm} BPM · ${camelot} from your file.`).waitFor();
     const { dig } = await api(page, `/api/gigs/${gig.id}`);
-    const row = dig.pool.find((t) => t.spotify_id === SET[1].id);
+    const row = dig.pool.find((t) => t.spotify_id === PREP_SET[1].id);
     assert.equal(row.bpm, Number(bpm));
     assert.equal(row.camelot, camelot);
     assert.equal(row.confidence, "high", "the DJ's own file is the reading to trust");
@@ -174,7 +130,7 @@ test("prep a gig: library scan and buy list, a file's reading, acknowledged tran
     // Transitions: the new reading made #1 → #2 clash too (8A → 11A), so three to acknowledge.
     await expand(prep, "transitions");
     await item(prep, "transitions").getByText("3 hard transitions to fix or acknowledge.").waitFor();
-    assert.match(await prep.locator(`[data-transition="${SET[0].id}>${SET[1].id}"]`).innerText(), /Low Tide Signals into Salt on the Window/);
+    assert.match(await prep.locator(`[data-transition="${PREP_SET[0].id}>${PREP_SET[1].id}"]`).innerText(), /Low Tide Signals into Salt on the Window/);
     for (let i = 0; i < 3; i++) await prep.getByRole("button", { name: "I'll handle it live" }).first().click();
     await prep.locator("[data-prep-item=transitions][data-done=true]").waitFor();
     assert.equal(await item(prep, "transitions").getByRole("button", { name: "Undo" }).count(), 3);
@@ -283,7 +239,7 @@ test("the Set Planner exports the working set, and an export of a gig's set tick
   const { context, page, gig } = await withSet("planner");
   try {
     const { dig } = await api(page, `/api/gigs/${gig.id}`);
-    const rows = SET.map((s, i) => {
+    const rows = PREP_SET.map((s, i) => {
       const t = dig.pool.find((p) => p.spotify_id === s.id);
       return { spotify_id: t.spotify_id, position: i + 1, name: t.title, artist: t.artist, album: t.album ?? "", image: t.artwork_url, bpm: t.bpm, original_bpm: t.bpm, musical_key: t.musical_key, camelot_label: t.camelot, duration_ms: t.duration_ms ?? 0 };
     });
@@ -303,7 +259,7 @@ test("the Set Planner exports the working set, and an export of a gig's set tick
     const m3u = parseM3u8((await download(page, dialog, /^M3U8 playlist/)).text);
     assert.deepEqual(
       m3u.entries.map((e) => e.label),
-      SET.map((t) => `${t.artist} - ${t.title}`)
+      PREP_SET.map((t) => `${t.artist} - ${t.title}`)
     );
     await page.keyboard.press("Escape");
     await page.waitForFunction(async (id) => {
@@ -329,9 +285,11 @@ test("/prep lists upcoming gigs with their checklist and opens a gig's Prep", as
     await page.waitForURL(/\/gigs\/[^/]+#prep$/);
     const prep = page.locator("#prep");
     await prep.getByText("Checking the set “UKG Peak Hour”, 8 tracks.").waitFor();
-    await settle(page);
-    const top = await prep.evaluate((el) => el.getBoundingClientRect().top);
-    assert.ok(top >= 0 && top < 200, `scrolled to Prep (top at ${top}px)`);
+    // Scrolled to Prep once the set loads.
+    await page.waitForFunction(() => {
+      const top = document.getElementById("prep")?.getBoundingClientRect().top;
+      return top != null && top >= 0 && top < 200;
+    });
   } finally {
     await context.close();
   }
