@@ -16,16 +16,23 @@
  *   playing then. Stops when nothing fits.
  * - `chillTrack(fit)` — a candidate as a queue entry (`PerformTrack`), with
  *   where it came from and why.
+ * - `acceptRequestStep(state, request)` — an accepted guest request as the
+ *   `request` step: in at its best slot in the queue (`scoreRequest` from
+ *   `lib/requests/score.ts`, against now playing and what's queued), with its
+ *   score; logged `request_accepted`.
  *
  * Not a recommendation engine: candidates come from the gig's pool and
  * bench and the recs engine (`lib/chill/candidates.ts`); this only orders
  * and picks among them. Used by `lib/chill/use-chill-session.ts` and Chill
  * mode (`components/chill-mode/`). Key exports: `ROLLING_AHEAD`,
- * `queuedCount`, `fitsNow`, `refill`, `chillTrack`, `playedIds`.
+ * `queuedCount`, `fitsNow`, `refill`, `chillTrack`, `acceptRequestStep`,
+ * `playedIds`.
  */
-import { perform, playingIndex, toPerformTrack, type PerformState, type PerformTrack, type StepContext, type StepResult } from "@/lib/perform/state";
+import { perform, playingIndex, toPerformTrack, type PerformAction, type PerformState, type PerformTrack, type StepContext, type StepResult } from "@/lib/perform/state";
 import { rowFromFit } from "@/lib/plan/client";
 import { rankFits, type FitCandidate, type RankedFit } from "@/lib/plan/fits";
+import type { GuestRequest } from "@/lib/requests/model";
+import { scoreRequest } from "@/lib/requests/score";
 
 /** Tracks kept queued after now playing (about a minute and a half of previews). */
 export const ROLLING_AHEAD = 3;
@@ -68,4 +75,11 @@ export function refill(
     events.push(...step.events);
   }
   return { state: current, events };
+}
+
+/** The `request` step for an accepted guest request: its best slot from up next on, and its score. */
+export function acceptRequestStep(state: PerformState, request: Pick<GuestRequest, "id" | "guest_name" | "track">): Extract<PerformAction, { type: "request" }> {
+  const fit = scoreRequest(state.order, state.starts.length, request.track);
+  const track = { ...toPerformTrack({ ...request.track, position: 0 }, `request:${request.id}`), request: { id: request.id, guest: request.guest_name } };
+  return { type: "request", track, position: fit.slot.position, score: fit.score };
 }

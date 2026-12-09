@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chillTrack, fitsNow, playedIds, queuedCount, refill, ROLLING_AHEAD } from "@/lib/chill/queue";
+import { acceptRequestStep, chillTrack, fitsNow, playedIds, queuedCount, refill, ROLLING_AHEAD } from "@/lib/chill/queue";
 import { mixBadge } from "@/lib/mix-badges";
 import { initialPerformState, perform, type PerformState } from "@/lib/perform/state";
 import type { FitCandidate } from "@/lib/plan/fits";
@@ -100,5 +100,29 @@ describe("chill queue", () => {
 
   it("makes a queue entry from a candidate with its source and reason", () => {
     expect(chillTrack(fit("nine", 125, "9A", "recs"))).toMatchObject({ key: "rec:id-nine", spotify_id: "id-nine", name: "nine", bpm: 125, camelot_label: "9A", off_plan: { source: "recs", reason: "nine fits" } });
+  });
+});
+
+describe("chill queue: guest requests", () => {
+  const request = (name: string, bpm: number, camelot: string) => ({
+    id: `req-${name}`,
+    guest_name: "Sam",
+    track: { ...row(name, bpm, camelot), preview_url: null },
+  });
+
+  it("slots an accepted request at its best place in the queue and logs request_accepted with its score", () => {
+    // Playing 8A; queued: 8A, then a jump to 11A, then 11A. An 11A request blends best next to its own key.
+    const state = playing([row("a", 124, "8A"), row("b", 124, "8A"), row("c", 126, "11A"), row("d", 126, "11A")]);
+    const step = acceptRequestStep(state, request("r", 126, "11A"));
+    expect(step).toMatchObject({ type: "request", position: 2, track: { key: "request:req-r", request: { id: "req-r", guest: "Sam" }, spotify_id: "id-r" } });
+    expect(step.score).toBeGreaterThan(0);
+    const { state: next, events } = perform(state, step, ctx());
+    expect(names(next)).toBe("a b r c d");
+    expect(events[0]).toMatchObject({ type: "request_accepted", position: 2, payload: { request_id: "req-r", guest: "Sam", score: step.score } });
+  });
+
+  it("puts a request that blends with now playing up next", () => {
+    const state = playing([row("a", 124, "8A"), row("b", 130, "3B")]);
+    expect(acceptRequestStep(state, request("r", 124, "8A")).position).toBe(1);
   });
 });
