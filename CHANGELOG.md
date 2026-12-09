@@ -4,6 +4,20 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 5 — Perform
+
+On `murmur/phase-5-perform` (stacked on Phase 4); the PR comes with the last of Phase 5's three passes. Pass 5a:
+
+#### Added
+
+- **Perform mode:** from `/perform`, **Start Perform mode** opens your set full screen for a dark booth — now playing (cover, title, artist, BPM with tap tempo, key) and up next with its mix badge and key-shift advice, big **Back / Swap / Next** and **Off-plan** buttons with keyboard shortcuts (Space or →, ←, S, O, F; shown on screen), **Skip** and **Play next** from the running order, and **End set**. It keeps the screen awake (or tells you to turn off auto-lock), survives a reload, and Exit leaves the set running.
+- **Mix cue:** a bar for the playing track with the moment to start blending into up next — earlier for an easy blend, later for a hard one — counting down, then "Mix now", then how far past the planned end you are.
+- **Set time and progress:** elapsed and remaining for the set, and the set across the top in the planner's colour language (blue building, red peak, purple comedown) with "You are here".
+- **Live set intelligence:** quiet chips for the peak-hour countdown on the venue's clock (a rehearsal clock on any other day), when your own peak arrives against it, and set / BPM / key fatigue from what you've actually played. A fatigue chip can look for a breather, a tempo change or a key change off-plan.
+- **Off-plan pick:** the best-compatible tracks for right now from the gig's bench and pool and the recommendation engine, each with its way back into your plan; one tap puts it in as up next.
+- **Your controller in Perform mode:** connect it on the launcher or in Perform mode; the deck strip shows under up next and the decks move now playing on.
+- **Perform log:** every track start, skip, swap, off-plan pick and controller event is saved with its time for the post-set review. If the site's database isn't updated yet, the log is kept in your browser and uploaded later.
+
 ### Phase 4 — Prep
 
 Kdog128/MixInKey#22 (stacked on Kdog128/MixInKey#21).

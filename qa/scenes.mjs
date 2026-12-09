@@ -1096,7 +1096,7 @@ const PHASE_5 = {
           steps: (page) => launcherOnGig(page),
         },
         {
-          label: "Warm-up, 2½ minutes into the set: start the mix in 2:22 (a 32-bar blend into a Smooth Mix), peak hour in 2 h 28 min on the rehearsal clock (the gig is Friday), your own peak in 18 min — 2 h 10 min early for it",
+          label: "Warm-up, 2½ minutes into the set: start the mix in 2:22 (a 32-bar blend into a Smooth Mix), peak hour in 2 h 28 min on the rehearsal clock (the gig is Friday), your own peak in 17 min — 2 h 11 min early for it",
           async steps(page) {
             const mode = await performSet(page, [0]);
             await performClock(page, mode, 2.5);
