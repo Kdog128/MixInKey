@@ -25,7 +25,7 @@ Merge order for this track: Kdog128/MixInKey#12 → #15 → #21 → #22 → #23 
 
 ## Current phase and step
 
-**Phase 6 — Review: pass 6a is done; next is pass 6b** on the same branch `murmur/phase-6-review` (from `murmur/phase-5-perform`; Kdog128/MixInKey#23 open; no Phase 6 PR yet — 6b opens it). Nothing is half-finished from 6a. Scratch files live outside the repo (`/home/murmur/pw-6a/`). The helper worktree `/home/murmur/wt-phase6a-patterns` (local branch `phase-6a-patterns`, fully merged) can be removed. Base worktree for Phase 6 pairs: `/home/murmur/wt-phase6-before` (detached at `origin/murmur/phase-5-perform` 99cdc0b, already built).
+**Phase 6 — Review: pass 6a is done; next is pass 6b** on the same branch `murmur/phase-6-review` (from `murmur/phase-5-perform`; Kdog128/MixInKey#23 open; no Phase 6 PR yet — 6b opens it). Nothing is half-finished from 6a. Scratch files live outside the repo (`/home/murmur/pw-6a/`). The helper worktree and its local branch `phase-6a-patterns` were merged and removed. Base worktree for Phase 6 pairs: `/home/murmur/wt-phase6-before` (detached at `origin/murmur/phase-5-perform` 99cdc0b, already built).
 
 **What 6a built** (details in `qa/reports/phase-6.md` "6a" and `lib/review/README.md`):
 - `lib/review/`: `log.ts` (`readSetLog` — the played sequence from stored or outbox events), `review.ts` (`buildSetReview`, `summarizeSet`), `patterns.ts` (`setPatterns` → insight cards; thresholds exported), `feed.ts` (`setSignals`, `applySetSignals` → `taste_profiles.learned.sets`), `store.ts` (`loadGigReview`, `saveGigReview`, `gigLogs`, `gigDigTracks`, `pickSession`), `patterns-store.ts` (`reviewOverview`, `feedTaste`, `playedSets`), `client.ts` (+ `localSetLog` outbox fallback).
