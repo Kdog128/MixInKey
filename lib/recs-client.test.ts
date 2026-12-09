@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markKey, readMarks } from "@/lib/graveyard/model";
-import { applyTrackLists } from "@/lib/recs-client";
+import { applyTrackLists, seedRuns } from "@/lib/recs-client";
 
 const mark = (reaction: string, title: string, artist: string, spotify_id: string | null) => ({ reaction, title, artist, spotify_id, track_key: markKey({ title, artist }), created_at: "2026-12-01" });
 
@@ -15,5 +15,21 @@ describe("applyTrackLists (our side of the recommendation call)", () => {
 
   it("leaves the engine's picks alone without lists", () => {
     expect(applyTrackLists(picks, readMarks([]))).toEqual(picks);
+  });
+});
+
+describe("seedRuns (personal seeds from the DJ's Spotify)", () => {
+  const seed = (spotify_id: string | null, title: string, bpm: number | null = 124, camelot: string | null = "8A") => ({ spotify_id, title, artist: "A", album: "", bpm, camelot, release_date: null });
+
+  it("gives the last of three slots to the DJ's first usable personal seed", () => {
+    const { runs, skipped } = seedRuns([seed("a", "One"), seed("b", "Two"), seed("c", "Three"), seed(null, "No id")], [seed("p0", "No key", 124, null), seed("p1", "Mine")]);
+    expect(runs.map((r) => r.label)).toEqual(["A — One", "A — Two", "Your Spotify: A — Mine"]);
+    expect(skipped).toEqual(["A — No id"]);
+  });
+
+  it("skips a personal seed the caller already passed, and changes nothing without personal seeds", () => {
+    expect(seedRuns([seed("a", "One")], [seed("a", "One"), seed("p", "Mine")]).runs.map((r) => r.label)).toEqual(["A — One", "Your Spotify: A — Mine"]);
+    expect(seedRuns([seed("a", "One"), seed("b", "Two"), seed("c", "Three")]).runs).toHaveLength(3);
+    expect(seedRuns([], [seed("p", "Mine")]).runs.map((r) => r.label)).toEqual(["Your Spotify: A — Mine"]);
   });
 });

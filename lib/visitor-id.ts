@@ -81,6 +81,23 @@ export function getVisitorClientId(): string {
   }
 }
 
+/**
+ * Browser-only. Points this browser at another visitor id — an account's
+ * canonical id after sign-in, or a fresh guest id (`null`) after sign-out —
+ * and answers the id it used before. Callers reload so every module reads it.
+ */
+export function setVisitorClientId(next: string | null): string {
+  const previous = getVisitorClientId();
+  const id = parseVisitorClientId(next) ?? createVisitorId();
+  memoryVisitorId = id;
+  try {
+    localStorage.setItem(VISITOR_ID_STORAGE_KEY, id);
+  } catch {
+    // Storage blocked: this tab keeps the id in memory.
+  }
+  return previous;
+}
+
 function logVisitorId(id: string): void {
   if (loggedVisitorId || typeof window === "undefined") return;
   loggedVisitorId = true;

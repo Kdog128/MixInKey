@@ -59,6 +59,21 @@ describe("limits and status", () => {
   });
 });
 
+describe("festival lookups", () => {
+  it("count against the same caps as digs when they spent a search", async () => {
+    vi.stubEnv("DIG_DAILY_CAP_PER_VISITOR", "2");
+    await run(A, { searches: 3, created_at: "2026-12-09T01:00:00Z" });
+    const lookup = (clientId: string, searches: number) =>
+      db.from("festival_lookups").insert({ client_id: clientId, url: "https://f.com/", url_hash: "h".repeat(64), searches, created_at: "2026-12-09T02:00:00Z" });
+    await lookup(A, 0); // a cache hit: free
+    expect(await digStatus(db, A, NOW)).toMatchObject({ paused: false, remaining: { visitor: 1, global: 99 } });
+    await lookup(A, 1);
+    expect(await digStatus(db, A, NOW)).toMatchObject({ paused: true, code: "cap_visitor", remaining: { visitor: 0, global: 98 } });
+    await lookup(B, 1);
+    expect(await digStatus(db, B, NOW)).toMatchObject({ paused: false, remaining: { visitor: 1, global: 97 } });
+  });
+});
+
 describe("brief cache", () => {
   it("hashes the normalized brief, settings (minus vibe answers) and taste", () => {
     const hash = briefHash("Rooftop day party, Afro house!", { genres: ["Afro House"], popularity: 40 }, "t1");

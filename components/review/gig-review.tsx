@@ -20,12 +20,13 @@ import { flushPerformLog } from "@/lib/perform/use-perform-log";
 import { totalTaps } from "@/lib/requests/reactions";
 import { fetchGigReview, localSetLog } from "@/lib/review/client";
 import { buildSetReview, type SetReview } from "@/lib/review/review";
+import type { TrackLinks } from "@/lib/track-links";
 import { COHESIVE_INNER_CARD_CLASS, EYEBROW_CLASS, PAGE_CONTENT_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 type Load =
   | { kind: "loading" }
-  | { kind: "ready"; gig: Gig; review: SetReview | null; source: "server" | "browser" | "none"; runs: number }
+  | { kind: "ready"; gig: Gig; review: SetReview | null; source: "server" | "browser" | "none"; runs: number; links: Record<string, TrackLinks> }
   | { kind: "unavailable"; error: GigsApiError }
   | { kind: "missing" }
   | { kind: "error"; message: string };
@@ -52,7 +53,7 @@ export function GigReview({ id }: { id: string }) {
         if (!live) return;
         const local = view.log === "needs_migration" ? localSetLog(id) : null;
         const review = view.review ?? (local && local.played.length > 0 ? buildSetReview(local) : null);
-        setLoad({ kind: "ready", gig: view.gig, review, source: view.review ? "server" : review ? "browser" : "none", runs: view.runs });
+        setLoad({ kind: "ready", gig: view.gig, review, source: view.review ? "server" : review ? "browser" : "none", runs: view.runs, links: view.links ?? {} });
       },
       (err: unknown) => {
         if (!live) return;
@@ -99,7 +100,7 @@ export function GigReview({ id }: { id: string }) {
   );
 }
 
-function ReviewBody({ gig, review, source, runs, onSaved }: Extract<Load, { kind: "ready" }> & { onSaved: (gig: Gig) => void }) {
+function ReviewBody({ gig, review, source, runs, links, onSaved }: Extract<Load, { kind: "ready" }> & { onSaved: (gig: Gig) => void }) {
   return (
     <>
       <PageHeader icon="star" title={gig.name} description={[formatGigDate(gig.gig_date), "Post-set review"].filter(Boolean).join(" · ")} />
@@ -126,7 +127,7 @@ function ReviewBody({ gig, review, source, runs, onSaved }: Extract<Load, { kind
             </Section>
           </div>
           <Section id="transitions" title={`Transitions (${review.transitions.length})`}>
-            <TransitionList review={review} />
+            <TransitionList review={review} links={links} />
           </Section>
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <Section id="crowd" title="Crowd reactions">

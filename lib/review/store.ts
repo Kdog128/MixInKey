@@ -17,11 +17,14 @@
  * - `gigDigTracks` reads each gig's pool and the tracks the DJ iced in Dig
  *   (the latest reaction per track wins), for pattern recognition; empty
  *   when the Dig tables aren't there.
+ * - `gigTrackLinks` reads the SoundCloud/Hypeddit pages research found for a
+ *   gig's pool and bench tracks (the review's link-out icons); empty when
+ *   the Dig tables aren't there or can't be read — never an error.
  *
  * Errors are `GigStoreError`s (`lib/gigs/store.ts`). Used by
  * `app/api/gigs/[id]/review` and `app/api/review`. Key exports:
  * `loadGigReview`, `saveGigReview`, `gigLogs`, `gigDigTracks`,
- * `pickSession`, `GigLog`, `GigReviewView`, `ReviewSession`.
+ * `gigTrackLinks`, `pickSession`, `GigLog`, `GigReviewView`, `ReviewSession`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
@@ -31,6 +34,7 @@ import { EVENT_COLUMNS, SESSION_COLUMNS, type PerformSession, type StoredPerform
 import { PERFORM_NEEDS_MIGRATION_MESSAGE } from "@/lib/perform/store";
 import { readSetLog, type SetLog } from "@/lib/review/log";
 import { buildSetReview, type SetReview } from "@/lib/review/review";
+import { linkIndex, type TrackLinks } from "@/lib/track-links";
 
 type Db = Pick<SupabaseClient, "from">;
 type DbError = { code?: string; message: string };
@@ -100,17 +104,35 @@ export interface GigReviewView {
   review: SetReview | null;
   /** "needs_migration" when the perform log can't be read on this site yet (the page then tries this browser's log). */
   log: "ok" | "needs_migration";
+  /** SoundCloud/Hypeddit pages of the gig's pool and bench tracks, by Spotify id. */
+  links: Record<string, TrackLinks>;
 }
 
 export async function loadGigReview(db: Db, clientId: string, gigId: string): Promise<GigReviewView> {
   const gig = await getGig(db, clientId, gigId);
+  const links = await gigTrackLinks(db, clientId, gigId);
   try {
     const found = (await gigLogs(db, clientId, [gigId])).get(gigId);
-    return { gig, session: found?.session ?? null, runs: found?.runs ?? 0, review: found ? buildSetReview(found.log) : null, log: "ok" };
+    return { gig, session: found?.session ?? null, runs: found?.runs ?? 0, review: found ? buildSetReview(found.log) : null, log: "ok", links };
   } catch (err) {
-    if (err instanceof GigStoreError && err.code === "needs_migration") return { gig, session: null, runs: 0, review: null, log: "needs_migration" };
+    if (err instanceof GigStoreError && err.code === "needs_migration") return { gig, session: null, runs: 0, review: null, log: "needs_migration", links };
     throw err;
   }
+}
+
+/** SoundCloud/Hypeddit pages of a gig's pool and bench tracks, by Spotify id (pool first); `{}` when they can't be read. */
+export async function gigTrackLinks(db: Db, clientId: string, gigId: string): Promise<Record<string, TrackLinks>> {
+  const read = (table: "gig_pool_tracks" | "gig_bench_tracks") =>
+    db.from(table).select("spotify_id, sources").eq("client_id", clientId).eq("gig_id", gigId).order("position", { ascending: true });
+  const [pool, bench] = await Promise.all([read("gig_pool_tracks"), read("gig_bench_tracks")]);
+  const error = pool.error ?? bench.error;
+  if (error) {
+    // Links are an extra on the review: a missing table or a failed read never fails the page.
+    if (isMissingSchemaError(error)) warnMissingSchemaOnce("dig", error);
+    else console.error("[review] load track links failed:", error.message);
+    return {};
+  }
+  return Object.fromEntries(linkIndex([...(pool.data ?? []), ...(bench.data ?? [])] as { spotify_id: string | null; sources: unknown }[]));
 }
 
 export async function saveGigReview(db: Db, clientId: string, gigId: string, input: ReviewGigInput, now = new Date()): Promise<Gig> {

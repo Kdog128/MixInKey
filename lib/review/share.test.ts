@@ -75,15 +75,23 @@ describe("poolShareView", () => {
       gig: { name: "Loft Party", gig_date: "2026-12-12", status: "digging", brief: "private brief" },
       pool: [
         { position: 0, title: "One", artist: "A", mix: "Extended Mix", bpm: 124, musical_key: null, camelot: "8A", genres: ["house", "deep house", "garage", "uk"], artwork_url: null, is_wildcard: false },
-        { position: 1, title: "Two", artist: "B", mix: "", bpm: null, musical_key: "F# minor", camelot: null, genres: null, artwork_url: "https://i.example/2.jpg", is_wildcard: true },
+        {
+          position: 1, title: "Two", artist: "B", mix: "", bpm: null, musical_key: "F# minor", camelot: null, genres: null, artwork_url: "https://i.example/2.jpg", is_wildcard: true,
+          sources: [
+            { kind: "web", label: "Beatport", url: "https://www.beatport.com/track/two/1" },
+            { kind: "web", label: "SoundCloud", url: "https://soundcloud.com/b/two" },
+            { kind: "web", label: "Hypeddit", url: "https://hypeddit.com.evil.io/b/two" },
+          ],
+        },
       ],
     };
     const view = poolShareView(shared);
     expect(view.gig).toEqual({ name: "Loft Party", gig_date: "2026-12-12" });
     expect(view.tracks).toEqual([
-      { number: 1, title: "One", artist: "A", mix: "Extended Mix", artwork_url: null, bpm: 124, camelot: "8A", musical_key: "Am", genres: ["house", "deep house", "garage"] },
-      { number: 2, title: "Two", artist: "B", mix: null, artwork_url: "https://i.example/2.jpg", bpm: null, camelot: "11A", musical_key: "F#m", genres: [] },
+      { number: 1, title: "One", artist: "A", mix: "Extended Mix", artwork_url: null, bpm: 124, camelot: "8A", musical_key: "Am", genres: ["house", "deep house", "garage"], links: {} },
+      { number: 2, title: "Two", artist: "B", mix: null, artwork_url: "https://i.example/2.jpg", bpm: null, camelot: "11A", musical_key: "F#m", genres: [], links: { soundcloud: "https://soundcloud.com/b/two" } },
     ]);
     expect(JSON.stringify(view)).not.toContain("private brief");
+    expect(JSON.stringify(view)).not.toContain("beatport");
   });
 });

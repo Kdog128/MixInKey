@@ -69,6 +69,7 @@ const SYSTEM = [
   "Only suggest real, released tracks that can be found on Spotify and Beatport. Never invent tracks, artists or versions.",
   "Give BPM and key exactly as a page you cite states them (Beatport, Traxsource, Tunebat, SongBPM, Juno, Discogs). If no page states them, leave them out rather than guessing.",
   "Cite the pages you used in `sources` (label + URL).",
+  "When the track has an official SoundCloud or Hypeddit page (the artist's or label's upload or free download), add it to `sources` too.",
   "Mark about one in ten picks as `wildcard`: deliberately outside the DJ's usual taste, but still right for the brief.",
   "Rate energy from 1 (warm-up) to 10 (peak).",
   "Answer with JSON only, matching the schema.",

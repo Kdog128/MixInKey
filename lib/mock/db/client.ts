@@ -30,7 +30,8 @@
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
  *   `claim_research_run` (returns the claimed row in an array, like a
  *   `setof` function), `heartbeat_research_run` (boolean), and the share
- *   reads `shared_gig` / `shared_tracklist` (JSON or null). Unknown
+ *   reads `shared_gig` / `shared_tracklist` (JSON or null), and the accounts
+ *   claim functions from `claim.ts`. Unknown
  *   functions answer PGRST202, like PostgREST before a migration is applied.
  *
  * Per-visitor tables trigger the lazy demo seed for every client_id the query
@@ -51,6 +52,7 @@ import {
   type TableName,
   type TableSchema,
 } from "@/lib/mock/db/schema";
+import { CLAIM_RPC, RpcError } from "@/lib/mock/db/claim";
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
 
 interface MockResult {
@@ -867,6 +869,7 @@ const RPC: Record<string, RpcFunction> = {
       }),
     };
   },
+  ...CLAIM_RPC,
 };
 
 function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {
@@ -881,7 +884,12 @@ function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {
       };
       return { data: null, error, count: null, status: 404, statusText: STATUS_TEXT[404] };
     }
-    return { data: wire(call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
+    try {
+      return { data: wire(call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
+    } catch (err) {
+      if (!(err instanceof RpcError)) throw err;
+      return { data: null, error: { message: err.message, code: err.code, details: null, hint: null }, count: null, status: 400, statusText: STATUS_TEXT[400] };
+    }
   });
 }
 
