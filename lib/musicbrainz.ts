@@ -13,7 +13,7 @@
  * `MusicBrainzAnalysis`.
  */
 import type { CamelotKey } from "@/lib/camelot";
-import { providerFetch } from "@/lib/http/backoff";
+import { providerAvailable, providerFetch } from "@/lib/http/backoff";
 
 const MUSICBRAINZ_BASE = "https://musicbrainz.org/ws/2";
 // Last resort inside the features budget: after the Recco/GetSongBPM/SoundNet
@@ -86,6 +86,8 @@ async function searchRecordingMbids(
   const query = `recording:"${escapeLucene(recordingTitle)}" AND artist:"${escapeLucene(artistName)}"`;
   const url = `${MUSICBRAINZ_BASE}/recording?query=${encodeURIComponent(query)}&fmt=json&limit=${limit}`;
 
+  // Cooling down after a 429/503: skip it rather than wait out the 1.1 s spacing for nothing.
+  if (!providerAvailable("musicbrainz")) return [];
   await throttleMusicBrainz();
 
   try {

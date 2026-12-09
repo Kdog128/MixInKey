@@ -111,11 +111,11 @@ describe("Spotify sign-in (PKCE, mock mode)", () => {
 
 describe("what a connection powers", () => {
   it("recently played: tracks when connected, a quiet 200 when not (the old 401)", async () => {
-    const off = await recentlyPlayed();
+    const off = await recentlyPlayed(new NextRequest("http://127.0.0.1/api/spotify/recently-played"));
     expect(off.status).toBe(200);
     expect(await off.json()).toEqual({ tracks: [], connected: false, reason: "not_connected" });
     await connect();
-    const { tracks, connected } = await (await recentlyPlayed()).json();
+    const { tracks, connected } = await (await recentlyPlayed(new NextRequest("http://127.0.0.1/api/spotify/recently-played"))).json();
     expect(connected).toBe(true);
     expect(tracks).toHaveLength(8);
     expect(tracks[0]).toMatchObject({ id: expect.any(String), name: expect.any(String), artist: expect.any(String) });
@@ -125,7 +125,7 @@ describe("what a connection powers", () => {
   it("recently played reports a rate limit with Retry-After", async () => {
     await connect();
     vi.stubEnv("MOCK_FAIL", "spotify:429");
-    const res = await recentlyPlayed();
+    const res = await recentlyPlayed(new NextRequest("http://127.0.0.1/api/spotify/recently-played"));
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("30");
     expect((await res.json()).code).toBe("rate_limited");
