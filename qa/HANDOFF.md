@@ -7,8 +7,8 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 ## Repo and runtime
 
 - Repo: `Kdog128/MixInKey` (Next.js 16 App Router, TypeScript, Tailwind 4, shadcn, Supabase, Vercel). Package manager: pnpm (`pnpm-lock.yaml`).
-- Checks: `pnpm lint` (0 errors expected; 20 pre-existing warnings), `pnpm test` (Vitest, `**/*.test.ts`), `npx tsc --noEmit` (11 pre-existing errors on the Phase 0 base, so don't add any), `pnpm build`.
-- Run: `pnpm dev`. `MOCK_APIS=1` is planned by Phase 0 but not wired yet, so evidence captures intercept `/api/*` in Playwright with Phase 0 mock-catalog tracks. The driver lives outside the repo; the approach is described in the Phase 11 PR.
+- Checks: `pnpm lint` (0 errors expected; 20 pre-existing warnings), `pnpm test` (Vitest), `npx tsc --noEmit` (3 pre-existing errors in `compatibility-card.tsx` since Phase 1, 11 on older bases; don't add any), `pnpm test:e2e` (starts its own mock server on :3300), `pnpm test:db` (migrations + RLS on a throwaway local Postgres; needs PostgreSQL 15, `sudo apt-get install -y postgresql`), `pnpm build`.
+- Run: `pnpm dev:mock` (`MOCK_APIS=1`: the whole app on fixtures and an in-memory database, no keys). Pin the clock for comparable captures with `MOCK_NOW=2026-12-09T21:30:00-08:00` (the QA clock in `qa/harness.mjs`). Evidence drivers live outside the repo and use `qa/harness.mjs` (`openPage`, fixed visitor ids).
 
 ## Ground rules (inherited from the phases 0–9 brief, plus owner changes since)
 
@@ -32,14 +32,21 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 | 11 Key-shift suggestions | `murmur/phase-11-key-shift` (from `murmur/phase-0-baseline`) | Kdog128/MixInKey#4 (**merged by the owner**, now on `main` via Phase 0) | Shipped for Compatibility and Set Planner. Perform up-next waits for Phase 5 (see open items). |
 | 18 RMX proposal | `murmur/phase-18-rmx` (from phase 11) | Kdog128/MixInKey#5 (merged; on `main` through #7) | **Decided by the owner: B, "RMX this set"**, plus A's quantized loop rolls and echo-outs as an optional Studio re-edit tool; C dropped. |
 | 10 Web MIDI controller sync | `murmur/phase-10-midi` (from `murmur/phase-18-rmx`, `main` merged in) | Kdog128/MixInKey#7 (**merged by the owner**) | Engine, DDJ-400 map, learn mode, inference, deck strip and Live sync panel shipped in the Set Planner. Perform-mode hosting and the `perform_events` writer wait for phases 5 and 1. |
-| 17 Studio | `murmur/phase-17-studio` (from `murmur/phase-10-midi`, `main` merged in) | Kdog128/MixInKey#13 (base `main`) | Shipped: stem separation (HTDemucs ONNX in a worker), mashup editor, re-edits, ideas (Claude or rule-based), WAV export, e2e with the real model. See `docs/STUDIO.md`. |
-| 18 RMX this set | `murmur/phase-18-rmx-build` (from `murmur/phase-17-studio`) | Kdog128/MixInKey#14 (base `murmur/phase-17-studio`, stacked on #13) | Shipped: ranked RMX moments on the Set Planner (clash rescue, energy lift, extended edit, trim, mashup drop), prep checklist in localStorage, Studio tasks with a file check and a one-click preset, loop rolls and echo-outs in Re-edit. What waits for other phases: `docs/RMX_PROPOSAL.md` → "Built". |
-| 12, 13, 14, 15, 16 | — | — | Phase 1 (gigs, `perform_events`, share) is in review as Kdog128/MixInKey#12 on `murmur/phase-1-foundations`; Phase 2 (Dig) is on `murmur/phase-2-dig`. Phases 4 (library match), 5 (Perform) and 6 (review) don't exist yet. `lib/recs` is on `main`. |
+| 17 Studio | `murmur/phase-17-studio` (from `murmur/phase-10-midi`, `main` merged in) | Kdog128/MixInKey#13 (**merged by the owner**, 970f345) | Shipped: stem separation (HTDemucs ONNX in a worker), mashup editor, re-edits, ideas (Claude or rule-based), WAV export, e2e with the real model. See `docs/STUDIO.md`. |
+| 18 RMX this set | `murmur/phase-18-rmx-build` (from `murmur/phase-17-studio`) | Kdog128/MixInKey#14 (**merged by the owner**, 970f345) | Shipped: ranked RMX moments on the Set Planner, prep checklist in localStorage, Studio tasks with a file check and a one-click preset, loop rolls and echo-outs in Re-edit. What waits for other phases: `docs/RMX_PROPOSAL.md` → "Built". |
+| 14 Public gigs feed | `murmur/phase-14-gig-feed` (from `murmur/phase-1-foundations`, `main` merged in) | Kdog128/MixInKey#18 (base `murmur/phase-1-foundations`, stacked on Kdog128/MixInKey#12) | Shipped: feed on/off/new links on `/gigs`, per-gig publication (public venue, times or date only, flyer, tracklist link after the show), `/feeds/<token>/gigs.json` + `.ics`, Lovable prompt, `docs/DJ_SITE_SYNC.md`. Migration `20261209050000_gig_feed.sql` (two new tables). |
+| 13 Venue memory | `murmur/phase-13-venues` (from `murmur/phase-14-gig-feed`) | Kdog128/MixInKey#19 (base `murmur/phase-14-gig-feed`, stacked on Kdog128/MixInKey#18) | Shipped: `/gigs/venues` (list, new, archive), the venue page (the room, your read of the room, tracks that fit, gigs here, details), the gig page's Venue card with "Start the brief from this venue". The Blue Light and Question Mark Tavern seeded per visitor. Profile learned on read from reviewed gigs. Migration `20261209060000_venues.sql` (`venues`, `gigs.venue_id`). |
+| 12, 15, 16 | — | — | Phase 1 (gigs, `perform_events`, share tokens) is in review as Kdog128/MixInKey#12; Phase 2 (Dig) as Kdog128/MixInKey#15; `murmur/phase-3-plan` exists. Phases 4 (library match), 5 (Perform) and 6 (review, tracklist page) don't exist yet. `lib/recs` is on `main`. |
 
 ## Open items
 
 - **Phase 11 → Perform mode up-next:** when Phase 5 lands, render `KeyShiftNote` (or `KeyShiftChip`) from `components/key-shift.tsx` for now-playing → up-next, using `transitionKeyShift(nowPlaying, upNext)` from `lib/key-shift.ts`.
 - The recommendation engine is in progress on the `murmur/recs-*` stack (Kdog128/MixInKey#3 first; see `lib/recs/README.md` and `qa/RECS_HANDOFF.md` on that branch). Phase 16 calls it through one adapter and doesn't build a second engine.
+- **Phase 14 → Phase 6:** the feed links a gig's shared tracklist at `/tracklist/<token>` (newest live `tracklist` share token). If Phase 6 serves its page elsewhere, change `tracklistUrl()` in `lib/gig-feed/store.ts`. Recordings come from `gigs.mix_url`, which Phase 6 fills. Noted in `qa/CYCLE_HANDOFF.md`.
+- **Phase 14 ↔ Phase 13:** default a publication's public venue to the gig's venue name (`gig_publications.venue` stays the override). Not done in Phase 13 to keep the two PRs apart; do it once both are merged.
+- **Phase 13 → phases 5 and 6:** the venue profile reads gigs with status `reviewed`, their `perform_events` (`track_started` with `track` {title, artist, spotify_id, bpm, camelot, genres}; `crowd_reaction` with `payload.reaction` fire/hands/ice or the emoji) and their `track_reactions` (context `review` or `perform`). It's computed on read, so there's no trigger to wire: once Phase 6 marks a gig reviewed, the profile includes it. If those phases write another shape, adapt `gigLogs()` in `lib/venues/store.ts`. Noted in `qa/CYCLE_HANDOFF.md`.
+- **Phase 13 → Phase 2:** the Venue card writes `briefFromVenue()` at the top of `gigs.brief`. When Dig (Kdog128/MixInKey#15) lands, consider starting its brief editor from the venue directly and storing which venue fields it used in `brief_settings`.
+- **Vercel:** builds of `main` hit the Hobby plan's rate limit ("retry in 24 hours") on 2026-12-09; agent branches no longer build on Vercel (`vercel.json`, Kdog128/MixInKey#16). A red Vercel check on `main` after a merge is that quota, not the code. Run `pnpm build` locally.
 - **Phase 18 → later phases:** move RMX status from localStorage to a table once sets belong to gigs; rank by file ownership after Phase 4; add the Prep checklist block and the Perform up-next cue after those exist; feed Phase 16's saved mashup ideas into mashup drops. The list is in `docs/RMX_PROPOSAL.md` under "Built".
 - **Studio env (optional):** `ANTHROPIC_API_KEY` (Claude ideas), `STUDIO_ASSIST_DAILY_LIMIT` (default 20 per visitor per day), `STUDIO_ASSIST_GLOBAL_DAILY_LIMIT` (default 500), `NEXT_PUBLIC_STEM_MODEL_URL` / `NEXT_PUBLIC_STEM_MODEL_SHA256` (self-hosted model).
 - **Live sync panel:** the main builder (0–9 track) moves it into a new `/perform` page in its Phase 1. **Don't move it from this track, and merge `main` before touching it again** (owner, 2026-12-09).
@@ -48,12 +55,10 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 
 ## Next action
 
-Wait for owner review of Kdog128/MixInKey#13 (Phase 17) and Kdog128/MixInKey#14 (Phase 18), and handle comments. Then, in this order:
+Wait for owner review of Kdog128/MixInKey#18 (Phase 14, stacked on Kdog128/MixInKey#12) and Kdog128/MixInKey#19 (Phase 13, stacked on #18), and handle comments. If a base merges first, retarget the PR above it (#12 merged → #18 to `main`; #18 merged → #19 to #18's base). Then:
 
-1. **Phase 14 (gig feed and `docs/DJ_SITE_SYNC.md`)**, stacked on `murmur/phase-1-foundations` (Kdog128/MixInKey#12). It has the gigs and share migrations (`20261209020000_cycle_gigs.sql`, `20261209020300_cycle_share.sql`); read `qa/CYCLE_HANDOFF.md` there first, and add only new migrations.
-2. **Phase 13 (venues)** on the same base: venues, the two seeded residencies and Dig briefs from the venue profile. The post-gig profile update waits for Phase 6 (review).
-3. **Phase 16 (mashup and acapella finder)** through `lib/recs` on `main`, saving ideas to a gig or set from Phase 1.
-4. Phases 12 and 15 wait for phases 6 and 4. Check `git ls-remote origin 'refs/heads/murmur/phase-*'` first.
+1. **Phase 16 (mashup and acapella finder)** through `lib/recs`, saving ideas to a gig or set from Phase 1. Stack it on the newest open branch that has gigs (`murmur/phase-13-venues` while its PR is open).
+2. Phases 12 and 15 wait for phases 6 and 4. Check `git ls-remote origin 'refs/heads/murmur/phase-*'` first.
 
 Branch rule for this track: the newest `murmur/phase-1[0-8]-*` branch carries the current copy of this file.
 

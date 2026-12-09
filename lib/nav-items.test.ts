@@ -46,6 +46,7 @@ describe("nav items", () => {
     ["/gigsx", null],
     ["/setlist", "/setlist"],
     ["/perform?set=local", "/perform"],
+    ["/studio?task=x", "/studio"],
     ["/favorites/", "/favorites"],
     ["/history", "/history"],
     ["/nowhere", null],
