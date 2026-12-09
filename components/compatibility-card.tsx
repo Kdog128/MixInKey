@@ -47,6 +47,7 @@ import { keysClash } from "@/lib/key-shift";
 import { useSectionLayout } from "@/lib/section-layout";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { CamelotWheel } from "@/components/camelot-wheel";
+import { TracklistImport } from "@/components/tracklist-import";
 import {
   CollapsibleSection,
   SectionLayoutControl,
@@ -63,6 +64,7 @@ import {
   Clock,
   Dices,
   Disc3,
+  ExternalLink,
   Gauge,
   GitBranch,
   Info,
@@ -146,7 +148,22 @@ interface NextTrackResult {
   compatibility: KeyCompatibility;
   reason?: string;
   low_confidence?: boolean;
+  /** Where it came from (badge) and its record label, source tracklist and Beatport page. */
+  source?: string;
+  label?: string | null;
+  links?: { tracklist?: string; beatport?: string };
 }
+
+/** Badge text for each recommendation source. */
+const SOURCE_BADGES: Record<string, string> = {
+  sets: "Played in sets",
+  beatport_chart: "Beatport chart",
+  own_playlists: "Your playlists",
+  playlists: "Playlists",
+  lastfm_track: "Last.fm",
+  lastfm_artist: "Last.fm",
+  cache: "Your cache",
+};
 
 interface NextTrackResponse {
   tracks: NextTrackResult[];
@@ -168,6 +185,8 @@ interface NextTrackRequest {
   };
   exclude_spotify_ids?: string[];
   widen?: boolean;
+  /** Track 1: never suggested, nor any song mashed into it. */
+  paired_with?: { spotify_id: string; name?: string; artist?: string };
 }
 
 const nextTrackFetchInflight = new Map<string, Promise<NextTrackResponse>>();
@@ -310,11 +329,12 @@ function pillStyle(style: KeyCompatStyle) {
 }
 
 function Artwork({ src, className }: { src?: string | null; className?: string }) {
+  const [failed, setFailed] = useState(false);
   return (
     <div className={cn("flex flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted ring-1 ring-white/10", className)}>
-      {src ? (
+      {src && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="size-full object-cover" />
+        <img src={src} alt="" className="size-full object-cover" onError={() => setFailed(true)} />
       ) : (
         <Music className="size-4 text-muted-foreground" aria-hidden />
       )}
@@ -542,16 +562,43 @@ function NextTrackRow({ track }: { track: NextTrackResult }) {
             </span>
           )}
           <KeyChip camelot={track.camelot} />
+          {track.label && <span className="min-w-0 truncate text-[10px] text-muted-foreground/80">{track.label}</span>}
         </div>
         {track.reason && (
           <p className="mt-0.5 truncate text-[11px] leading-snug text-muted-foreground/80" title={track.reason}>
             {track.reason}
           </p>
         )}
+        {(track.source && SOURCE_BADGES[track.source]) || track.links?.tracklist || track.links?.beatport ? (
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {track.source && SOURCE_BADGES[track.source] && (
+              <span className="inline-flex items-center rounded-md border border-[#a855f7]/30 bg-[#a855f7]/10 px-1.5 py-px text-[10px] font-semibold leading-tight text-[#c084fc]">
+                {SOURCE_BADGES[track.source]}
+              </span>
+            )}
+            {track.links?.tracklist && (
+              <a href={track.links.tracklist} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
+                Tracklist
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            )}
+            {track.links?.beatport && (
+              <a href={track.links.beatport} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
+                Beatport
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        ) : null}
       </div>
     </li>
   );
 }
+
+const RECS_LINK_CLASS = cn(
+  "inline-flex items-center gap-1 rounded-sm text-[10px] font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline",
+  FOCUS_RING
+);
 
 function NextTrackSection({
   trackBId,
@@ -560,6 +607,7 @@ function NextTrackSection({
   trackBReleaseDate,
   camelotB,
   bpmB,
+  pairedWith,
 }: {
   trackBId: string;
   trackBName?: string;
@@ -567,13 +615,15 @@ function NextTrackSection({
   trackBReleaseDate: string | null;
   camelotB: CamelotKey;
   bpmB: number | null;
+  /** Track 1 of the comparison: never suggested, nor any song mashed into it. */
+  pairedWith?: { spotify_id: string; name?: string; artist?: string };
 }) {
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<NextTrackResponse | null>(null);
   /** Every track shown for this seed, so re-rolls bring new ones. */
   const seenRef = useRef(new Set<string>());
 
-  const requestKey = `${trackBId}:${camelotB.label}:${bpmB ?? 0}:${trackBName ?? ""}:${trackBArtist ?? ""}`;
+  const requestKey = `${trackBId}:${camelotB.label}:${bpmB ?? 0}:${trackBName ?? ""}:${trackBArtist ?? ""}:${pairedWith?.spotify_id ?? ""}`;
   const requestBody: NextTrackRequest = {
     track2: {
       spotify_id: trackBId,
@@ -583,11 +633,23 @@ function NextTrackSection({
       artist: trackBArtist ?? "",
       release_date: trackBReleaseDate,
     },
+    ...(pairedWith ? { paired_with: pairedWith } : {}),
   };
 
   function show(next: NextTrackResponse | null) {
     setResult(next);
     for (const track of next?.tracks ?? []) seenRef.current.add(track.spotify_id);
+  }
+
+  async function reload() {
+    setLoading(true);
+    try {
+      show(await fetchNextTracksOnce(requestKey, requestBody, { bust: true }));
+    } catch {
+      show(null);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleReroll() {
@@ -633,7 +695,7 @@ function NextTrackSection({
     return () => {
       cancelled = true;
     };
-  }, [trackBId, camelotB.label, bpmB, trackBName, trackBArtist]);
+  }, [trackBId, camelotB.label, bpmB, trackBName, trackBArtist, pairedWith?.spotify_id]);
 
   const tracks = result?.tracks ?? [];
   const emptyMessage = result
@@ -712,6 +774,7 @@ function NextTrackSection({
           ))}
         </ul>
       )}
+      <TracklistImport onAdded={() => void reload()} />
       {!loading &&
         result?.notes?.map((note) => (
           <p key={note} className="text-[11px] leading-snug text-muted-foreground/70">
@@ -1431,6 +1494,7 @@ export function CompatibilityCard({
           {showNext && (
             <div {...panel("next")} className="min-w-0">
               <NextTrackSection
+                pairedWith={trackAId ? { spotify_id: trackAId, name: trackAName, artist: trackAArtist } : undefined}
                 trackBId={trackBId}
                 trackBName={trackBName}
                 trackBArtist={trackBArtist}

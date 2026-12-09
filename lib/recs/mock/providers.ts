@@ -8,8 +8,14 @@ import { pickSearchMatch } from "@/lib/recs/spotify";
 import type { RecsProviders, TrackAnalysis } from "@/lib/recs/providers";
 import { mapSpotifyTrack, type SpotifyApiTrack } from "@/lib/spotify-track";
 import type { TracksCacheRow } from "@/lib/tracks-cache";
+import { releaseFor } from "@/lib/recs/beatport";
+import { findSetsWithSong } from "@/lib/recs/set-store";
+import { sameSong } from "@/lib/recs/sets";
 import {
   ARTIST_GENRES,
+  BEATPORT_CHARTS,
+  BEATPORT_RELEASES,
+  DJ_SETS,
   FIXTURE_TRACKS,
   OWN_PLAYLISTS,
   PUBLIC_PLAYLISTS,
@@ -69,7 +75,13 @@ export const mockProviders: RecsProviders = {
   async trackMetadata(spotifyId) {
     const track = byId.get(spotifyId);
     return track
-      ? { name: track.name, artist: track.artists.join(", "), album: track.album, release_date: track.release_date }
+      ? {
+          name: track.name,
+          artist: track.artists.join(", "),
+          album: track.album,
+          release_date: track.release_date,
+          image: fixtureArtwork(track.hue),
+        }
       : null;
   },
   async similarTracks(title, artist, limit) {
@@ -83,7 +95,16 @@ export const mockProviders: RecsProviders = {
     return (TOP_TRACKS[foldText(lead)] ?? []).slice(0, limit).map((name) => ({ name, artist: lead }));
   },
   async artistGenres(artist) {
-    return ARTIST_GENRES[foldText(primaryArtist(artist))] ?? [];
+    const lead = foldText(primaryArtist(artist));
+    return ARTIST_GENRES[lead] ?? FIXTURE_TRACKS.find((t) => foldText(t.artists[0]) === lead)?.genres ?? [];
+  },
+  async trackGenres(spotifyIds) {
+    return new Map(
+      spotifyIds.flatMap((id) => {
+        const track = byId.get(id);
+        return track?.cached && track.genres.length > 0 ? [[id, track.genres] as const] : [];
+      })
+    );
   },
   async publicPlaylists(query) {
     const q = foldText(query);
@@ -106,6 +127,23 @@ export const mockProviders: RecsProviders = {
         return { title: spotify.name, artist: spotify.artist, spotify };
       }),
     }));
+  },
+  async djSets(title, artist) {
+    // Fixture sets plus anything pasted during this mock session.
+    const fixtures = DJ_SETS.filter((set) => set.tracks.some((t) => sameSong(t, { title, artist })));
+    return [...fixtures, ...(await findSetsWithSong(title, artist))];
+  },
+  async beatportCharts(title, artist) {
+    const charts = BEATPORT_CHARTS.filter((c) => c.tracks.some((t) => sameSong(t, { title, artist })));
+    return charts.length > 0 ? { release: releaseFor({ title, artist }, BEATPORT_RELEASES), charts } : null;
+  },
+  async beatportReleases(tracks) {
+    return new Map(
+      tracks.flatMap((t) => {
+        const found = releaseFor(t, BEATPORT_RELEASES);
+        return found ? [[trackKey(t.title, t.artist), found] as const] : [];
+      })
+    );
   },
   async searchTrack(title, artist) {
     const wanted = trackKey(title, artist).split("::")[0];

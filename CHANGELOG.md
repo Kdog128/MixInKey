@@ -25,6 +25,47 @@ Kdog128/MixInKey#12.
 - One shared track type and normalizer (`lib/track.ts`) behind favorites, the Set Planner and search; saved favorites and sets load exactly as before.
 - `pnpm test:e2e` starts the app in mock mode by itself; `pnpm typecheck` and `pnpm test:coverage` are new.
 
+### What's Next: quality bar, DJ sets and Beatport — Kdog128/MixInKey#9
+
+#### Added
+
+- **Played in sets:** tracks DJs played next to Track 2 in real sets, found with low-volume web research on 1001Tracklists and similar public sites (no pages behind logins, results cached for 7+ days). Played right after it counts most, then right before, then nearby; recent sets and better-known DJs count more. Each pick links back to its source tracklist.
+- **Add a DJ set tracklist** under What's Next: paste a 1001Tracklists, YouTube or SoundCloud link, or the tracklist itself, and it feeds the same source.
+- **Beatport chart:** tracks that share a Beatport genre or DJ chart with Track 2 get a boost, and the reason names the chart ("On Mara Vey's April chart with …"). Picks show their Beatport release, record label and a Beatport link.
+- What's Next rows show where each pick came from as a badge: Played in sets, Beatport chart, Your playlists, Playlists, Last.fm or Your cache.
+- Web research needs `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` and a new migration (`dj_sets`, `recs_research_cache`, `recs_ai_usage`; file only, not applied). On Vercel it stays off until the migration is applied, so the daily cap holds across instances. Without them What's Next works as before.
+
+#### Changed
+
+- What's Next holds every pick to a style bar: a shared specific genre, a similar artist, or co-occurrence chosen by people (DJ sets, your playlists, Last.fm listeners). Broad tags like "electronic" don't count. Picks rank by style, then key, then BPM, and must clear a minimum quality score; the card shows fewer picks or says why instead of padding.
+- The reason line says why a pick fits ("Tech House, like “DON'T BELIEVE IT”", "Kilo Harbor is close to John Summit's sound"); where it came from moved to the badge.
+
+#### Fixed
+
+- What's Next suggested Radiohead, a radio-stream upload and Track 1 itself for "DON'T BELIEVE IT". It now excludes both tracks of the pair and every song inside a mashup, filters radio rips, stream uploads, catalogue-coded uploads and DJ-mix cuts, prefers the original or extended release, and cleans display titles.
+- Broken cover art in What's Next falls back to the placeholder.
+
+### Phase 18 — RMX this set
+
+- **RMX this set** on the Set Planner, under the track list: where a key shift, an edit or a mashup would make your set better, best first.
+  - **Clash rescue:** a clashing transition gets the smallest key shift that fixes it, or the incoming vocal over the outgoing instrumental in the Studio.
+  - **Energy lift:** after 4+ tracks at the same tempo and key, an energy move by key shift (e.g. a +2 jump), or a drum-only intro to punch in.
+  - **Extended edit** for radio edits (under 4½ minutes), **Trim** for tracks over 8 minutes, and up to 3 **Mashup drops** for neighbours in the same key and tempo.
+- **Prep checklist:** **Got it** or **Mark prepped**, dismiss and restore, and an "n to prep · n done" counter, remembered in this browser.
+- **Open in Studio:** the Studio opens with the task. It shows which of your files goes on which deck and warns if a file's BPM or key doesn't match the set. One button applies the edit. The link carries names, BPM and key only, never audio.
+- **Studio re-edits:** **Roll into the drop** (quantized 1-beat and ½-beat loop rolls before the drop) and an **echo-out ending** (a 2-bar echo tail on the vocal or the whole mix). Both are printed into the WAV.
+
+### Phase 17 — Studio: mashups and re-edits in the browser
+
+- **New Studio page.** Pick two tracks you own. Everything runs in the browser; nothing is uploaded.
+- **Stem separation** into vocals, drums, bass and other with Meta's HTDemucs v4 (MIT). WebGPU on a real GPU, multi-threaded WASM otherwise, with progress shown. The 172 MB model is downloaded once and checked against its SHA-256; stems are cached in the browser.
+- **Mashup editor:** track A's vocal over track B's instrumental, stretched to B's tempo and pitched into B's key with formants kept. Drag or arrow-key the vocal along B's bars, nudge in 10 ms steps, pick sections, loop-preview and export.
+- **Re-edits:** intro +16 or outro +16, a 16-bar drum-only intro, radio → extended, and a long breakdown cut down to 8 bars, all on the bar grid, with an arrangement strip.
+- **Ideas:** where the vocal should land and which edits help. From Claude when `ANTHROPIC_API_KEY` is set, otherwise rule-based. Only bars, sections, BPM and key are sent, never audio, and nothing changes until you press Apply.
+- **Export:** 24-bit WAV named with BPM and key (`… (MixInKey Mashup) [124 BPM 8A].wav`) and tagged for Rekordbox.
+- BPM and key detection is editable, and bar 1 can be moved by a beat.
+- The mobile nav now fits six items. `docs/STUDIO.md` covers licences, measured processing times and limits.
+
 ### Compatibility dashboard
 
 - **Compatibility:** the two-track result is now a dashboard that fits about one screen instead of one long column. At 1440×900 a compatible pair is 1132 px tall (was 2409) and a clashing pair 1221 px (was 2988).
