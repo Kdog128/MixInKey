@@ -34,6 +34,41 @@ function SignalList({ title, tone, artists, styles }: { title: string; tone: "in
   );
 }
 
+/** The played sets' feed (`lib/review/feed.ts`): what reviewed sets say, and the artist weights they add. */
+function FromYourSets({ sets }: { sets: TasteResponse["view"]["sets"] }) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-border/60 pt-3" role="group" aria-labelledby="from-sets-title">
+      <h3 id="from-sets-title" className={EYEBROW_CLASS}>
+        From your sets
+      </h3>
+      {sets ? (
+        <>
+          <p className="text-xs text-muted-foreground">
+            From {sets.set_count} played sets. Updated each time you save a set review; Reset clears it too.
+          </p>
+          <ul className="flex flex-col gap-1 text-sm text-foreground/85" aria-label="What your sets say">
+            {sets.lines.map((line) => (
+              <li key={line}>· {line}</li>
+            ))}
+          </ul>
+          {sets.artists.length > 0 && (
+            <ul className="grid gap-x-5 gap-y-1 sm:grid-cols-2" aria-label="Artist weights from your sets">
+              {sets.artists.map((entry) => (
+                <li key={entry.name} className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="truncate text-foreground">{entry.name}</span>
+                  <span className={cn("flex-shrink-0 font-mono text-xs", entry.score > 0 ? "text-emerald-300" : "text-sky-300")}>{score(entry.score)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">Nothing yet. Once two played sets are reviewed, what they say about your nights shows up here and goes into every brief.</p>
+      )}
+    </div>
+  );
+}
+
 function ProfileView({ taste, onRetake, onReset, resetting }: { taste: TasteResponse; onRetake: () => void; onReset: () => void; resetting: boolean }) {
   const { view } = taste;
   return (
@@ -67,7 +102,7 @@ function ProfileView({ taste, onRetake, onReset, resetting }: { taste: TasteResp
             <h2 id="learned-title" className="text-sm font-semibold tracking-wide text-foreground">
               Learned from reactions
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">🔥 / 🧊 reactions move these scores. They are injected into every brief.</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">🔥 / 🧊 reactions and your reviewed sets move these scores. They are injected into every brief.</p>
           </div>
           <button type="button" onClick={onReset} disabled={resetting} className={cn(SECONDARY_BUTTON_CLASS, "px-3 py-1.5 text-xs")} style={cohesiveSurfaceStyle()}>
             {resetting ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
@@ -85,6 +120,7 @@ function ProfileView({ taste, onRetake, onReset, resetting }: { taste: TasteResp
             ))}
           </ul>
         )}
+        <FromYourSets sets={view.sets} />
         <Link href="/gigs" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-[#c084fc] hover:text-[#d8b4fe]">
           <Shovel className="size-3.5" />
           React to a pool to teach it more
@@ -96,8 +132,9 @@ function ProfileView({ taste, onRetake, onReset, resetting }: { taste: TasteResp
 
 /**
  * `/taste`: the 10-question quiz until it's complete (or while retaking),
- * then "What MixInKey knows about you" — the answers and the learned 🔥/🧊
- * signals, with Retake and Reset.
+ * then "What MixInKey knows about you" — the answers, the learned 🔥/🧊
+ * signals and what reviewed sets taught ("From your sets"), with Retake and
+ * Reset.
  */
 export function TasteProfile() {
   const [taste, setTaste] = useState<TasteResponse | null>(null);

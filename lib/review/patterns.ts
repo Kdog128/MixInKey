@@ -44,7 +44,8 @@
  * Used by the review routes and `/review` (cards), and by
  * `lib/review/feed.ts` (the taste profile's learned set signals). Key
  * exports: `setPatterns`, `ReviewedSet`, `SetPatterns`, `Insight`,
- * `setLengthMs`, `peakAt`, `parseCamelot`, `moveKind`, and the thresholds.
+ * `setLengthMs`, `peakAt`, `parseCamelot`, `moveKind`, `homeKeys`,
+ * `favouriteMove`, `MOVE_WORDS`, and the thresholds.
  */
 import { peakThreshold } from "@/lib/arc-colors";
 import { splitArtistNames } from "@/lib/dig/taste";
@@ -385,7 +386,7 @@ const MOVE_TITLES: Record<KeyMoveKind, string> = {
   jump: "You jump around the wheel more than you step.",
 };
 
-const MOVE_WORDS: Record<KeyMoveKind, string> = {
+export const MOVE_WORDS: Record<KeyMoveKind, string> = {
   up: "one step up (+1)",
   down: "one step down (−1)",
   same: "in the same key",
@@ -540,13 +541,25 @@ export function setPatterns(input: readonly ReviewedSet[]): SetPatterns {
   return { ...patterns, insights: sets.length < MIN_SETS ? [] : insights(patterns, sets) };
 }
 
+/** The keys named as home keys (at most 2), once enough keyed tracks are in. */
+export function homeKeys(p: Pick<SetPatterns, "keys">): KeyCount[] {
+  if (p.keys.reduce((sum, k) => sum + k.count, 0) < MIN_KEYED_TRACKS) return [];
+  return p.keys.filter((k) => k.share >= HOME_KEY_SHARE).slice(0, 2);
+}
+
+/** The kind of move the DJ makes most, once there are enough keyed mixes and it clearly leads; else null. */
+export function favouriteMove(p: Pick<SetPatterns, "move_kinds" | "keyed_moves">): KeyMoveKind | null {
+  const [[kind, count], [, second]] = (Object.entries(p.move_kinds) as [KeyMoveKind, number][]).sort((a, b) => b[1] - a[1]);
+  return p.keyed_moves >= MIN_KEY_MOVES && count / p.keyed_moves >= KEY_MOVE_SHARE && count > second ? kind : null;
+}
+
 function insights(p: Omit<SetPatterns, "insights">, sets: readonly ReviewedSet[]): Insight[] {
   const n = p.set_count;
   const drafts: Draft[] = [];
 
   // Home keys and favourite moves.
-  const home = p.keys.filter((k) => k.share >= HOME_KEY_SHARE).slice(0, 2);
-  if (p.keys.reduce((s, k) => s + k.count, 0) >= MIN_KEYED_TRACKS && home.length > 0) {
+  const home = homeKeys(p);
+  if (home.length > 0) {
     const named = home.map((k) => k.key).join(" and ");
     const share = home.reduce((s, k) => s + k.share, 0);
     const keyed = p.keys.reduce((s, k) => s + k.count, 0);
@@ -558,9 +571,9 @@ function insights(p: Omit<SetPatterns, "insights">, sets: readonly ReviewedSet[]
       strong: n >= STRONG_SETS,
     });
   }
-  const kinds = Object.entries(p.move_kinds) as [KeyMoveKind, number][];
-  const [topKind, topCount] = kinds.sort((a, b) => b[1] - a[1])[0];
-  if (p.keyed_moves >= MIN_KEY_MOVES && topCount / p.keyed_moves >= KEY_MOVE_SHARE && topCount > kinds[1][1]) {
+  const topKind = favouriteMove(p);
+  if (topKind) {
+    const topCount = p.move_kinds[topKind];
     const favourite = p.key_moves[0] && p.key_moves[0].count >= 2 ? ` Your favourite move is ${p.key_moves[0].from} → ${p.key_moves[0].to} (${plural(p.key_moves[0].count, "time")}).` : "";
     drafts.push({
       id: "key-moves",

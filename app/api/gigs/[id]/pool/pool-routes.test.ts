@@ -9,6 +9,7 @@ import { seedDugGig } from "@/lib/dig/pool.fixture";
 import { stepRun } from "@/lib/dig/research";
 import { getTaste, loadDigView, type Db } from "@/lib/dig/store";
 import type { DigView } from "@/lib/dig/model";
+import { emptyLearned } from "@/lib/dig/taste";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { installMockMode } from "@/lib/mock/install";
@@ -96,7 +97,7 @@ describe("reactions (KRATE_SPEC §6)", () => {
     expect(kept.body.toast).toBeNull();
     expect(kept.body.dig.pool[0].reaction).toBe("keep");
     expect(kept.body.refill_run_id).toBeUndefined();
-    expect((await getTaste(db, A)).learned).toEqual({ artists: {}, styles: {}, notes: [] });
+    expect((await getTaste(db, A)).learned).toEqual(emptyLearned());
 
     const undone = await react(gigId, track.id, null);
     expect(undone.body.dig.pool[0].reaction).toBeNull();
