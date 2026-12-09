@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   emptyLearned,
-  foldName,
   isQuizComplete,
   learnedView,
   learnFromReaction,
@@ -69,7 +68,7 @@ describe("learned signals", () => {
   it("splits artist credits but keeps duo names", () => {
     expect(splitArtistNames("Saffron Hill, Nadia Brightwater")).toEqual(["Saffron Hill", "Nadia Brightwater"]);
     expect(splitArtistNames("Tiller & Rook feat. Mo Bassington")).toEqual(["Tiller & Rook", "Mo Bassington"]);
-    expect(foldName("Beyoncé & Co.")).toBe("beyonce and co");
+    
   });
 
   it("reads stored values defensively and shows the top lists", () => {

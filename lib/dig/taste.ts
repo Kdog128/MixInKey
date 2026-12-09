@@ -17,9 +17,10 @@
  * (`rank.ts`) and the brief cache (`tasteFingerprint`). Key exports: `QUIZ`,
  * `QuizAnswers`, `quizAnswersSchema`, `LearnedSignals`, `emptyLearned`,
  * `readLearned`, `learnFromReaction`, `tasteFragments`, `tasteWeights`,
- * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `foldName`.
+ * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`.
  */
 import { z } from "zod";
+import { foldText } from "@/lib/dig/text";
 
 export interface QuizOption {
   label: string;
@@ -96,17 +97,6 @@ export function readLearned(value: unknown): LearnedSignals {
   };
 }
 
-/** Lowercase, no accents or punctuation: the key artists and styles are compared and stored by. */
-export function foldName(value: string): string {
-  return value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
 /** "A, B feat. C" → ["A", "B", "C"]. Duo names with "&" ("Tiller & Rook") stay whole, as Spotify lists them. */
 export function splitArtistNames(artist: string): string[] {
   return artist
@@ -139,8 +129,8 @@ export function learnFromReaction(
 ): LearnedSignals {
   const next: LearnedSignals = { artists: { ...learned.artists }, styles: { ...learned.styles }, notes: [...learned.notes] };
   const delta = (reaction === "fire" ? 1 : -1) * (undo ? -1 : 1);
-  for (const artist of splitArtistNames(track.artist)) bump(next.artists, foldName(artist), delta);
-  for (const style of [...new Set(track.genres.map(foldName))].filter(Boolean).slice(0, STYLES_PER_REACTION)) {
+  for (const artist of splitArtistNames(track.artist)) bump(next.artists, foldText(artist), delta);
+  for (const style of [...new Set(track.genres.map(foldText))].filter(Boolean).slice(0, STYLES_PER_REACTION)) {
     bump(next.styles, style, delta);
   }
   if (!undo) {
@@ -196,7 +186,7 @@ export interface TasteWeights {
 export function tasteWeights(answers: QuizAnswers, learned: LearnedSignals): TasteWeights {
   const styles = new Map<string, number>();
   const add = (tag: string, weight: number) => {
-    const key = foldName(tag);
+    const key = foldText(tag);
     if (key) styles.set(key, (styles.get(key) ?? 0) + weight);
   };
   for (const q of QUIZ) {
