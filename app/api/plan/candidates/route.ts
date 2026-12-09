@@ -4,6 +4,7 @@ import { parseJsonBody } from "@/lib/gigs/http";
 import { emptyGraveyard } from "@/lib/graveyard/model";
 import { loadGraveyard } from "@/lib/graveyard/store";
 import { getRecommendations } from "@/lib/recs-client";
+import { personalContext } from "@/lib/spotify-user";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { readVisitorClientId } from "@/lib/visitor-id";
 
@@ -33,14 +34,17 @@ const bodySchema = z
  * ranks and filters them (`lib/plan/fits.ts`, `lib/plan/gap-fill.ts`).
  * The visitor's never-play / always-play lists ride along (the adapter drops
  * and lifts on our side); without a client id or the Dig tables they're
- * empty. Answers `{ picks, skipped, notes }`.
+ * empty. With Spotify connected, the DJ's listening rides along too (one
+ * personal seed and their token, `personalContext`). Answers
+ * `{ picks, skipped, notes }`.
  */
 export async function POST(request: NextRequest) {
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;
   const { seeds, exclude, count } = parsed.data;
   try {
-    return NextResponse.json(await getRecommendations({ seeds, exclude, count, lists: await visitorLists(request) }));
+    const [lists, personal] = await Promise.all([visitorLists(request), personalContext()]);
+    return NextResponse.json(await getRecommendations({ seeds, exclude, count, lists, personal }));
   } catch (err) {
     console.warn("[plan] recommendation engine failed:", err);
     return NextResponse.json({ error: "The recommendation engine didn't answer", picks: [], skipped: [], notes: [] }, { status: 502 });

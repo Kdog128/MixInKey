@@ -26,9 +26,15 @@
  * move to the front (stable). That is filtering by the DJ's preferences, not
  * ranking of our own; `lib/recs/` is untouched.
  *
+ * Personal seeds (Phase 7): callers pass the DJ's Spotify listening
+ * (`personalContext()`, `lib/spotify-user.ts`). Their most recent track with
+ * a BPM and key takes the last seed slot (labelled "Your Spotify: …"), and
+ * their user token goes to the engine, which reads the DJ's own playlists
+ * with it. Without a connection nothing changes.
+ *
  * In mock mode the engine uses its own fixture catalog (`lib/recs/mock/`),
  * so refill picks come from that catalog. Key exports: `getRecommendations`,
- * `applyTrackLists`, `RecommendationInput`, `Recommendation`,
+ * `applyTrackLists`, `seedRuns`, `RecommendationInput`, `Recommendation`,
  * `RecommendationResult`.
  */
 import { recommendNextTracks } from "@/lib/recs/next-track";
@@ -38,9 +44,11 @@ import type { Track } from "@/lib/track";
 
 const MAX_SEEDS = 3;
 
+type Seed = Pick<Track, "spotify_id" | "title" | "artist" | "album" | "bpm" | "camelot" | "release_date">;
+
 export interface RecommendationInput {
   /** Tracks to find more like (🔥, locked, or the set's last track). */
-  seeds: Pick<Track, "spotify_id" | "title" | "artist" | "album" | "bpm" | "camelot" | "release_date">[];
+  seeds: Seed[];
   /** Spotify ids not to return (pool, bench, iced, already shown). */
   exclude?: Iterable<string>;
   /** Picks wanted per seed. */
@@ -49,6 +57,8 @@ export interface RecommendationInput {
   widen?: boolean;
   /** The DJ's never-play / always-play lists. */
   lists?: GraveyardLists;
+  /** The DJ's Spotify listening: recent/top tracks as seeds, and the token for their own playlists. */
+  personal?: { userToken: string | null; seeds: Seed[] };
 }
 
 export interface Recommendation {
@@ -80,29 +90,23 @@ export async function getRecommendations(input: RecommendationInput): Promise<Re
   const lists = input.lists ?? emptyGraveyard();
   const exclude = new Set([...(input.exclude ?? []), ...lists.never.flatMap((mark) => (mark.spotify_id ? [mark.spotify_id] : []))]);
   const picks: Recommendation[] = [];
-  const skipped: string[] = [];
   const notes: string[] = [];
 
-  const usable = input.seeds.filter((seed) => {
-    const ok = Boolean(seed.spotify_id && seed.bpm && seed.camelot);
-    if (!ok) skipped.push(`${seed.artist} — ${seed.title}`);
-    return ok;
-  });
+  const { runs, skipped } = seedRuns(input.seeds, input.personal?.seeds ?? []);
 
-  for (const seed of usable.slice(0, MAX_SEEDS)) {
-    const name = `${seed.artist} — ${seed.title}`;
+  for (const { seed, label: name } of runs) {
     try {
       const outcome = await recommendNextTracks(
         {
-          spotify_id: seed.spotify_id!,
-          bpm: seed.bpm!,
-          camelot: seed.camelot!,
+          spotify_id: seed.spotify_id,
+          bpm: seed.bpm,
+          camelot: seed.camelot,
           name: seed.title,
           artist: seed.artist,
           album: seed.album || "",
           release_date: seed.release_date ?? "",
         },
-        { providers, count: input.count ?? 5, exclude: [...exclude], widen: input.widen }
+        { providers, count: input.count ?? 5, exclude: [...exclude], widen: input.widen, userToken: input.personal?.userToken ?? null }
       );
       for (const pick of outcome.tracks) {
         if (exclude.has(pick.spotify_id)) continue;
@@ -127,6 +131,25 @@ export async function getRecommendations(input: RecommendationInput): Promise<Re
     }
   }
   return { picks: applyTrackLists(picks, lists), skipped, notes };
+}
+
+const seedName = (seed: Seed) => `${seed.artist} — ${seed.title}`;
+const usable = (seed: Seed): seed is Seed & { spotify_id: string; bpm: number; camelot: string } => Boolean(seed.spotify_id && seed.bpm && seed.camelot);
+
+/**
+ * Which seeds the engine runs, in order: the caller's usable seeds (a
+ * Spotify id, BPM and key), then — taking the last of `MAX_SEEDS` slots —
+ * the DJ's first usable personal seed the caller didn't already pass.
+ * `skipped` names the caller's unusable seeds.
+ */
+export function seedRuns(seeds: readonly Seed[], personal: readonly Seed[] = []) {
+  const ok = seeds.filter(usable);
+  const mine = personal.find((seed) => usable(seed) && !ok.some((s) => s.spotify_id === seed.spotify_id));
+  const runs = [
+    ...ok.slice(0, mine ? MAX_SEEDS - 1 : MAX_SEEDS).map((seed) => ({ seed, label: seedName(seed) })),
+    ...(mine && usable(mine) ? [{ seed: mine, label: `Your Spotify: ${seedName(mine)}` }] : []),
+  ];
+  return { runs, skipped: seeds.filter((seed) => !usable(seed)).map(seedName) };
 }
 
 /** Drops never-play picks and moves always-play tracks and artists to the front, keeping the engine's order otherwise. */
