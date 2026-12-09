@@ -175,8 +175,9 @@ export function seedClientTables(tables: MockTables, clientId: string): void {
       created_at: iso(now - setlist.daysAgo * DAY),
       client_id: clientId,
     });
-    setlist.tracks.forEach((title, position) =>
-      rows("setlist_tracks", { setlist_id: id, spotify_id: seedTrack(title).id, position })
+    // 1-based, like the Set Planner writes them (lib/setlist.ts withPositions).
+    setlist.tracks.forEach((title, index) =>
+      rows("setlist_tracks", { setlist_id: id, spotify_id: seedTrack(title).id, position: index + 1 })
     );
   }
 

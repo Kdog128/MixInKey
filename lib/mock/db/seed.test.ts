@@ -105,6 +105,7 @@ describe("MOCK_SEED=demo (default)", () => {
       .order("position");
     const cache = mockDb().tables.tracks_cache;
     const bpms = (tracks ?? []).map((t) => cache.find((r) => r.spotify_id === t.spotify_id)?.bpm as number);
+    expect(tracks?.map((t) => t.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(bpms).toHaveLength(8);
     expect([Math.min(...bpms), Math.max(...bpms)]).toEqual([128, 136]);
   });
