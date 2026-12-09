@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 7 — Integrations
 
-Branch `murmur/phase-7-integrations` (stacked on Kdog128/MixInKey#24). Pass 7a: Spotify sign-in and listening-based personalization. Pass 7b: optional accounts with a one-time claim of your data, SoundCloud/Hypeddit links and Festival Match. Everything new that talks to an outside account is behind a flag and verified in mock mode only.
+Kdog128/MixInKey#25, branch `murmur/phase-7-integrations` (stacked on Kdog128/MixInKey#24). Pass 7a: Spotify sign-in and listening-based personalization. Pass 7b: optional accounts with a one-time claim of your data, SoundCloud/Hypeddit links and Festival Match. Everything new that talks to an outside account is behind a flag and verified in mock mode only.
 
 #### Added
 

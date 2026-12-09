@@ -1,9 +1,9 @@
 # Phase 7 report — Integrations
 
-Branch `murmur/phase-7-integrations` (from `murmur/phase-6-review`; `origin/main` and `origin/murmur/phase-6-review` had nothing new when Phase 7 started). Kdog128/MixInKey#24 (Phase 6) is still open, so the Phase 7 PR will stack on `murmur/phase-6-review`. Phase 7 is built in two passes:
+Branch `murmur/phase-7-integrations` (from `murmur/phase-6-review`; `origin/main` and `origin/murmur/phase-6-review` had nothing new when Phase 7 started). PR: Kdog128/MixInKey#25, stacked on `murmur/phase-6-review` while Kdog128/MixInKey#24 (Phase 6) is open. Phase 7 is built in two passes:
 
 - **7a** (this section): Spotify sign-in, and Last.fm personalization.
-- **7b**: optional Supabase Auth accounts with the `client_id` claim, SoundCloud/Hypeddit links, Festival Match, the Beatport wishlist recorded as Phase 15's, and the PR.
+- **7b**: optional Supabase Auth accounts with the `client_id` claim, SoundCloud/Hypeddit links, Festival Match, and the Beatport wishlist recorded as Phase 15's.
 
 ## 7a — Spotify sign-in (PKCE) + Last.fm personalization
 
