@@ -23,10 +23,8 @@ import {
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { resolveTrackMetadataByIds } from "@/lib/track-metadata";
 import { getCachedTrackRowsByIds } from "@/lib/tracks-cache";
-import {
-  isMissingClientIdColumnError,
-  readVisitorClientId,
-} from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
+import { isMissingClientIdColumnError } from "@/lib/visitor-id";
 
 const HISTORY_LIMIT = 50;
 
@@ -58,7 +56,8 @@ function parseScore(value: unknown): number | null {
 }
 
 export async function GET(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) {
     return NextResponse.json({ items: [] });
   }
@@ -158,7 +157,8 @@ export async function POST(request: NextRequest) {
     const track1 = parseSpotifyId(body.track1_spotify_id);
     const track2 = parseSpotifyId(body.track2_spotify_id);
     const score = parseScore(body.score);
-    const clientId = readVisitorClientId(request, body.client_id);
+    const { clientId, denied } = await readVisitor(request, body.client_id);
+    if (denied) return denied;
 
     if (!clientId) {
       return NextResponse.json({ error: "Missing client_id" }, { status: 400 });

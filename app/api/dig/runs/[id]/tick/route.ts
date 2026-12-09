@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { advanceRun, isUuid, notFound, withDigDb } from "@/lib/dig/http";
 import { runInBackground } from "@/lib/dig/schedule";
 import { getRun } from "@/lib/dig/store";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 // Seconds this route may run, its `after()` work included (a static literal: Next reads it at build time).
 export const maxDuration = 60;
@@ -19,7 +19,8 @@ interface RouteContext {
  */
 export async function POST(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isUuid(id)) return notFound("Research run");
   return withDigDb(async (db) => {
     const run = await getRun(db, clientId, id);

@@ -84,6 +84,11 @@ export interface AccountStatus {
   needs_update: boolean;
   /** Null when signed out or `needs_update`. */
   preview: ClaimPreview | null;
+  /**
+   * This browser's visitor id belongs to an account the request isn't signed
+   * in as, so the other routes refuse it (`lib/account/visitor.ts`).
+   */
+  locked: boolean;
 }
 
 /**

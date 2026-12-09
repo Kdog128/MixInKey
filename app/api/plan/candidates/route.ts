@@ -6,7 +6,7 @@ import { loadGraveyard } from "@/lib/graveyard/store";
 import { getRecommendations } from "@/lib/recs-client";
 import { personalContext } from "@/lib/spotify-user";
 import { createSupabaseServerClient } from "@/lib/supabase";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 const seed = z.object({
   spotify_id: z.string().trim().min(1).max(120),
@@ -52,7 +52,8 @@ export async function POST(request: NextRequest) {
 }
 
 async function visitorLists(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  // A claimed id without its account's session gets no lists (the picks still come).
+  const { clientId } = await readVisitor(request);
   const db = clientId ? createSupabaseServerClient() : null;
   if (!clientId || !db) return emptyGraveyard();
   return loadGraveyard(db, clientId).catch((err) => {

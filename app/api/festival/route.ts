@@ -4,7 +4,7 @@ import { FESTIVAL_EXAMPLE } from "@/lib/festival/examples";
 import { researchStatus } from "@/lib/festival/store";
 import { isMockMode } from "@/lib/mock/env";
 import { MOCK_FESTIVAL_EXAMPLE } from "@/lib/mock/festival";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 /**
  * Festival Match's page setup: `{ research: { paused, code, reason }, example }`
@@ -13,7 +13,8 @@ import { readVisitorClientId } from "@/lib/visitor-id";
  * always works) and the example lineup.
  */
 export async function GET(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   const example = isMockMode() ? MOCK_FESTIVAL_EXAMPLE : FESTIVAL_EXAMPLE;
   return withDigDb(async (db) => NextResponse.json({ research: await researchStatus(db, clientId), example }));
 }

@@ -8,7 +8,7 @@ import { checkFestivalUrl, MAX_URL_LENGTH } from "@/lib/festival/research";
 import { artistFacts, factNames, loadFestivalTaste, lookupFestival } from "@/lib/festival/store";
 import type { MatchResponse } from "@/lib/festival/client";
 import { parseJsonBody } from "@/lib/gigs/http";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 /** A festival lookup waits on one Perplexity search (≤ 50 s) and Last.fm. */
 export const maxDuration = 60;
@@ -30,7 +30,8 @@ const bodySchema = z
  * status in `FESTIVAL_ERRORS`.
  */
 export async function POST(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;

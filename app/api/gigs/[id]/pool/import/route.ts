@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isUuid, notFound, withDigDb } from "@/lib/dig/http";
 import { importToPool } from "@/lib/dig/pool";
 import { parseJsonBody } from "@/lib/gigs/http";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -41,7 +41,8 @@ const bodySchema = z.object({ tracks: z.array(trackSchema).min(1).max(500), play
  */
 export async function POST(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isUuid(id)) return notFound();
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;

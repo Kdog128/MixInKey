@@ -5,7 +5,7 @@ import { screensSeen } from "@/lib/crowd/screens";
 import { publishCrowdState } from "@/lib/crowd/store";
 import { parseJsonBody, withGigsDb } from "@/lib/gigs/http";
 import { isUuid } from "@/lib/perform/model";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -20,7 +20,8 @@ const bodySchema = z.object({ state: z.unknown() });
  */
 export async function PUT(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isUuid(id)) return NextResponse.json({ error: "Session not found" }, { status: 404 });
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;

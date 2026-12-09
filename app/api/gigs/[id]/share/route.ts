@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isGigId, parseJsonBody, withGigsDb } from "@/lib/gigs/http";
 import { currentShareLink, revokeShareLinks, shareLink, sharePath, type GigShareScope } from "@/lib/review/share-store";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -16,7 +16,8 @@ const notFound = () => NextResponse.json({ error: "Gig not found" }, { status: 4
 /** The caller's gig id and `?scope=tracklist|pool`, or the response to send instead. */
 async function target(request: NextRequest, context: RouteContext): Promise<{ clientId: string; id: string; scope: GigShareScope } | { response: Response }> {
   const { id } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return { response: denied };
   if (!clientId || !isGigId(id)) return { response: notFound() };
   const scope = scopeSchema.safeParse(request.nextUrl.searchParams.get("scope"));
   if (!scope.success) return { response: NextResponse.json({ error: "scope: use tracklist or pool" }, { status: 400 }) };

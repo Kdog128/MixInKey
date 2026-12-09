@@ -111,9 +111,32 @@ export function visitorRequestHeaders(init?: HeadersInit): Headers {
   return headers;
 }
 
-export function visitorFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  return fetch(input, {
+/**
+ * Fired on `window`, once per page, when an API answers that this browser's
+ * visitor id belongs to an account it isn't signed in to (401 `{ code:
+ * "account_required" }`, `lib/account/visitor.ts`).
+ */
+export const ACCOUNT_REQUIRED_EVENT = "mixinkey:account-required";
+let announcedAccountRequired = false;
+
+function announceAccountRequired(res: Response): void {
+  if (res.status !== 401 || announcedAccountRequired || typeof window === "undefined") return;
+  res
+    .clone()
+    .json()
+    .then((body: { code?: unknown } | null) => {
+      if (body?.code !== "account_required" || announcedAccountRequired) return;
+      announcedAccountRequired = true;
+      window.dispatchEvent(new Event(ACCOUNT_REQUIRED_EVENT));
+    })
+    .catch(() => {});
+}
+
+export async function visitorFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, {
     ...init,
     headers: visitorRequestHeaders(init?.headers),
   });
+  announceAccountRequired(res);
+  return res;
 }

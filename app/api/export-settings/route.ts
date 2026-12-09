@@ -3,7 +3,7 @@ import { withDigDb } from "@/lib/dig/http";
 import { getExportSettings, saveExportSettings } from "@/lib/dig/store";
 import { DEFAULT_EXPORT_SETTINGS, exportSettingsSchema, readExportSettings } from "@/lib/export/settings";
 import { parseJsonBody } from "@/lib/gigs/http";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 /**
  * The visitor's export settings (library folder, filename pattern, DJ name),
@@ -12,7 +12,8 @@ import { readVisitorClientId } from "@/lib/visitor-id";
  * dialog then keeps them in the browser only).
  */
 export async function GET(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ settings: DEFAULT_EXPORT_SETTINGS, saved: false });
   return withDigDb(async (db) => {
     const stored = await getExportSettings(db, clientId);
@@ -21,7 +22,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, exportSettingsSchema.strict());
   if ("response" in parsed) return parsed.response;

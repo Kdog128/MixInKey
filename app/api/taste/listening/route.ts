@@ -7,7 +7,7 @@ import { applyListening, LASTFM_PERIODS, LISTENING_SOURCES, listeningSignals, ta
 import { parseJsonBody } from "@/lib/gigs/http";
 import { fetchLastfmTopArtists } from "@/lib/lastfm-user";
 import { getTopArtists, spotifyErrorResponse } from "@/lib/spotify-user";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 const bodySchema = z.discriminatedUnion("source", [
   z
@@ -51,7 +51,8 @@ async function sync(body: z.infer<typeof bodySchema>): Promise<{ signals: Listen
  * 422 `empty`, 502 `failed`, and Spotify's 401/403/429 codes.
  */
 export async function POST(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;
@@ -69,7 +70,8 @@ const sourceSchema = z.enum(LISTENING_SOURCES);
 
 /** `?source=spotify|lastfm`: removes that source's listening signals. */
 export async function DELETE(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const source = sourceSchema.safeParse(request.nextUrl.searchParams.get("source"));
   if (!source.success) return NextResponse.json({ error: "source must be spotify or lastfm" }, { status: 400 });
