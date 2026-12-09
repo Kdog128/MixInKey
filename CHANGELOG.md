@@ -4,6 +4,36 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### What's Next: quality bar, DJ sets and Beatport — Kdog128/MixInKey#9
+
+#### Added
+
+- **Played in sets:** tracks DJs played next to Track 2 in real sets, found with low-volume web research on 1001Tracklists and similar public sites (no pages behind logins, results cached for 7+ days). Played right after it counts most, then right before, then nearby; recent sets and better-known DJs count more. Each pick links back to its source tracklist.
+- **Add a DJ set tracklist** under What's Next: paste a 1001Tracklists, YouTube or SoundCloud link, or the tracklist itself, and it feeds the same source.
+- **Beatport chart:** tracks that share a Beatport genre or DJ chart with Track 2 get a boost, and the reason names the chart ("On Mara Vey's April chart with …"). Picks show their Beatport release, record label and a Beatport link.
+- What's Next rows show where each pick came from as a badge: Played in sets, Beatport chart, Your playlists, Playlists, Last.fm or Your cache.
+- Web research needs `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` and a new migration (`dj_sets`, `recs_research_cache`, `recs_ai_usage`; file only, not applied). Without them What's Next works as before.
+
+#### Changed
+
+- What's Next holds every pick to a style bar: a shared specific genre, a similar artist, or co-occurrence chosen by people (DJ sets, your playlists, Last.fm listeners). Broad tags like "electronic" don't count. Picks rank by style, then key, then BPM, and must clear a minimum quality score; the card shows fewer picks or says why instead of padding.
+- The reason line says why a pick fits ("Tech House, like “DON'T BELIEVE IT”", "Kilo Harbor is close to John Summit's sound"); where it came from moved to the badge.
+
+#### Fixed
+
+- What's Next suggested Radiohead, a radio-stream upload and Track 1 itself for "DON'T BELIEVE IT". It now excludes both tracks of the pair and every song inside a mashup, filters radio rips, stream uploads, catalogue-coded uploads and DJ-mix cuts, prefers the original or extended release, and cleans display titles.
+- Broken cover art in What's Next falls back to the placeholder.
+
+### Compatibility dashboard
+
+- **Compatibility:** the two-track result is now a dashboard that fits about one screen instead of one long column. At 1440×900 a compatible pair is 1132 px tall (was 2409) and a clashing pair 1221 px (was 2988).
+- A slim header stays at the top while you scroll. It shows both tracks (artwork, title, BPM, key), with **Add to Set** under each title. The "Added … to set" message appears there too.
+- The top row has the verdict on the left: a smaller score ring, the key relationship, the mixing tip and the score weighting, with **Key Shift** below them. The Camelot wheel is on the right.
+- **Track Comparison** is now a table: Factor | Track 1 | Track 2 | Match. BPM and key are always visible. **More factors** (duration, release date, popularity) and **Genres** (genre match and the full artist genres) are folded rows. **What's Next** and **Bridge Tracks** are compact lists next to the table. **Live APIs** is a single line at the bottom.
+- Every section can be collapsed or expanded from its header, by mouse or keyboard. A collapsed header shows a one-line summary, e.g. "More factors · Duration divergent · Release, popularity compatible", and a colored dot when it holds a warning. **Expand all**, **Collapse all** and **Reset layout** sit in the header. Your choices are remembered in this browser.
+- Defaults: the verdict, BPM and key, What's Next or Bridge Tracks, and the wheel (on desktop) start open. Key Shift opens by itself only when the keys clash. More factors, Genres, Live APIs, the score weighting and the wheel (on phones) start collapsed.
+- Tablets get two columns wherever they fit. Phones get **Overview | Details | Next** tabs (arrow keys move between them) instead of one long scroll.
+
 ### Phase 10 — Controller sync (Live sync)
 
 - **Live sync** in the Set Planner (a new header button): connect a DJ controller over Web MIDI (Chrome/Edge), and now playing and up next follow the decks. Back and Next always override it.
@@ -29,10 +59,6 @@ Kdog128/MixInKey#2. No new features for DJs yet; this makes the app runnable and
 - **Docs:** `qa/BASELINE.md` (baseline audit and top 10 issues), `qa/KRATE_SPEC.md` (Krate teardown), `qa/ROADMAP_COVERAGE.md`, `qa/IDEAS.md` and `qa/reports/phase-0.md`.
 
 #### Changed
-
-- What's Next holds every pick to a style bar: a shared specific genre, a similar artist, or co-occurrence chosen by people (your playlists, Last.fm listeners). Broad tags like "electronic" don't count. Picks rank by style, then key, then BPM, and must clear a minimum quality score; the card shows fewer picks or says why instead of padding.
-- The reason line says why a pick fits ("Tech House, like “DON'T BELIEVE IT”", "Kilo Harbor is close to John Summit's sound"); where it came from moved to the badge.
-- What's Next lives in `components/whats-next.tsx` so the redesigned Compatibility card can place it.
 
 - The artwork mosaic also accepts same-origin cover paths, not only `http(s)://` URLs.
 
@@ -63,7 +89,5 @@ Kdog128/MixInKey#2. No new features for DJs yet; this makes the app runnable and
 - What's Next only suggests tracks with a known BPM and key that mix from Track 2 (±10% tempo or half/double time).
 
 #### Fixed
-
-- What's Next suggested Radiohead, a radio-stream upload and Track 1 itself for "DON'T BELIEVE IT". It now excludes both tracks of the pair and every song inside a mashup, filters radio rips, stream uploads, catalogue-coded uploads and DJ-mix cuts, prefers the original or extended release, and cleans display titles.
 
 - What's Next showed a bare "No suggestions found" for new releases like "DON'T BELIEVE IT" (John Summit, Absolutely). It now finds suggestions through similar artists, or says why there are none.

@@ -51,7 +51,7 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
 - 2026-12-09T01:37Z Environment: two vitest builds in the pnpm store after switching branches made most suites fail to load ("Cannot read properties of undefined (reading 'config')"). Fixed with a clean `node_modules` reinstall; not a code problem.
 - 2026-12-09T01:42Z Evidence: "before" is production for the real pair (public catalog, fresh visitor, history write blocked) plus `main`'s engine running the same mock fixtures as "after", which add production-like junk (Radiohead, a Sin Retorno/latin track, an Armada stream upload, the Witch Doctor remix) to two public playlists and the cache.
 - 2026-12-09T01:43Z Tests: 225 passing, including a regression suite for the pair (no Radiohead, no stream uploads, no Track 1 or its mashup songs, an explanation instead of filler).
-- 2026-12-09T02:05Z Found while building 2b: `verify` graded cached candidates first and stopped once it had enough, so a cached weaker co-occurrence could crowd out a stronger candidate that needed a BPM/key lookup (Pressure Point, right after the seed in 2 playlists, lost to single-playlist neighbours). Now candidates are analysed in rank order. Pushed to this PR.
+- 2026-12-09T02:02Z Found while building 2b: `verify` graded cached candidates first and stopped once it had enough, so a cached weaker co-occurrence could crowd out a stronger candidate that needed a BPM/key lookup (Pressure Point, right after the seed in 2 playlists, lost to single-playlist neighbours). Now candidates are analysed in rank order. Pushed to this PR.
 
 ## Part 2b: DJ sets + Beatport (`murmur/recs-2b-sets-and-beatport`)
 
@@ -63,3 +63,8 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
 - 2026-12-09T02:00Z Judgment call: DJ sets and the DJ's own playlists rank by their own signal first (0.45 signal, 0.25 style, 0.2 key, 0.1 BPM), so "played right after it in 3 sets" isn't outranked by a slightly better key match. Other sources keep style-first weights.
 - 2026-12-09T02:10Z Fix: a set reason now names a set where the relation happened ("Played right before it in Club Night", not the strongest set overall).
 - 2026-12-09T02:15Z Tests: 269 passing. Evidence: before = 2a, after = 2b, same mock scenes (pair; DJ-mix segment as Track 2 to show Beatport chart picks), plus a recording of pasting a tracklist.
+
+## Merge with the dashboard redesign (Kdog128/MixInKey#10)
+
+- 2026-12-09T02:02Z Merged `main` into `murmur/recs-2a-quality` (no rebase). `main`'s redesigned `components/compatibility-card.tsx` wins; What's Next stays its compact `NextTrackSection` in the right column. Ported from `components/whats-next.tsx` (now deleted): `pairedWith` = Track 1 in the request and cache key, the source badge, record label, Tracklist/Beatport links, and reload after adding a set. The paste form moved to `components/tracklist-import.tsx`. `Artwork` now falls back to the placeholder when a cover fails to load.
+- 2026-12-09T02:02Z Fix: the 2a changelog lines had landed under Phase 0 and 2b had none; both now sit in one "What's Next" section under Unreleased.
