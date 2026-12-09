@@ -1,6 +1,6 @@
 # Roadmap coverage — DJ set cycle track (phases 0–9)
 
-One row per item in "The full roadmap" of `qa/CYCLE_BRIEF.md`, plus each phase's numbered deliverables that no roadmap bullet already covers. Updated at the end of every phase. No item is dropped silently: anything not shipped says which phase owns it, or why it's partial or blocked.
+One row per item in "The full roadmap" of the brief in `qa/HANDOFF.md`, plus each phase's numbered deliverables that no roadmap bullet already covers. Updated at the end of every phase. No item is dropped silently: anything not shipped says which phase owns it, or why it's partial or blocked.
 
 **Status legend**
 - `shipped`: in a pushed PR (or already on `main` before this run, with the evidence named in Notes), verified as described in that phase's report.
@@ -8,7 +8,7 @@ One row per item in "The full roadmap" of `qa/CYCLE_BRIEF.md`, plus each phase's
 - `blocked`: can't be built honestly; Notes say why and what was built instead.
 - `planned`: not started; Phase says which phase owns it.
 
-**Coordinated** in Notes means the item lives in another agent's territory, so this track calls into it or builds only the reusable pieces: the recommendation engine (`lib/recs/`, What's Next, Bridge tracks; owner instruction 2026-12-09 00:26Z, consumed through `getRecommendations()`), the phases 10–18 track (MIDI, key shift, Rekordbox history, venues, gig sync, Beatport, mashups, studio, RMX) and the "Compatibility dashboard" agent (`components/compatibility-card.tsx`) — owner instruction 2026-12-09 01:28Z; see `qa/CYCLE_HANDOFF.md`.
+**Coordinated** in Notes means the item lives in another agent's territory, so this track calls into it or builds only the reusable pieces: the recommendation engine (`lib/recs/`, What's Next, Bridge tracks; owner instruction 2026-12-09 00:26Z, consumed through `getRecommendations()`), the phases 10–18 track (MIDI, key shift, Rekordbox history, venues, gig sync, Beatport, mashups, studio, RMX) and the "Compatibility dashboard" agent (`components/compatibility-card.tsx`) — owner instruction 2026-12-09 01:28Z; see `qa/HANDOFF.md`.
 
 **Counts** (as of Phase 3, `murmur/phase-3-plan`)
 
