@@ -119,7 +119,7 @@ export function SharePoolButton({ gigId }: { gigId: string }) {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} align="end" collisionPadding={12} className="z-[250]">
-          <Popover.Popup className="w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-2xl outline-none">
+          <Popover.Popup className="w-[min(26rem,calc(100vw-2rem))] rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-2xl outline-none">
             <Popover.Title className={cn(EYEBROW_CLASS, "mb-2")}>Read-only pool link</Popover.Title>
             <ShareLinkPanel gigId={gigId} scope="pool" />
           </Popover.Popup>

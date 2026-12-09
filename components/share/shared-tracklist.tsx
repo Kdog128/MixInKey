@@ -112,7 +112,7 @@ function MixPlayer({ mix, name }: { mix: MixEmbed; name: string }) {
           referrerPolicy="strict-origin-when-cross-origin"
         />
       ) : (
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-black/20 p-3 backdrop-blur-sm" style={{ minHeight: mix.height }}>
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-black/20 p-3 backdrop-blur-sm">
           <button type="button" onClick={() => setOpen(true)} className="flex size-12 flex-shrink-0 items-center justify-center rounded-full border border-[#a855f7]/50 bg-[#a855f7]/20 text-[#e9d5ff] transition-colors hover:bg-[#a855f7]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50" aria-label={`Play the mix on ${provider}`}>
             <Play className="size-5 translate-x-px" fill="currentColor" aria-hidden="true" />
           </button>
