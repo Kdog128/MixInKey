@@ -6,7 +6,8 @@
 #                     [--strict] [--viewport=desktop|mobile|both] [--no-screenshots] [--only=scene-id,…]
 #
 # 1. Head = this checkout: `pnpm build`, then `next start` on :3100 (HEAD_PORT) with
-#    MOCK_APIS=1, MOCK_NOW=<the harness clock> and MOCK_SEED (default demo).
+#    MOCK_APIS=1, MOCK_NOW=<the harness clock>, MOCK_SEED (default demo) and
+#    RATE_LIMIT_SCALE (default 20: one IP walks the whole app; see lib/rate-limit.ts).
 #    MOCK_FAIL / MOCK_LATENCY / MOCK_LOG pass through from your environment.
 # 2. With --pairs, base = the git worktree at --base-dir (created from --base-ref
 #    if missing; deps installed if missing), built and started on :3200
@@ -70,7 +71,7 @@ SECRETS=()
 for name in $(compgen -e); do
   case "$name" in
     SPOTIFY_* | SUPABASE_* | NEXT_PUBLIC_SUPABASE_* | RAPIDAPI_* | GETSONGBPM_* | LASTFM_* | PERPLEXITY_* | \
-    MUSICBRAINZ_* | ACOUSTICBRAINZ_* | ORPHAN_SETLISTS_* | MOCK_APIS | MOCK_DB_FILE | MOCK_NOW)
+    MUSICBRAINZ_* | ORPHAN_SETLISTS_* | MOCK_APIS | MOCK_DB_FILE | MOCK_NOW)
       value="${!name}"
       [ "${#value}" -ge 8 ] && SECRETS+=("$value")
       unset "$name" ;;
@@ -169,7 +170,7 @@ start() { # tree port log [env…]
   die "server in $tree not ready after 60s — see ${log#"$REPO"/}"
 }
 
-HEAD_ENV=(MOCK_APIS=1 "MOCK_NOW=$CLOCK" "MOCK_SEED=${MOCK_SEED:-demo}")
+HEAD_ENV=(MOCK_APIS=1 "MOCK_NOW=$CLOCK" "MOCK_SEED=${MOCK_SEED:-demo}" "RATE_LIMIT_SCALE=${RATE_LIMIT_SCALE:-20}")
 : >"$HEAD_LOG"
 build "$REPO" "$HEAD_LOG" "${HEAD_ENV[@]}"
 start "$REPO" "$HEAD_PORT" "$HEAD_LOG" "${HEAD_ENV[@]}"

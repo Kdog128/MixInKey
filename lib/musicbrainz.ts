@@ -1,11 +1,24 @@
-import { CamelotKey } from "@/lib/camelot";
-import { fetchAcousticBrainzAnalysis } from "@/lib/acousticbrainz";
+/**
+ * MusicBrainz recording search, the last step of the BPM/key pipeline
+ * (`lib/audio-analysis.ts`): finds the recording's MBID for a track.
+ *
+ * MusicBrainz itself has no BPM or key. Those used to come from AcousticBrainz
+ * by MBID, which shut down in 2022 and answered nothing since; that dead call
+ * was removed in Phase 8, so `bpm`/`musicalKey`/`camelot` are always null and
+ * only `mbid` is filled. Requests are spaced 1.1 s apart (MusicBrainz's rate
+ * limit) with an 800 ms timeout, and a 429/503 (its throttling answer) cools
+ * MusicBrainz down instead of retrying (`providerFetch`, `lib/http/backoff.ts`).
+ *
+ * Key exports: `fetchTrackAudioAnalysis`, `fetchTracksAudioAnalysis`,
+ * `MusicBrainzAnalysis`.
+ */
+import type { CamelotKey } from "@/lib/camelot";
+import { providerFetch } from "@/lib/http/backoff";
 
 const MUSICBRAINZ_BASE = "https://musicbrainz.org/ws/2";
-// Last-resort under the 6s features budget. After a ~3s Recco/GetSongBPM/SoundNet
-// race, two cache-miss tracks still share MusicBrainz's 1.1s rate-limit gap.
-// 800ms per HTTP call + a single recording candidate keeps search + AcousticBrainz
-// inside the remaining window.
+// Last resort inside the features budget: after the Recco/GetSongBPM/SoundNet
+// race, cache-miss tracks still share MusicBrainz's 1.1 s rate-limit gap, so one
+// 800 ms call with a single recording candidate.
 const MUSICBRAINZ_TIMEOUT_MS = 800;
 
 const USER_AGENT =
@@ -76,11 +89,12 @@ async function searchRecordingMbids(
   await throttleMusicBrainz();
 
   try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(MUSICBRAINZ_TIMEOUT_MS),
-    });
+    const res = await providerFetch(
+      "musicbrainz",
+      url,
+      { headers: { "User-Agent": USER_AGENT, Accept: "application/json" }, cache: "no-store" },
+      { timeoutMs: MUSICBRAINZ_TIMEOUT_MS }
+    );
 
     if (!res.ok) {
       console.warn("[musicbrainz] Recording search failed:", {
@@ -132,18 +146,8 @@ export async function fetchTrackAudioAnalysis(track: TrackAudioInput): Promise<M
   }
 
   try {
-    const mbids = await searchRecordingMbids(track.artist, track.title, track.duration_ms, 1);
-    if (mbids.length === 0) return EMPTY_ANALYSIS;
-
-    for (const mbid of mbids) {
-      const analysis = await fetchAcousticBrainzAnalysis(mbid);
-      if (analysis.bpm != null || analysis.musicalKey != null) {
-        return { ...analysis, mbid };
-      }
-    }
-
-    console.log("[acousticbrainz] No BPM/key data for any candidate mbid");
-    return { ...EMPTY_ANALYSIS, mbid: mbids[0] };
+    const [mbid] = await searchRecordingMbids(track.artist, track.title, track.duration_ms, 1);
+    return mbid ? { ...EMPTY_ANALYSIS, mbid } : EMPTY_ANALYSIS;
   } catch (err) {
     console.error("[musicbrainz] Analysis error:", err);
     return EMPTY_ANALYSIS;

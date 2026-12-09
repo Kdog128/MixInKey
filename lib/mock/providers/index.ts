@@ -24,7 +24,7 @@ import { deezer } from "@/lib/mock/providers/deezer";
 import { getsongbpm } from "@/lib/mock/providers/getsongbpm";
 import { itunes } from "@/lib/mock/providers/itunes";
 import { lastfm } from "@/lib/mock/providers/lastfm";
-import { acousticbrainz, musicbrainz } from "@/lib/mock/providers/musicbrainz";
+import { musicbrainz } from "@/lib/mock/providers/musicbrainz";
 import { perplexity } from "@/lib/mock/providers/perplexity";
 import { reccobeats } from "@/lib/mock/providers/reccobeats";
 import { soundnet } from "@/lib/mock/providers/soundnet";
@@ -39,7 +39,6 @@ export const MOCK_PROVIDERS: readonly MockProvider[] = [
   getsongbpm,
   soundnet,
   musicbrainz,
-  acousticbrainz,
   lastfm,
   deezer,
   perplexity,

@@ -1,4 +1,18 @@
+/**
+ * Deezer: 30-second previews for tracks Spotify has none for (`findDeezerPreview`
+ * searches by ISRC, then title + artist, and scores the matches;
+ * `fetchDeezerPreviewAudio` downloads the signed `*.dzcdn.net` MP3). Used by
+ * `POST /api/deezer/preview` (players, waveforms, Essentia). Each request gets
+ * `DEEZER_FETCH_MS` and 429 backoff + cooldown (`providerFetch`,
+ * `lib/http/backoff.ts`). No key.
+ *
+ * Key exports: `findDeezerPreview`, `fetchDeezerPreviewAudio`, `DeezerSearchTrack`.
+ */
+import { providerFetch } from "@/lib/http/backoff";
+import { errorText } from "@/lib/http/redact";
+
 const DEEZER_SEARCH_URL = "https://api.deezer.com/search";
+/** Per request; the first lookup of a track can take a search or two plus the download. */
 const DEEZER_FETCH_MS = 8000;
 const MIN_ACCEPT_SCORE = 4;
 
@@ -85,10 +99,7 @@ function scoreMatch(
 
 async function searchDeezer(query: string): Promise<DeezerSearchTrack[]> {
   const url = `${DEEZER_SEARCH_URL}?q=${encodeURIComponent(query)}&limit=8`;
-  const res = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(DEEZER_FETCH_MS),
-  });
+  const res = await providerFetch("deezer", url, { cache: "no-store" }, { timeoutMs: DEEZER_FETCH_MS });
   if (!res.ok) {
     console.warn("[deezer] Search failed:", { status: res.status, query });
     return [];
@@ -218,17 +229,14 @@ export async function fetchDeezerPreviewAudio(previewUrl: string): Promise<Array
     return null;
   }
   try {
-    const res = await fetch(previewUrl, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(DEEZER_FETCH_MS),
-    });
+    const res = await providerFetch("deezer", previewUrl, { cache: "no-store" }, { timeoutMs: DEEZER_FETCH_MS });
     if (!res.ok) {
       console.warn("[deezer] Preview fetch failed:", { status: res.status });
       return null;
     }
     return await res.arrayBuffer();
   } catch (err) {
-    console.warn("[deezer] Preview fetch error:", err);
+    console.warn("[deezer] Preview fetch error:", errorText(err));
     return null;
   }
 }

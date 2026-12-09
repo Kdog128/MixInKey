@@ -18,6 +18,7 @@
  * `PersonalSeed`, `PlaylistExport`.
  */
 import { NextResponse } from "next/server";
+import { providerAvailable, providerFetch } from "@/lib/http/backoff";
 import { fetchLastFmArtistGenres } from "@/lib/lastfm";
 import { clearSpotifySession, getUserAccessToken, readSpotifySession } from "@/lib/spotify-session";
 import { mapSpotifyTrack, type SpotifyApiTrack, type SpotifyTrackResult } from "@/lib/spotify-track";
@@ -64,7 +65,7 @@ export async function userErrorFrom(res: Response): Promise<SpotifyUserError> {
 async function userApi<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
   const token = await getUserAccessToken();
   if (!token) throw new SpotifyUserError("not_connected", "Connect Spotify in Settings first.");
-  const res = await fetch(`${API}${path}`, {
+  const res = await providerFetch("spotify", `${API}${path}`, {
     method: init.method ?? "GET",
     headers: { Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
     body: init.body ? JSON.stringify(init.body) : undefined,
@@ -101,7 +102,7 @@ export type TimeRange = "short_term" | "medium_term" | "long_term";
 export async function getTopArtists(range: TimeRange = "medium_term", limit = 20): Promise<{ name: string; genres: string[] }[]> {
   const data = await userApi<{ items?: { name?: string; genres?: string[] }[] }>(`/me/top/artists?time_range=${range}&limit=${limit}`);
   const artists = (data.items ?? []).flatMap((a) => (a.name ? [{ name: a.name, genres: a.genres ?? [] }] : []));
-  return Promise.all(artists.map(async (a, i) => (a.genres.length > 0 || i >= 8 ? a : { ...a, genres: await fetchLastFmArtistGenres(a.name) })));
+  return Promise.all(artists.map(async (a, i) => (a.genres.length > 0 || i >= 8 || !providerAvailable("lastfm") ? a : { ...a, genres: await fetchLastFmArtistGenres(a.name) })));
 }
 
 async function getTopTracks(range: TimeRange = "short_term", limit = 10): Promise<SpotifyTrackResult[]> {

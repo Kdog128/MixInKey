@@ -9,6 +9,7 @@ export default defineConfig({
     environment: "node",
     include: ["**/*.test.ts"],
     exclude: ["node_modules/**", ".next/**"],
+    setupFiles: ["./vitest.setup.ts"],
     // `pnpm test:coverage`: statement/branch/function/line coverage of `lib/`
     // (all files, including ones no test imports). `coverage/coverage-summary.json`
     // has per-file numbers, e.g. for `lib/` without `lib/mock` and `lib/recs`.

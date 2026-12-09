@@ -5,7 +5,8 @@
  * the app in mock mode on 127.0.0.1:E2E_PORT (default 3300) — `next dev` by
  * default, or `next start` on an existing `pnpm build` with
  * `E2E_SERVER=start` — with MOCK_NOW pinned to the QA clock and provider
- * latency off (`MOCK_LATENCY=0`, overridable). It waits until the server
+ * latency off (`MOCK_LATENCY=0`, overridable) and the route rate limits ×20
+ * (`RATE_LIMIT_SCALE`, mock mode only). It waits until the server
  * answers, compiles every route the tests visit once, and exports BASE_URL to
  * the test files. Teardown stops the whole server process group.
  *
@@ -49,6 +50,8 @@ export async function globalSetup() {
       MOCK_APIS: "1",
       MOCK_NOW: CLOCK,
       MOCK_LATENCY: process.env.MOCK_LATENCY ?? "0",
+      // Every test runs from one IP; the route limits (lib/rate-limit.ts) scale up in mock mode only.
+      RATE_LIMIT_SCALE: process.env.RATE_LIMIT_SCALE ?? "20",
       MOCK_DB_FILE: "",
       NEXT_TELEMETRY_DISABLED: "1",
     },

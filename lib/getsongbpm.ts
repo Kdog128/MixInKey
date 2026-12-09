@@ -1,11 +1,15 @@
 /**
  * GetSongBPM API — https://getsongbpm.com/api
  * Base URL: https://api.getsong.co/
+ *
+ * Reads `GETSONGBPM_API_KEY`. The key travels in the query string, so logs
+ * name the lookup and status only — never the URL or the key. 429 backoff +
+ * cooldown through `providerFetch` (`lib/http/backoff.ts`).
  */
 import { parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
 import type { AudioAnalysis } from "@/lib/audio-analysis";
-
-console.log("[getsongbpm] process.env.GETSONGBPM_API_KEY:", process.env.GETSONGBPM_API_KEY);
+import { providerFetch } from "@/lib/http/backoff";
+import { errorText } from "@/lib/http/redact";
 
 const API_BASE = "https://api.getsong.co";
 const GETSONGBPM_TIMEOUT_MS = 3000;
@@ -203,19 +207,14 @@ async function searchGetSong(
   }).toString()}`;
 
   try {
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(GETSONGBPM_TIMEOUT_MS),
-    });
+    const res = await providerFetch(
+      "getsongbpm",
+      url,
+      { headers: { Accept: "application/json" }, cache: "no-store" },
+      { timeoutMs: GETSONGBPM_TIMEOUT_MS }
+    );
 
     const bodyText = await res.text();
-    console.log("[getsongbpm] Raw API response:", {
-      status: res.status,
-      type,
-      lookup,
-      body: bodyText,
-    });
     if (!res.ok) {
       console.warn("[getsongbpm] Search failed:", { status: res.status, type, lookup });
       return [];
@@ -232,7 +231,7 @@ async function searchGetSong(
       console.warn("[getsongbpm] Request timed out:", { type, lookup });
       return [];
     }
-    console.error("[getsongbpm] Request error:", err);
+    console.error("[getsongbpm] Request error:", errorText(err));
     return [];
   }
 }
@@ -303,7 +302,7 @@ export async function fetchGetSongBpmData(
     }
     return matchToGetSongData(pickBestMatch(items, ctx.artist, ctx.title));
   } catch (err) {
-    console.error("[getsongbpm] Request error:", err);
+    console.error("[getsongbpm] Request error:", errorText(err));
     return unmatchedGetSongData();
   }
 }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { backoffClock, resetCooldowns } from "@/lib/http/backoff";
 import { fetchLastfmTopArtists, parseTopArtists } from "@/lib/lastfm-user";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -57,8 +58,16 @@ describe("fetchLastfmTopArtists", () => {
     expect(await fetchLastfmTopArtists("ghost", "overall")).toEqual({ ok: false, error: "not_found", message: "There’s no Last.fm user called “ghost”." });
     fetchMock.mockResolvedValueOnce(json({ error: 10, message: "Invalid API key" }, 403));
     expect(await fetchLastfmTopArtists("djkyn", "overall")).toMatchObject({ ok: false, error: "no_key" });
-    fetchMock.mockResolvedValueOnce(json({ error: 29, message: "Rate Limit Exceeded" }, 429));
+    // A 429 is retried (3 calls, backoff waits skipped here), then Last.fm cools down: the next lookup doesn't call out.
+    vi.spyOn(backoffClock, "sleep").mockResolvedValue();
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => json({ error: 29, message: "Rate Limit Exceeded" }, 429));
     expect(await fetchLastfmTopArtists("djkyn", "overall")).toMatchObject({ ok: false, error: "failed", message: expect.stringContaining("rate-limiting") });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(await fetchLastfmTopArtists("djkyn", "overall")).toMatchObject({ ok: false, error: "failed", message: expect.stringContaining("rate-limiting") });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    resetCooldowns();
+    fetchMock.mockReset();
     fetchMock.mockResolvedValueOnce(new Response("<html>", { status: 502 }));
     expect(await fetchLastfmTopArtists("djkyn", "overall")).toMatchObject({ ok: false, error: "failed", message: expect.stringContaining("502") });
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));

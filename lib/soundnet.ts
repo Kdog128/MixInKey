@@ -1,8 +1,12 @@
 /**
  * SoundNet Track Analysis via RapidAPI
  * GET https://track-analysis.p.rapidapi.com/pktx/spotify/{spotifyTrackID}
+ * Reads `RAPIDAPI_KEY` (sent as a header, never logged); 429 backoff +
+ * cooldown through `providerFetch` (`lib/http/backoff.ts`).
  */
 import { getCamelotKey, parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
+import { providerFetch } from "@/lib/http/backoff";
+import { errorText } from "@/lib/http/redact";
 import type { AudioAnalysis } from "@/lib/audio-analysis";
 
 const API_HOST = "track-analysis.p.rapidapi.com";
@@ -88,7 +92,7 @@ export async function fetchSoundNetAnalysis(spotifyId: string): Promise<AudioAna
   const url = `${API_BASE}/${encodeURIComponent(id)}`;
 
   try {
-    const res = await fetch(url, {
+    const res = await providerFetch("soundnet", url, {
       headers: {
         Accept: "application/json",
         "x-rapidapi-key": apiKey,
@@ -118,7 +122,7 @@ export async function fetchSoundNetAnalysis(spotifyId: string): Promise<AudioAna
     });
     return analysis;
   } catch (err) {
-    console.error("[soundnet] Request error:", err);
+    console.error("[soundnet] Request error:", errorText(err));
     return EMPTY;
   }
 }

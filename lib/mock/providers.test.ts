@@ -89,7 +89,7 @@ describe("BPM/key providers agree with the catalog, including deliberate disagre
     expect(analysis.camelot?.label).not.toBe(t.camelot.label);
   });
 
-  it("MusicBrainz finds the recording but AcousticBrainz has no data", async () => {
+  it("MusicBrainz finds the recording (an MBID, no BPM/key)", async () => {
     const t = track("Salt on the Window");
     const analysis = await fetchTrackAudioAnalysis({ artist: artistLine(t), title: t.title, duration_ms: t.durationMs });
     expect(analysis).toMatchObject({ mbid: t.mbid, bpm: null, musicalKey: null });

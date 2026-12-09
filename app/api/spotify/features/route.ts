@@ -1,4 +1,9 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { SERVER_ANALYSIS_BUDGET_MS } from "@/lib/analysis-timing";
+import { providerFetch } from "@/lib/http/backoff";
+import { SPOTIFY_ID, badRequest } from "@/lib/http/zod-route";
+import { limitRoute } from "@/lib/rate-limit";
 import { getSpotifyToken } from "@/lib/spotify-auth";
 import { fetchTracksAudioAnalysis } from "@/lib/audio-analysis";
 import type { AudioAnalysis, AudioAnalysisSource } from "@/lib/audio-analysis";
@@ -6,7 +11,54 @@ import type { CamelotKey } from "@/lib/camelot";
 import { needsEssentiaFallback, getCachedTracksAnalysis } from "@/lib/tracks-cache";
 import { createSupabaseServerClient } from "@/lib/supabase";
 
-const FEATURES_OVERALL_TIMEOUT_MS = 6000;
+/**
+ * `POST /api/spotify/features` `{ tracks: [...] }` (and `GET ?ids=a,b`): BPM,
+ * key, Camelot, genres and Spotify metadata for up to `MAX_TRACKS` tracks
+ * through the provider pipeline (`lib/audio-analysis.ts`). Answers whatever
+ * it has after `SERVER_ANALYSIS_BUDGET_MS` with `timed_out: true` and keeps
+ * the lookups running to fill the cache. Input is checked with Zod (400
+ * `{ error }`); rate limited per IP (`features` in `lib/rate-limit.ts`): 429
+ * with `Retry-After`. Spotify calls back off on 429 (`providerFetch`).
+ */
+const FEATURES_OVERALL_TIMEOUT_MS = SERVER_ANALYSIS_BUDGET_MS;
+const MAX_TRACKS = 50;
+
+const text = (max: number) => z.string().max(max).nullish();
+const trackSchema = z.object({
+  id: z.string().trim().max(64),
+  spotify_id: text(64),
+  name: text(500),
+  artist: text(500),
+  image: text(2048),
+  preview_url: text(2048),
+  artist_id: text(64),
+  popularity: z.number().finite().nullish(),
+  duration_ms: z.number().finite().nonnegative().nullish(),
+  explicit: z.boolean().nullish(),
+  release_date: text(32),
+  isrc: text(32),
+});
+const postSchema = z.object({ tracks: z.array(trackSchema).min(1, "No tracks provided").max(MAX_TRACKS, `At most ${MAX_TRACKS} tracks at once`) });
+const idsSchema = z.array(SPOTIFY_ID).min(1, "No valid track IDs").max(MAX_TRACKS, `At most ${MAX_TRACKS} ids at once`);
+
+
+/** Zod's `nullish` → the shapes the pipeline expects (`spotify_id: null` means "resolve by name"). */
+function toClientTrack(track: z.infer<typeof trackSchema>): ClientTrackInput {
+  return {
+    id: track.id,
+    ...(track.spotify_id !== undefined && { spotify_id: track.spotify_id }),
+    name: track.name ?? undefined,
+    artist: track.artist ?? undefined,
+    image: track.image ?? null,
+    preview_url: track.preview_url ?? null,
+    artist_id: track.artist_id ?? null,
+    popularity: track.popularity ?? undefined,
+    duration_ms: track.duration_ms ?? undefined,
+    explicit: track.explicit ?? undefined,
+    release_date: track.release_date ?? null,
+    isrc: track.isrc ?? null,
+  };
+}
 
 export interface TrackFeatures {
   popularity: number;
@@ -85,8 +137,6 @@ async function resolveSpotifyIdFromNameArtistCache(
       .not("bpm", "is", null)
       .limit(10);
 
-    console.log("[spotify/features] Name/artist cache lookup response:", { data, error });
-
     if (error) {
       console.warn("[spotify/features] Name/artist cache lookup failed:", error.message);
       return null;
@@ -136,7 +186,7 @@ async function searchSpotifyTrackId(
   const query = `${artist} ${name}`.trim();
   const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&limit=1&market=${encodeURIComponent(market)}`;
 
-  const res = await fetch(url, { headers, cache: "no-store" });
+  const res = await providerFetch("spotify", url, { headers, cache: "no-store" });
 
   if (res.status === 429) {
     console.warn("[spotify/features] Skipping Spotify ID resolution due to 429");
@@ -147,7 +197,7 @@ async function searchSpotifyTrackId(
     const body = await res.text().catch(() => "");
     console.warn("[spotify/features] Spotify ID resolution search failed:", {
       status: res.status,
-      body,
+      body: body.slice(0, 200),
     });
     return { id: null, rateLimited: false };
   }
@@ -235,24 +285,21 @@ async function fetchArtistGenres(
   const artists = await Promise.all(
     artistIds.map(async (id) => {
       try {
-        const artistsRes = await fetch(
-          `https://api.spotify.com/v1/artists/${encodeURIComponent(id)}`,
-          { headers, cache: "no-store" }
-        );
+        const artistsRes = await providerFetch("spotify", `https://api.spotify.com/v1/artists/${encodeURIComponent(id)}`, { headers, cache: "no-store" });
 
         if (!artistsRes.ok) {
           const body = await artistsRes.text().catch(() => "");
           console.error("[spotify/features] Artist fetch failed:", {
             id,
             status: artistsRes.status,
-            body,
+            body: body.slice(0, 200),
           });
           return null;
         }
 
         return (await artistsRes.json()) as { id: string; genres: string[] };
       } catch (err) {
-        console.error("[spotify/features] Artist fetch error:", { id, err });
+        console.error("[spotify/features] Artist fetch error:", { id, err: err instanceof Error ? err.message : String(err) });
         return null;
       }
     })
@@ -275,10 +322,7 @@ async function resolveSpotifyFeatures(
   const spotifyTracks: Array<SpotifyTrackObject | null> = await Promise.all(
     idList.map(async (id) => {
       try {
-        const tracksRes = await fetch(
-          `https://api.spotify.com/v1/tracks/${encodeURIComponent(id)}`,
-          { headers, cache: "no-store" }
-        );
+        const tracksRes = await providerFetch("spotify", `https://api.spotify.com/v1/tracks/${encodeURIComponent(id)}`, { headers, cache: "no-store" });
 
         if (tracksRes.ok) {
           return (await tracksRes.json()) as SpotifyTrackObject;
@@ -288,12 +332,12 @@ async function resolveSpotifyFeatures(
         console.warn("[spotify/features] Track fetch failed, using search metadata:", {
           id,
           status: tracksRes.status,
-          body,
+          body: body.slice(0, 200),
         });
       } catch (err) {
         console.warn("[spotify/features] Track fetch error, using search metadata:", {
           id,
-          err,
+          err: err instanceof Error ? err.message : String(err),
         });
       }
 
@@ -468,15 +512,14 @@ async function resolveTrackFeatures(
 }
 
 export async function POST(request: NextRequest) {
-  try {
-    const body = (await request.json()) as { tracks?: ClientTrackInput[] };
-    const tracks = body.tracks ?? [];
-    if (tracks.length === 0) {
-      return NextResponse.json({ error: "No tracks provided" }, { status: 400 });
-    }
+  const parsed = postSchema.safeParse(await request.json().catch(() => undefined));
+  if (!parsed.success) return badRequest(parsed.error);
+  const limited = limitRoute(request, "features");
+  if (limited) return limited;
 
+  try {
     const token = await getSpotifyToken();
-    const { features, timedOut } = await resolveTrackFeatures(tracks, {
+    const { features, timedOut } = await resolveTrackFeatures(parsed.data.tracks.map(toClientTrack), {
       Authorization: `Bearer ${token}`,
     });
     return NextResponse.json({
@@ -494,16 +537,15 @@ export async function GET(request: NextRequest) {
   if (!ids) {
     return NextResponse.json({ error: "Missing ids parameter" }, { status: 400 });
   }
-
-  const idList = ids.split(",").map((s) => s.trim()).filter(Boolean);
-  if (idList.length === 0) {
-    return NextResponse.json({ error: "No valid track IDs" }, { status: 400 });
-  }
+  const parsed = idsSchema.safeParse(ids.split(",").map((s) => s.trim()).filter(Boolean));
+  if (!parsed.success) return badRequest(parsed.error);
+  const limited = limitRoute(request, "features");
+  if (limited) return limited;
 
   try {
     const token = await getSpotifyToken();
     const { features, timedOut } = await resolveTrackFeatures(
-      idList.map((id) => ({ id })),
+      parsed.data.map((id) => ({ id })),
       { Authorization: `Bearer ${token}` }
     );
     return NextResponse.json({
