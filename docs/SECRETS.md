@@ -63,7 +63,7 @@ introduced it; "baseline" means it predates this run.
 | --- | --- |
 | `pnpm build`, then `grep -rlF` every secret variable name above in `.next/static` (99 files) | 0 files, except `ANTHROPIC_API_KEY` in 1 chunk: the Studio's hint text, no value |
 | Secret-shaped values in `.next/static`: JWTs (`eyJ…​.…​.…`), `sb_secret_`, `service_role`, `pplx-`, `sk-ant-`, `x-rapidapi-key`, `client_secret`, the mock placeholders, `aes-256-gcm`, cookie names | 0 (two 50-character alphanumeric runs are inside an embedded WASM blob; one 32-hex run is all zeros) |
-| `console.*` that prints an env value, token, key or keyed URL | 1 found and removed: `lib/getsongbpm.ts` printed `GETSONGBPM_API_KEY` at module load. Phase 7a had already stopped `lib/spotify-auth.ts` printing a token prefix. |
+| `console.*` that prints an env value, token, key or keyed URL | `lib/getsongbpm.ts` printed `GETSONGBPM_API_KEY` at module load: removed, along with its raw response-body log, the signed Deezer preview URLs and the search URL logs. Error messages from the GetSongBPM, SoundNet, Deezer and Last.fm user clients go through `lib/http/redact.ts` `errorText`, which masks `api_key`/`token`-like query values and bearer tokens (a "Failed to parse URL" error would otherwise print the GetSongBPM key). Phase 7a had already stopped `lib/spotify-auth.ts` printing a token prefix. |
 
 The VM has no real keys, so the value grep can only look for shapes; the
 build had no real `NEXT_PUBLIC_*` values either. Re-run the grep on a
