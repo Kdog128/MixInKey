@@ -37,6 +37,7 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
       ["Favorites", "/favorites"],
       ["Recommendations", "/recommendations"],
       ["History", "/history"],
+      ["Taste", "/taste"],
     ]);
     assert.equal(await sidebar.locator('[aria-current="page"]').getAttribute("title"), "Dig");
 
@@ -68,6 +69,7 @@ test("phone bar: Dig, Plan, Perform, Mix and a Tools sheet with the other tools"
       "Favorites",
       "Recommendations",
       "History",
+      "Taste",
     ]);
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
@@ -101,6 +103,9 @@ test("every page loads without page errors", async () => {
       ["/recommendations", "Recommendations"],
       ["/history", "History"],
       ["/gigs", "Gigs"],
+      ["/gigs/new", "New gig"],
+      ["/gigs/new?from=track", "New gig"],
+      ["/taste", /^(Taste quiz|What MixInKey knows about you)$/],
       ["/perform", "Perform"],
     ]) {
       const res = await page.goto(path);
