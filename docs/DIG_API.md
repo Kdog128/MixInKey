@@ -2,7 +2,7 @@
 
 Everything the Dig UI (Phase 2b) needs from the backend built in Phase 2a: routes, request and response shapes, polling, toasts and error codes, plus the pure modules to import client-side. The backend's design is in [`lib/dig/README.md`](../lib/dig/README.md). Types live in `lib/dig/model.ts` (shared with the server), so import them rather than redeclaring.
 
-All calls carry the visitor header: use `visitorFetch` from `lib/visitor-id.ts`. Every request body is validated with Zod; a bad body answers `400 { error }` naming the first problem.
+All calls carry the visitor header: use `visitorFetch` from `lib/visitor-id.ts` — or the typed wrappers in `lib/dig/client.ts`, which the Dig UI uses. Every request body is validated with Zod; a bad body answers `400 { error }` naming the first problem.
 
 ## Errors
 

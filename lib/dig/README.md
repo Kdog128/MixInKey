@@ -27,8 +27,21 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `store.ts` | server | Data access, always scoped by client_id; `needs_migration` errors | `loadDigView`, `getTaste`, `claimRun`, `digSummaries` |
 | `schedule.ts`, `http.ts` | server | `after()` + self-fetch between steps; route plumbing | `runInBackground`, `requestNextStep`, `withDigDb`, `digForGigPage` |
 | `text.ts` | both | Text folding for dedupe and signals | `foldText` |
+| `client.ts` | browser | The Dig API from the UI (`visitorFetch`); failures throw `DigApiError` with `code`, `paused` and the route's `toast` | `fetchGigDig`, `startResearch`, `reactToTrack`, `lockTrack`, `promoteTrack`, `reorderPool`, `sortPool`, `fetchDigStatus`, `fetchTaste`, `saveTaste`, `resetTaste` |
+| `view.ts` | both | What the UI derives from the API shapes: status line, counters, skeleton rows, gig meta line, reaction copy, confidence/preview labels, optimistic reorder | `REACTIONS`, `researchStatus`, `countsLine`, `checkedCount`, `skeletonRows`, `gigMetaLine`, `moveItem` |
 
-Outside this folder: `lib/recs-client.ts` (the recommendation-engine adapter), `lib/mix-badges.ts` (multi-factor transition badges), the Perplexity mock (`lib/mock/providers/perplexity.ts`) and the demo pool seed (`lib/mock/db/seed-dig.ts`).
+Outside this folder: `lib/recs-client.ts` (the recommendation-engine adapter), `lib/mix-badges.ts` (multi-factor transition badges), `lib/popularity.ts` (the popularity slider's filter for search and Recommendations), the Perplexity mock (`lib/mock/providers/perplexity.ts`) and the demo pool seed (`lib/mock/db/seed-dig.ts`).
+
+## The UI (`components/dig/`, Phase 2b)
+
+| Route | What it is | Components |
+| --- | --- | --- |
+| `/gigs/new` | The brief composer; `?from=track` is the seed-one-track flow | `brief-composer`, `brief-settings`, `wanted-tracks`, `seed-track-flow`, `ways-in`, `research-paused`, `use-start-dig` (create the gig → start research → open it) |
+| `/gigs/[id]` | The gig page's Dig section under the Phase 1 stage card | `dig-section`, `use-gig-dig` (load, poll every `POLL_MS` while `dig.poll`, mutations that swap in the returned `DigView`), `research-bar`, `pool-board` (pool + bench, drag), `pool-toolbar`, `dig-track-row`, `reaction-buttons`, `confidence`, `transition-badge`, `preview-player` (one shared 30-second player) |
+| `/taste` | Quiz, then "What MixInKey knows about you" | `taste-quiz`, `taste-profile` |
+| `/gigs` | Gig cards show pool size / researching | `components/gigs/gig-card.tsx` |
+
+Shared pieces other screens can use: `components/ui/toast.tsx` (`toast()` + `<Toaster />` in the root layout; base-ui Toast, stacks 3), `components/ui/slider.tsx`, `components/popularity-slider.tsx`, `components/audio-feature-chips.tsx`, `components/artwork.tsx`. Rows lay out by container width (`@container`): one line in the desktop pool, stacked with a thumb-reach bottom bar in the bench and on phones. e2e: `qa/e2e/dig-ui.test.mjs`.
 
 ## How a dig runs
 
@@ -88,4 +101,4 @@ Phase 1's tables plus `supabase/migrations/20261209030000_dig_research_state.sql
 
 ## Tests
 
-`pnpm test`: every module here has a `*.test.ts`; `research.test.ts` (full dig, resume after a dead worker, brief cache across visitors, failure paths), `streaming.test.ts` (progressive timing), `app/api/gigs/[id]/research/route.test.ts` and `app/api/gigs/[id]/pool/pool-routes.test.ts` (routes, reactions, pool stays at 50, refills). `pnpm test:e2e`: `qa/e2e/dig-api.test.mjs`. `pnpm test:db`: the migration's assertions.
+`pnpm test`: every module here has a `*.test.ts`; `research.test.ts` (full dig, resume after a dead worker, brief cache across visitors, failure paths), `streaming.test.ts` (progressive timing), `app/api/gigs/[id]/research/route.test.ts` and `app/api/gigs/[id]/pool/pool-routes.test.ts` (routes, reactions, pool stays at 50, refills). `pnpm test:e2e`: `qa/e2e/dig-api.test.mjs` (API) and `qa/e2e/dig-ui.test.mjs` (the screens). `pnpm test:db`: the migration's assertions.

@@ -4,6 +4,30 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 2 — Dig
+
+PHASE2PR (stacked on Kdog128/MixInKey#12).
+
+#### Added
+
+- **Brief a gig and dig its pool of 50** (`/gigs/new`). Describe the night in plain English, or start from an example (Halloween, Fourth of July, rooftop day party). Add the tracks you already want, set the **popularity slider** (underground ←→ mainstream), and optionally a theme, crowd ages and type, decades, energy range and genre chips. **Build the 50** starts live web research; every track it finds is checked against MixInKey's own BPM/key providers before it lands in the pool.
+- **Seed one track** instead of writing a brief: pick a track, tap through six vibe questions (room, slot, crowd, energy, vocals, era) with big emoji buttons, check the brief they wrote, and dig.
+- **Research you can watch.** Tracks stream into the gig page as they're verified, with the stage, counters and progress, a research log and research notes. Close the tab and come back: research keeps running on the server and the page picks up where it left off. Failures say exactly what happened and offer **Re-dig (keeps 🔒 + 🔥)**.
+- **The pool and its bench.** Each track shows artwork (tap to play a 30-second preview), BPM and Camelot key, **energy and danceability**, and its BPM/key confidence with every source behind it. React with 🔥 (keep + more like this), 👍 (keep), 👎 (skip) or 🧊 (remove + less like this); removed tracks are replaced from the bench, which refills itself, so the pool stays at 50. Lock tracks, drag to reorder, sort four ways (current order, BPM, energy, around the Camelot wheel) and turn on **Transitions** to see a mix badge between every pair. Wildcards are marked. On phones the reactions sit in a bottom bar within thumb reach and the bench opens as a sheet.
+- **Taste profile** (`/taste`, under Tools): ten quick either/or questions, retake any time, and a **What MixInKey knows about you** page with your answers and what your 🔥/🧊 taught it, with a reset button. Every new dig is tuned to it.
+- **Popularity slider on search results and Recommendations**: filter toward underground or mainstream.
+- Toasts that stack, in Krate's voice ("Fire. Finding more like this for the bench.").
+
+#### Changed
+
+- **Gigs** (`/gigs`): "Dig a new gig" with both ways in replaces the name + date form, and each gig shows its pool size or that research is running.
+- Long page titles wrap to two lines instead of being cut off.
+
+#### For developers
+
+- Research runs as a durable job (a `research_runs` row, a worker route that continues itself, polling that resumes a stalled run) — see `lib/dig/README.md`. One add-only migration (`20261209030000_dig_research_state.sql`) on top of Phase 1's four. New env vars: `PERPLEXITY_API_KEY`, `PERPLEXITY_MODEL`, `PERPLEXITY_TIMEOUT_MS`, `DIG_DAILY_CAP_PER_VISITOR`, `DIG_DAILY_CAP_GLOBAL`, `DIG_CACHE_TTL_HOURS`, `VERCEL_AUTOMATION_BYPASS_SECRET`. Research is paused (with a clear notice) until the key is set or when a daily cap is hit.
+- Mock mode digs a 50-track pool in about 20 seconds; the API contract for the Dig UI is `docs/DIG_API.md`.
+
 ### Phase 1 — Foundations
 
 Kdog128/MixInKey#12.
