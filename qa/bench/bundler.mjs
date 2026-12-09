@@ -551,7 +551,8 @@ function report() {
   const builds = rows("build");
   line("`next build`, clean .next", (r) => r.ms, builds.filter((r) => r.cache !== "warm"));
   line("`next build`, .next/cache kept", (r) => r.ms, builds.filter((r) => r.cache === "warm"));
-  line(".next after build (MB, shown as ms/1000)", (r) => r.distMb * 1000, builds.filter((r) => r.cache !== "warm"));
+  const mb = (b) => builds.filter((r) => r.bundler === b && r.cache !== "warm").map((r) => r.distMb).sort((x, y) => x - y)[0] ?? "—";
+  console.log(`| .next after a clean build | ${mb("turbopack")} MB | ${mb("webpack")} MB |`);
   const devs = rows("dev").filter((r) => r.fsCache !== false);
   for (const cache of ["cold", "warm"]) {
     const list = devs.filter((r) => r.cache === cache);
@@ -567,10 +568,15 @@ function report() {
   line("HMR: edit → browser shows it", (r) => r.browser, hmrs);
   const loads = [...builds, ...devs, ...hmrs].map((r) => r.load);
   console.log(`\nload (1 min) during runs: ${Math.min(...loads)}–${Math.max(...loads)}`);
-  console.log("\nStress:");
-  for (const row of rows("stress")) {
-    const bad = (row.statuses ?? []).some((s) => s !== 200) || row.files?.length || row.lines?.length || row.broken?.length;
-    console.log(`${row.scenario.padEnd(17)} ${row.bundler.padEnd(9)} ${row.cycle ?? ""} ${bad ? "PROBLEM" : "ok"} ${JSON.stringify({ statuses: row.statuses, lines: row.lines, files: row.files, broken: row.broken })}`);
+  console.log("\n| Stress scenario | Turbopack | webpack |\n| --- | --- | --- |");
+  const stressRows = rows("stress");
+  const bad = (row) => [row.statuses, row.afterRestart, row.devAfterBuild].flat().some((s) => s != null && s !== 200) || row.files?.length || row.lines?.length || row.broken?.length;
+  for (const scenario of [...new Set(stressRows.map((row) => row.scenario))]) {
+    const cell = (b) => {
+      const list = stressRows.filter((row) => row.scenario === scenario && row.bundler === b);
+      return list.length ? `${list.filter((row) => !bad(row)).length}/${list.length} clean` : "—";
+    };
+    console.log(`| ${scenario} | ${cell("turbopack")} | ${cell("webpack")} |`);
   }
 }
 
