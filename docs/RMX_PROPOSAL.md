@@ -1,6 +1,6 @@
-# RMX: proposal (Phase 18)
+# RMX (Phase 18)
 
-**Status: proposal. Waiting for the owner's choice.** If there's no reply by the time Phase 17 ships, the recommendation below gets built, and this doc becomes its design.
+**Status: decided — B, "RMX this set".** The owner chose B on 2026-12-09, with A's quantized loop rolls and echo-outs kept as an optional Studio tool on the re-edit path, and C dropped. It's built as Phase 18, after Phase 17 (the Studio). This doc becomes its design; the three readings below stay as the record of what was weighed.
 
 You asked for an "RMX" feature connected to everything else. Here are three readings, judged against your real workflow: plan in MixInKey, practice on the DDJ-400 with Rekordbox, play the club from a USB stick on the XDJ-XZ.
 
@@ -11,7 +11,7 @@ A performance surface on top of the Phase 17 stems: loop rolls, beat repeat, ste
 - **Good:** the most fun of the three, and it reuses the stems and MIDI work directly.
 - **But:** it competes with what Rekordbox already does on the DDJ-400 (Pad FX, Beat FX, track separation), and it can't run on the XDJ-XZ at the club. Its only output that reaches the club is a printed WAV, which is a re-edit by another route. It also needs a low-latency audio engine in the browser, which is the riskiest code in the whole run.
 
-## B. "RMX this set": find the moments worth an edit, then prep them (recommended)
+## B. "RMX this set": find the moments worth an edit, then prep them (chosen)
 
 One button on a planned set. It scans every transition and track and proposes **RMX moments**: places where an edit, a mashup or a key shift would make the set better. Each moment opens the tool that makes it.
 
@@ -37,8 +37,9 @@ Extend the Phase 5 QR request page so guests can ask for a "house edit of X" or 
 - **Good:** crowd engagement, and it reuses the request queue.
 - **But:** in a club you can't make an edit mid-set, so most requests become "found an existing remix" or homework. It also overlaps heavily with the plain request flow. That's low value for the extra moderation surface.
 
-## Recommendation
+## Decision
 
-**Build B.** Keep A's best idea, quantized loop rolls and echo-outs printed into an edit, as an optional Studio tool on B's re-edit path. That idea is logged in `qa/IDEAS.md`. Drop C.
+**B, "RMX this set", is the scope**, as recommended. Phase 18 builds it on top of Phase 17.
 
-**Reply on the PR** with A, B or C, or a mix, if you want something else.
+- **Kept from A:** quantized loop rolls and echo-outs, printed into an edit, as an optional Studio tool on the re-edit path (bar-length loop roll on a chosen bar; an echo-out tail on the vocal or the whole mix at a cut). They're print-to-WAV tools, not a live performance surface.
+- **Dropped:** C (guest remix requests), and the rest of A's live engine (beat repeat, stem mute/solo pads, live filter sweeps).
