@@ -147,20 +147,20 @@ export const TABLE_SPECS: Record<BackupTable, TableSpec> = {
   },
 };
 
-/** Plain-English table names for restore summaries. */
-export const TABLE_LABELS: Record<BackupTable, string> = {
-  gigs: "gigs",
-  setlists: "sets",
-  setlist_tracks: "set tracks",
-  favorites: "favorites",
-  comparison_history: "compared pairs",
-  gig_pool_tracks: "pool tracks",
-  gig_bench_tracks: "bench tracks",
-  track_reactions: "reactions",
-  taste_profiles: "taste profile",
-  perform_sessions: "perform sessions",
-  perform_events: "perform log events",
-  guest_requests: "guest requests",
+/** Plain-English names for restore summaries: [one, many]. */
+export const TABLE_LABELS: Record<BackupTable, readonly [string, string]> = {
+  gigs: ["gig", "gigs"],
+  setlists: ["set", "sets"],
+  setlist_tracks: ["set track", "set tracks"],
+  favorites: ["favorite", "favorites"],
+  comparison_history: ["compared pair", "compared pairs"],
+  gig_pool_tracks: ["pool track", "pool tracks"],
+  gig_bench_tracks: ["bench track", "bench tracks"],
+  track_reactions: ["reaction", "reactions"],
+  taste_profiles: ["taste profile", "taste profiles"],
+  perform_sessions: ["perform session", "perform sessions"],
+  perform_events: ["perform log event", "perform log events"],
+  guest_requests: ["guest request", "guest requests"],
 };
 
 // ─── Row schemas: the columns above, with the checks the database would make ──

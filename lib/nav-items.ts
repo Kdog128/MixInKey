@@ -1,7 +1,7 @@
 /**
  * App navigation, organised around the DJ set cycle (`lib/cycle.ts`): the
  * cycle stages that are built, in cycle order, then the tools (Compatibility,
- * Studio, Favorites, Recommendations, History, Taste).
+ * Studio, Favorites, Recommendations, History, Taste, Settings).
  *
  * Used by `components/app-sidebar.tsx` (desktop: two groups) and
  * `components/app-mobile-nav.tsx` (phone: `mobileNavLayout()` — a bottom bar
@@ -88,6 +88,14 @@ export const TOOL_NAV_ITEMS: readonly NavItem[] = [
     icon: "sliders-horizontal",
     description: "What MixInKey knows about your taste",
     match: (path) => path.startsWith("/taste"),
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    mobileLabel: "Settings",
+    icon: "settings",
+    description: "Backup & restore",
+    match: (path) => path.startsWith("/settings"),
   },
 ];
 

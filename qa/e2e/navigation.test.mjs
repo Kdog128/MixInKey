@@ -41,6 +41,7 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
       ["Recommendations", "/recommendations"],
       ["History", "/history"],
       ["Taste", "/taste"],
+      ["Settings", "/settings"],
     ]);
     assert.equal(await sidebar.locator('[aria-current="page"]').getAttribute("title"), "Dig");
 
@@ -75,6 +76,7 @@ test("phone bar: Dig, Plan, Prep, Perform, Review and a Tools sheet with every t
       "Recommendations",
       "History",
       "Taste",
+      "Settings",
     ]);
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
@@ -114,6 +116,7 @@ test("every page loads without page errors", async () => {
       ["/prep", "Prep"],
       ["/perform", "Perform"],
       ["/review", "Review"],
+      ["/settings", "Settings"],
     ]) {
       const res = await page.goto(path);
       assert.equal(res?.status(), 200, path);
