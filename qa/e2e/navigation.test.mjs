@@ -1,0 +1,115 @@
+/**
+ * Cycle navigation (Phase 1): the desktop sidebar's Cycle and Tools groups,
+ * the phone bar with its Tools sheet, and every existing page still loading.
+ * `pnpm test:e2e` starts the app in mock mode (or uses BASE_URL).
+ */
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+import { clientIdFor, openPage } from "../harness.mjs";
+
+const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
+
+let browser;
+before(async () => {
+  browser = await chromium.launch();
+});
+after(() => browser?.close());
+
+const open = (viewport, key) => openPage(browser, { baseURL: BASE_URL, viewport, clientId: clientIdFor(`e2e-nav:${key}`) });
+
+test("desktop sidebar: the cycle stages, then the tools", async () => {
+  const { context, page } = await open("desktop", "sidebar");
+  try {
+    await page.goto("/gigs");
+    const sidebar = page.getByRole("complementary", { name: "Main navigation" });
+    const group = (name) => sidebar.getByRole("group", { name });
+    const links = async (name) =>
+      group(name).getByRole("link").evaluateAll((els) => els.map((el) => [el.getAttribute("title"), el.getAttribute("href")]));
+
+    assert.deepEqual(await links("Cycle"), [
+      ["Dig", "/gigs"],
+      ["Plan", "/setlist"],
+      ["Perform", "/perform"],
+    ]);
+    assert.deepEqual(await links("Tools"), [
+      ["Compatibility", "/"],
+      ["Favorites", "/favorites"],
+      ["Recommendations", "/recommendations"],
+      ["History", "/history"],
+    ]);
+    assert.equal(await sidebar.locator('[aria-current="page"]').getAttribute("title"), "Dig");
+
+    await group("Cycle").getByRole("link", { name: "Perform" }).click();
+    await page.waitForURL("**/perform");
+    await page.getByRole("heading", { level: 1, name: "Perform" }).waitFor();
+    assert.equal(await sidebar.locator('[aria-current="page"]').getAttribute("title"), "Perform");
+
+    await group("Tools").getByRole("link", { name: "History" }).click();
+    await page.getByRole("heading", { level: 1, name: "History" }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+test("phone bar: Dig, Plan, Perform, Mix and a Tools sheet with the other tools", async () => {
+  const { context, page } = await open("mobile", "bar");
+  try {
+    await page.goto("/setlist");
+    const nav = page.getByRole("navigation", { name: "Main navigation" }).filter({ visible: true });
+    const barLinks = await nav.getByRole("link").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+    assert.deepEqual(barLinks, ["Dig", "Plan", "Perform", "Compatibility"]);
+    assert.equal(await nav.locator('[aria-current="page"]').getAttribute("aria-label"), "Plan");
+
+    const tools = nav.getByRole("button", { name: "Tools", exact: true });
+    await tools.click();
+    const sheet = page.getByRole("dialog", { name: "Tools" });
+    assert.deepEqual(await sheet.getByRole("link").allInnerTexts().then((t) => t.map((s) => s.split("\n")[0])), [
+      "Favorites",
+      "Recommendations",
+      "History",
+    ]);
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Tools");
+
+    await tools.click();
+    await sheet.getByRole("link", { name: /Favorites/ }).click();
+    await page.getByRole("heading", { level: 1, name: "Favorites" }).waitFor();
+    await sheet.waitFor({ state: "detached" });
+    assert.equal(await tools.getAttribute("aria-expanded"), "false");
+
+    await nav.getByRole("link", { name: "Dig" }).click();
+    await page.getByRole("heading", { level: 1, name: "Gigs" }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+test("every page loads without page errors", async () => {
+  const { context, page } = await open("desktop", "pages");
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(`${page.url()}: ${err.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(`${page.url()}: ${msg.text()}`);
+  });
+  try {
+    for (const [path, heading] of [
+      ["/", "Compatibility"],
+      ["/setlist", "Set Planner"],
+      ["/favorites", "Favorites"],
+      ["/recommendations", "Recommendations"],
+      ["/history", "History"],
+      ["/gigs", "Gigs"],
+      ["/perform", "Perform"],
+    ]) {
+      const res = await page.goto(path);
+      assert.equal(res?.status(), 200, path);
+      await page.getByRole("heading", { level: 1, name: heading }).first().waitFor();
+    }
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});

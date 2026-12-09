@@ -18,7 +18,8 @@ const trackCount = (n: number) => `${n} ${n === 1 ? "track" : "tracks"}`;
 /**
  * The launcher's choice of what to play: the Set Planner's working set, a gig
  * (its linked set) or a saved set. A native radio group, so arrow keys move
- * between options.
+ * between options. Each option's input covers its card, so the whole card
+ * is the click target.
  */
 export function SetPicker({
   workingSet,
@@ -98,13 +99,21 @@ function Option({ value, icon: Icon, title, detail, checked, disabled, onChange 
   return (
     <label
       className={cn(
-        "flex min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors",
+        "relative flex min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors",
         "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#a855f7]/50",
         checked ? "border-[#a855f7]/60 bg-[#a855f7]/12" : "border-border bg-zinc-950/60",
-        disabled ? "cursor-not-allowed opacity-50" : !checked && "cursor-pointer hover:border-[#a855f7]/35 hover:bg-[#a855f7]/5"
+        disabled ? "opacity-50" : !checked && "hover:border-[#a855f7]/35 hover:bg-[#a855f7]/5"
       )}
     >
-      <input type="radio" name="perform-set" value={value} checked={checked} disabled={disabled} onChange={onChange} className="sr-only" />
+      <input
+        type="radio"
+        name="perform-set"
+        value={value}
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="absolute inset-0 cursor-pointer appearance-none rounded-xl opacity-0 disabled:cursor-not-allowed"
+      />
       <Icon className={cn("mt-0.5 size-4 flex-shrink-0", checked ? "text-[#c084fc]" : "text-muted-foreground")} />
       <span className="min-w-0">
         <span className={cn("block truncate text-sm font-semibold", checked ? "text-[#c084fc]" : "text-foreground")}>{title}</span>

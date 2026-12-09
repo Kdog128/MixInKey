@@ -14,6 +14,8 @@
  * - Reduced motion (context + `emulateMedia`), screenshots with
  *   `animations: "disabled"`, and a seeded `Math.random` (mosaic layout and
  *   placeholder picks repeat exactly).
+ * - The `next dev` dev-tools button is hidden, so dev-server runs (e2e) can
+ *   tap the phone nav underneath it.
  * - `freeze: true` additionally reports the tab as hidden to the app, which
  *   pauses the artwork-mosaic crossfades and placeholder rotation (they only
  *   run while `document.hidden` is false) — used for before/after stills.
@@ -82,6 +84,12 @@ export async function openPage(browser, { baseURL, viewport = "desktop", clientI
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
+      // `next dev`'s floating dev-tools button sits on top of the phone nav; hide it (no-op on production builds).
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent = "nextjs-portal { display: none; }";
+        document.head.append(style);
+      });
       if (freeze) {
         Object.defineProperty(Document.prototype, "hidden", { configurable: true, get: () => true });
         Object.defineProperty(Document.prototype, "visibilityState", { configurable: true, get: () => "hidden" });
