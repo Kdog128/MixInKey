@@ -1,0 +1,249 @@
+/**
+ * Dig's server-side data access: the gig's research runs, pool and bench
+ * rows, reactions and the visitor's taste profile. Every query is filtered
+ * by the visitor's client_id (the routes use the service key, which
+ * bypasses RLS), except the two documented cross-visitor reads in `caps.ts`
+ * (cap counts, brief cache).
+ *
+ * Errors are `DigError`s carrying a `DigErrorCode` (`copy.ts`):
+ * `needs_migration` when a Dig table, column or function isn't in the
+ * database yet (logged once), `not_found`, or a plain `Error` for anything
+ * else. Used by `research.ts`, `pool.ts`, `caps.ts` and the Dig routes.
+ *
+ * Key exports: `Db`, `DigError`, `fail`, `loadGig`, `loadDigView`,
+ * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
+ * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
+ * `saveTaste`, `RUN_COLUMNS`, `TRACK_SELECT`.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
+import { DIG_ERRORS, type DigErrorCode } from "@/lib/dig/copy";
+import {
+  POOL_SIZE,
+  toBenchTrack,
+  toPoolTrack,
+  toRunView,
+  type DigView,
+  type PoolTrack,
+} from "@/lib/dig/model";
+import { emptyLearned, readAnswers, readLearned, type LearnedSignals, type QuizAnswers } from "@/lib/dig/taste";
+
+export type Db = Pick<SupabaseClient, "from" | "rpc">;
+type Row = Record<string, unknown>;
+type DbError = { code?: string; message: string };
+
+export class DigError extends Error {
+  constructor(
+    readonly code: DigErrorCode,
+    message: string = DIG_ERRORS[code].message
+  ) {
+    super(message);
+    this.name = "DigError";
+  }
+}
+
+/** Throws the right error for a failed query. */
+export function fail(error: DbError, context: string): never {
+  if (isMissingSchemaError(error)) {
+    warnMissingSchemaOnce("dig", error);
+    throw new DigError("needs_migration");
+  }
+  console.error(`[dig] ${context} failed:`, error.message);
+  throw new Error(`${context}: ${error.message}`);
+}
+
+export const RUN_COLUMNS =
+  "id, client_id, gig_id, kind, status, stage, log, counts, input, brief_hash, notes, error_code, error, attempts, lease_owner, lease_expires_at, heartbeat_at, created_at, started_at, finished_at, candidates, cursor, searches, cached_from";
+
+const TRACK_COLUMNS =
+  "id, gig_id, position, spotify_id, isrc, title, artist, mix, album, bpm, musical_key, camelot, energy, danceability, genres, year, release_date, duration_ms, popularity, artwork_url, preview_url, preview_provider, sources, provider_data, confidence, confidence_score, reason, note, is_wildcard, created_at";
+
+export const TRACK_SELECT = {
+  pool: `${TRACK_COLUMNS}, locked`,
+  bench: `${TRACK_COLUMNS}, rank_score, rank_reason, origin`,
+} as const;
+
+export async function loadGig(db: Db, clientId: string, gigId: string): Promise<Row> {
+  const { data, error } = await db
+    .from("gigs")
+    .select("id, name, brief, brief_settings, status, pool_ordered, refilling")
+    .eq("id", gigId)
+    .eq("client_id", clientId)
+    .maybeSingle();
+  if (error) fail(error, "load gig");
+  if (!data) throw new DigError("not_found", "Gig not found");
+  return data as Row;
+}
+
+export async function poolRows(db: Db, clientId: string, gigId: string): Promise<Row[]> {
+  const { data, error } = await db
+    .from("gig_pool_tracks")
+    .select(TRACK_SELECT.pool)
+    .eq("gig_id", gigId)
+    .eq("client_id", clientId)
+    .order("position")
+    .order("created_at");
+  if (error) fail(error, "load pool");
+  return (data ?? []) as Row[];
+}
+
+export async function benchRows(db: Db, clientId: string, gigId: string): Promise<Row[]> {
+  const { data, error } = await db
+    .from("gig_bench_tracks")
+    .select(TRACK_SELECT.bench)
+    .eq("gig_id", gigId)
+    .eq("client_id", clientId)
+    .order("position")
+    .order("created_at");
+  if (error) fail(error, "load bench");
+  return (data ?? []) as Row[];
+}
+
+export interface GigReactions {
+  /** spotify_id → the latest 🔥/👍 still standing in this gig. */
+  standing: Map<string, "fire" | "keep">;
+  /** spotify_ids skipped or iced in this gig (never re-added to it). */
+  removed: Set<string>;
+  /** "Artist — Title" of removed tracks, for the research prompt's "don't suggest". */
+  removedNames: string[];
+}
+
+/** The gig's reactions (Dig context), latest per track. */
+export async function gigReactions(db: Db, clientId: string, gigId: string): Promise<GigReactions> {
+  const { data, error } = await db
+    .from("track_reactions")
+    .select("reaction, spotify_id, title, artist, created_at")
+    .eq("client_id", clientId)
+    .eq("gig_id", gigId)
+    .eq("context", "dig")
+    .order("created_at", { ascending: true });
+  if (error) fail(error, "load reactions");
+  const latest = new Map<string, Row>();
+  for (const row of (data ?? []) as Row[]) if (row.spotify_id) latest.set(String(row.spotify_id), row);
+  const standing = new Map<string, "fire" | "keep">();
+  const removed = new Set<string>();
+  const removedNames: string[] = [];
+  for (const [id, row] of latest) {
+    if (row.reaction === "fire" || row.reaction === "keep") standing.set(id, row.reaction);
+    if (row.reaction === "skip" || row.reaction === "ice") {
+      removed.add(id);
+      removedNames.push(`${row.artist} — ${row.title}`);
+    }
+  }
+  return { standing, removed, removedNames };
+}
+
+/** The latest dig/redig run and the latest refill run of a gig. */
+export async function latestRuns(db: Db, clientId: string, gigId: string): Promise<{ research: Row | null; refill: Row | null }> {
+  const { data, error } = await db
+    .from("research_runs")
+    .select(RUN_COLUMNS)
+    .eq("gig_id", gigId)
+    .eq("client_id", clientId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) fail(error, "load runs");
+  const rows = (data ?? []) as Row[];
+  return {
+    research: rows.find((row) => row.kind !== "refill") ?? null,
+    refill: rows.find((row) => row.kind === "refill") ?? null,
+  };
+}
+
+export async function getRun(db: Db, clientId: string, runId: string): Promise<Row> {
+  const { data, error } = await db.from("research_runs").select(RUN_COLUMNS).eq("id", runId).eq("client_id", clientId).maybeSingle();
+  if (error) fail(error, "load run");
+  if (!data) throw new DigError("not_found", "Research run not found");
+  return data as Row;
+}
+
+export async function insertRun(db: Db, values: Row): Promise<Row> {
+  const { data, error } = await db.from("research_runs").insert(values).select(RUN_COLUMNS).single();
+  if (error) fail(error, "create run");
+  return data as Row;
+}
+
+/**
+ * Writes `patch` to a run, only while `worker` holds its lease (pass null to
+ * skip that check). Returns false when the lease was lost.
+ */
+export async function updateRun(db: Db, runId: string, patch: Row, worker: string | null): Promise<boolean> {
+  let query = db.from("research_runs").update(patch).eq("id", runId);
+  if (worker) query = query.eq("lease_owner", worker);
+  const { data, error } = await query.select("id");
+  if (error) fail(error, "update run");
+  return (data ?? []).length > 0;
+}
+
+/** `claim_research_run` for one run: the claimed row, or null when it isn't claimable. */
+export async function claimRun(db: Db, runId: string, worker: string, leaseSeconds: number): Promise<Row | null> {
+  const { data, error } = await db.rpc("claim_research_run", { p_worker: worker, p_lease_seconds: leaseSeconds, p_run_id: runId });
+  if (error) fail(error, "claim run");
+  const rows = (Array.isArray(data) ? data : data ? [data] : []) as Row[];
+  return rows[0] ?? null;
+}
+
+export async function heartbeatRun(db: Db, runId: string, worker: string, leaseSeconds: number): Promise<boolean> {
+  const { data, error } = await db.rpc("heartbeat_research_run", { p_run_id: runId, p_worker: worker, p_lease_seconds: leaseSeconds });
+  if (error) fail(error, "heartbeat run");
+  return data === true;
+}
+
+export interface TasteProfile {
+  answers: QuizAnswers;
+  learned: LearnedSignals;
+  quiz_completed_at: string | null;
+}
+
+export async function getTaste(db: Db, clientId: string): Promise<TasteProfile> {
+  const { data, error } = await db
+    .from("taste_profiles")
+    .select("answers, learned, quiz_completed_at")
+    .eq("client_id", clientId)
+    .maybeSingle();
+  if (error) fail(error, "load taste");
+  const row = (data ?? {}) as Row;
+  return {
+    answers: readAnswers(row.answers),
+    learned: data ? readLearned(row.learned) : emptyLearned(),
+    quiz_completed_at: typeof row.quiz_completed_at === "string" ? row.quiz_completed_at : null,
+  };
+}
+
+export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answers: QuizAnswers; learned: LearnedSignals; quiz_completed_at: string | null }>): Promise<TasteProfile> {
+  const { error } = await db.from("taste_profiles").upsert({ client_id: clientId, ...patch }, { onConflict: "client_id" });
+  if (error) fail(error, "save taste");
+  return getTaste(db, clientId);
+}
+
+/** Everything the gig page renders from Dig. */
+export async function loadDigView(db: Db, clientId: string, gigId: string): Promise<DigView> {
+  const gig = await loadGig(db, clientId, gigId);
+  const [pool, bench, reactions, runs] = await Promise.all([
+    poolRows(db, clientId, gigId),
+    benchRows(db, clientId, gigId),
+    gigReactions(db, clientId, gigId),
+    latestRuns(db, clientId, gigId),
+  ]);
+  const poolTracks: PoolTrack[] = pool.map((row) => toPoolTrack(row, reactions.standing.get(String(row.spotify_id)) ?? null));
+  const run = runs.research ? toRunView(runs.research) : null;
+  const refill = runs.refill ? toRunView(runs.refill) : null;
+  const refilling = gig.refilling === true || refill?.active === true;
+  return {
+    run,
+    refill,
+    pool: poolTracks,
+    bench: bench.map(toBenchTrack),
+    refilling,
+    pool_ordered: gig.pool_ordered === true,
+    counts: {
+      pool: poolTracks.length,
+      bench: bench.length,
+      wildcards: poolTracks.filter((t) => t.is_wildcard).length,
+      fire: poolTracks.filter((t) => t.reaction === "fire").length,
+      locked: poolTracks.filter((t) => t.locked).length,
+      target: POOL_SIZE,
+    },
+    poll: run?.active === true || refilling,
+  };
+}
