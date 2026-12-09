@@ -134,6 +134,8 @@ const STEPS = [
     fullPage: true,
     async run(page) {
       if (await page.getByRole("heading", { level: 1, name: "Taste quiz" }).isVisible()) {
+        // A tap before hydration is lost (seen on the phone run): let the page settle first.
+        await page.waitForLoadState("networkidle");
         for (let i = 1; i <= 10; i++) {
           await page.getByText(`Taste profile · ${i} / 10`).waitFor();
           await page.getByRole("button", { name: i % 2 ? /^This/ : /^Or that/ }).click();
