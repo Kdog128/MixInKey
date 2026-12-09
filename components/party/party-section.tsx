@@ -166,11 +166,11 @@ export function PartySection({ gigId, onPoolChanged }: { gigId: string; onPoolCh
                   </p>
                 </div>
                 <div className="flex flex-shrink-0 gap-1.5">
-                  <button type="button" onClick={() => void decide(s, "approve")} className={cn(ACCENT_BUTTON_CLASS, "h-9 px-3")} aria-label={`Add ${s.track.name} to the pool`}>
+                  <button type="button" onClick={() => void decide(s, "approve")} className={cn(ACCENT_BUTTON_CLASS, "h-9 px-3")} aria-label={`Add suggestion ${s.track.name} to the pool`}>
                     <Check className="size-4" />
                     <span className="hidden sm:inline">Add</span>
                   </button>
-                  <button type="button" onClick={() => void decide(s, "reject")} className={cn(SECONDARY_BUTTON_CLASS, "h-9 px-2.5")} style={cohesiveSurfaceStyle()} aria-label={`Reject ${s.track.name}`}>
+                  <button type="button" onClick={() => void decide(s, "reject")} className={cn(SECONDARY_BUTTON_CLASS, "h-9 px-2.5")} style={cohesiveSurfaceStyle()} aria-label={`Reject suggestion ${s.track.name}`}>
                     <X className="size-4" />
                   </button>
                 </div>

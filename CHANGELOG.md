@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 5 — Perform
 
-On `murmur/phase-5-perform` (stacked on Phase 4); the PR comes with the last of Phase 5's three passes. Pass 5a:
+PR pending (stacked on Kdog128/MixInKey#22). Built in three passes: Perform mode (5a), the live visualizer and crowd screen (5b), guest requests, crowd reactions, the party playlist and Chill mode (5c).
 
 #### Added
 
@@ -17,6 +17,20 @@ On `murmur/phase-5-perform` (stacked on Phase 4); the PR comes with the last of 
 - **Off-plan pick:** the best-compatible tracks for right now from the gig's bench and pool and the recommendation engine, each with its way back into your plan; one tap puts it in as up next.
 - **Your controller in Perform mode:** connect it on the launcher or in Perform mode; the deck strip shows under up next and the decks move now playing on.
 - **Perform log:** every track start, skip, swap, off-plan pick and controller event is saved with its time for the post-set review. If the site's database isn't updated yet, the log is kept in your browser and uploaded later.
+- **Live visualizer** in Perform mode (a panel under up next, or behind the whole dashboard; `V`): four presets — a Camelot ring that glows on the playing key, a particle field in the cover's colours, a bass-driven tunnel, and a minimal strobe-safe one — whose colours and intensity follow your set's energy curve (cool in the warm-up, hot at the peak). It listens to your **microphone or line-in** (pick the input), else the track's preview, else keeps the beat on a **BPM clock** you can tap to resync.
+- **Photosensitivity-safe mode, on by default:** nothing on screen flashes more than three times a second, whatever the music does.
+- **Crowd screen:** **Open crowd screen** puts the visuals on a second window for the projector or TV, synced to Perform mode, with now playing only when you choose to show it and the set's colour arc along the bottom. **Share a crowd link** (a QR) shows it on any other device — a TV's browser or a phone — read-only; New link turns the old one off. Both sides show when they're connected and reconnect by themselves.
+- **Guest requests by QR:** open requests in Perform mode (the Requests tab, `R`) and guests scan the QR — on the crowd screen, in Chill mode, or on your laptop — to search and request a track, no login. Each request is **scored against what's playing and the rest of your set**, with its mix badge and the best place for it; **Accept** slots it in there (marked "Request · their name"), **Dismiss** drops it. Guests see what happened to their requests ("In the set", "Played", "Not this time"). Requests are rate-limited and strong language is turned away.
+- **Crowd reactions:** guests tap 🔥 ❄️ 🙌 on the request page during the track; you see a live meter under up next ("The room is on fire"), and every tap is saved with the track for the post-set review.
+- **Party playlist:** on a gig's page, **Share a party link** (with a QR) lets friends suggest tracks ahead of the night; you review them there — **Add** puts one in the pool (the pool stays at 50; the rest goes on the bench), ✕ turns it down.
+- **Chill mode** for house parties and pre-games, where nobody's mixing: **Start Chill mode** on `/perform` plays the set's previews full screen with the visualizer, moves on by itself, keeps three harmonically compatible tracks queued from your pool and the recommendation engine (rolling on), shows the fits for what's playing with Play next, and takes guest requests from a QR on screen. Spotify playback is behind a flag (`NEXT_PUBLIC_SPOTIFY_PLAYBACK`) and needs a Spotify login that comes in Phase 7; until then the previews play.
+
+#### For developers
+
+- No migrations: Phase 1's `perform_sessions`, `perform_events`, `guest_requests` and `share_tokens` (scopes `crowd`, `requests`, `collab`) carry everything. New perform-log events `request_accepted`, `crowd_reaction`, `queued`; sessions with `mode: "chill"`.
+- New dependency `uqr` 0.1.3 (QR codes; MIT, no dependencies).
+- New env vars, all optional: `GUEST_FINGERPRINT_SALT` (salts the hashed guest ids rate limits use), `NEXT_PUBLIC_SPOTIFY_PLAYBACK=1` (the Spotify Web Playback SDK seam in Chill mode); the crowd screen uses Supabase Realtime when `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set (polling otherwise).
+- Modules: `lib/perform/`, `lib/visualizer/`, `lib/crowd/`, `lib/requests/`, `lib/chill/`, `lib/share-tokens.ts` (each with a README or module doc); e2e `qa/e2e/perform-mode`, `crowd-screen`, `visualizer`, `guest-requests`, `party-playlist`, `chill-mode`.
 
 ### Phase 4 — Prep
 

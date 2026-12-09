@@ -75,7 +75,7 @@ test("a friend suggests tracks from a phone; the DJ adds one to the gig's pool a
     await suggestion.waitFor({ timeout: 30_000 });
     assert.match(await suggestion.innerText(), /Sam · “This one always gets us going”/);
     await party.getByText("1 to review").waitFor();
-    await suggestion.getByRole("button", { name: "Add Garage Gospel to the pool" }).click();
+    await suggestion.getByRole("button", { name: "Add suggestion Garage Gospel to the pool" }).click();
     await dj.page.getByText("In the pool.").waitFor();
     await party.getByTestId("party-decided").getByText("Decided: 1 added · 0 turned down").waitFor();
     await dj.page.getByRole("list", { name: "Track pool" }).getByText("Garage Gospel").first().waitFor();
@@ -83,7 +83,7 @@ test("a friend suggests tracks from a phone; the DJ adds one to the gig's pool a
     const added = dig.pool.find((t) => t.title === "Garage Gospel");
     assert.ok(added, "in the gig's pool");
     assert.match(added.reason ?? "", /Suggested by Sam on the party playlist/);
-    await mine.filter({ hasText: "Garage Gospel" }).getByText("In the pool").waitFor();
+    await mine.filter({ hasText: "Garage Gospel" }).getByText("Added by the DJ").waitFor();
 
     // A second suggestion, the same text without the language; the DJ turns it down.
     await friend.page.getByTestId("guest-message").fill("Trust me on this one");
@@ -92,7 +92,7 @@ test("a friend suggests tracks from a phone; the DJ adds one to the gig's pool a
     // The gig page polls every 15 s; a reload shows it at once.
     await dj.page.reload();
     const second = party.getByTestId("party-suggestion").filter({ hasText: "Pager" });
-    await second.getByRole("button", { name: "Reject Pager" }).click();
+    await second.getByRole("button", { name: "Reject suggestion Pager" }).click();
     await party.getByTestId("party-decided").getByText("Decided: 1 added · 1 turned down").waitFor();
     await mine.filter({ hasText: "Pager" }).getByText("Not this time").waitFor();
     const later = await (await api(`/api/gigs/${gig.id}`, clientId)).json();

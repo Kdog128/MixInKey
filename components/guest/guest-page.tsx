@@ -28,7 +28,8 @@ const STATUS: Record<GuestKind, Record<RequestStatus, { text: string; tone: stri
   },
   collab: {
     pending: { text: "Waiting for the DJ", tone: "text-foreground/70" },
-    accepted: { text: "In the pool", tone: "text-emerald-300" },
+    // Add puts it in the gig's pool, or on its bench when the pool is full: either way it's on the DJ's list.
+    accepted: { text: "Added by the DJ", tone: "text-emerald-300" },
     played: { text: "Played", tone: "text-emerald-300" },
     dismissed: { text: "Not this time", tone: "text-foreground/45" },
   },

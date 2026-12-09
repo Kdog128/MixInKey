@@ -1387,7 +1387,7 @@ const PHASE_5C = {
           },
         },
         {
-          label: "/party/<token> before the gig (Blue Light Friday, Fri Dec 11): search to suggest, and Sam’s suggestions — one in the pool, one turned down, one waiting for the DJ",
+          label: "/party/<token> before the gig (Blue Light Friday, Fri Dec 11): search to suggest, and Sam’s suggestions — one added by the DJ, one turned down, one waiting",
           async steps(page) {
             await performPage(page);
             const dj = await page.context().newPage();
@@ -1405,8 +1405,10 @@ const PHASE_5C = {
             }
             await page.getByRole("button", { name: "Suggest another" }).click(QUICK);
             await dj.reload();
-            await dj.getByRole("button", { name: "Add Midnight Savanna to the pool" }).click(QUICK);
-            await dj.getByRole("button", { name: "Reject Satellite Kiss" }).click(QUICK);
+            // The gig's bench has Midnight Savanna too (its own "Add … to the pool"): moderate inside the party section.
+            const party = dj.getByTestId("party-section");
+            await party.getByRole("button", { name: "Add suggestion Midnight Savanna to the pool" }).click(QUICK);
+            await party.getByRole("button", { name: "Reject suggestion Satellite Kiss" }).click(QUICK);
             await dj.getByTestId("party-decided").waitFor(QUICK);
             await page.getByTestId("guest-mine").locator("[data-status=dismissed]").waitFor({ timeout: 10_000 });
             await page.getByTestId("guest-mine").locator("[data-status=accepted]").waitFor({ timeout: 10_000 });
