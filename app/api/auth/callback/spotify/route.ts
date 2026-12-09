@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requestOrigin, spotifyOAuthConfig } from "@/lib/spotify-oauth";
+import { oauthCallbackParams, requestOrigin, spotifyOAuthConfig } from "@/lib/spotify-oauth";
 import { completeLogin } from "@/lib/spotify-session";
 
 /**
@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const config = spotifyOAuthConfig();
   const origin = requestOrigin(request);
   if (!config.enabled || config.missing.length > 0) return NextResponse.redirect(new URL("/settings?spotify=failed", origin));
-  const outcome = await completeLogin(config, request.nextUrl.searchParams);
+  const outcome = await completeLogin(config, oauthCallbackParams(request.nextUrl.searchParams));
   const target = new URL(outcome.returnTo, origin);
   target.searchParams.set("spotify", outcome.ok ? "connected" : outcome.reason);
   return NextResponse.redirect(target);

@@ -19,8 +19,10 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase";
+import { z } from "zod";
 import { readVisitor } from "@/lib/account/visitor";
+import { parseJsonBody } from "@/lib/gigs/http";
+import { createSupabaseServerClient } from "@/lib/supabase";
 import { isMissingClientIdColumnError } from "@/lib/visitor-id";
 
 interface FavoriteRow {
@@ -45,35 +47,44 @@ function isFavoritesSchemaError(message: string | undefined): boolean {
   return isMissingFavoritesTable(message) || isMissingClientIdColumnError(message);
 }
 
-function parseTrack(raw: unknown): FavoriteRow | null {
-  if (!raw || typeof raw !== "object") return null;
-  const track = raw as Record<string, unknown>;
-  const spotifyId = typeof track.spotify_id === "string" ? track.spotify_id.trim() : "";
-  if (!spotifyId) return null;
-  const bpm =
-    typeof track.bpm === "number" && Number.isFinite(track.bpm) ? track.bpm : null;
-  const savedAt =
-    typeof track.saved_at === "string" && track.saved_at.trim()
-      ? track.saved_at
-      : new Date().toISOString();
+const optionalText = (max: number) => z.string().max(max).nullish().catch(null);
 
-  return {
-    client_id: "",
-    spotify_id: spotifyId,
-    name: typeof track.name === "string" ? track.name : "",
-    artist: typeof track.artist === "string" ? track.artist : "",
-    bpm,
-    musical_key:
-      typeof track.key === "string"
-        ? track.key
-        : typeof track.musical_key === "string"
-          ? track.musical_key
-          : null,
-    camelot: typeof track.camelot === "string" ? track.camelot : null,
-    image: typeof track.image === "string" ? track.image.trim() || null : null,
-    saved_at: savedAt,
-  };
-}
+/**
+ * One stored favorite, read leniently: browsers send rows of any age
+ * (`lib/favorites.ts`), so a field of the wrong type becomes empty instead
+ * of failing the sync, and a row without a Spotify id is dropped.
+ */
+const favoriteSchema = z
+  .object({
+    spotify_id: z.string().trim().min(1).max(200),
+    name: z.string().catch("").transform((v) => v.slice(0, 500)),
+    artist: z.string().catch("").transform((v) => v.slice(0, 500)),
+    bpm: z.number().finite().nullable().catch(null),
+    key: optionalText(32),
+    musical_key: optionalText(32),
+    camelot: optionalText(8),
+    image: optionalText(2000),
+    saved_at: z.string().trim().min(1).max(64).optional().catch(undefined),
+  })
+  .transform(
+    (track): FavoriteRow => ({
+      client_id: "",
+      spotify_id: track.spotify_id,
+      name: track.name,
+      artist: track.artist,
+      bpm: track.bpm,
+      musical_key: track.key ?? track.musical_key ?? null,
+      camelot: track.camelot ?? null,
+      image: track.image?.trim() || null,
+      saved_at: track.saved_at ?? new Date().toISOString(),
+    })
+  );
+
+/** `PUT`'s body: the visitor's whole list (it replaces what's stored; `[]` clears it). */
+const putSchema = z.object({
+  tracks: z.array(z.unknown()).max(5000),
+  client_id: z.unknown().optional(),
+});
 
 function toClientTrack(row: FavoriteRow) {
   return {
@@ -132,16 +143,18 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as { tracks?: unknown; client_id?: unknown };
-    const { clientId, denied } = await readVisitor(request, body.client_id);
+    const body = await parseJsonBody(request, putSchema);
+    if ("response" in body) return body.response;
+    const { clientId, denied } = await readVisitor(request, body.data.client_id);
     if (denied) return denied;
     if (!clientId) {
       return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
     }
 
-    const parsed = Array.isArray(body.tracks)
-      ? body.tracks.map(parseTrack).filter((row): row is FavoriteRow => row != null)
-      : [];
+    const parsed = body.data.tracks.flatMap((raw) => {
+      const row = favoriteSchema.safeParse(raw);
+      return row.success ? [row.data] : [];
+    });
 
     const seen = new Set<string>();
     const rows = parsed

@@ -73,6 +73,20 @@ describe("Spotify sign-in (PKCE, mock mode)", () => {
     expect(jar.has("mik_spotify")).toBe(false);
   });
 
+  it("validates the sign-in's query strings (Zod): a junk callback ends as state without asking Spotify, a huge return_to is a 400", async () => {
+    expect((await start(req(`/api/auth/spotify?return_to=/${"x".repeat(600)}`))).status).toBe(400);
+    expect((await start(req("/api/auth/spotify?return_to=//evil.example"))).headers.get("location")).toContain("/api/mock/spotify/authorize");
+    await start(req("/api/auth/spotify"));
+    // "state", not "failed": the code never reached the token exchange.
+    const junk = await callback(req(`/api/auth/callback/spotify?code=${"c".repeat(3000)}&state=x`));
+    expect(junk.headers.get("location")).toBe(`${ORIGIN}/settings?spotify=state`);
+    expect(jar.has("mik_spotify_login")).toBe(false);
+    expect(jar.has("mik_spotify")).toBe(false);
+    for (const query of ["", "?code_challenge=c&code_challenge_method=plain", `?redirect_uri=${encodeURIComponent(`${ORIGIN}/api/auth/callback/spotify`)}&code_challenge=c&code_challenge_method=S256&scope=${"s".repeat(1001)}`, "?redirect_uri=not%20a%20url&code_challenge=c&code_challenge_method=S256"]) {
+      expect((await consent(req(`/api/mock/spotify/authorize${query}`))).status).toBe(400);
+    }
+  });
+
   it("explains an account that isn't allow-listed (403 from /me)", async () => {
     const authorize = (await start(req("/api/auth/spotify"))).headers.get("location")!;
     const agree = (await (await consent(req(authorize))).text()).match(/class="ok" href="([^"]+)"/)![1].replace(/&#38;/g, "&");

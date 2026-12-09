@@ -100,7 +100,11 @@ describe("crowd links for another device (MOCK_APIS=1)", () => {
     await read(token, "screen-one-1234");
     await read(token, "screen-two-1234");
     await read(token, "screen-one-1234");
-    await read(token, "bad screen!");
+    // A malformed screen id is a 400 (Zod), counted nowhere.
+    const bad = await read(token, encodeURIComponent("bad screen!"));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toMatch(/^screen: /);
+    expect((await read(token, "x".repeat(65))).status).toBe(400);
     expect(await (await put(A)).json()).toEqual({ screens: 2 });
   });
 

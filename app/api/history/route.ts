@@ -14,6 +14,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { readVisitor } from "@/lib/account/visitor";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import {
   COMPARISON_DEDUPE_WINDOW_MS,
@@ -22,8 +24,8 @@ import {
 } from "@/lib/comparison-history";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { resolveTrackMetadataByIds } from "@/lib/track-metadata";
+import { parseJsonBody } from "@/lib/gigs/http";
 import { getCachedTrackRowsByIds } from "@/lib/tracks-cache";
-import { readVisitor } from "@/lib/account/visitor";
 import { isMissingClientIdColumnError } from "@/lib/visitor-id";
 
 const HISTORY_LIMIT = 50;
@@ -46,14 +48,18 @@ function isHistorySchemaError(message: string | undefined): boolean {
   return isMissingTableError(message) || isMissingClientIdColumnError(message);
 }
 
-function parseSpotifyId(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
+const spotifyId = z.string().trim().min(1).max(200);
 
-function parseScore(value: unknown): number | null {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  return Math.round(Math.min(100, Math.max(0, value)));
-}
+/** `POST`'s body: one comparison (Compatibility sends it once per pair); the score is clamped to 0–100. */
+const postSchema = z.object({
+  track1_spotify_id: spotifyId,
+  track2_spotify_id: spotifyId,
+  score: z
+    .number()
+    .finite()
+    .transform((value) => Math.round(Math.min(100, Math.max(0, value)))),
+  client_id: z.unknown().optional(),
+});
 
 export async function GET(request: NextRequest) {
   const { clientId, denied } = await readVisitor(request);
@@ -147,25 +153,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as {
-      track1_spotify_id?: unknown;
-      track2_spotify_id?: unknown;
-      score?: unknown;
-      client_id?: unknown;
-    };
-
-    const track1 = parseSpotifyId(body.track1_spotify_id);
-    const track2 = parseSpotifyId(body.track2_spotify_id);
-    const score = parseScore(body.score);
-    const { clientId, denied } = await readVisitor(request, body.client_id);
+    const body = await parseJsonBody(request, postSchema);
+    if ("response" in body) return body.response;
+    const { track1_spotify_id: track1, track2_spotify_id: track2, score } = body.data;
+    const { clientId, denied } = await readVisitor(request, body.data.client_id);
     if (denied) return denied;
 
     if (!clientId) {
       return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
-    }
-
-    if (!track1 || !track2 || score == null) {
-      return NextResponse.json({ error: "Invalid history payload" }, { status: 400 });
     }
 
     const pairKey = comparisonPairKey(track1, track2);
