@@ -9,6 +9,8 @@ A gig has a name, a brief, a date with start/peak/end times, venue and vibe note
 | `http.ts` | Route plumbing: DB client, Zod body parsing, error → HTTP mapping. | `withGigsDb`, `parseJsonBody`, `isGigId` |
 | `client.ts` | Browser calls to `/api/gigs` with the visitor header. | `fetchGigs`, `fetchGig`, `createGig`, `updateGig`, `deleteGig`, `isGigsUnavailable` |
 
+Phase 6 adds the review: `Gig.review` (`rating`, `notes`, `reviewed_at` from the row's `review_*` columns), `reviewGigSchema`, and the status flow — a finished Perform-mode set moves its gig to played, saving the review to reviewed (`lib/review/README.md`).
+
 Routes: `GET/POST /api/gigs`, `GET/PATCH/DELETE /api/gigs/[id]` (PATCH also takes `status`, `link_set_id`, `unlink_set_id`; create and PATCH take `brief_settings`, validated by `lib/dig/brief.ts`). From Phase 2, `GET /api/gigs` adds each gig's Dig summary (`dig: { pool_count, researching }`) and `GET /api/gigs/[id]` adds its pool, bench and research run (`dig`, see `lib/dig/` and `docs/DIG_API.md`); both still answer when the Dig tables are missing. Pages: `/gigs`, `/gigs/[id]`; the `/perform` launcher lists gigs that have a set.
 
 **Before the migration is applied** (production migrations are applied by hand): the store turns "relation/column does not exist" and PostgREST schema-cache errors into `needs_migration` (logged once), the routes answer 503 with `code: "needs_migration"`, `/gigs` shows a "needs a database update" notice, and `/perform` simply leaves gigs out. Nothing else depends on the gig tables.

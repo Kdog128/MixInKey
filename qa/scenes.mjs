@@ -1628,20 +1628,35 @@ const PHASE_6A = {
           clip: sectionClip("#keys"),
         },
         {
-          label: "BPM and energy, planned (dashed) vs actual (the colour language: blue building, red peak, purple comedown; nodes cool → warm by energy), when each peak landed; the crowd’s taps per track and the transitions that got the biggest response",
+          label: "BPM and energy, planned (dashed) vs actual: the colour language on the played line (blue building, red peak, purple comedown), nodes cool → warm by energy, and when each peak landed",
           async steps(page) {
             await reviewOfPlayedSet(page);
             await showSection(page, "#curves");
           },
+          clip: sectionClip("#curves"),
+        },
+        {
+          label: "Every transition with its multi-factor badge and how it came about — as planned, swapped in, off-plan (with the planned mix it replaced), a guest request — and the crowd’s taps on the track it went into",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            await showSection(page, "#transitions");
+          },
+          clip: sectionClip("#transitions"),
+        },
+        {
+          label: "The crowd’s 🔥 ❄️ 🙌 per track and the transitions that got the biggest response; the requests taken (Ana’s, with its fit score and whether it was played)",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            await showSection(page, "#crowd");
+          },
           clip: async (page) => {
-            const [a, b] = [await page.locator("#curves").boundingBox(), await page.locator("#crowd").boundingBox()];
+            const [a, b] = [await page.locator("#crowd").boundingBox(), await page.locator("#requests").boundingBox()];
             if (!a || !b) return undefined;
-            const x = Math.min(a.x, b.x) - 16;
-            return { x, y: a.y - 16, width: Math.max(a.x + a.width, b.x + b.width) - x + 16, height: b.y + b.height - a.y + 32 };
+            return { x: a.x - 16, y: a.y - 16, width: b.x + b.width - a.x + 32, height: Math.max(a.height, b.height) + 32 };
           },
         },
         {
-          label: "Every transition with its multi-factor badge and how it came about (as planned, swapped in, off-plan with the planned mix it replaced, a request); then Rate the set: 4 stars + a note, saved — the gig moves to Review",
+          label: "Rate the set: 4 stars and a note, saved — the gig moves to Review (Update review from then on)",
           async steps(page) {
             await reviewOfPlayedSet(page);
             const rate = page.getByRole("radio", { name: "4 stars" });
@@ -1651,13 +1666,9 @@ const PHASE_6A = {
               await page.getByRole("button", { name: "Save review" }).click(QUICK);
               await page.getByRole("button", { name: "Update review" }).waitFor(QUICK);
             }
-            await showSection(page, "#transitions");
+            await showSection(page, "#rate");
           },
-          clip: async (page) => {
-            const [a, b] = [await page.locator("#transitions").boundingBox(), await page.locator("#rate").boundingBox()];
-            if (!a || !b) return undefined;
-            return { x: a.x - 16, y: a.y - 16, width: a.width + 32, height: b.y + b.height - a.y + 32 };
-          },
+          clip: sectionClip("#rate"),
         },
         {
           label: "/review: insight cards from every set played (the demo’s past gigs + this one) — clear vs early reads, each with its sample — and the played gigs, rated or waiting for a review",
@@ -1666,7 +1677,7 @@ const PHASE_6A = {
             await page.goto("/review");
             await page.getByRole("list", { name: "Insights" }).waitFor(QUICK).catch(() => undefined);
           },
-          fullPage: true,
+          clip: sectionClip("section[aria-labelledby=insights-title]"),
         },
       ],
     },
