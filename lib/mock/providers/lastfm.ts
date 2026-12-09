@@ -1,16 +1,22 @@
 /**
  * Last.fm fixtures for the methods the app calls: `artist.getinfo` (tags →
- * genres) and `track.getsimilar` (What's Next candidates). Errors use Last.fm's
- * `{ error, message }` bodies. Artists without `lastfmTags` in the catalog and
- * tracks missing `lastfm` are unknown, as obscure releases often are.
+ * genres), `track.getsimilar` (What's Next candidates) and
+ * `user.gettopartists` (a listener's top artists for personalization: every
+ * username exists except ones containing "nobody", which answer error 6
+ * "User not found"; the chart is a deterministic shuffle of the catalog's
+ * artists per user and period). Errors use Last.fm's `{ error, message }`
+ * bodies. Artists without `lastfmTags` in the catalog and tracks missing
+ * `lastfm` are unknown, as obscure releases often are.
  *
  * To add a method (e.g. `artist.getsimilar` for later phases), add a case to
  * `METHODS` returning the documented JSON shape.
  */
 import { mockArtworkUrl } from "@/lib/mock/artwork";
 import {
+  MOCK_ARTISTS,
   MOCK_TRACKS,
   findArtistByName,
+  hashInts,
   matchTrack,
   mockUuid,
   type MockArtist,
@@ -87,9 +93,43 @@ function similarTracks(params: URLSearchParams): Response {
   });
 }
 
+const PERIOD_PLAYS: Record<string, number> = { "7day": 1, "1month": 4, "3month": 12, "6month": 24, "12month": 48, overall: 150 };
+
+/** A listener's chart: the catalog's artists in a per-user, per-period order, play counts falling with rank. */
+function topArtists(params: URLSearchParams): Response {
+  const user = params.get("user")?.trim() ?? "";
+  if (!user || /nobody/i.test(user)) return lastfmError(6, "User not found", 404);
+  const period = params.get("period") && PERIOD_PLAYS[params.get("period")!] ? params.get("period")! : "overall";
+  const limit = Math.min(Math.max(Number(params.get("limit") ?? 50) || 50, 1), 1000);
+  const page = Math.max(Number(params.get("page") ?? 1) || 1, 1);
+  const chart = MOCK_ARTISTS.map((artist) => ({ artist, order: hashInts(`lastfm-top:${user.toLowerCase()}:${period}:${artist.id}`, 1)[0] })).sort(
+    (a, b) => a.order - b.order
+  );
+  const slice = chart.slice((page - 1) * limit, page * limit);
+  return json({
+    topartists: {
+      artist: slice.map(({ artist }, i) => {
+        const rank = (page - 1) * limit + i + 1;
+        const tracks = MOCK_TRACKS.filter((t) => t.artists[0] === artist);
+        return {
+          streamable: "0",
+          image: images(tracks[0]?.album.id ?? artist.id),
+          mbid: artist.lastfmTags ? mockUuid(`mb-artist:${artist.id}`) : "",
+          url: artistUrl(artist),
+          playcount: String(Math.round((PERIOD_PLAYS[period] * 400) / (rank + 2))),
+          "@attr": { rank: String(rank) },
+          name: artist.name,
+        };
+      }),
+      "@attr": { user, totalPages: String(Math.ceil(chart.length / limit)), page: String(page), perPage: String(limit), total: String(chart.length) },
+    },
+  });
+}
+
 const METHODS: Record<string, (params: URLSearchParams) => Response> = {
   "artist.getinfo": artistInfo,
   "track.getsimilar": similarTracks,
+  "user.gettopartists": topArtists,
 };
 
 export const lastfm: MockProvider = {

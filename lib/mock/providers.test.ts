@@ -6,6 +6,7 @@ import { GET as searchRoute } from "@/app/api/spotify/search/route";
 import { findDeezerPreview, fetchDeezerPreviewAudio } from "@/lib/deezer";
 import { fetchGetSongBpmData } from "@/lib/getsongbpm";
 import { fetchLastFmArtistGenres, fetchLastFmSimilarTracks } from "@/lib/lastfm";
+import { fetchLastfmTopArtists } from "@/lib/lastfm-user";
 import { MOCK_TRACKS, artistLine, providerView, type MockTrack } from "@/lib/mock/catalog";
 import { installMockMode } from "@/lib/mock/install";
 import { fetchTrackAudioAnalysis } from "@/lib/musicbrainz";
@@ -105,6 +106,18 @@ describe("Last.fm + Deezer", () => {
     const similar = await fetchLastFmSimilarTracks("Umoya", "Amani Sol", 5);
     expect(similar).toHaveLength(5);
     expect(similar.map((s) => s.name)).not.toContain("Umoya");
+  });
+
+  it("user.gettopartists charts catalog artists per user and period; 'nobody' users don't exist", async () => {
+    const year = await fetchLastfmTopArtists("djkyn", "12month");
+    const again = await fetchLastfmTopArtists("djkyn", "12month");
+    const week = await fetchLastfmTopArtists("djkyn", "7day");
+    expect(year.ok && year.artists).toHaveLength(12);
+    expect(again).toEqual(year);
+    expect(week.ok && week.artists.map((a) => a.name)).not.toEqual(year.ok && year.artists.map((a) => a.name));
+    expect(year.ok && year.artists.slice(0, 8).some((a) => a.genres.length > 0)).toBe(true);
+    expect(year.ok && year.artists[0].playcount).toBeGreaterThan(year.ok ? year.artists[11].playcount : 0);
+    expect(await fetchLastfmTopArtists("nobody-here", "overall")).toMatchObject({ ok: false, error: "not_found" });
   });
 
   it("Deezer resolves a preview whose CDN link streams synthesized WAV", async () => {
