@@ -1,4 +1,4 @@
-=== pnpm build (5ef0e70 Add QA capture walker, before/after pair tool and run-capture orchestration) ===
+=== pnpm build (a71f5be Log fetch-reset fix, browser verification and the PR #4 merge) ===
 
 > my-project@0.1.0 build /home/murmur/workspace/MixInKey
 > next build
@@ -6,15 +6,15 @@
 ▲ Next.js 16.2.6 (Turbopack)
 
   Creating an optimized production build ...
-✓ Compiled successfully in 1739ms
+✓ Compiled successfully in 1729ms
   Skipping validation of types
   Finished TypeScript config validation in 4ms ...
   Collecting page data using 17 workers ...
 [getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
   Generating static pages using 17 workers (0/23) ...
   Generating static pages using 17 workers (5/23) 
-[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
   Generating static pages using 17 workers (11/23) 
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
   Generating static pages using 17 workers (17/23) 
 ✓ Generating static pages using 17 workers (23/23) in 141ms
   Finalizing page optimization ...
@@ -55,7 +55,7 @@ Route (app)
 ▲ Next.js 16.2.6
 - Local:         http://127.0.0.1:3100
 - Network:       http://127.0.0.1:3100
-✓ Ready in 65ms
+✓ Ready in 69ms
 [mock] MOCK_APIS=1: 10 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer), in-memory DB (MOCK_SEED=demo), other hosts blocked
 [getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
 [tracks-cache] Artwork wall Supabase result: {
@@ -453,13 +453,6 @@ Route (app)
 }
 [spotify/features] Tracks resolved for 2 of 2 ids
 [next-track] Cache hit: DwGdNcQx7afpOWZvEkX9tm
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 65,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 64,
-  requestedLimit: 500
-}
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 65,
   duplicateArtworkRowsSkipped: 1,
