@@ -33,7 +33,7 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 | 18 RMX proposal | `murmur/phase-18-rmx` (from phase 11) | Kdog128/MixInKey#5 (merged; on `main` through #7) | **Decided by the owner: B, "RMX this set"**, plus A's quantized loop rolls and echo-outs as an optional Studio re-edit tool; C dropped. |
 | 10 Web MIDI controller sync | `murmur/phase-10-midi` (from `murmur/phase-18-rmx`, `main` merged in) | Kdog128/MixInKey#7 (**merged by the owner**) | Engine, DDJ-400 map, learn mode, inference, deck strip and Live sync panel shipped in the Set Planner. Perform-mode hosting and the `perform_events` writer wait for phases 5 and 1. |
 | 17 Studio | `murmur/phase-17-studio` (from `murmur/phase-10-midi`, `main` merged in) | Kdog128/MixInKey#13 (base `main`) | Shipped: stem separation (HTDemucs ONNX in a worker), mashup editor, re-edits, ideas (Claude or rule-based), WAV export, e2e with the real model. See `docs/STUDIO.md`. |
-| 18 RMX this set | `murmur/phase-18-rmx-build` (from `murmur/phase-17-studio`) | PR pending (base `murmur/phase-17-studio`, stacked on #13) | Shipped: ranked RMX moments on the Set Planner (clash rescue, energy lift, extended edit, trim, mashup drop), prep checklist in localStorage, Studio tasks with a file check and a one-click preset, loop rolls and echo-outs in Re-edit. What waits for other phases: `docs/RMX_PROPOSAL.md` → "Built". |
+| 18 RMX this set | `murmur/phase-18-rmx-build` (from `murmur/phase-17-studio`) | Kdog128/MixInKey#14 (base `murmur/phase-17-studio`, stacked on #13) | Shipped: ranked RMX moments on the Set Planner (clash rescue, energy lift, extended edit, trim, mashup drop), prep checklist in localStorage, Studio tasks with a file check and a one-click preset, loop rolls and echo-outs in Re-edit. What waits for other phases: `docs/RMX_PROPOSAL.md` → "Built". |
 | 12, 13, 14, 15, 16 | — | — | Phase 1 (gigs, `perform_events`, share) is in review as Kdog128/MixInKey#12 on `murmur/phase-1-foundations`; Phase 2 (Dig) is on `murmur/phase-2-dig`. Phases 4 (library match), 5 (Perform) and 6 (review) don't exist yet. `lib/recs` is on `main`. |
 
 ## Open items
@@ -48,7 +48,7 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 
 ## Next action
 
-Wait for owner review of Kdog128/MixInKey#13 (Phase 17) and the Phase 18 PR, and handle comments. Then, in this order:
+Wait for owner review of Kdog128/MixInKey#13 (Phase 17) and Kdog128/MixInKey#14 (Phase 18), and handle comments. Then, in this order:
 
 1. **Phase 14 (gig feed and `docs/DJ_SITE_SYNC.md`)**, stacked on `murmur/phase-1-foundations` (Kdog128/MixInKey#12). It has the gigs and share migrations (`20261209020000_cycle_gigs.sql`, `20261209020300_cycle_share.sql`); read `qa/CYCLE_HANDOFF.md` there first, and add only new migrations.
 2. **Phase 13 (venues)** on the same base: venues, the two seeded residencies and Dig briefs from the venue profile. The post-gig profile update waits for Phase 6 (review).

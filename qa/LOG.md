@@ -79,6 +79,7 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
 - 2026-12-09T02:42Z [phase-18] A's tools on the re-edit path: `loop-roll` (1, ½ or ¼ beat, replacing the bar in place) and `echo-out` (ends the track after a bar, with a 2-bar feedback-delay tail, one-pole low-passed, on the vocal stem or the mix). "Roll into the drop" = a 1-beat roll two bars before the drop, then a ½-beat roll. 14 RMX and 5 new Studio unit tests.
 - 2026-12-09T02:50Z [phase-18] Visual pass: the re-edit strip left a gap where the echo tail goes (tail bars counted in the length but not drawn). Now drawn as a fading block; rolls are hatched. Kind pills reuse the Set Planner's badge palette (red clash, amber lift, blue edit, purple mashup).
 - 2026-12-09T03:05Z [phase-18] Checks: 256 unit tests; `pnpm test:e2e` 5/5 (Live sync ×2, RMX ×2, Studio with the real model); lint 0 errors / 20 warnings; `tsc` 11 (unchanged); build passes. Evidence: Set Planner bottom before/after (Phase 17 branch vs this branch, same set), the expanded panel, the Studio task in three states, re-edit strips, plus a full recording per viewport (every distinct frame inspected).
+- 2026-12-09T03:15Z [phase-18] PR open: Kdog128/MixInKey#14 (base `murmur/phase-17-studio`, stacked on #13). Evidence: 16 screenshots and 2 recordings through Murmur uploads; live preview in mock mode on :3000.
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 
