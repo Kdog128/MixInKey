@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   CamelotKey,
   getBpmCompatibility,
@@ -107,10 +107,28 @@ interface NextTrackResult {
   bpm: number | null;
   camelot: string;
   compatibility: KeyCompatibility;
+  reason?: string;
+  low_confidence?: boolean;
 }
 
 interface NextTrackResponse {
   tracks: NextTrackResult[];
+  /** Why there are no tracks; absent on cached and older responses. */
+  empty?: { code: string; message: string } | null;
+  seed?: { low_confidence: boolean; originals: string[] };
+}
+
+interface NextTrackRequest {
+  track2: {
+    spotify_id: string;
+    camelot: string;
+    bpm: number;
+    name: string;
+    artist: string;
+    release_date: string | null;
+  };
+  exclude_spotify_ids?: string[];
+  widen?: boolean;
 }
 
 const nextTrackFetchInflight = new Map<string, Promise<NextTrackResponse>>();
@@ -127,15 +145,7 @@ function isNextTrackCompatType(type: KeyCompatibility["type"] | undefined): bool
 
 async function fetchNextTracksOnce(
   requestKey: string,
-  body: {
-    track2: {
-      spotify_id: string;
-      camelot: string;
-      bpm: number;
-      name: string;
-      artist: string;
-    };
-  },
+  body: NextTrackRequest,
   options?: { bust?: boolean }
 ): Promise<NextTrackResponse> {
   const bust = options?.bust ?? false;
@@ -158,7 +168,7 @@ async function fetchNextTracksOnce(
     if (!res.ok) throw new Error("Next track request failed");
 
     const data = (await res.json()) as NextTrackResponse;
-    return { tracks: data.tracks ?? [] };
+    return { ...data, tracks: data.tracks ?? [] };
   })();
 
   if (bust) return promise;
@@ -494,7 +504,11 @@ function NextTrackCard({ track }: { track: NextTrackResult }) {
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {track.bpm != null && (
-            <span className="text-[10px] font-mono text-muted-foreground">
+            <span
+              className="text-[10px] font-mono text-muted-foreground"
+              title={track.low_confidence ? "From a DJ-mix edit — BPM and key may be pitched" : undefined}
+            >
+              {track.low_confidence ? "≈" : ""}
               {track.bpm} BPM
             </span>
           )}
@@ -521,6 +535,9 @@ function NextTrackCard({ track }: { track: NextTrackResult }) {
         >
           Track 2: {track.compatibility.label}
         </span>
+        {track.reason && (
+          <p className="text-[11px] leading-snug text-muted-foreground/80">{track.reason}</p>
+        )}
       </div>
     </div>
   );
@@ -530,56 +547,73 @@ function NextTrackSection({
   trackBId,
   trackBName,
   trackBArtist,
+  trackBReleaseDate,
   camelotB,
   bpmB,
 }: {
   trackBId: string;
   trackBName?: string;
   trackBArtist?: string;
+  trackBReleaseDate: string | null;
   camelotB: CamelotKey;
   bpmB: number | null;
 }) {
   const [loading, setLoading] = useState(true);
-  const [tracks, setTracks] = useState<NextTrackResult[]>([]);
+  const [result, setResult] = useState<NextTrackResponse | null>(null);
+  /** Every track shown for this seed, so re-rolls bring new ones. */
+  const seenRef = useRef(new Set<string>());
 
   const requestKey = `${trackBId}:${camelotB.label}:${bpmB ?? 0}:${trackBName ?? ""}:${trackBArtist ?? ""}`;
-  const requestBody = {
+  const requestBody: NextTrackRequest = {
     track2: {
       spotify_id: trackBId,
       camelot: camelotB.label,
       bpm: bpmB ?? 0,
       name: trackBName ?? "",
       artist: trackBArtist ?? "",
+      release_date: trackBReleaseDate,
     },
   };
 
-  async function loadNextTracks(bust = false) {
+  function show(next: NextTrackResponse | null) {
+    setResult(next);
+    for (const track of next?.tracks ?? []) seenRef.current.add(track.spotify_id);
+  }
+
+  async function handleReroll() {
     setLoading(true);
     try {
-      const results = await fetchNextTracksOnce(requestKey, requestBody, { bust });
-      setTracks(results.tracks);
+      const exclude = [...seenRef.current];
+      let next = await fetchNextTracksOnce(
+        requestKey,
+        { ...requestBody, widen: true, exclude_spotify_ids: exclude },
+        { bust: true }
+      );
+      if (next.tracks.length === 0 && exclude.length > 0) {
+        // Every verified pick has been shown: start the cycle again.
+        seenRef.current.clear();
+        next = await fetchNextTracksOnce(requestKey, { ...requestBody, widen: true }, { bust: true });
+      }
+      show(next);
     } catch {
-      setTracks([]);
+      show(null);
     } finally {
       setLoading(false);
     }
   }
 
-  function handleReroll() {
-    void loadNextTracks(true);
-  }
-
   useEffect(() => {
     let cancelled = false;
+    seenRef.current = new Set();
 
     async function loadInitialNextTracks() {
       setLoading(true);
       try {
         const results = await fetchNextTracksOnce(requestKey, requestBody);
         if (cancelled) return;
-        setTracks(results.tracks);
+        show(results);
       } catch {
-        if (!cancelled) setTracks([]);
+        if (!cancelled) show(null);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -590,6 +624,12 @@ function NextTrackSection({
       cancelled = true;
     };
   }, [trackBId, camelotB.label, bpmB, trackBName, trackBArtist]);
+
+  const tracks = result?.tracks ?? [];
+  const emptyMessage = result
+    ? result.empty?.message ?? "No compatible tracks found yet."
+    : "Couldn’t load suggestions. Check your connection and try again.";
+  const segmentOriginals = result?.seed?.originals ?? [];
 
   return (
     <div className={cn(COHESIVE_INNER_CARD_CLASS, "px-4 py-3 flex flex-col gap-3")} style={cohesiveSurfaceStyle()}>
@@ -619,6 +659,13 @@ function NextTrackSection({
           <p className="text-[11px] text-muted-foreground/80 mt-0.5 leading-snug">
             Tracks that flow well after Track 2
           </p>
+          {!loading && result?.seed?.low_confidence && (
+            <p className="text-[11px] mt-1 font-medium leading-snug text-[#fbbf24]">
+              DJ-mix segment — matched on{" "}
+              {segmentOriginals.length > 0 ? segmentOriginals.join(" + ") : "the original songs"}. BPM and
+              key may be pitched.
+            </p>
+          )}
         </div>
       </div>
 
@@ -628,9 +675,17 @@ function NextTrackSection({
           Finding next tracks…
         </div>
       ) : tracks.length === 0 ? (
-        <p className="text-xs text-muted-foreground/70 text-center py-4">
-          No suggestions found
-        </p>
+        <div className="flex flex-col items-center gap-3 px-2 py-4 text-center">
+          <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">{emptyMessage}</p>
+          <button
+            type="button"
+            onClick={handleReroll}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-2 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+          >
+            <Dices className="size-3.5" aria-hidden="true" />
+            {result ? "Try other sources" : "Try again"}
+          </button>
+        </div>
       ) : (
         <div className="flex flex-col gap-2.5">
           {tracks.map((track) => (
@@ -1212,6 +1267,7 @@ export function CompatibilityCard({
             trackBId={trackBId}
             trackBName={trackBName}
             trackBArtist={trackBArtist}
+            trackBReleaseDate={featuresB.release_date}
             camelotB={camelotB}
             bpmB={featuresB.bpm}
           />

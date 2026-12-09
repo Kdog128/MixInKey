@@ -88,7 +88,8 @@ export function rankNextTracksFromCacheRows(
   track2Key: CamelotKey,
   rows: TracksCacheRow[],
   excludeIds: Set<string>,
-  limit: number
+  limit: number,
+  { relaxGenres = false }: { relaxGenres?: boolean } = {}
 ): CacheNextTrackResult[] {
   const reference = rows.find((row) => row.spotify_id === track2.spotify_id);
   const referenceGenres = normalizeGenres(reference?.genres);
@@ -116,7 +117,7 @@ export function rankNextTracksFromCacheRows(
       referenceHasGenres,
       candidateGenres.length > 0
     );
-    if (genreAdj === "exclude") continue;
+    if (genreAdj === "exclude" && !relaxGenres) continue;
 
     const bpmScore = getBpmCompatibility(track2.bpm, row.bpm);
     passing.push({
@@ -129,7 +130,7 @@ export function rankNextTracksFromCacheRows(
       compatibility,
       sortScore:
         mixScore(compatibility.score, bpmScore) +
-        genreAdj -
+        (genreAdj === "exclude" ? -20 : genreAdj) -
         yearPenalty(referenceYear, parseReleaseYear(row.release_date)),
     });
   }

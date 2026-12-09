@@ -1,6 +1,6 @@
 import type { CamelotKey } from "@/lib/camelot";
 import { fetchGetSongBpmData, type GetSongBpmData } from "@/lib/getsongbpm";
-import { fetchLastFmArtistGenres } from "@/lib/lastfm";
+import { fetchLastFmTrackGenres } from "@/lib/lastfm";
 import { fetchTrackAudioAnalysis as fetchMusicBrainzAnalysis } from "@/lib/musicbrainz";
 import { fetchReccoBeatsBySpotifyIds, type ReccoBeatsTrackData } from "@/lib/reccobeats";
 import { fetchSoundNetAnalysis } from "@/lib/soundnet";
@@ -204,7 +204,7 @@ function scheduleGenreCacheUpdate(
       genres = mergeGenreLists(genres, getsong.genres, recco?.genres ?? []);
 
       if (genres.length === 0) {
-        genres = mergeGenreLists(genres, await fetchLastFmArtistGenres(track.artist));
+        genres = mergeGenreLists(genres, await fetchLastFmTrackGenres(track.title, track.artist));
       }
 
       if (genresUnchanged(analysis.genres, genres)) return;

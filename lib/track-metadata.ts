@@ -9,6 +9,7 @@ export interface ResolvedTrackMetadata {
   album: string;
   image: string | null;
   duration_ms: number;
+  release_date: string | null;
 }
 
 export function resolveTrackImage(
@@ -91,6 +92,7 @@ export async function resolveTrackMetadataByIds(
       album: spotify?.album ?? "",
       image: resolveTrackImage(cacheRow, spotify?.image),
       duration_ms: spotify?.duration_ms ?? 0,
+      release_date: spotify?.release_date ?? cacheRow?.release_date ?? null,
     });
   }
 
