@@ -1,0 +1,338 @@
+/**
+ * Prep (Phase 4) end to end in mock mode. On the demo gig "Blue Light
+ * Friday" with a linked six-track set (two hard transitions, two
+ * low-confidence readings): the checklist; a library scan through the folder
+ * input (synthetic ID3-tagged and filename-only MP3s; read in the browser) →
+ * "You own 4 of 6; 2 to buy", the buy list; Essentia reading a dropped-in
+ * file and replacing a reading only on confirm; acknowledging the red
+ * transitions (one more after the new reading); the Rekordbox XML, M3U8,
+ * CSV and buy-list exports parsed back; buying the rest and rescanning; the
+ * gig moving to prepped. Also: tap tempo on a pool row's BPM, the
+ * waveform on hover, the Set Planner's export, and `/prep`.
+ * `pnpm test:e2e` starts the app in mock mode (or uses BASE_URL).
+ */
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+import { parseCsv } from "../../lib/export/csv.ts";
+import { parseM3u8 } from "../../lib/export/m3u8.ts";
+import { clientIdFor, openPage, settle } from "../harness.mjs";
+
+const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
+/** Fresh visitors per run, so a rerun against a long-lived server starts from the seed again. */
+const RUN = Date.now().toString(36);
+const visitor = (key) => clientIdFor(`e2e-prep:${key}:${RUN}`);
+
+/** The set, in order: 122 → 132 and 131 → 123 (8A → 3A) are hard; 2 and 3 are low confidence. */
+const SET = [
+  { id: "Oyj3cenZUQ6lXuoXpqcV46", artist: "Marlowe Vance", title: "Low Tide Signals" },
+  { id: "5A0BVsaJN8TDsIB1wi3Bna", artist: "Saffron Hill", title: "Salt on the Window" },
+  { id: "pK0vdAK1BWvzW2fx6Udbh8", artist: "Dex Carrow", title: "Southside Rewind" },
+  { id: "yMF1KaFRQM0RxCGHTMkhiw", artist: "Dex Carrow, Kayla Strand", title: "Two Step Romance (feat. Kayla Strand)" },
+  { id: "r6W1zC6hhOlPyAtPQ67lVS", artist: "Marlowe Vance", title: "Late Checkout" },
+  { id: "lEMRJ8KbH2Hzcs3500B7rS", artist: "Saffron Hill", title: "Copper Skies" },
+];
+
+let browser;
+let music;
+before(async () => {
+  browser = await chromium.launch();
+  music = musicFolder();
+});
+after(async () => {
+  await browser?.close();
+  if (music) rmSync(music.root, { recursive: true, force: true });
+});
+
+// ── A music folder: the first four set tracks (two by tags, two by filename), plus noise ──
+
+const syncsafe = (n) => [(n >>> 21) & 0x7f, (n >>> 14) & 0x7f, (n >>> 7) & 0x7f, n & 0x7f];
+const frame = (id, text) => {
+  const body = Buffer.concat([Buffer.from([3]), Buffer.from(text, "utf8")]);
+  return Buffer.concat([Buffer.from(id, "latin1"), Buffer.from(syncsafe(body.length)), Buffer.from([0, 0]), body]);
+};
+/** An ID3v2.4 tag (UTF-8 text frames) on a few bytes of silence-shaped junk: tags only, no real audio. */
+function taggedMp3(tags) {
+  const frames = Buffer.concat(Object.entries(tags).map(([id, text]) => frame(id, String(text))));
+  return Buffer.concat([Buffer.from("ID3"), Buffer.from([4, 0, 0]), Buffer.from(syncsafe(frames.length)), frames, Buffer.alloc(2048, 0)]);
+}
+
+function musicFolder() {
+  const root = mkdtempSync(join(tmpdir(), "mixinkey-e2e-library-"));
+  const dir = join(root, "Music");
+  mkdirSync(join(dir, "Beatport"), { recursive: true });
+  const files = {
+    // Tagged: the tags win over a meaningless filename.
+    "Beatport/01 track.mp3": taggedMp3({ TIT2: "Low Tide Signals", TPE1: "Marlowe Vance", TBPM: 121, TKEY: "Am" }),
+    "Beatport/02 track.mp3": taggedMp3({ TIT2: "Salt on the Window (Original Mix)", TPE1: "Saffron Hill", TBPM: 122 }),
+    // Untagged: matched by "Artist - Title" filenames.
+    "Dex Carrow - Southside Rewind.mp3": Buffer.alloc(4096, 0),
+    "Dex Carrow, Kayla Strand - Two Step Romance (feat. Kayla Strand).mp3": Buffer.alloc(4096, 0),
+    "Somebody Else - Not In The Set.mp3": taggedMp3({ TIT2: "Not In The Set", TPE1: "Somebody Else" }),
+    "notes.txt": Buffer.from("not audio"),
+  };
+  for (const [name, data] of Object.entries(files)) writeFileSync(join(dir, name), data);
+  return { root, dir };
+}
+
+// ── Helpers ──
+
+const api = (page, path, init) =>
+  page.evaluate(
+    async ({ path, init }) => {
+      const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", "x-client-id": localStorage.getItem("dj-companion-client-id") } });
+      return res.json();
+    },
+    { path, init }
+  );
+
+/** A fresh visitor whose "Blue Light Friday" has the six-track set linked. */
+async function withSet(key, viewport = "desktop") {
+  const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport, clientId: visitor(key) });
+  await page.goto("/gigs");
+  const { gigs } = await api(page, "/api/gigs");
+  const gig = gigs.find((g) => g.name === "Blue Light Friday");
+  const saved = await api(page, "/api/setlists", { method: "POST", body: JSON.stringify({ name: "Prep test set", tracks: SET.map((t, i) => ({ spotify_id: t.id, position: i + 1 })) }) });
+  await api(page, `/api/gigs/${gig.id}`, { method: "PATCH", body: JSON.stringify({ link_set_id: saved.id }) });
+  return { context, page, gig };
+}
+
+async function openPrep(page, gig) {
+  await page.goto(`/gigs/${gig.id}#prep`);
+  await page.mouse.move(700, 5);
+  const prep = page.locator("#prep");
+  await prep.getByRole("list", { name: "Prep checklist" }).and(page.locator("[aria-busy=false]")).waitFor();
+  return prep;
+}
+
+const item = (prep, id) => prep.locator(`[data-prep-item=${id}]`);
+const done = (prep, id) => item(prep, id).getAttribute("data-done");
+/** Opens a checklist item (they toggle; the first one still to do starts open). */
+async function expand(prep, id) {
+  const button = item(prep, id).getByRole("button").first();
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+}
+
+async function download(page, dialog, name) {
+  const [file] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name }).click()]);
+  return { name: file.suggestedFilename(), text: readFileSync(await file.path(), "utf8") };
+}
+
+// ── Tests ──
+
+test("prep a gig: library scan and buy list, a file's reading, acknowledged transitions, every export parsed back, then prepped", async () => {
+  const { context, page, gig } = await withSet("full");
+  try {
+    const prep = await openPrep(page, gig);
+    await prep.getByText("Checking the set “Prep test set”, 6 tracks.").waitFor();
+    assert.equal(await done(prep, "owned"), "false");
+    assert.equal(await done(prep, "analysed"), "true", "every track has a BPM and key");
+    assert.match(await item(prep, "analysed").innerText(), /2 low-confidence readings worth a check/);
+    assert.equal(await done(prep, "transitions"), "false");
+    assert.match(await item(prep, "transitions").innerText(), /2 hard transitions to fix or acknowledge/);
+
+    // Library: the folder input (the File System Access picker can't be driven headless); tags are read in the page.
+    const uploads = [];
+    page.on("request", (req) => req.method() !== "GET" && (req.postDataBuffer()?.length ?? 0) > 1500 && uploads.push(req.url()));
+    await prep.locator("input[type=file][webkitdirectory]").setInputFiles(music.dir);
+    await prep.getByText("You own 4 of 6 in the set; 2 to buy.").waitFor();
+    await item(prep, "owned").getByText("You own 4 of 6; 2 to buy.").waitFor();
+    const files = prep.getByRole("list", { name: "Tracks and your files" });
+    assert.deepEqual(await files.locator("li[data-owned=false] p:first-child").allInnerTexts(), ["Marlowe Vance — Late Checkout", "Saffron Hill — Copper Skies"]);
+    const beatport = await files.locator("li[data-owned=false]").first().getByRole("link", { name: "Beatport" }).getAttribute("href");
+    assert.equal(beatport, "https://www.beatport.com/search/tracks?q=Marlowe%20Vance%20Late%20Checkout");
+    await prep.getByRole("tab", { name: "Owned · 4" }).click();
+    for (const path of ["Beatport/01 track.mp3", "Beatport/02 track.mp3", "Dex Carrow - Southside Rewind.mp3"]) await files.getByText(path, { exact: true }).waitFor();
+    await prep.getByRole("radio", { name: "Set + pool" }).click();
+    await prep.getByText("You own 4 of 50 in the set and pool; 46 to buy.").waitFor();
+
+    // A file's reading: Essentia in a worker, progress, then replace only on confirm.
+    await expand(prep, "analysed");
+    const salt = prep.locator('[data-reading-track="5A0BVsaJN8TDsIB1wi3Bna"]');
+    const wav = await page.request.get("/api/mock/audio/afro-house-124-fsm.wav").then((res) => res.body());
+    await salt.getByLabel("Audio file for Salt on the Window").setInputFiles({ name: "salt.wav", mimeType: "audio/wav", buffer: wav });
+    await salt.getByRole("status", { name: "Analysing salt.wav" }).waitFor();
+    const reading = salt.getByRole("group", { name: "Your file's reading for Salt on the Window" });
+    await reading.waitFor({ timeout: 60_000 });
+    assert.match(await reading.innerText(), /Replace the listed 122 BPM · 8A with your file’s reading\?/);
+    const use = reading.getByRole("button", { name: /^Use / });
+    const [bpm, camelot] = /^Use ([\d.]+) · (\d+[AB])$/.exec((await use.innerText()).trim()).slice(1);
+    assert.ok(Math.abs(Number(bpm) - 124) <= 1, `Essentia read ${bpm} BPM from a 124 BPM clip`);
+    await use.click();
+    await salt.getByText(`Saved ${bpm} BPM · ${camelot} from your file.`).waitFor();
+    const { dig } = await api(page, `/api/gigs/${gig.id}`);
+    const row = dig.pool.find((t) => t.spotify_id === SET[1].id);
+    assert.equal(row.bpm, Number(bpm));
+    assert.equal(row.camelot, camelot);
+    assert.equal(row.confidence, "high", "the DJ's own file is the reading to trust");
+    await item(prep, "analysed").getByText("Every track has both; 1 low-confidence reading worth a check.").waitFor();
+    assert.match(await salt.innerText(), /fixed/);
+
+    // Transitions: the new reading made #1 → #2 clash too (8A → 11A), so three to acknowledge.
+    await expand(prep, "transitions");
+    await item(prep, "transitions").getByText("3 hard transitions to fix or acknowledge.").waitFor();
+    assert.match(await prep.locator(`[data-transition="${SET[0].id}>${SET[1].id}"]`).innerText(), /Low Tide Signals into Salt on the Window/);
+    for (let i = 0; i < 3; i++) await prep.getByRole("button", { name: "I'll handle it live" }).first().click();
+    await prep.locator("[data-prep-item=transitions][data-done=true]").waitFor();
+    assert.equal(await item(prep, "transitions").getByRole("button", { name: "Undo" }).count(), 3);
+
+    // Export: every format downloads and parses back.
+    assert.equal(await done(prep, "exported"), "false");
+    await prep.getByRole("button", { name: "Export", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("4 of 6 tracks use the real file from your library scan").waitFor();
+    await dialog.getByLabel("Library folder").fill("/Users/kyn/Music");
+    await dialog.getByLabel("DJ name").fill("DJ KYN");
+
+    const xml = await download(page, dialog, /^Rekordbox XML/);
+    assert.equal(xml.name, "blue-light-friday.rekordbox.xml");
+    assert.match(xml.text, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<DJ_PLAYLISTS Version="1.0.0">/);
+    assert.match(xml.text, /<COLLECTION Entries="6">/);
+    assert.match(xml.text, /<NODE Type="0" Name="DJ KYN" Count="1">\s*<NODE Type="1" Name="Blue Light Friday" KeyType="0" Entries="6">/);
+    assert.equal(xml.text.match(/<TRACK Key="\d+"\/>/g).length, 6);
+    assert.ok(xml.text.includes('Location="file://localhost/Users/kyn/Music/Beatport/01%20track.mp3"'), "an owned track keeps its real file");
+    assert.ok(xml.text.includes('Location="file://localhost/Users/kyn/Music/Saffron%20Hill%20-%20Copper%20Skies.mp3"'), "a missing one follows the pattern");
+    assert.ok(xml.text.includes(`AverageBpm="${Number(bpm).toFixed(2)}"`), "the confirmed reading is exported");
+
+    const m3u = parseM3u8((await download(page, dialog, /^M3U8 playlist/)).text);
+    assert.equal(m3u.entries.length, 6);
+    assert.equal(m3u.entries[0].path, "/Users/kyn/Music/Beatport/01 track.mp3");
+
+    const csv = parseCsv((await download(page, dialog, /^CSV, all fields/)).text);
+    const [header, ...rows] = csv;
+    assert.equal(rows.length, 6);
+    for (const column of ["Position", "Artist", "Title", "BPM", "Camelot", "Library", "Beatport search", "File path"]) assert.ok(header.includes(column), `CSV has ${column}`);
+    assert.deepEqual(rows.map((r) => r[header.indexOf("Library")]), ["owned", "owned", "owned", "owned", "missing", "missing"]);
+
+    const buyHtml = await download(page, dialog, /^Buy list\b(?! CSV)/);
+    assert.equal(buyHtml.name, "blue-light-friday-buy-list.html");
+    assert.equal(buyHtml.text.match(/href="https:\/\/www\.beatport\.com\/search\/tracks/g).length, 2, "only the two missing tracks");
+    const buyCsv = parseCsv((await download(page, dialog, /^Buy list CSV/)).text);
+    assert.equal(buyCsv.length, 3);
+    await page.keyboard.press("Escape");
+
+    // Buy the last two, rescan: all four done → prepped.
+    await prep.locator("[data-prep-item=exported][data-done=true]").waitFor();
+    assert.equal(await done(prep, "owned"), "false", "two tracks still to buy");
+    writeFileSync(join(music.dir, "Marlowe Vance - Late Checkout (Original Mix).mp3"), Buffer.alloc(4096, 0));
+    writeFileSync(join(music.dir, "Beatport", "03 track.mp3"), taggedMp3({ TIT2: "Copper Skies", TPE1: "Saffron Hill" }));
+    await expand(prep, "owned");
+    await prep.locator("input[type=file][webkitdirectory]").setInputFiles(music.dir);
+    await prep.getByText("You own all 6 in the set.").waitFor();
+    await prep.getByRole("status").filter({ hasText: "Prepped. Every track owned, analysed and exported." }).waitFor();
+    assert.equal((await api(page, `/api/gigs/${gig.id}`)).gig.status, "prepped");
+    assert.deepEqual(uploads, [], "no request carried file bytes: the library scan and Essentia stay in the browser");
+  } finally {
+    await context.close();
+  }
+});
+
+test("tap tempo on a pool row's BPM, and the row's waveform on hover", async () => {
+  const { context, page } = await openPage(browser, { baseURL: BASE_URL, clientId: visitor("tap") });
+  try {
+    await page.goto("/gigs");
+    const { gigs } = await api(page, "/api/gigs");
+    await page.goto(`/gigs/${gigs.find((g) => g.name === "Blue Light Friday").id}`);
+    await page.mouse.move(700, 5);
+    const bpm = page.getByRole("button", { name: "Tap tempo for Low Tide Signals: listed 121 BPM" }).first();
+    await bpm.click();
+    const popup = page.getByRole("dialog", { name: "Tap tempo" });
+    const pad = popup.getByRole("button").first();
+    assert.match(await pad.innerText(), /^TAP/);
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("t");
+      await page.waitForTimeout(500);
+    }
+    await popup.getByText("Matches the listed 121.").waitFor();
+    const [tapped, detail] = (await pad.innerText()).split("\n");
+    assert.ok(Math.abs(Number(tapped) - 120) <= 2, `six taps 500 ms apart read ${tapped} BPM`);
+    assert.equal(detail, "BPM · 6 taps · steady");
+    await page.keyboard.press("Escape");
+
+    // Another row (the tapped one keeps focus, which shows its waveform too).
+    const row = page.locator("[data-track-id]").filter({ has: page.getByRole("button", { name: "Tap tempo for Glasshouse: listed 122 BPM" }) }).first();
+    assert.equal(await row.locator("[data-waveform=ready]").count(), 0, "nothing loads before a hover");
+    await row.hover();
+    await row.locator("[data-waveform=ready]").waitFor({ timeout: 30_000 });
+    const bars = await row.locator("[data-waveform=ready] path").first().getAttribute("d");
+    assert.equal(bars.match(/M/g).length, 96, "96 bars from the decoded preview");
+    const cached = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const open = indexedDB.open("mixinkey-waveforms");
+          open.onsuccess = () => {
+            const db = open.result;
+            const names = [...db.objectStoreNames];
+            if (names.length === 0) return resolve(0);
+            const count = db.transaction(names[0]).objectStore(names[0]).count();
+            count.onsuccess = () => resolve(count.result);
+          };
+          open.onerror = () => resolve(-1);
+        })
+    );
+    assert.ok(cached >= 1, `the peaks are cached in IndexedDB (${cached})`);
+  } finally {
+    await context.close();
+  }
+});
+
+test("the Set Planner exports the working set, and an export of a gig's set ticks its Export done", async () => {
+  const { context, page, gig } = await withSet("planner");
+  try {
+    const { dig } = await api(page, `/api/gigs/${gig.id}`);
+    const rows = SET.map((s, i) => {
+      const t = dig.pool.find((p) => p.spotify_id === s.id);
+      return { spotify_id: t.spotify_id, position: i + 1, name: t.title, artist: t.artist, album: t.album ?? "", image: t.artwork_url, bpm: t.bpm, original_bpm: t.bpm, musical_key: t.musical_key, camelot_label: t.camelot, duration_ms: t.duration_ms ?? 0 };
+    });
+    await page.evaluate(
+      ({ rows, gig }) => {
+        localStorage.setItem("dj-companion-setlist", JSON.stringify(rows));
+        localStorage.setItem("dj-companion-setlist-gig", JSON.stringify({ id: gig.id, name: gig.name }));
+      },
+      { rows, gig }
+    );
+    await page.goto("/setlist");
+    await page.mouse.move(700, 5);
+    await page.getByRole("link", { name: gig.name }).waitFor();
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("heading", { name: /^Export / }).waitFor();
+    const m3u = parseM3u8((await download(page, dialog, /^M3U8 playlist/)).text);
+    assert.deepEqual(
+      m3u.entries.map((e) => e.label),
+      SET.map((t) => `${t.artist} - ${t.title}`)
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(async (id) => {
+      const res = await fetch(`/api/gigs/${id}`, { headers: { "x-client-id": localStorage.getItem("dj-companion-client-id") } });
+      return (await res.json()).gig.prep.exported?.format === "m3u8";
+    }, gig.id);
+  } finally {
+    await context.close();
+  }
+});
+
+test("/prep lists upcoming gigs with their checklist and opens a gig's Prep", async () => {
+  const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport: "mobile", clientId: visitor("overview") });
+  try {
+    await page.goto("/prep");
+    const friday = page.getByRole("link", { name: /Blue Light Friday/ });
+    await friday.getByText("2 of 4 ready").waitFor();
+    await friday.getByText("the set, 8 tracks").waitFor();
+    const rooftop = page.getByRole("link", { name: /Rooftop Day Party/ });
+    await rooftop.getByText("0 of 4 ready").waitFor();
+    await rooftop.getByText("nothing to check yet").waitFor();
+    await friday.click();
+    await page.waitForURL(/\/gigs\/[^/]+#prep$/);
+    const prep = page.locator("#prep");
+    await prep.getByText("Checking the set “UKG Peak Hour”, 8 tracks.").waitFor();
+    await settle(page);
+    const top = await prep.evaluate((el) => el.getBoundingClientRect().top);
+    assert.ok(top >= 0 && top < 200, `scrolled to Prep (top at ${top}px)`);
+  } finally {
+    await context.close();
+  }
+});

@@ -5,11 +5,14 @@ import { Check, ExternalLink, FolderOpen, Loader2, RefreshCw } from "lucide-reac
 import type { LibraryMatchState } from "@/components/prep/use-library-match";
 import { beatportSearchUrl } from "@/lib/export/buy-list";
 import { isOwned } from "@/lib/library/match";
-import type { PrepTrack } from "@/lib/prep/model";
+import type { PrepSubject } from "@/lib/prep/model";
 import { SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 type Filter = "buy" | "owned" | "all";
+type Scope = "subject" | "all";
+
+const pill = (on: boolean) => cn("rounded-full px-2.5 py-1 font-medium transition-colors", on ? "bg-[#a855f7]/20 text-[#e9d5ff]" : "text-muted-foreground hover:text-foreground");
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -17,12 +20,17 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "
  * "All tracks owned": pick the music folder (File System Access, or a
  * folder input), watch the tags being read, then "You own 32 of 50; 18 to
  * buy." with each track owned (its file) or missing (a Beatport search
- * link). Files never leave the browser.
+ * link). Counts what the checklist checks (the set when the gig has one),
+ * with a switch to the set and pool together. Files never leave the browser.
  */
-export function LibraryPanel({ library, tracks }: { library: LibraryMatchState; tracks: PrepTrack[] }) {
+export function LibraryPanel({ library, subject }: { library: LibraryMatchState; subject: PrepSubject }) {
   const input = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<Filter>("buy");
+  const [scope, setScope] = useState<Scope>("subject");
   const { status, matches } = library;
+  const scoped = subject.kind === "set" && subject.all.length > subject.tracks.length;
+  const tracks = scope === "all" ? subject.all : subject.tracks;
+  const where = !scoped ? "" : scope === "all" ? " in the set and pool" : " in the set";
 
   const choose = () => (library.canPickFolder ? void library.pickFolder() : input.current?.click());
   const folderInput = (
@@ -87,7 +95,7 @@ export function LibraryPanel({ library, tracks }: { library: LibraryMatchState; 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-foreground" data-library-summary>
-            {toBuy === 0 ? `You own all ${tracks.length}.` : `You own ${owned.length} of ${tracks.length}; ${toBuy} to buy.`}
+            {toBuy === 0 ? `You own all ${tracks.length}${where}.` : `You own ${owned.length} of ${tracks.length}${where}; ${toBuy} to buy.`}
           </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             “{scan.folder}” · {scan.files.length.toLocaleString()} audio files · scanned {when(scan.scannedAt)}
@@ -111,25 +119,34 @@ export function LibraryPanel({ library, tracks }: { library: LibraryMatchState; 
         </div>
       </div>
 
-      <div role="tablist" aria-label="Show tracks" className="flex gap-1 text-xs">
-        {(
-          [
-            ["buy", `To buy · ${toBuy}`],
-            ["owned", `Owned · ${owned.length}`],
-            ["all", `All · ${tracks.length}`],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={filter === id}
-            onClick={() => setFilter(id)}
-            className={cn("rounded-full px-2.5 py-1 font-medium transition-colors", filter === id ? "bg-[#a855f7]/20 text-[#e9d5ff]" : "text-muted-foreground hover:text-foreground")}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div role="tablist" aria-label="Show tracks" className="flex gap-1">
+          {(
+            [
+              ["buy", `To buy · ${toBuy}`],
+              ["owned", `Owned · ${owned.length}`],
+              ["all", `All · ${tracks.length}`],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={pill(filter === id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {scoped && (
+          <div role="radiogroup" aria-label="Count" className="flex gap-1 rounded-full border border-border p-0.5">
+            {(
+              [
+                ["subject", "Set"],
+                ["all", "Set + pool"],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={scope === id} onClick={() => setScope(id)} className={pill(scope === id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <ul className="flex max-h-80 flex-col divide-y divide-border/40 overflow-y-auto pr-1" aria-label="Tracks and your files">
@@ -147,7 +164,7 @@ export function LibraryPanel({ library, tracks }: { library: LibraryMatchState; 
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs text-foreground">
                   {track.artist} — {track.title}
-                  {track.inSet && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-[#c084fc]">set</span>}
+                  {scope === "all" && track.inSet && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-[#c084fc]">set</span>}
                 </p>
                 {match && (
                   <p className={cn("truncate font-mono text-[10px]", have ? "text-muted-foreground" : "text-amber-200/80")} title={match.file.path}>

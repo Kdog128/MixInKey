@@ -36,7 +36,9 @@ Built and pushed (see `git log origin/murmur/phase-3-plan..origin/murmur/phase-4
 Step log for this phase (newest last):
 - `ee94e95` was a WIP recovered after a crash; **verified 2026-12-09 07:40Z**: lint 0 errors, Vitest 1098 + 2 todo, build passes, tsc only the 3 known errors. Browser check found and fixed: export dialog overflowed sideways on phones (fieldset `min-w-0`), an empty gig showed "2 of 4 ready" (empty subject now ticks nothing but the export), `/prep` cards truncated the checklist labels (one column).
 
-Still to do: e2e for Prep (`qa/e2e/prep.test.mjs`: checklist → library scan with synthetic tagged files → acknowledge → file analysis → export parse-back → prepped; tap tempo; waveform; planner export; `/prep`), evidence pairs (phase-4 scenes in `qa/scenes.mjs`; base worktree `/home/murmur/wt-phase4-before` at `origin/murmur/phase-3-plan`), `qa/reports/phase-4.md`, `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md` (`#### Phase 4 — Prep`), this file, `qa/LOG.md`, final checks, merge, PR.
+- `qa/e2e/prep.test.mjs` (4 tests) pushed and passing against a mock dev server; it found and fixed: library panel counting set ∪ pool while the checklist counts the set (now a Set / Set + pool switch), a confirmed reading's "Saved" line vanishing, a lost space in "8A with your file's reading".
+
+Still to do: evidence pairs (phase-4 scenes in `qa/scenes.mjs`; base worktree `/home/murmur/wt-phase4-before` at `origin/murmur/phase-3-plan`), `qa/reports/phase-4.md`, `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md` (`#### Phase 4 — Prep`), this file, `qa/LOG.md`, final checks, merge, PR.
 
 ## Exact next action
 

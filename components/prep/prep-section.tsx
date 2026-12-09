@@ -87,10 +87,11 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
   }
 
   const fixes: Record<PrepItemId, ReactNode> = {
-    owned: <LibraryPanel library={library} tracks={subject.all} />,
+    owned: <LibraryPanel library={library} subject={subject} />,
     analysed: (
       <ReadingFixes
-        tracks={[...checklist.missingBpmKey, ...checklist.lowConfidence]}
+        tracks={subject.tracks}
+        needed={new Set([...checklist.missingBpmKey, ...checklist.lowConfidence].map((t) => t.key))}
         onConfirm={async (track, result) => {
           await saveReading(gig.id, track, result);
           onDigChanged();
@@ -202,14 +203,18 @@ function ChecklistRow({ item, loading, open, onToggle, children }: { item: PrepI
 
 const trackName = (t: PrepTrack) => `${t.artist} — ${t.title}`;
 
-function ReadingFixes({ tracks, onConfirm }: { tracks: PrepTrack[]; onConfirm: (track: PrepTrack, result: FileAnalysis) => Promise<void> }) {
-  if (tracks.length === 0) return <p className="text-xs text-muted-foreground">Every track has a BPM and key from agreeing sources.</p>;
+/** Tracks missing a BPM/key or with a low-confidence reading, in set order; one fixed here stays listed with its "Saved" line. */
+function ReadingFixes({ tracks, needed, onConfirm }: { tracks: PrepTrack[]; needed: ReadonlySet<string>; onConfirm: (track: PrepTrack, result: FileAnalysis) => Promise<void> }) {
+  const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
+  const shown = tracks.filter((t) => needed.has(t.key) || fixed.has(t.key));
+  if (shown.length === 0) return <p className="text-xs text-muted-foreground">Every track has a BPM and key from agreeing sources.</p>;
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-muted-foreground">Drop in your own copy of a track: Essentia reads its BPM and key in your browser, and you choose whether to use them. Or tap along to check the tempo.</p>
       <ul className="flex flex-col divide-y divide-border/40">
-        {tracks.map((track) => {
+        {shown.map((track) => {
           const missing = track.bpm == null || !(track.camelot || track.musical_key);
+          const state = !needed.has(track.key) ? { text: "fixed", tone: "text-emerald-300" } : missing ? { text: "missing", tone: "text-red-300" } : { text: "low confidence", tone: "text-amber-300" };
           return (
             <li key={track.key} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:gap-4" data-reading-track={track.key}>
               <div className="min-w-0 flex-1">
@@ -222,11 +227,18 @@ function ReadingFixes({ tracks, onConfirm }: { tracks: PrepTrack[]; onConfirm: (
                   </TapTempo>
                   BPM
                   {track.camelot ? <CamelotBadge label={track.camelot} /> : <span>· no key</span>}
-                  <span className={missing ? "text-red-300" : "text-amber-300"}>{missing ? "missing" : "low confidence"}</span>
+                  <span className={state.tone}>{state.text}</span>
                 </p>
               </div>
               <div className="sm:w-80 sm:flex-shrink-0">
-                <FileAnalysisControl title={track.title} listed={{ bpm: track.bpm, camelot: track.camelot }} onConfirm={(result) => onConfirm(track, result)} />
+                <FileAnalysisControl
+                  title={track.title}
+                  listed={{ bpm: track.bpm, camelot: track.camelot }}
+                  onConfirm={async (result) => {
+                    await onConfirm(track, result);
+                    setFixed((prev) => new Set([...prev, track.key]));
+                  }}
+                />
               </div>
             </li>
           );

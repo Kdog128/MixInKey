@@ -114,9 +114,7 @@ export function FileAnalysisControl({
           <p className="text-[11px] text-emerald-300">Matches what&apos;s listed. Nothing to change.</p>
         ) : (
           <p className="text-[11px] text-muted-foreground">
-            Replace the listed {listed.bpm != null ? `${fmtBpm(listed.bpm)} BPM` : "BPM (none)"}
-            {" · "}
-            {listed.camelot ?? "key (none)"} with your file&apos;s reading?
+            {`Replace the listed ${listed.bpm != null ? `${fmtBpm(listed.bpm)} BPM` : "BPM (none)"} · ${listed.camelot ?? "key (none)"} with your file’s reading?`}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
