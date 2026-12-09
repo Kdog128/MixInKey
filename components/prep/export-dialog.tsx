@@ -6,7 +6,7 @@ import { Disc3, Download, FileSpreadsheet, ListMusic, ShoppingCart, Usb, X, type
 import { toast } from "@/components/ui/toast";
 import { SpotifyExport } from "@/components/prep/spotify-export";
 import { useExportSettings } from "@/components/prep/use-export-settings";
-import { toBuy } from "@/lib/export/buy-list";
+import { BEATPORT_LIMIT, toBuy } from "@/lib/export/buy-list";
 import { exportList } from "@/lib/export/formats";
 import type { ExportFile, ExportFormat, ExportSettings, ExportTrack } from "@/lib/export/model";
 import { filePathFor } from "@/lib/export/paths";
@@ -164,7 +164,10 @@ function ExportPanel({ name, sources, onExported }: { name: string; sources: Exp
           );
         })}
       </ul>
-      {!scanned && <p className="mt-2 text-[11px] text-muted-foreground">No library scan yet, so the buy list has every track.</p>}
+      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+        {!scanned && "No library scan yet, so the buy list has every track. "}
+        {BEATPORT_LIMIT}
+      </p>
 
       <SpotifyExport key={source?.id} name={name} sourceLabel={source?.label ?? "Tracks"} tracks={tracks} />
 
