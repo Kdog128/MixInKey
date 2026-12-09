@@ -8,7 +8,7 @@
 
 ---
 
-## Status (updated 2026-12-09 11:15Z)
+## Status (updated 2026-12-09 11:27Z)
 
 | Phase | Branch | PR | Status |
 | --- | --- | --- | --- |
@@ -26,9 +26,10 @@ Merge order for this track: Kdog128/MixInKey#12 → #15 → #21 → #22 → … 
 
 **Phase 5 — Perform: passes 5a and 5b are done; 5c is in progress** on `murmur/phase-5-perform` (from `murmur/phase-4-prep`, pushed). Phase 4 is done (Kdog128/MixInKey#22, open).
 
-5c so far (2026-12-09 11:15Z):
-- Done: event vocabulary (`request_accepted`, `crowd_reaction`, `queued`; sources `auto`, `crowd`; sessions `mode: "chill"`) + DB assertion; `lib/requests/score.ts` (scoring + `bestSlot`, tested), `lib/requests/model.ts` (shapes, Zod), the `request` action in `lib/perform/state.ts`; **Chill mode** (merged from the helper branch `phase-5c-chill`: `lib/chill/`, `components/chill-mode/`, `qa/e2e/chill-mode.test.mjs`, scene `PHASE_5C_CHILL` in `qa/scenes.mjs`; Spotify Web Playback SDK seam behind `NEXT_PUBLIC_SPOTIFY_PLAYBACK=1`, token provider returns null until Phase 7).
-- Not done yet: `lib/requests/profanity.ts`, `rate-limit.ts`, reaction tallies, a generic share-token helper, `lib/requests/store.ts`; routes (owner `app/api/perform/sessions/[id]/requests` GET/POST/DELETE/PUT + `…/requests/[requestId]` PATCH; public `app/api/guest/[token]` GET/POST + `…/react` POST; `app/api/gigs/[id]/party` + `…/party/[requestId]`); pages `/request/[token]` and `/party/[token]`; `components/requests/` (`use-guest-requests.ts`, `request-queue.tsx`, `reaction-meter.tsx`) with the contract the Chill helper wired against (see `components/chill-mode/chill-launcher.tsx`: `ChillMode` takes `requests` and `requestUrl`; `acceptRequestStep` in `lib/chill/queue.ts`); Perform mode Requests tab + reaction meter; QR on the crowd screen (`CrowdState.requestUrl`); gig page party section; e2e; evidence; docs; PR.
+5c so far (2026-12-09 11:27Z):
+- Done + pushed: event vocabulary (`request_accepted`, `crowd_reaction`, `queued`; sources `auto`, `crowd`; sessions `mode: "chill"`) + DB assertion; pure `lib/requests/` (`score.ts` scoring + `bestSlot`, `profanity.ts`, `rate-limit.ts`, `reactions.ts`, `model.ts`; all tested); `lib/share-tokens.ts` (crowd store uses it); `lib/requests/store.ts` + `http.ts` + routes (`app/api/guest/[token]` GET/POST, `…/react` POST; `app/api/perform/sessions/[id]/requests` GET/POST/DELETE/PUT, `…/[requestId]` PATCH; `app/api/gigs/[id]/party` GET/POST/DELETE, `…/[requestId]` POST); DJ side `components/requests/` (hook, `RequestQueue`, `ReactionMeter`, `RequestQr`) in Perform mode (Requests tab, header count, `R`, meter under up next) and Chill mode (side panel, QR, accepted → queue); request QR on the crowd screen; guest pages `/request/[token]`, `/party/[token]` (`components/guest/`); **Chill mode** (merged from helper branch `phase-5c-chill`).
+- In flight when this was written: a helper writing `app/api/guest/guest-routes.test.ts` (uncommitted until it reports; if it's missing, write it: owner mint/rotate/close, strict scopes, guest view/submit/duplicate, profanity 422, rate limit 429, reactions + log, decide, party approve → pool).
+- Not done yet: the gig page's party section (`components/gigs/…`: link + QR, pending suggestions → approve/reject via `app/api/gigs/[id]/party/[requestId]`); look at every new surface in a browser (desktop + 390×844) and fix; e2e `qa/e2e/guest-requests.test.mjs` (phone context → request → DJ queue with score → accept → logged; profanity; rate limit; reactions on the meter), `qa/e2e/party-playlist.test.mjs`, a request in `chill-mode.test.mjs`; `PHASE_5C` scenes + pairs + uploads; report/coverage/CHANGELOG; checks; merge; PR.
 
 What 5a built (details in `qa/reports/phase-5.md` and `lib/perform/README.md`): `lib/perform/` (set state machine, timing + mix cue, peak clock, live intelligence, off-plan, perform-log model/store/outbox, `usePerformSession`, wake lock/full screen), `app/api/perform/sessions/**`, `components/perform-mode/` (Perform mode: a base-ui modal `Dialog` at z-[100] over the launcher), `components/perform-launcher/perform-session.tsx` (owns the session), `qa/e2e/perform-mode.test.mjs`.
 
