@@ -155,6 +155,18 @@ describe("accounts (Supabase Auth, mock mode)", () => {
     expect(evil.status).toBe(400);
   });
 
+  it("validates the callback's and the mock link's query strings (Zod)", async () => {
+    await startEmail(req("/api/auth/account", { method: "POST", body: JSON.stringify({ email: "dj@example.com" }) }));
+    // "state", not "failed": an oversized code never reaches Supabase's token endpoint.
+    expect((await callback(req(`/api/auth/callback/account?code=${"c".repeat(3000)}`))).headers.get("location")).toBe(`${ORIGIN}/settings?account=state`);
+    expect(jar.has("mik_account_login")).toBe(false);
+    const own = encodeURIComponent(`${ORIGIN}/api/auth/callback/account`);
+    for (const query of [`challenge=c&redirect_to=${own}`, `email=not-an-email&challenge=c&redirect_to=${own}`, `provider=Bad%20Name&challenge=c&redirect_to=${own}`, `email=a@b.co&redirect_to=${own}`, `email=a@b.co&challenge=c&redirect_to=nowhere`]) {
+      expect((await verify(req(`/api/mock/account/verify?${query}`))).status).toBe(400);
+    }
+    expect((await verify(req(`/api/mock/account/verify?provider=google&challenge=c&redirect_to=${own}`))).status).toBe(307);
+  });
+
   it("signs in with an OAuth provider through the same callback", async () => {
     const authorize = (await startProvider(req("/api/auth/account?provider=google&return_to=/settings"))).headers.get("location")!;
     const back = (await verify(req(authorize))).headers.get("location")!;

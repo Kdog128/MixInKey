@@ -10,6 +10,7 @@ import {
   exchangeCode,
   missingScopes,
   needsRefresh,
+  oauthCallbackParams,
   refreshTokens,
   safeReturnTo,
   spotifyOAuthConfig,
@@ -123,5 +124,20 @@ describe("sealed cookies", () => {
     expect(unseal(flipped, "k".repeat(32))).toBeNull();
     expect(unseal("junk", "k".repeat(32))).toBeNull();
     expect(unseal(undefined, "k".repeat(32))).toBeNull();
+  });
+});
+
+describe("oauthCallbackParams", () => {
+  const params = (query: string) => Object.fromEntries(oauthCallbackParams(new URLSearchParams(query)));
+
+  it("keeps code, state and error; drops the rest", () => {
+    expect(params("code=abc&state=s1&scope=x&iss=y")).toEqual({ code: "abc", state: "s1" });
+    expect(params("error=access_denied&state=s1&error_description=no")).toEqual({ error: "access_denied", state: "s1" });
+  });
+
+  it("answers nothing for a malformed callback (sign-in then reports `state`)", () => {
+    expect(params(`code=${"c".repeat(2049)}&state=s1`)).toEqual({});
+    expect(params("code=&state=s1")).toEqual({});
+    expect(params(`state=${"s".repeat(513)}`)).toEqual({});
   });
 });
