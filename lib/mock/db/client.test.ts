@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SharedPoolRow, SharedTracklistRow } from "@/lib/review/share";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { flushMockDb, mockDb, resetMockDb } from "@/lib/mock/db/store";
 
@@ -800,14 +801,14 @@ describe("rpc (share reads, like 20261209020300_cycle_share.sql and 202612090400
   it("shared_tracklist: the gig's public fields and its latest ended Perform-mode set, nothing private", async () => {
     const gig = await playedGig(A, "Played Night");
     const tok = await token(A, gig, "tracklist", "a-tl");
-    const view = ok(await db.rpc("shared_tracklist", { p_token: tok })) as Record<string, any>;
+    const view = ok(await db.rpc("shared_tracklist", { p_token: tok })) as SharedTracklistRow;
     expect(Object.keys(view).sort()).toEqual(["events", "gig", "session"]);
     expect(view.gig).toEqual({ name: "Played Night", gig_date: null, start_time: null, end_time: null, status: "digging", mix_url: "https://soundcloud.com/dj/set" });
     expect(view.session).toMatchObject({ started_at: "2026-12-05T22:00:00Z", status: "ended", plan: ["s1", "unplayed"] });
-    expect(view.events.map((e: any) => `${e.type}:${e.track?.name ?? ""}`)).toEqual(["track_started:One", "track_started:Request", "track_started:Off", "session_ended:"]);
+    expect(view.events.map((e) => `${e.type}:${e.track?.name ?? ""}`)).toEqual(["track_started:One", "track_started:Request", "track_started:Off", "session_ended:"]);
     expect(view.events[1].payload).toEqual({ off_plan: null, request: true });
     expect(view.events[2].payload).toEqual({ off_plan: "bench", request: false });
-    expect(Object.keys(view.events[1].track).sort()).toEqual(["artist", "bpm", "camelot_label", "duration_ms", "image", "name", "spotify_id"]);
+    expect(Object.keys(view.events[1].track!).sort()).toEqual(["artist", "bpm", "camelot_label", "duration_ms", "image", "name", "spotify_id"]);
     const text = JSON.stringify(view);
     for (const secret of ["client_id", A, gig, "private brief", "door code", "Guest Secret", "req-uuid-secret", "Never Played Secret", "extra-field", "counts", "Bench Secret"]) expect(text).not.toContain(secret);
   });
@@ -816,8 +817,10 @@ describe("rpc (share reads, like 20261209020300_cycle_share.sql and 202612090400
     const gig = await playedGig(A, "Played Night");
     const other = await playedGig(A, "Other Night");
     const theirs = await playedGig(B, "B Night");
-    expect(ok(await db.rpc("shared_tracklist", { p_token: await token(A, other, "tracklist", "a-other") })) as any).toMatchObject({ gig: { name: "Other Night" } });
-    expect((ok(await db.rpc("shared_tracklist", { p_token: await token(B, theirs, "tracklist", "b-tl") })) as any).gig.name).toBe("B Night");
+    const tracklist = async (tok: string) => ok(await db.rpc("shared_tracklist", { p_token: tok })) as SharedTracklistRow;
+    const otherView = await tracklist(await token(A, other, "tracklist", "a-other"));
+    expect([otherView.gig.name, otherView.events.map((e) => e.track?.name).join()]).toEqual(["Other Night", "One,Request,Off,"]);
+    expect((await tracklist(await token(B, theirs, "tracklist", "b-tl"))).gig.name).toBe("B Night");
     for (const tok of [
       await token(A, gig, "pool", "a-pool"),
       await token(A, gig, "tracklist", "a-revoked", { revoked_at: new Date().toISOString() }),
@@ -838,15 +841,15 @@ describe("rpc (share reads, like 20261209020300_cycle_share.sql and 202612090400
 
   it("shared_gig: the pool in order for a pool or tracklist token; no bench, notes or ids", async () => {
     const gig = await playedGig(A, "Played Night");
-    const view = ok(await db.rpc("shared_gig", { p_token: await token(A, gig, "pool", "a-pool") })) as Record<string, any>;
+    const view = ok(await db.rpc("shared_gig", { p_token: await token(A, gig, "pool", "a-pool") })) as SharedPoolRow;
     expect(Object.keys(view).sort()).toEqual(["gig", "pool", "scope"]);
     expect(view.scope).toBe("pool");
     expect(view.gig.name).toBe("Played Night");
-    expect(view.pool.map((p: any) => p.title)).toEqual(["Pool One", "Pool Two"]);
+    expect(view.pool.map((p) => p.title)).toEqual(["Pool One", "Pool Two"]);
     expect(view.pool[0]).not.toHaveProperty("id");
     const text = JSON.stringify(view);
     for (const secret of ["client_id", A, gig, "door code", "Bench Secret", "mix_url"]) expect(text).not.toContain(secret);
-    expect((ok(await db.rpc("shared_gig", { p_token: await token(A, gig, "tracklist", "a-tl") })) as any).scope).toBe("tracklist");
+    expect((ok(await db.rpc("shared_gig", { p_token: await token(A, gig, "tracklist", "a-tl") })) as SharedPoolRow).scope).toBe("tracklist");
     expect((await db.rpc("shared_gig", { p_token: await token(A, gig, "crowd", "a-crowd", { session_id: null }) })).data).toBeNull();
   });
 });
