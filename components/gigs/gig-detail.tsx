@@ -10,6 +10,7 @@ import { useGigDig } from "@/components/dig/use-gig-dig";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
 import { GigPlanCard } from "@/components/plan/gig-plan-card";
+import { PartySection } from "@/components/party/party-section";
 import { PrepSection } from "@/components/prep/prep-section";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { PageHeader } from "@/components/page-header";
@@ -80,6 +81,7 @@ export function GigDetail({ id }: { id: string }) {
             <StageCard gig={gig} onChange={save} />
             {dig && <GigPlanCard gig={gig} pool={dig.pool} onImported={() => void refresh()} />}
             <PrepSection gig={gig} pool={dig?.pool ?? null} onSave={save} onDigChanged={() => void refresh()} />
+            <PartySection gigId={gig.id} onPoolChanged={() => void refresh()} />
             <DigSection
               gig={gig}
               dig={dig}
