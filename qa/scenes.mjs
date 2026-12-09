@@ -60,7 +60,9 @@ const PHASE_0 = {
 /**
  * Phase 1: both sides run in mock mode (`run-capture.sh --base-mock`) so the
  * only difference is the phase's own change. Brand-new routes (/gigs,
- * /gigs/[id], /perform) show main's 404 as their "before".
+ * /gigs/[id], /perform) show main's 404 as their "before"; it looks empty
+ * because Next's default 404 draws black text on the app's dark background
+ * (fixed by Phase 1's app/not-found.tsx, the last scene).
  */
 const PHASE_1 = {
   labels: {
@@ -126,11 +128,18 @@ const PHASE_1 = {
       id: "gig-page",
       title: "New gig page: the cycle indicator (Dig done, Plan current), its linked set and details (before: 404 on main)",
       viewport: "mobile",
-      fullPage: true,
       async steps(page) {
         await page.goto("/gigs");
         await page.getByRole("link", { name: /Blue Light Friday/ }).click({ timeout: 5000 });
-        await page.getByRole("list", { name: /^Gig stage:/ }).waitFor();
+        await page.getByRole("heading", { level: 1, name: "Blue Light Friday" }).waitFor();
+      },
+    },
+    {
+      id: "not-found",
+      title: "404 page in the app's style with links into the cycle (before: Next's default 404, black text on the dark background)",
+      viewport: "desktop",
+      async steps(page) {
+        await page.goto("/no-such-page");
       },
     },
   ],

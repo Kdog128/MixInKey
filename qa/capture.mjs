@@ -78,7 +78,7 @@ const STEPS = [
     fullPage: true,
     async run(page) {
       await page.getByRole("link", { name: /Blue Light Friday/ }).click();
-      await page.getByRole("list", { name: /^Gig stage:/ }).waitFor();
+      await page.getByRole("heading", { level: 1, name: "Blue Light Friday" }).waitFor();
     },
   },
   { id: "brief", title: "Dig — gig brief", addedIn: "Phase 2 (Dig)", path: "/dig", landmark: /describe the night/i },

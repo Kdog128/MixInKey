@@ -113,3 +113,16 @@ test("every page loads without page errors", async () => {
     await context.close();
   }
 });
+
+test("an unknown route shows the app's 404 with links into the cycle", async () => {
+  const { context, page } = await open("mobile", "404");
+  try {
+    const res = await page.goto("/no-such-page");
+    assert.equal(res?.status(), 404);
+    await page.getByRole("heading", { level: 1, name: "This page doesn't exist" }).waitFor();
+    await page.getByRole("main").getByRole("link", { name: /Perform/ }).click();
+    await page.getByRole("heading", { level: 1, name: "Perform" }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
