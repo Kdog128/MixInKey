@@ -1,0 +1,3129 @@
+=== next start :3100 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 65ms
+[mock] MOCK_APIS=1: 11 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer, perplexity), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify/search] Incoming query: low tide
+[spotify-auth] Requesting new access token...
+[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=low%20tide&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify/search] Incoming query: rubber floor
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=rubber%20floor&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[spotify-auth] Using cached token
+[spotify/features] Tracks resolved for 1 of 1 ids
+[reccobeats] Match: {
+  spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  key: 'Dm',
+  camelot: '7A',
+  popularity: 64,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  key: 'Dm',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Rubber Floor artist:Ezra Holm',
+  body: '{"search":[{"id":"12es18o3","title":"Rubber Floor","uri":"https://getsongbpm.com/song/rubber-floor/12es18o3","artist":{"id":"lahznfsy","name":"Ezra Holm","uri":"https://getsongbpm.com/artist/ezra-holm/lahznfsy","img":null,"genres":["tech house","minimal tech house"],"from":"NL","mbid":"f56fd00a-f9d7-4fb2-bd26-956727359395"},"album":{"title":"Rubber Floor","uri":null,"year":"2023"},"tempo":"124","time_sig":"4/4","key_of":"Dm","open_key":"12m","danceability":77,"acousticness":5}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  key: 'Dm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[soundnet] Match: {
+  spotifyId: 'DwGdNcQx7afpOWZvEkX9tm',
+  bpm: 126,
+  key: 'Dm',
+  camelot: '7A'
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[perplexity] Answer: { model: 'sonar-pro', api: 'chat', ms: 1505, citations: 12 }
+[perplexity] Answer: { model: 'sonar-pro', api: 'chat', ms: 1505, citations: 12 }
+[perplexity] Answer: { model: 'sonar-pro', api: 'chat', ms: 1506, citations: 12 }
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[reccobeats] Match: {
+  spotifyId: 'taG9LoIJHid1uyTlGCHNZy',
+  bpm: 120,
+  key: 'C#m',
+  camelot: '12A',
+  popularity: 46,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'kaDHEmjrIiuPbem1twgRoC',
+  bpm: 119,
+  key: 'D',
+  camelot: '10B',
+  popularity: 42,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'hIWTNo41vwZ7MEnP08D3f4',
+  bpm: 121,
+  key: 'Em',
+  camelot: '9A',
+  popularity: 46,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'DCcJdWSVngdz8WtN2oFd5i',
+  bpm: 123,
+  key: 'C#m',
+  camelot: '12A',
+  popularity: 49,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '10mR5MavlWFZkC5LCORn10',
+  bpm: 121,
+  key: 'Bm',
+  camelot: '10A',
+  popularity: 40,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'mcvN4uvn0YGJLG0jrWaluS',
+  bpm: 121,
+  key: 'Cm',
+  camelot: '5A',
+  popularity: 52,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'GBMKJ2288458',
+  title: 'Night Garden',
+  artist: 'The Lantern Society, Nala Dube',
+  queries: [ 'isrc:GBMKJ2288458', 'Night Garden The Lantern Society' ],
+  durationSec: 393
+}
+[deezer] Lookup: {
+  isrc: 'GBMKD2306882',
+  title: 'Ibiza Postcard',
+  artist: 'Paloma Ferro',
+  queries: [ 'isrc:GBMKD2306882', 'Ibiza Postcard Paloma Ferro' ],
+  durationSec: 361
+}
+[deezer] Lookup: {
+  isrc: 'GHMKE2330186',
+  title: 'Harmattan',
+  artist: 'Kofi Mensah-Lane',
+  queries: [ 'isrc:GHMKE2330186', 'Harmattan Kofi Mensah-Lane' ],
+  durationSec: 425
+}
+[deezer] Lookup: {
+  isrc: 'USMKC2530672',
+  title: 'Mirrorball Sermon',
+  artist: 'Gloria Starling, Hollis & Grey',
+  queries: [ 'isrc:USMKC2530672', 'Mirrorball Sermon Gloria Starling' ],
+  durationSec: 371
+}
+[tracks-cache] Hit: { spotifyId: 'taG9LoIJHid1uyTlGCHNZy', bpm: 120, key: 'C#m' }
+[tracks-cache] Hit: { spotifyId: 'kaDHEmjrIiuPbem1twgRoC', bpm: 119, key: 'D' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'taG9LoIJHid1uyTlGCHNZy',
+  bpm: 120,
+  musical_key: 'C#m',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'kaDHEmjrIiuPbem1twgRoC',
+  bpm: 119,
+  musical_key: 'D',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:GBMKJ2288458', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKJ2288458', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKD2306882', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKD2306882', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GHMKE2330186', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GHMKE2330186', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:USMKC2530672', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKC2530672', reason: 'empty_results' }
+[reccobeats] No features returned for ids: [ 'pw4DXAwrvUZvWiThas5pfm' ]
+[reccobeats] No features returned for ids: [ 'pmClh8a73OF5uybH4uL5Z6' ]
+[deezer] Search: {
+  query: 'Night Garden The Lantern Society',
+  resultCount: 1,
+  titles: [ 'Night Garden' ]
+}
+[deezer] Match accepted: {
+  query: 'Night Garden The Lantern Society',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Night Garden',
+  artist: 'The Lantern Society'
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKJ2575936',
+  title: 'River Song - Afro Mix',
+  artist: 'Nala Dube, Amani Sol',
+  queries: [ 'isrc:ZAMKJ2575936', 'River Song - Afro Mix Nala Dube' ],
+  durationSec: 417
+}
+[tracks-cache] Hit: { spotifyId: 'hIWTNo41vwZ7MEnP08D3f4', bpm: 121, key: 'Em' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'hIWTNo41vwZ7MEnP08D3f4',
+  bpm: 121,
+  musical_key: 'Em',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: {
+  query: 'Ibiza Postcard Paloma Ferro',
+  resultCount: 1,
+  titles: [ 'Ibiza Postcard' ]
+}
+[deezer] Match accepted: {
+  query: 'Ibiza Postcard Paloma Ferro',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Ibiza Postcard',
+  artist: 'Paloma Ferro'
+}
+[deezer] Search: {
+  query: 'Harmattan Kofi Mensah-Lane',
+  resultCount: 1,
+  titles: [ 'Harmattan' ]
+}
+[deezer] Match accepted: {
+  query: 'Harmattan Kofi Mensah-Lane',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Harmattan',
+  artist: 'Kofi Mensah-Lane'
+}
+[deezer] Search: {
+  query: 'Mirrorball Sermon Gloria Starling',
+  resultCount: 1,
+  titles: [ 'Mirrorball Sermon' ]
+}
+[deezer] Match accepted: {
+  query: 'Mirrorball Sermon Gloria Starling',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Mirrorball Sermon',
+  artist: 'Gloria Starling'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Harmattan artist:Kofi Mensah-Lane',
+  body: '{"search":[{"id":"1q4lh5i1","title":"Harmattan","uri":"https://getsongbpm.com/song/harmattan/1q4lh5i1","artist":{"id":"11c975k1","name":"Kofi Mensah-Lane","uri":"https://getsongbpm.com/artist/kofi-mensah-lane/11c975k1","img":null,"genres":["afro house","organic house"],"from":"GH","mbid":"55f72c01-b65d-492a-8046-ae4836597f01"},"album":{"title":"Harmattan","uri":null,"year":"2023"},"tempo":"119","time_sig":"4/4","key_of":"E♭m","open_key":"7m","danceability":90,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'pw4DXAwrvUZvWiThas5pfm',
+  bpm: 119,
+  key: 'Ebm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'pw4DXAwrvUZvWiThas5pfm', bpm: 119, key: 'Ebm' }
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Mirrorball Sermon artist:Gloria Starling',
+  body: '{"search":[{"id":"q0fb7722","title":"Mirrorball Sermon","uri":"https://getsongbpm.com/song/mirrorball-sermon/q0fb7722","artist":{"id":"1jbz0k1d","name":"Gloria Starling","uri":"https://getsongbpm.com/artist/gloria-starling/1jbz0k1d","img":null,"genres":["disco house","nu disco"],"from":"US","mbid":"588526b1-9606-424a-bf55-4af0ede7ded5"},"album":{"title":"Mirrorball Sermon","uri":null,"year":"2025"},"tempo":"123","time_sig":"4/4","key_of":"C","open_key":"1d","danceability":86,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'pmClh8a73OF5uybH4uL5Z6',
+  bpm: 123,
+  key: 'C',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'pmClh8a73OF5uybH4uL5Z6', bpm: 123, key: 'C' }
+[deezer] Search: { query: 'isrc:ZAMKJ2575936', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKJ2575936', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'River Song - Afro Mix Nala Dube',
+  resultCount: 1,
+  titles: [ 'River Song (Afro Mix)' ]
+}
+[deezer] Match accepted: {
+  query: 'River Song - Afro Mix Nala Dube',
+  reason: 'score_threshold',
+  score: 6,
+  title: 'River Song (Afro Mix)',
+  artist: 'Nala Dube'
+}
+[soundnet] Request failed: { spotifyId: 'pw4DXAwrvUZvWiThas5pfm', status: 404 }
+[soundnet] Match: {
+  spotifyId: 'pmClh8a73OF5uybH4uL5Z6',
+  bpm: 123,
+  key: 'C',
+  camelot: '8B'
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKA2171416',
+  title: 'Drums of the Valley',
+  artist: 'Amani Sol',
+  queries: [ 'isrc:ZAMKA2171416', 'Drums of the Valley Amani Sol' ],
+  durationSec: 415
+}
+[tracks-cache] Hit: { spotifyId: 'DCcJdWSVngdz8WtN2oFd5i', bpm: 123, key: 'C#m' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'DCcJdWSVngdz8WtN2oFd5i',
+  bpm: 123,
+  musical_key: 'C#m',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:ZAMKA2171416', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKA2171416', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Drums of the Valley Amani Sol',
+  resultCount: 1,
+  titles: [ 'Drums of the Valley' ]
+}
+[deezer] Match accepted: {
+  query: 'Drums of the Valley Amani Sol',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Drums of the Valley',
+  artist: 'Amani Sol'
+}
+[deezer] Lookup: {
+  isrc: 'GHMKE2488532',
+  title: 'Ashanti Gold',
+  artist: 'Kofi Mensah-Lane',
+  queries: [ 'isrc:GHMKE2488532', 'Ashanti Gold Kofi Mensah-Lane' ],
+  durationSec: 404
+}
+[tracks-cache] Hit: { spotifyId: '10mR5MavlWFZkC5LCORn10', bpm: 121, key: 'Bm' }
+[audio-analysis] Cache gate: {
+  spotify_id: '10mR5MavlWFZkC5LCORn10',
+  bpm: 121,
+  musical_key: 'Bm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:GHMKE2488532', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GHMKE2488532', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Ashanti Gold Kofi Mensah-Lane',
+  resultCount: 1,
+  titles: [ 'Ashanti Gold' ]
+}
+[deezer] Match accepted: {
+  query: 'Ashanti Gold Kofi Mensah-Lane',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Ashanti Gold',
+  artist: 'Kofi Mensah-Lane'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKH2473526',
+  title: 'Slow Bloom (feat. Nadia Brightwater)',
+  artist: 'Saffron Hill, Nadia Brightwater',
+  queries: [
+    'isrc:GBMKH2473526',
+    'Slow Bloom (feat. Nadia Brightwater) Saffron Hill'
+  ],
+  durationSec: 418
+}
+[tracks-cache] Hit: { spotifyId: 'mcvN4uvn0YGJLG0jrWaluS', bpm: 121, key: 'Cm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'mcvN4uvn0YGJLG0jrWaluS',
+  bpm: 121,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:GBMKH2473526', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKH2473526', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Slow Bloom (feat. Nadia Brightwater) Saffron Hill',
+  resultCount: 1,
+  titles: [ 'Slow Bloom (feat. Nadia Brightwater)' ]
+}
+[deezer] Match accepted: {
+  query: 'Slow Bloom (feat. Nadia Brightwater) Saffron Hill',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Slow Bloom (feat. Nadia Brightwater)',
+  artist: 'Saffron Hill'
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[reccobeats] Match: {
+  spotifyId: 'A6lPeif1AmOXjc0h3eWXsw',
+  bpm: 120,
+  key: 'E',
+  camelot: '12B',
+  popularity: 38,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '4GjB0yL9Ws0nBWm7fY85gW',
+  bpm: 122,
+  key: 'Am',
+  camelot: '8A',
+  popularity: 57,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'BY65RgeVRwD3wujfaOnvN4',
+  bpm: 123,
+  key: 'Gm',
+  camelot: '6A',
+  popularity: 54,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'MoH362vJEG8x3UObbKyhAU',
+  bpm: 116,
+  key: 'A',
+  camelot: '11B',
+  popularity: 40,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'DUa7l0AXlGTLWcxvEOfDXs',
+  bpm: 123,
+  key: 'Bm',
+  camelot: '10A',
+  popularity: 52,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'paihFiMHp0v5KcLhEYppPQ',
+  bpm: 124,
+  key: 'B',
+  camelot: '1B',
+  popularity: 51,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'GBMKD2544746',
+  title: 'Copacabana Static',
+  artist: 'Paloma Ferro',
+  queries: [ 'isrc:GBMKD2544746', 'Copacabana Static Paloma Ferro' ],
+  durationSec: 349
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKH2286510',
+  title: 'Umoya',
+  artist: 'Amani Sol',
+  queries: [ 'isrc:ZAMKH2286510', 'Umoya Amani Sol' ],
+  durationSec: 421
+}
+[deezer] Lookup: {
+  isrc: 'USMKG2174144',
+  title: 'Higher Ground Again',
+  artist: 'Nadia Brightwater',
+  queries: [ 'isrc:USMKG2174144', 'Higher Ground Again Nadia Brightwater' ],
+  durationSec: 396
+}
+[tracks-cache] Hit: { spotifyId: 'A6lPeif1AmOXjc0h3eWXsw', bpm: 120, key: 'E' }
+[tracks-cache] Hit: { spotifyId: '4GjB0yL9Ws0nBWm7fY85gW', bpm: 122, key: 'Am' }
+[tracks-cache] Hit: { spotifyId: 'BY65RgeVRwD3wujfaOnvN4', bpm: 123, key: 'Gm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'A6lPeif1AmOXjc0h3eWXsw',
+  bpm: 120,
+  musical_key: 'E',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: '4GjB0yL9Ws0nBWm7fY85gW',
+  bpm: 122,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'BY65RgeVRwD3wujfaOnvN4',
+  bpm: 123,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKK1961186',
+  title: 'Roller Rink Romance',
+  artist: 'Velvet Arcade',
+  queries: [ 'isrc:GBMKK1961186', 'Roller Rink Romance Velvet Arcade' ],
+  durationSec: 364
+}
+[tracks-cache] Hit: { spotifyId: 'MoH362vJEG8x3UObbKyhAU', bpm: 116, key: 'A' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'MoH362vJEG8x3UObbKyhAU',
+  bpm: 116,
+  musical_key: 'A',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:GBMKD2544746', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKD2544746', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:ZAMKH2286510', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKH2286510', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:USMKG2174144', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKG2174144', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKK1961186', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKK1961186', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Copacabana Static Paloma Ferro',
+  resultCount: 1,
+  titles: [ 'Copacabana Static' ]
+}
+[deezer] Match accepted: {
+  query: 'Copacabana Static Paloma Ferro',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Copacabana Static',
+  artist: 'Paloma Ferro'
+}
+[deezer] Lookup: {
+  isrc: 'NGMKG2215916',
+  title: 'Danfo Groove',
+  artist: 'Lagos Lowlight',
+  queries: [ 'isrc:NGMKG2215916', 'Danfo Groove Lagos Lowlight' ],
+  durationSec: 384
+}
+[tracks-cache] Hit: { spotifyId: 'DUa7l0AXlGTLWcxvEOfDXs', bpm: 123, key: 'Bm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'DUa7l0AXlGTLWcxvEOfDXs',
+  bpm: 123,
+  musical_key: 'Bm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'Umoya Amani Sol', resultCount: 1, titles: [ 'Umoya' ] }
+[deezer] Match accepted: {
+  query: 'Umoya Amani Sol',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Umoya',
+  artist: 'Amani Sol'
+}
+[deezer] Search: {
+  query: 'Higher Ground Again Nadia Brightwater',
+  resultCount: 1,
+  titles: [ 'Higher Ground Again' ]
+}
+[deezer] Match accepted: {
+  query: 'Higher Ground Again Nadia Brightwater',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Higher Ground Again',
+  artist: 'Nadia Brightwater'
+}
+[deezer] Search: {
+  query: 'Roller Rink Romance Velvet Arcade',
+  resultCount: 1,
+  titles: [ 'Roller Rink Romance' ]
+}
+[deezer] Match accepted: {
+  query: 'Roller Rink Romance Velvet Arcade',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Roller Rink Romance',
+  artist: 'Velvet Arcade'
+}
+[deezer] Search: { query: 'isrc:NGMKG2215916', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:NGMKG2215916', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Danfo Groove Lagos Lowlight',
+  resultCount: 3,
+  titles: [ 'Danfo Groove', 'Ikoyi Nights', 'Okada Ride' ]
+}
+[deezer] Candidate rejected: {
+  query: 'Danfo Groove Lagos Lowlight',
+  title: 'Ikoyi Nights',
+  artist: 'Lagos Lowlight',
+  score: 3,
+  reasons: [
+    'title_mismatch have="Ikoyi Nights" want="Danfo Groove"',
+    'duration_delta_sec=9'
+  ]
+}
+[deezer] Candidate rejected: {
+  query: 'Danfo Groove Lagos Lowlight',
+  title: 'Okada Ride',
+  artist: 'Lagos Lowlight',
+  score: 3,
+  reasons: [
+    'title_mismatch have="Okada Ride" want="Danfo Groove"',
+    'duration_delta_sec=22'
+  ]
+}
+[deezer] Match accepted: {
+  query: 'Danfo Groove Lagos Lowlight',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Danfo Groove',
+  artist: 'Lagos Lowlight'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKG2403830',
+  title: 'Keep Me Lifted (feat. Nadia Brightwater)',
+  artist: 'Hollis & Grey, Nadia Brightwater',
+  queries: [
+    'isrc:GBMKG2403830',
+    'Keep Me Lifted (feat. Nadia Brightwater) Hollis & Grey'
+  ],
+  durationSec: 372
+}
+[tracks-cache] Hit: { spotifyId: 'paihFiMHp0v5KcLhEYppPQ', bpm: 124, key: 'B' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'paihFiMHp0v5KcLhEYppPQ',
+  bpm: 124,
+  musical_key: 'B',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:GBMKG2403830', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKG2403830', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Keep Me Lifted (feat. Nadia Brightwater) Hollis & Grey',
+  resultCount: 1,
+  titles: [ 'Keep Me Lifted (feat. Nadia Brightwater)' ]
+}
+[deezer] Match accepted: {
+  query: 'Keep Me Lifted (feat. Nadia Brightwater) Hollis & Grey',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Keep Me Lifted (feat. Nadia Brightwater)',
+  artist: 'Hollis & Grey'
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[reccobeats] Match: {
+  spotifyId: '68JpuynJEG2d9sMXl22R42',
+  bpm: 122,
+  key: 'A',
+  camelot: '11B',
+  popularity: 43,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'T8qBf6gdbG7VaiBtscpJLW',
+  bpm: 124,
+  key: 'Ebm',
+  camelot: '2A',
+  popularity: 29,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'q0FLkSlh0iKDdOqvfaitOs',
+  bpm: 120,
+  key: 'G#m',
+  camelot: '1A',
+  popularity: 38,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '5Egb7WSDBSlZEotBySlVDY',
+  bpm: 122,
+  key: 'A',
+  camelot: '11B',
+  popularity: 50,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'lEMRJ8KbH2Hzcs3500B7rS',
+  bpm: 123,
+  key: 'Fm',
+  camelot: '4A',
+  popularity: 47,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'g2RvGYF3aoYVVgyVZgsjmW',
+  bpm: 117,
+  key: 'G',
+  camelot: '9B',
+  popularity: 40,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'GBMKH2091298',
+  title: 'Brighter Days Ahead',
+  artist: 'Hollis & Grey',
+  queries: [ 'isrc:GBMKH2091298', 'Brighter Days Ahead Hollis & Grey' ],
+  durationSec: 424
+}
+[deezer] Lookup: {
+  isrc: 'USMKC2530186',
+  title: 'Garden State of Mind',
+  artist: 'June Halloway',
+  queries: [ 'isrc:USMKC2530186', 'Garden State of Mind June Halloway' ],
+  durationSec: 374
+}
+[deezer] Lookup: {
+  isrc: 'GHMKB2130226',
+  title: 'Gold Coast Ritual',
+  artist: 'Kofi Mensah-Lane',
+  queries: [ 'isrc:GHMKB2130226', 'Gold Coast Ritual Kofi Mensah-Lane' ],
+  durationSec: 440
+}
+[tracks-cache] Hit: { spotifyId: 'T8qBf6gdbG7VaiBtscpJLW', bpm: 124, key: 'Ebm' }
+[tracks-cache] Hit: { spotifyId: 'q0FLkSlh0iKDdOqvfaitOs', bpm: 120, key: 'G#m' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'T8qBf6gdbG7VaiBtscpJLW',
+  bpm: 124,
+  musical_key: 'Ebm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'q0FLkSlh0iKDdOqvfaitOs',
+  bpm: 120,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKA2044412',
+  title: 'Moss & Marble',
+  artist: 'The Lantern Society',
+  queries: [ 'isrc:GBMKA2044412', 'Moss & Marble The Lantern Society' ],
+  durationSec: 411
+}
+[deezer] Search: { query: 'isrc:GBMKH2091298', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKH2091298', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:USMKC2530186', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKC2530186', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GHMKB2130226', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GHMKB2130226', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKA2044412', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKA2044412', reason: 'empty_results' }
+[reccobeats] Match: {
+  spotifyId: '68JpuynJEG2d9sMXl22R42',
+  bpm: 122,
+  key: 'A',
+  camelot: '11B',
+  popularity: 43,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: '68JpuynJEG2d9sMXl22R42',
+  bpm: 122,
+  key: 'A',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: '68JpuynJEG2d9sMXl22R42', bpm: 122, key: 'A' }
+[reccobeats] No features returned for ids: [ '3QqpNyULlqdxe85Rs4d9Ta' ]
+[deezer] Search: {
+  query: 'Brighter Days Ahead Hollis & Grey',
+  resultCount: 1,
+  titles: [ 'Brighter Days Ahead' ]
+}
+[deezer] Match accepted: {
+  query: 'Brighter Days Ahead Hollis & Grey',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Brighter Days Ahead',
+  artist: 'Hollis & Grey'
+}
+[deezer] Lookup: {
+  isrc: 'USMKE2010574',
+  title: 'Let It Rain Down',
+  artist: 'Nadia Brightwater',
+  queries: [ 'isrc:USMKE2010574', 'Let It Rain Down Nadia Brightwater' ],
+  durationSec: 430
+}
+[tracks-cache] Hit: { spotifyId: '5Egb7WSDBSlZEotBySlVDY', bpm: 122, key: 'A' }
+[audio-analysis] Cache gate: {
+  spotify_id: '5Egb7WSDBSlZEotBySlVDY',
+  bpm: 122,
+  musical_key: 'A',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: {
+  query: 'Garden State of Mind June Halloway',
+  resultCount: 1,
+  titles: [ 'Garden State of Mind' ]
+}
+[deezer] Match accepted: {
+  query: 'Garden State of Mind June Halloway',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Garden State of Mind',
+  artist: 'June Halloway'
+}
+[deezer] Search: {
+  query: 'Gold Coast Ritual Kofi Mensah-Lane',
+  resultCount: 1,
+  titles: [ 'Gold Coast Ritual' ]
+}
+[deezer] Match accepted: {
+  query: 'Gold Coast Ritual Kofi Mensah-Lane',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Gold Coast Ritual',
+  artist: 'Kofi Mensah-Lane'
+}
+[deezer] Search: {
+  query: 'Moss & Marble The Lantern Society',
+  resultCount: 1,
+  titles: [ 'Moss & Marble' ]
+}
+[deezer] Match accepted: {
+  query: 'Moss & Marble The Lantern Society',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Moss & Marble',
+  artist: 'The Lantern Society'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Brighter Days Ahead artist:Hollis & Grey',
+  body: '{"search":[{"id":"1ra5ect3","title":"Brighter Days Ahead","uri":"https://getsongbpm.com/song/brighter-days-ahead/1ra5ect3","artist":{"id":"1df68om1","name":"Hollis & Grey","uri":"https://getsongbpm.com/artist/hollis-grey/1df68om1","img":null,"genres":["soulful house","gospel house"],"from":"GB","mbid":"3b825927-83b0-4c7e-983d-44c2e38b3df1"},"album":{"title":"Brighter Days Ahead","uri":null,"year":"2020"},"tempo":"122","time_sig":"4/4","key_of":"A","open_key":"4d","danceability":66,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: '68JpuynJEG2d9sMXl22R42',
+  bpm: 122,
+  key: 'A',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[deezer] Search: { query: 'isrc:USMKE2010574', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKE2010574', reason: 'empty_results' }
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Moss & Marble artist:The Lantern Society',
+  body: '{"search":[{"id":"1vg2dyr1","title":"Moss & Marble","uri":"https://getsongbpm.com/song/moss-marble/1vg2dyr1","artist":{"id":"4v9ou9ax","name":"The Lantern Society","uri":"https://getsongbpm.com/artist/the-lantern-society/4v9ou9ax","img":null,"genres":["deep house","organic house"],"from":"DE","mbid":"c09d47ac-d527-42c2-80ad-e2b16fe699a1"},"album":{"title":"Moss & Marble","uri":null,"year":"2020"},"tempo":"119","time_sig":"4/4","key_of":"F♯m","open_key":"4m","danceability":78,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: '3QqpNyULlqdxe85Rs4d9Ta',
+  bpm: 119,
+  key: 'F#m',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: '3QqpNyULlqdxe85Rs4d9Ta', bpm: 119, key: 'F#m' }
+[deezer] Search: {
+  query: 'Let It Rain Down Nadia Brightwater',
+  resultCount: 1,
+  titles: [ 'Let It Rain Down' ]
+}
+[deezer] Match accepted: {
+  query: 'Let It Rain Down Nadia Brightwater',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Let It Rain Down',
+  artist: 'Nadia Brightwater'
+}
+[soundnet] Match: {
+  spotifyId: '68JpuynJEG2d9sMXl22R42',
+  bpm: 122,
+  key: 'A',
+  camelot: '11B'
+}
+[soundnet] Request failed: { spotifyId: '3QqpNyULlqdxe85Rs4d9Ta', status: 404 }
+[deezer] Lookup: {
+  isrc: 'GBMKE2146484',
+  title: 'Copper Skies',
+  artist: 'Saffron Hill',
+  queries: [ 'isrc:GBMKE2146484', 'Copper Skies Saffron Hill' ],
+  durationSec: 404
+}
+[tracks-cache] Hit: { spotifyId: 'lEMRJ8KbH2Hzcs3500B7rS', bpm: 123, key: 'Fm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'lEMRJ8KbH2Hzcs3500B7rS',
+  bpm: 123,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:GBMKE2146484', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKE2146484', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Copper Skies Saffron Hill',
+  resultCount: 1,
+  titles: [ 'Copper Skies' ]
+}
+[deezer] Match accepted: {
+  query: 'Copper Skies Saffron Hill',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Copper Skies',
+  artist: 'Saffron Hill'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKD2183330',
+  title: 'Agua Dulce',
+  artist: 'Paloma Ferro',
+  queries: [ 'isrc:GBMKD2183330', 'Agua Dulce Paloma Ferro' ],
+  durationSec: 383
+}
+[deezer] Search: { query: 'isrc:GBMKD2183330', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKD2183330', reason: 'empty_results' }
+[reccobeats] Match: {
+  spotifyId: 'g2RvGYF3aoYVVgyVZgsjmW',
+  bpm: 117,
+  key: 'G',
+  camelot: '9B',
+  popularity: 40,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'g2RvGYF3aoYVVgyVZgsjmW',
+  bpm: 117,
+  key: 'G',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'g2RvGYF3aoYVVgyVZgsjmW', bpm: 117, key: 'G' }
+[deezer] Search: {
+  query: 'Agua Dulce Paloma Ferro',
+  resultCount: 1,
+  titles: [ 'Agua Dulce' ]
+}
+[deezer] Match accepted: {
+  query: 'Agua Dulce Paloma Ferro',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Agua Dulce',
+  artist: 'Paloma Ferro'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Agua Dulce artist:Paloma Ferro',
+  body: '{"search":[{"id":"sxz6k716","title":"Agua Dulce","uri":"https://getsongbpm.com/song/agua-dulce/sxz6k716","artist":{"id":"1y0nbtr1","name":"Paloma Ferro","uri":"https://getsongbpm.com/artist/paloma-ferro/1y0nbtr1","img":null,"genres":["nu disco","balearic"],"from":"ES","mbid":"92de1bea-7041-4bc6-843a-0c1727f50585"},"album":{"title":"Agua Dulce","uri":null,"year":"2021"},"tempo":"117","time_sig":"4/4","key_of":"G","open_key":"2d","danceability":87,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'g2RvGYF3aoYVVgyVZgsjmW',
+  bpm: 117,
+  key: 'G',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[soundnet] Match: {
+  spotifyId: 'g2RvGYF3aoYVVgyVZgsjmW',
+  bpm: 117,
+  key: 'G',
+  camelot: '9B'
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[reccobeats] Match: {
+  spotifyId: 'WMn9UWz9qOKJpQIBP6OrqM',
+  bpm: 121,
+  key: 'Gm',
+  camelot: '6A',
+  popularity: 48,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  key: 'Gm',
+  camelot: '6A',
+  popularity: 43,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '2AFtEMFFu0s5dG2JH4yHca',
+  bpm: 126,
+  key: 'Em',
+  camelot: '9A',
+  popularity: 68,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'pQgNNMIzb0p5YSZnqYXR3g',
+  bpm: 120,
+  key: 'Fm',
+  camelot: '4A',
+  popularity: 45,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'vGc3roIffUvtu4fPSWTdvc',
+  bpm: 124,
+  key: 'Am',
+  camelot: '8A',
+  popularity: 45,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  camelot: '7B',
+  popularity: 45,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'b2IxjkWpXKhDGsRf0KV1XY',
+  bpm: 123,
+  key: 'E',
+  camelot: '12B',
+  popularity: 47,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKH2421946',
+  title: 'Indlela (feat. Nala Dube)',
+  artist: 'Zuri Nkosana, Nala Dube',
+  queries: [ 'isrc:ZAMKH2421946', 'Indlela (feat. Nala Dube) Zuri Nkosana' ],
+  durationSec: 410
+}
+[deezer] Lookup: {
+  isrc: 'GBMKB2142802',
+  title: 'Wobble Theory',
+  artist: 'Tiller & Rook',
+  queries: [ 'isrc:GBMKB2142802', 'Wobble Theory Tiller & Rook' ],
+  durationSec: 326
+}
+[deezer] Lookup: {
+  isrc: 'USMKK2372194',
+  title: 'Calle Caliente',
+  artist: 'Kito Reyes',
+  queries: [ 'isrc:USMKK2372194', 'Calle Caliente Kito Reyes' ],
+  durationSec: 344
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKJ2035480',
+  title: 'Ngiyabonga',
+  artist: 'Zuri Nkosana',
+  queries: [ 'isrc:ZAMKJ2035480', 'Ngiyabonga Zuri Nkosana' ],
+  durationSec: 432
+}
+[tracks-cache] Hit: { spotifyId: 'WMn9UWz9qOKJpQIBP6OrqM', bpm: 121, key: 'Gm' }
+[tracks-cache] Hit: { spotifyId: 'qeZXGuNrwumzpiEfp6sXAc', bpm: 134, key: 'Gm' }
+[tracks-cache] Hit: { spotifyId: '2AFtEMFFu0s5dG2JH4yHca', bpm: 126, key: 'Em' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'WMn9UWz9qOKJpQIBP6OrqM',
+  bpm: 121,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: '2AFtEMFFu0s5dG2JH4yHca',
+  bpm: 126,
+  musical_key: 'Em',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:ZAMKH2421946', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKH2421946', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKB2142802', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKB2142802', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:USMKK2372194', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKK2372194', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:ZAMKJ2035480', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKJ2035480', reason: 'empty_results' }
+[reccobeats] Match: {
+  spotifyId: 'pQgNNMIzb0p5YSZnqYXR3g',
+  bpm: 120,
+  key: 'Fm',
+  camelot: '4A',
+  popularity: 45,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'pQgNNMIzb0p5YSZnqYXR3g',
+  bpm: 120,
+  key: 'Fm',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'pQgNNMIzb0p5YSZnqYXR3g', bpm: 120, key: 'Fm' }
+[deezer] Search: {
+  query: 'Indlela (feat. Nala Dube) Zuri Nkosana',
+  resultCount: 1,
+  titles: [ 'Indlela (feat. Nala Dube)' ]
+}
+[deezer] Match accepted: {
+  query: 'Indlela (feat. Nala Dube) Zuri Nkosana',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Indlela (feat. Nala Dube)',
+  artist: 'Zuri Nkosana'
+}
+[deezer] Lookup: {
+  isrc: 'NGMKA2271696',
+  title: 'Okada Ride',
+  artist: 'Lagos Lowlight',
+  queries: [ 'isrc:NGMKA2271696', 'Okada Ride Lagos Lowlight' ],
+  durationSec: 362
+}
+[tracks-cache] Hit: { spotifyId: 'vGc3roIffUvtu4fPSWTdvc', bpm: 124, key: 'Am' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'vGc3roIffUvtu4fPSWTdvc',
+  bpm: 124,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: {
+  query: 'Wobble Theory Tiller & Rook',
+  resultCount: 1,
+  titles: [ 'Wobble Theory' ]
+}
+[deezer] Match accepted: {
+  query: 'Wobble Theory Tiller & Rook',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Wobble Theory',
+  artist: 'Tiller & Rook'
+}
+[deezer] Search: {
+  query: 'Calle Caliente Kito Reyes',
+  resultCount: 1,
+  titles: [ 'Calle Caliente' ]
+}
+[deezer] Match accepted: {
+  query: 'Calle Caliente Kito Reyes',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Calle Caliente',
+  artist: 'Kito Reyes'
+}
+[deezer] Search: {
+  query: 'Ngiyabonga Zuri Nkosana',
+  resultCount: 1,
+  titles: [ 'Ngiyabonga' ]
+}
+[deezer] Match accepted: {
+  query: 'Ngiyabonga Zuri Nkosana',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Ngiyabonga',
+  artist: 'Zuri Nkosana'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Ngiyabonga artist:Zuri Nkosana',
+  body: '{"search":[{"id":"1c4o64rq","title":"Ngiyabonga","uri":"https://getsongbpm.com/song/ngiyabonga/1c4o64rq","artist":{"id":"dtst2l70","name":"Zuri Nkosana","uri":"https://getsongbpm.com/artist/zuri-nkosana/dtst2l70","img":null,"genres":["afro house","organic house"],"from":"ZA","mbid":"ebb4f1d4-5eb4-42be-a796-fa69863fc559"},"album":{"title":"Ngiyabonga","uri":null,"year":"2020"},"tempo":"120","time_sig":"4/4","key_of":"Fm","open_key":"9m","danceability":78,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'pQgNNMIzb0p5YSZnqYXR3g',
+  bpm: 120,
+  key: 'Fm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[deezer] Search: { query: 'isrc:NGMKA2271696', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:NGMKA2271696', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Okada Ride Lagos Lowlight',
+  resultCount: 1,
+  titles: [ 'Okada Ride' ]
+}
+[deezer] Match accepted: {
+  query: 'Okada Ride Lagos Lowlight',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Okada Ride',
+  artist: 'Lagos Lowlight'
+}
+[soundnet] Match: {
+  spotifyId: 'pQgNNMIzb0p5YSZnqYXR3g',
+  bpm: 120,
+  key: 'Fm',
+  camelot: '4A'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKA2283488',
+  title: 'Salt on the Window',
+  artist: 'Saffron Hill',
+  queries: [ 'isrc:GBMKA2283488', 'Salt on the Window Saffron Hill' ],
+  durationSec: 387
+}
+[deezer] Search: { query: 'isrc:GBMKA2283488', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKA2283488', reason: 'empty_results' }
+[reccobeats] No features returned for ids: [ '5A0BVsaJN8TDsIB1wi3Bna' ]
+[deezer] Search: {
+  query: 'Salt on the Window Saffron Hill',
+  resultCount: 1,
+  titles: [ 'Salt on the Window' ]
+}
+[deezer] Match accepted: {
+  query: 'Salt on the Window Saffron Hill',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Salt on the Window',
+  artist: 'Saffron Hill'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKD2135858',
+  title: 'Satellite Kiss',
+  artist: 'Velvet Arcade',
+  queries: [ 'isrc:GBMKD2135858', 'Satellite Kiss Velvet Arcade' ],
+  durationSec: 350
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Salt on the Window artist:Saffron Hill',
+  body: '{"search":{"error":"no result"}}'
+}
+[deezer] Search: { query: 'isrc:GBMKD2135858', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKD2135858', reason: 'empty_results' }
+[reccobeats] Match: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  camelot: '7B',
+  popularity: 45,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK', bpm: 117, key: 'F' }
+[soundnet] Request failed: { spotifyId: '5A0BVsaJN8TDsIB1wi3Bna', status: 404 }
+[getsongbpm] Combined lookup empty, using title-only results: { artist: 'Saffron Hill', title: 'Salt on the Window' }
+[deezer] Search: {
+  query: 'Satellite Kiss Velvet Arcade',
+  resultCount: 1,
+  titles: [ 'Satellite Kiss' ]
+}
+[deezer] Match accepted: {
+  query: 'Satellite Kiss Velvet Arcade',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Satellite Kiss',
+  artist: 'Velvet Arcade'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKC2212284',
+  title: 'Testify',
+  artist: 'Hollis & Grey',
+  queries: [ 'isrc:GBMKC2212284', 'Testify Hollis & Grey' ],
+  durationSec: 386
+}
+[tracks-cache] Hit: { spotifyId: 'b2IxjkWpXKhDGsRf0KV1XY', bpm: 123, key: 'E' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'b2IxjkWpXKhDGsRf0KV1XY',
+  bpm: 123,
+  musical_key: 'E',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Satellite Kiss artist:Velvet Arcade',
+  body: '{"search":[{"id":"17np0wcf","title":"Satellite Kiss","uri":"https://getsongbpm.com/song/satellite-kiss/17np0wcf","artist":{"id":"1rarusex","name":"Velvet Arcade","uri":"https://getsongbpm.com/artist/velvet-arcade/1rarusex","img":null,"genres":["nu disco","indie dance"],"from":"GB","mbid":"de83fd27-d0a9-4fca-a31c-e942037ae22d"},"album":{"title":"Satellite Kiss","uri":null,"year":"2021"},"tempo":"117","time_sig":"4/4","key_of":"F","open_key":"12d","danceability":71,"acousticness":3}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[deezer] Search: { query: 'isrc:GBMKC2212284', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKC2212284', reason: 'empty_results' }
+[soundnet] Match: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  camelot: '7B'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'song',
+  lookup: 'Salt on the Window',
+  body: '{"search":{"error":"no result"}}'
+}
+[getsongbpm] No results for: { artist: 'Saffron Hill', title: 'Salt on the Window' }
+[deezer] Search: {
+  query: 'Testify Hollis & Grey',
+  resultCount: 1,
+  titles: [ 'Testify' ]
+}
+[deezer] Match accepted: {
+  query: 'Testify Hollis & Grey',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Testify',
+  artist: 'Hollis & Grey'
+}
+[musicbrainz] Recording candidates: 1 for Salt on the Window
+[acousticbrainz] No low-level data for mbid: 5e6f27ae-e71b-49aa-b3c8-3093b84cc045
+[acousticbrainz] No BPM/key data for any candidate mbid
+[tracks-cache] Saved: {
+  spotifyId: '5A0BVsaJN8TDsIB1wi3Bna',
+  bpm: null,
+  key: null,
+  genres: 0,
+  lookupAttemptedAt: '2026-12-09T04:13:06.197Z',
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Negative hit: {
+  spotifyId: '5A0BVsaJN8TDsIB1wi3Bna',
+  lookupAttemptedAt: '2026-12-09T04:13:06.197Z',
+  genres: 0
+}
+[lastfm] Genres: {
+  artist: 'Saffron Hill',
+  genres: [ 'deep house', 'soulful house', 'electronic' ]
+}
+[tracks-cache] Saved: {
+  spotifyId: '5A0BVsaJN8TDsIB1wi3Bna',
+  bpm: null,
+  key: null,
+  genres: 3,
+  lookupAttemptedAt: '2026-12-09T04:13:06.197Z',
+  essentiaAttemptedAt: null
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[reccobeats] Match: {
+  spotifyId: 'nUmlf4It1aVJMoVXSmH7Ls',
+  bpm: 131,
+  key: 'F#m',
+  camelot: '11A',
+  popularity: 60,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'DqShzqS73U7jiMPfocJlhS',
+  bpm: 118,
+  key: 'Bb',
+  camelot: '6B',
+  popularity: 46,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '7gSPfkWjBolvq6FlYWJpTe',
+  bpm: 120,
+  key: 'Eb',
+  camelot: '5B',
+  popularity: 45,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'v883vI2TxynrQc3Lcgt1vu',
+  bpm: 118,
+  key: 'Bm',
+  camelot: '10A',
+  popularity: 44,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '1iIJNGuBbq57sanzeaDDzA',
+  bpm: 122,
+  key: 'Ab',
+  camelot: '4B',
+  popularity: 62,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'R0aFZAivPI1pyMHBuAX1vk',
+  bpm: 123,
+  key: 'Am',
+  camelot: '8A',
+  popularity: 44,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'GBMKK2508274',
+  title: 'Mirrorball Theory',
+  artist: 'Velvet Arcade',
+  queries: [ 'isrc:GBMKK2508274', 'Mirrorball Theory Velvet Arcade' ],
+  durationSec: 329
+}
+[deezer] Lookup: {
+  isrc: 'GBMKC2279688',
+  title: 'Say It Twice',
+  artist: 'Kayla Strand',
+  queries: [ 'isrc:GBMKC2279688', 'Say It Twice Kayla Strand' ],
+  durationSec: 214
+}
+[deezer] Lookup: {
+  isrc: 'GBMKJ2202846',
+  title: 'Paper Moon Disco',
+  artist: 'The Midnight Pagoda',
+  queries: [ 'isrc:GBMKJ2202846', 'Paper Moon Disco The Midnight Pagoda' ],
+  durationSec: 369
+}
+[deezer] Lookup: {
+  isrc: 'USMKE1934314',
+  title: 'Sunday Testimony',
+  artist: 'Nadia Brightwater',
+  queries: [ 'isrc:USMKE1934314', 'Sunday Testimony Nadia Brightwater' ],
+  durationSec: 408
+}
+[tracks-cache] Hit: { spotifyId: 'nUmlf4It1aVJMoVXSmH7Ls', bpm: 131, key: 'F#m' }
+[tracks-cache] Hit: { spotifyId: 'DqShzqS73U7jiMPfocJlhS', bpm: 118, key: 'Bb' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'nUmlf4It1aVJMoVXSmH7Ls',
+  bpm: 131,
+  musical_key: 'F#m',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'DqShzqS73U7jiMPfocJlhS',
+  bpm: 118,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:GBMKK2508274', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKK2508274', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKC2279688', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKC2279688', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKJ2202846', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKJ2202846', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:USMKE1934314', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKE1934314', reason: 'empty_results' }
+[reccobeats] No features returned for ids: [ 'Ou7Diadnc2qxfSgLdwipUO' ]
+[reccobeats] Match: {
+  spotifyId: '7gSPfkWjBolvq6FlYWJpTe',
+  bpm: 120,
+  key: 'Eb',
+  camelot: '5B',
+  popularity: 45,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: '7gSPfkWjBolvq6FlYWJpTe',
+  bpm: 120,
+  key: 'Eb',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: '7gSPfkWjBolvq6FlYWJpTe', bpm: 120, key: 'Eb' }
+[deezer] Search: {
+  query: 'Mirrorball Theory Velvet Arcade',
+  resultCount: 1,
+  titles: [ 'Mirrorball Theory' ]
+}
+[deezer] Match accepted: {
+  query: 'Mirrorball Theory Velvet Arcade',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Mirrorball Theory',
+  artist: 'Velvet Arcade'
+}
+[deezer] Search: {
+  query: 'Say It Twice Kayla Strand',
+  resultCount: 1,
+  titles: [ 'Say It Twice' ]
+}
+[deezer] Match accepted: {
+  query: 'Say It Twice Kayla Strand',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Say It Twice',
+  artist: 'Kayla Strand'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKG1967970',
+  title: 'Paper Lanterns',
+  artist: 'The Lantern Society',
+  queries: [ 'isrc:GBMKG1967970', 'Paper Lanterns The Lantern Society' ],
+  durationSec: 438
+}
+[tracks-cache] Hit: { spotifyId: 'v883vI2TxynrQc3Lcgt1vu', bpm: 118, key: 'Bm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'v883vI2TxynrQc3Lcgt1vu',
+  bpm: 118,
+  musical_key: 'Bm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: {
+  query: 'Paper Moon Disco The Midnight Pagoda',
+  resultCount: 1,
+  titles: [ 'Paper Moon Disco' ]
+}
+[deezer] Match accepted: {
+  query: 'Paper Moon Disco The Midnight Pagoda',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Paper Moon Disco',
+  artist: 'The Midnight Pagoda'
+}
+[deezer] Search: {
+  query: 'Sunday Testimony Nadia Brightwater',
+  resultCount: 1,
+  titles: [ 'Sunday Testimony' ]
+}
+[deezer] Match accepted: {
+  query: 'Sunday Testimony Nadia Brightwater',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Sunday Testimony',
+  artist: 'Nadia Brightwater'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Mirrorball Theory artist:Velvet Arcade',
+  body: '{"search":{"error":"no result"}}'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Sunday Testimony artist:Nadia Brightwater',
+  body: '{"search":[{"id":"jthgqq1m","title":"Sunday Testimony","uri":"https://getsongbpm.com/song/sunday-testimony/jthgqq1m","artist":{"id":"13jo2kk1","name":"Nadia Brightwater","uri":"https://getsongbpm.com/artist/nadia-brightwater/13jo2kk1","img":null,"genres":["vocal house","soulful house"],"from":"US","mbid":"865b9699-bd34-40da-b0eb-9d701c51ce55"},"album":{"title":"Sunday Testimony","uri":null,"year":"2019"},"tempo":"120","time_sig":"4/4","key_of":"E♭","open_key":"10d","danceability":63,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: '7gSPfkWjBolvq6FlYWJpTe',
+  bpm: 120,
+  key: 'Eb',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[deezer] Search: { query: 'isrc:GBMKG1967970', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKG1967970', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Paper Lanterns The Lantern Society',
+  resultCount: 1,
+  titles: [ 'Paper Lanterns' ]
+}
+[deezer] Match accepted: {
+  query: 'Paper Lanterns The Lantern Society',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Paper Lanterns',
+  artist: 'The Lantern Society'
+}
+[soundnet] Request failed: { spotifyId: 'Ou7Diadnc2qxfSgLdwipUO', status: 404 }
+[getsongbpm] Combined lookup empty, using title-only results: { artist: 'Velvet Arcade', title: 'Mirrorball Theory' }
+[soundnet] Match: {
+  spotifyId: '7gSPfkWjBolvq6FlYWJpTe',
+  bpm: 120,
+  key: 'Eb',
+  camelot: '5B'
+}
+[deezer] Lookup: {
+  isrc: 'USMKE2243354',
+  title: 'Dance Floor Confession',
+  artist: 'Gloria Starling',
+  queries: [ 'isrc:USMKE2243354', 'Dance Floor Confession Gloria Starling' ],
+  durationSec: 358
+}
+[tracks-cache] Hit: { spotifyId: '1iIJNGuBbq57sanzeaDDzA', bpm: 122, key: 'Ab' }
+[audio-analysis] Cache gate: {
+  spotify_id: '1iIJNGuBbq57sanzeaDDzA',
+  bpm: 122,
+  musical_key: 'Ab',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:USMKE2243354', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKE2243354', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Dance Floor Confession Gloria Starling',
+  resultCount: 1,
+  titles: [ 'Dance Floor Confession' ]
+}
+[deezer] Match accepted: {
+  query: 'Dance Floor Confession Gloria Starling',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Dance Floor Confession',
+  artist: 'Gloria Starling'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'song',
+  lookup: 'Mirrorball Theory',
+  body: '{"search":{"error":"no result"}}'
+}
+[getsongbpm] No results for: { artist: 'Velvet Arcade', title: 'Mirrorball Theory' }
+[deezer] Lookup: {
+  isrc: 'NGMKA2207880',
+  title: 'Ikoyi Nights',
+  artist: 'Lagos Lowlight',
+  queries: [ 'isrc:NGMKA2207880', 'Ikoyi Nights Lagos Lowlight' ],
+  durationSec: 393
+}
+[deezer] Search: { query: 'isrc:NGMKA2207880', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:NGMKA2207880', reason: 'empty_results' }
+[reccobeats] No features returned for ids: [ 'DaGRtMAtfqPpsgVPU6BtfC' ]
+[deezer] Search: {
+  query: 'Ikoyi Nights Lagos Lowlight',
+  resultCount: 1,
+  titles: [ 'Ikoyi Nights' ]
+}
+[deezer] Match accepted: {
+  query: 'Ikoyi Nights Lagos Lowlight',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Ikoyi Nights',
+  artist: 'Lagos Lowlight'
+}
+[musicbrainz] Recording candidates: 1 for Mirrorball Theory
+[deezer] Lookup: {
+  isrc: 'ZAMKA2030620',
+  title: 'Kwaito Memory',
+  artist: 'Sibu Mahlangu',
+  queries: [ 'isrc:ZAMKA2030620', 'Kwaito Memory Sibu Mahlangu' ],
+  durationSec: 381
+}
+[tracks-cache] Hit: { spotifyId: 'R0aFZAivPI1pyMHBuAX1vk', bpm: 123, key: 'Am' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'R0aFZAivPI1pyMHBuAX1vk',
+  bpm: 123,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Ikoyi Nights artist:Lagos Lowlight',
+  body: '{"search":{"error":"no result"}}'
+}
+[acousticbrainz] No low-level data for mbid: 36390563-d182-47b6-a779-6d72619c68d1
+[acousticbrainz] No BPM/key data for any candidate mbid
+[tracks-cache] Saved: {
+  spotifyId: 'Ou7Diadnc2qxfSgLdwipUO',
+  bpm: null,
+  key: null,
+  genres: 0,
+  lookupAttemptedAt: '2026-12-09T04:13:08.942Z',
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Negative hit: {
+  spotifyId: 'Ou7Diadnc2qxfSgLdwipUO',
+  lookupAttemptedAt: '2026-12-09T04:13:08.942Z',
+  genres: 0
+}
+[deezer] Search: { query: 'isrc:ZAMKA2030620', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKA2030620', reason: 'empty_results' }
+[soundnet] Request failed: { spotifyId: 'DaGRtMAtfqPpsgVPU6BtfC', status: 404 }
+[getsongbpm] Combined lookup empty, using title-only results: { artist: 'Lagos Lowlight', title: 'Ikoyi Nights' }
+[lastfm] Genres: {
+  artist: 'Velvet Arcade',
+  genres: [ 'nu disco', 'indie dance', 'electronic' ]
+}
+[tracks-cache] Saved: {
+  spotifyId: 'Ou7Diadnc2qxfSgLdwipUO',
+  bpm: null,
+  key: null,
+  genres: 3,
+  lookupAttemptedAt: '2026-12-09T04:13:08.942Z',
+  essentiaAttemptedAt: null
+}
+[deezer] Search: {
+  query: 'Kwaito Memory Sibu Mahlangu',
+  resultCount: 1,
+  titles: [ 'Kwaito Memory' ]
+}
+[deezer] Match accepted: {
+  query: 'Kwaito Memory Sibu Mahlangu',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Kwaito Memory',
+  artist: 'Sibu Mahlangu'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'song',
+  lookup: 'Ikoyi Nights',
+  body: '{"search":{"error":"no result"}}'
+}
+[getsongbpm] No results for: { artist: 'Lagos Lowlight', title: 'Ikoyi Nights' }
+[musicbrainz] Recording candidates: 1 for Ikoyi Nights
+[acousticbrainz] No low-level data for mbid: 7ce0279c-99ed-447e-bea2-4b49ac7563b9
+[acousticbrainz] No BPM/key data for any candidate mbid
+[tracks-cache] Saved: {
+  spotifyId: 'DaGRtMAtfqPpsgVPU6BtfC',
+  bpm: null,
+  key: null,
+  genres: 0,
+  lookupAttemptedAt: '2026-12-09T04:13:10.041Z',
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Negative hit: {
+  spotifyId: 'DaGRtMAtfqPpsgVPU6BtfC',
+  lookupAttemptedAt: '2026-12-09T04:13:10.041Z',
+  genres: 0
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[lastfm] Genres: {
+  artist: 'Lagos Lowlight',
+  genres: [ 'afro house', 'afrobeats', 'electronic' ]
+}
+[tracks-cache] Saved: {
+  spotifyId: 'DaGRtMAtfqPpsgVPU6BtfC',
+  bpm: null,
+  key: null,
+  genres: 3,
+  lookupAttemptedAt: '2026-12-09T04:13:10.041Z',
+  essentiaAttemptedAt: null
+}
+[reccobeats] Match: {
+  spotifyId: 'x2I3vAGPXGXhWqz5sgzbd8',
+  bpm: 121,
+  key: 'F#m',
+  camelot: '11A',
+  popularity: 53,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '7gyBfeuvHQtViSVV4SBvlO',
+  bpm: 125,
+  key: 'Bbm',
+  camelot: '3A',
+  popularity: 47,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'OGpHOwdh4eUfxS2xBEuHMG',
+  bpm: 116,
+  key: 'C',
+  camelot: '8B',
+  popularity: 44,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  key: 'Am',
+  camelot: '8A',
+  popularity: 48,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '3oUd7GqzxWD5kcB1kY9NH4',
+  bpm: 122,
+  key: 'F#m',
+  camelot: '11A',
+  popularity: 43,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'NyaVNMuhTm93IIDlw0j9Hk',
+  bpm: 122,
+  key: 'Em',
+  camelot: '9A',
+  popularity: 55,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '0yZfWolp2KO3V4ENla4hue',
+  bpm: 118,
+  key: 'Eb',
+  camelot: '5B',
+  popularity: 35,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKJ2362554',
+  title: 'Sunset over Durban',
+  artist: 'Amani Sol',
+  queries: [ 'isrc:ZAMKJ2362554', 'Sunset over Durban Amani Sol' ],
+  durationSec: 407
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKE2456192',
+  title: 'Iron Drum',
+  artist: 'Sibu Mahlangu',
+  queries: [ 'isrc:ZAMKE2456192', 'Iron Drum Sibu Mahlangu' ],
+  durationSec: 372
+}
+[deezer] Lookup: {
+  isrc: 'GBMKB2029906',
+  title: 'Pagoda Funk',
+  artist: 'The Midnight Pagoda',
+  queries: [ 'isrc:GBMKB2029906', 'Pagoda Funk The Midnight Pagoda' ],
+  durationSec: 352
+}
+[deezer] Lookup: {
+  isrc: 'GBMKJ2379714',
+  title: 'Cassette Heart',
+  artist: 'Velvet Arcade',
+  queries: [ 'isrc:GBMKJ2379714', 'Cassette Heart Velvet Arcade' ],
+  durationSec: 341
+}
+[tracks-cache] Hit: { spotifyId: 'x2I3vAGPXGXhWqz5sgzbd8', bpm: 121, key: 'F#m' }
+[tracks-cache] Hit: { spotifyId: '7gyBfeuvHQtViSVV4SBvlO', bpm: 125, key: 'Bbm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'x2I3vAGPXGXhWqz5sgzbd8',
+  bpm: 121,
+  musical_key: 'F#m',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: '7gyBfeuvHQtViSVV4SBvlO',
+  bpm: 125,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:ZAMKJ2362554', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKJ2362554', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:ZAMKE2456192', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKE2456192', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKB2029906', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKB2029906', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKJ2379714', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKJ2379714', reason: 'empty_results' }
+[reccobeats] Match: {
+  spotifyId: 'OGpHOwdh4eUfxS2xBEuHMG',
+  bpm: 116,
+  key: 'C',
+  camelot: '8B',
+  popularity: 44,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'OGpHOwdh4eUfxS2xBEuHMG',
+  bpm: 116,
+  key: 'C',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'OGpHOwdh4eUfxS2xBEuHMG', bpm: 116, key: 'C' }
+[reccobeats] No features returned for ids: [ 'DUMrDiIJdgtVGOHxQib5lk' ]
+[deezer] Search: {
+  query: 'Sunset over Durban Amani Sol',
+  resultCount: 1,
+  titles: [ 'Sunset over Durban' ]
+}
+[deezer] Match accepted: {
+  query: 'Sunset over Durban Amani Sol',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Sunset over Durban',
+  artist: 'Amani Sol'
+}
+[deezer] Lookup: {
+  isrc: 'USMKB2106674',
+  title: 'Low Tide Signals',
+  artist: 'Marlowe Vance',
+  queries: [ 'isrc:USMKB2106674', 'Low Tide Signals Marlowe Vance' ],
+  durationSec: 372
+}
+[tracks-cache] Hit: { spotifyId: 'Oyj3cenZUQ6lXuoXpqcV46', bpm: 121, key: 'Am' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'Oyj3cenZUQ6lXuoXpqcV46',
+  bpm: 121,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: {
+  query: 'Iron Drum Sibu Mahlangu',
+  resultCount: 1,
+  titles: [ 'Iron Drum' ]
+}
+[deezer] Match accepted: {
+  query: 'Iron Drum Sibu Mahlangu',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Iron Drum',
+  artist: 'Sibu Mahlangu'
+}
+[deezer] Search: {
+  query: 'Pagoda Funk The Midnight Pagoda',
+  resultCount: 1,
+  titles: [ 'Pagoda Funk' ]
+}
+[deezer] Match accepted: {
+  query: 'Pagoda Funk The Midnight Pagoda',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Pagoda Funk',
+  artist: 'The Midnight Pagoda'
+}
+[deezer] Search: {
+  query: 'Cassette Heart Velvet Arcade',
+  resultCount: 1,
+  titles: [ 'Cassette Heart' ]
+}
+[deezer] Match accepted: {
+  query: 'Cassette Heart Velvet Arcade',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Cassette Heart',
+  artist: 'Velvet Arcade'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Pagoda Funk artist:The Midnight Pagoda',
+  body: '{"search":[{"id":"my8gwn37","title":"Pagoda Funk","uri":"https://getsongbpm.com/song/pagoda-funk/my8gwn37","artist":{"id":"yehxb21a","name":"The Midnight Pagoda","uri":"https://getsongbpm.com/artist/the-midnight-pagoda/yehxb21a","img":null,"genres":["nu disco","cosmic disco"],"from":"FR","mbid":"2a1f9757-9985-4a46-aa2b-812a18f8ced1"},"album":{"title":"Pagoda Funk","uri":null,"year":"2020"},"tempo":"116","time_sig":"4/4","key_of":"C","open_key":"1d","danceability":80,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'OGpHOwdh4eUfxS2xBEuHMG',
+  bpm: 116,
+  key: 'C',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Cassette Heart artist:Velvet Arcade',
+  body: '{"search":[{"id":"1iy2i2nm","title":"Cassette Heart","uri":"https://getsongbpm.com/song/cassette-heart/1iy2i2nm","artist":{"id":"1rarusex","name":"Velvet Arcade","uri":"https://getsongbpm.com/artist/velvet-arcade/1rarusex","img":null,"genres":["nu disco","indie dance"],"from":"GB","mbid":"de83fd27-d0a9-4fca-a31c-e942037ae22d"},"album":{"title":"Cassette Heart","uri":null,"year":"2023"},"tempo":"119","time_sig":"4/4","key_of":"B","open_key":"6d","danceability":77,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'DUMrDiIJdgtVGOHxQib5lk',
+  bpm: 119,
+  key: 'B',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'DUMrDiIJdgtVGOHxQib5lk', bpm: 119, key: 'B' }
+[deezer] Search: { query: 'isrc:USMKB2106674', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKB2106674', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Low Tide Signals Marlowe Vance',
+  resultCount: 1,
+  titles: [ 'Low Tide Signals' ]
+}
+[deezer] Match accepted: {
+  query: 'Low Tide Signals Marlowe Vance',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Low Tide Signals',
+  artist: 'Marlowe Vance'
+}
+[soundnet] Match: {
+  spotifyId: 'OGpHOwdh4eUfxS2xBEuHMG',
+  bpm: 116,
+  key: 'C',
+  camelot: '8B'
+}
+[soundnet] Request failed: { spotifyId: 'DUMrDiIJdgtVGOHxQib5lk', status: 404 }
+[deezer] Lookup: {
+  isrc: 'ZAMKE2386834',
+  title: 'Thandeka',
+  artist: 'Nala Dube',
+  queries: [ 'isrc:ZAMKE2386834', 'Thandeka Nala Dube' ],
+  durationSec: 409
+}
+[tracks-cache] Hit: { spotifyId: '3oUd7GqzxWD5kcB1kY9NH4', bpm: 122, key: 'F#m' }
+[audio-analysis] Cache gate: {
+  spotify_id: '3oUd7GqzxWD5kcB1kY9NH4',
+  bpm: 122,
+  musical_key: 'F#m',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:ZAMKE2386834', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKE2386834', reason: 'empty_results' }
+[deezer] Search: { query: 'Thandeka Nala Dube', resultCount: 1, titles: [ 'Thandeka' ] }
+[deezer] Match accepted: {
+  query: 'Thandeka Nala Dube',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Thandeka',
+  artist: 'Nala Dube'
+}
+[deezer] Lookup: {
+  isrc: 'USMKG2347014',
+  title: 'Glasshouse',
+  artist: 'Marlowe Vance',
+  queries: [ 'isrc:USMKG2347014', 'Glasshouse Marlowe Vance' ],
+  durationSec: 400
+}
+[tracks-cache] Hit: { spotifyId: 'NyaVNMuhTm93IIDlw0j9Hk', bpm: 122, key: 'Em' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'NyaVNMuhTm93IIDlw0j9Hk',
+  bpm: 122,
+  musical_key: 'Em',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:USMKG2347014', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKG2347014', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Glasshouse Marlowe Vance',
+  resultCount: 3,
+  titles: [ 'Glasshouse', 'Late Checkout', 'After the Static' ]
+}
+[deezer] Candidate rejected: {
+  query: 'Glasshouse Marlowe Vance',
+  title: 'Late Checkout',
+  artist: 'Marlowe Vance',
+  score: 3,
+  reasons: [
+    'title_mismatch have="Late Checkout" want="Glasshouse"',
+    'duration_delta_sec=35'
+  ]
+}
+[deezer] Candidate rejected: {
+  query: 'Glasshouse Marlowe Vance',
+  title: 'After the Static',
+  artist: 'Marlowe Vance',
+  score: 3,
+  reasons: [
+    'title_mismatch have="After the Static" want="Glasshouse"',
+    'duration_delta_sec=22'
+  ]
+}
+[deezer] Match accepted: {
+  query: 'Glasshouse Marlowe Vance',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Glasshouse',
+  artist: 'Marlowe Vance'
+}
+[deezer] Lookup: {
+  isrc: 'USMKB1868666',
+  title: 'Skate Night',
+  artist: 'Roller Union',
+  queries: [ 'isrc:USMKB1868666', 'Skate Night Roller Union' ],
+  durationSec: 324
+}
+[tracks-cache] Hit: { spotifyId: '0yZfWolp2KO3V4ENla4hue', bpm: 118, key: 'Eb' }
+[audio-analysis] Cache gate: {
+  spotify_id: '0yZfWolp2KO3V4ENla4hue',
+  bpm: 118,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:USMKB1868666', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKB1868666', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Skate Night Roller Union',
+  resultCount: 1,
+  titles: [ 'Skate Night' ]
+}
+[deezer] Match accepted: {
+  query: 'Skate Night Roller Union',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Skate Night',
+  artist: 'Roller Union'
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[reccobeats] Match: {
+  spotifyId: 'csvd8OZteuA9hsML5ouVIY',
+  bpm: 115,
+  key: 'D',
+  camelot: '10B',
+  popularity: 41,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'POc97CC7vEljEiXdqe3JBa',
+  bpm: 125,
+  key: 'G',
+  camelot: '9B',
+  popularity: 57,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'OCDTQUBPkO8lve6HhMCR8q',
+  bpm: 118,
+  key: 'G',
+  camelot: '9B',
+  popularity: 49,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'qcBXCIN3guohpW8TPwYVOW',
+  bpm: 117,
+  key: 'F#',
+  camelot: '2B',
+  popularity: 35,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'r6W1zC6hhOlPyAtPQ67lVS',
+  bpm: 123,
+  key: 'Bbm',
+  camelot: '3A',
+  popularity: 41,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'Q6BFycvp2ky3PI6J1UqVQY',
+  bpm: 122,
+  key: 'Cm',
+  camelot: '5A',
+  popularity: 50,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'tyE1HYmZxm5JUsn7Ka1vzI',
+  bpm: 125,
+  key: 'Bm',
+  camelot: '10A',
+  popularity: 56,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'GBMKK1924226',
+  title: 'Lanterns in Kyoto',
+  artist: 'The Midnight Pagoda',
+  queries: [ 'isrc:GBMKK1924226', 'Lanterns in Kyoto The Midnight Pagoda' ],
+  durationSec: 395
+}
+[deezer] Lookup: {
+  isrc: 'GBMKG2101770',
+  title: "Filtre d'Amour",
+  artist: 'Felix Ambrose',
+  queries: [ 'isrc:GBMKG2101770', "Filtre d'Amour Felix Ambrose" ],
+  durationSec: 341
+}
+[deezer] Lookup: {
+  isrc: 'GBMKD2024170',
+  title: 'Neon Hearts',
+  artist: 'Velvet Arcade',
+  queries: [ 'isrc:GBMKD2024170', 'Neon Hearts Velvet Arcade' ],
+  durationSec: 337
+}
+[deezer] Lookup: {
+  isrc: 'GBMKH2483306',
+  title: 'Blue Hour Drive',
+  artist: 'The Lantern Society',
+  queries: [ 'isrc:GBMKH2483306', 'Blue Hour Drive The Lantern Society' ],
+  durationSec: 380
+}
+[tracks-cache] Hit: { spotifyId: 'csvd8OZteuA9hsML5ouVIY', bpm: 115, key: 'D' }
+[tracks-cache] Hit: { spotifyId: 'POc97CC7vEljEiXdqe3JBa', bpm: 125, key: 'G' }
+[tracks-cache] Hit: { spotifyId: 'OCDTQUBPkO8lve6HhMCR8q', bpm: 118, key: 'G' }
+[tracks-cache] Hit: { spotifyId: 'qcBXCIN3guohpW8TPwYVOW', bpm: 117, key: 'F#' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'csvd8OZteuA9hsML5ouVIY',
+  bpm: 115,
+  musical_key: 'D',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'POc97CC7vEljEiXdqe3JBa',
+  bpm: 125,
+  musical_key: 'G',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'OCDTQUBPkO8lve6HhMCR8q',
+  bpm: 118,
+  musical_key: 'G',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[audio-analysis] Cache gate: {
+  spotify_id: 'qcBXCIN3guohpW8TPwYVOW',
+  bpm: 117,
+  musical_key: 'F#',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:GBMKK1924226', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKK1924226', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKG2101770', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKG2101770', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKD2024170', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKD2024170', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKH2483306', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKH2483306', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Lanterns in Kyoto The Midnight Pagoda',
+  resultCount: 1,
+  titles: [ 'Lanterns in Kyoto' ]
+}
+[deezer] Match accepted: {
+  query: 'Lanterns in Kyoto The Midnight Pagoda',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Lanterns in Kyoto',
+  artist: 'The Midnight Pagoda'
+}
+[deezer] Lookup: {
+  isrc: 'USMKE2343852',
+  title: 'Late Checkout',
+  artist: 'Marlowe Vance',
+  queries: [ 'isrc:USMKE2343852', 'Late Checkout Marlowe Vance' ],
+  durationSec: 365
+}
+[deezer] Search: {
+  query: "Filtre d'Amour Felix Ambrose",
+  resultCount: 1,
+  titles: [ "Filtre d'Amour" ]
+}
+[deezer] Match accepted: {
+  query: "Filtre d'Amour Felix Ambrose",
+  reason: 'score_threshold',
+  score: 8,
+  title: "Filtre d'Amour",
+  artist: 'Felix Ambrose'
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKK2201426',
+  title: 'Midnight Savanna',
+  artist: 'Zuri Nkosana',
+  queries: [ 'isrc:ZAMKK2201426', 'Midnight Savanna Zuri Nkosana' ],
+  durationSec: 398
+}
+[tracks-cache] Hit: { spotifyId: 'Q6BFycvp2ky3PI6J1UqVQY', bpm: 122, key: 'Cm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'Q6BFycvp2ky3PI6J1UqVQY',
+  bpm: 122,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: {
+  query: 'Neon Hearts Velvet Arcade',
+  resultCount: 1,
+  titles: [ 'Neon Hearts' ]
+}
+[deezer] Match accepted: {
+  query: 'Neon Hearts Velvet Arcade',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Neon Hearts',
+  artist: 'Velvet Arcade'
+}
+[deezer] Search: {
+  query: 'Blue Hour Drive The Lantern Society',
+  resultCount: 1,
+  titles: [ 'Blue Hour Drive' ]
+}
+[deezer] Match accepted: {
+  query: 'Blue Hour Drive The Lantern Society',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Blue Hour Drive',
+  artist: 'The Lantern Society'
+}
+[deezer] Search: { query: 'isrc:USMKE2343852', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKE2343852', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:ZAMKK2201426', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKK2201426', reason: 'empty_results' }
+[reccobeats] Match: {
+  spotifyId: 'r6W1zC6hhOlPyAtPQ67lVS',
+  bpm: 123,
+  key: 'Bbm',
+  camelot: '3A',
+  popularity: 41,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'r6W1zC6hhOlPyAtPQ67lVS',
+  bpm: 123,
+  key: 'Bbm',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'r6W1zC6hhOlPyAtPQ67lVS', bpm: 123, key: 'Bbm' }
+[deezer] Search: {
+  query: 'Late Checkout Marlowe Vance',
+  resultCount: 1,
+  titles: [ 'Late Checkout' ]
+}
+[deezer] Match accepted: {
+  query: 'Late Checkout Marlowe Vance',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Late Checkout',
+  artist: 'Marlowe Vance'
+}
+[deezer] Search: {
+  query: 'Midnight Savanna Zuri Nkosana',
+  resultCount: 1,
+  titles: [ 'Midnight Savanna' ]
+}
+[deezer] Match accepted: {
+  query: 'Midnight Savanna Zuri Nkosana',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Midnight Savanna',
+  artist: 'Zuri Nkosana'
+}
+[deezer] Lookup: {
+  isrc: 'USMKA2121366',
+  title: 'Bongo Fever',
+  artist: 'Kito Reyes',
+  queries: [ 'isrc:USMKA2121366', 'Bongo Fever Kito Reyes' ],
+  durationSec: 370
+}
+[tracks-cache] Hit: { spotifyId: 'tyE1HYmZxm5JUsn7Ka1vzI', bpm: 125, key: 'Bm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'tyE1HYmZxm5JUsn7Ka1vzI',
+  bpm: 125,
+  musical_key: 'Bm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Late Checkout artist:Marlowe Vance',
+  body: '{"search":[{"id":"1gtanvp5","title":"Late Checkout","uri":"https://getsongbpm.com/song/late-checkout/1gtanvp5","artist":{"id":"1h9mdnte","name":"Marlowe Vance","uri":"https://getsongbpm.com/artist/marlowe-vance/1h9mdnte","img":null,"genres":["deep house","lo-fi house"],"from":"US","mbid":"8ad34a1c-f12a-43ca-8b4e-d56170d26071"},"album":{"title":"Glasshouse EP","uri":null,"year":"2023"},"tempo":"123","time_sig":"4/4","key_of":"B♭m","open_key":"8m","danceability":66,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'r6W1zC6hhOlPyAtPQ67lVS',
+  bpm: 123,
+  key: 'Bbm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[deezer] Search: { query: 'isrc:USMKA2121366', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKA2121366', reason: 'empty_results' }
+[soundnet] Match: {
+  spotifyId: 'r6W1zC6hhOlPyAtPQ67lVS',
+  bpm: 123,
+  key: 'Bbm',
+  camelot: '3A'
+}
+[deezer] Search: {
+  query: 'Bongo Fever Kito Reyes',
+  resultCount: 1,
+  titles: [ 'Bongo Fever' ]
+}
+[deezer] Match accepted: {
+  query: 'Bongo Fever Kito Reyes',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Bongo Fever',
+  artist: 'Kito Reyes'
+}
+[deezer] Lookup: {
+  isrc: 'USMKH2316490',
+  title: 'After the Static',
+  artist: 'Marlowe Vance',
+  queries: [ 'isrc:USMKH2316490', 'After the Static Marlowe Vance' ],
+  durationSec: 422
+}
+[deezer] Search: { query: 'isrc:USMKH2316490', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKH2316490', reason: 'empty_results' }
+[reccobeats] No features returned for ids: [ 'asvB0C1piyQzrcmlloYfS4' ]
+[deezer] Search: {
+  query: 'After the Static Marlowe Vance',
+  resultCount: 1,
+  titles: [ 'After the Static' ]
+}
+[deezer] Match accepted: {
+  query: 'After the Static Marlowe Vance',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'After the Static',
+  artist: 'Marlowe Vance'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:After the Static artist:Marlowe Vance',
+  body: '{"search":[{"id":"1y33idi1","title":"After the Static","uri":"https://getsongbpm.com/song/after-the-static/1y33idi1","artist":{"id":"1h9mdnte","name":"Marlowe Vance","uri":"https://getsongbpm.com/artist/marlowe-vance/1h9mdnte","img":null,"genres":["deep house","lo-fi house"],"from":"US","mbid":"8ad34a1c-f12a-43ca-8b4e-d56170d26071"},"album":{"title":"Glasshouse EP","uri":null,"year":"2023"},"tempo":"120","time_sig":"4/4","key_of":"Dm","open_key":"12m","danceability":83,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'asvB0C1piyQzrcmlloYfS4',
+  bpm: 120,
+  key: 'Dm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'asvB0C1piyQzrcmlloYfS4', bpm: 120, key: 'Dm' }
+[soundnet] Match: {
+  spotifyId: 'asvB0C1piyQzrcmlloYfS4',
+  bpm: 120,
+  key: 'Dm',
+  camelot: '7A'
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[reccobeats] Match: {
+  spotifyId: '68fjKIHHygqn5SKnpsEdgs',
+  bpm: 124,
+  key: 'Dm',
+  camelot: '7A',
+  popularity: 51,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'pgGZBQmBjmXtSSPLakdlbY',
+  bpm: 130,
+  key: 'Em',
+  camelot: '9A',
+  popularity: 48,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '9iMznGqdbOvximD7SM11lG',
+  bpm: 121,
+  key: 'G',
+  camelot: '9B',
+  popularity: 55,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'vSiblC07J0LJWYhvOsx3l2',
+  bpm: 124,
+  key: 'C',
+  camelot: '8B',
+  popularity: 66,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'yMF1KaFRQM0RxCGHTMkhiw',
+  bpm: 131,
+  key: 'Am',
+  camelot: '8A',
+  popularity: 63,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'Se3fKWBFg6Q9rgsFdaqPsK',
+  bpm: 120,
+  key: 'F',
+  camelot: '7B',
+  popularity: 58,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: '5asxpcQfnaFXKiprA63n3I',
+  bpm: 130,
+  key: 'Bm',
+  camelot: '10A',
+  popularity: 44,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKF2265134',
+  title: 'Ancestors Dance',
+  artist: 'Sibu Mahlangu',
+  queries: [ 'isrc:ZAMKF2265134', 'Ancestors Dance Sibu Mahlangu' ],
+  durationSec: 396
+}
+[deezer] Lookup: {
+  isrc: 'GBMKC2028464',
+  title: 'Pager',
+  artist: 'Shy Margate',
+  queries: [ 'isrc:GBMKC2028464', 'Pager Shy Margate' ],
+  durationSec: 303
+}
+[deezer] Lookup: {
+  isrc: 'ZAMKD2506802',
+  title: 'Zimbali',
+  artist: 'Zuri Nkosana',
+  queries: [ 'isrc:ZAMKD2506802', 'Zimbali Zuri Nkosana' ],
+  durationSec: 389
+}
+[deezer] Lookup: {
+  isrc: 'USMKA2428344',
+  title: 'Velvet Rope',
+  artist: 'Gloria Starling',
+  queries: [ 'isrc:USMKA2428344', 'Velvet Rope Gloria Starling' ],
+  durationSec: 366
+}
+[tracks-cache] Hit: { spotifyId: '68fjKIHHygqn5SKnpsEdgs', bpm: 124, key: 'Dm' }
+[audio-analysis] Cache gate: {
+  spotify_id: '68fjKIHHygqn5SKnpsEdgs',
+  bpm: 124,
+  musical_key: 'Dm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:ZAMKF2265134', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKF2265134', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKC2028464', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKC2028464', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:ZAMKD2506802', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:ZAMKD2506802', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:USMKA2428344', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKA2428344', reason: 'empty_results' }
+[reccobeats] Match: {
+  spotifyId: 'pgGZBQmBjmXtSSPLakdlbY',
+  bpm: 130,
+  key: 'Em',
+  camelot: '9A',
+  popularity: 48,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'pgGZBQmBjmXtSSPLakdlbY',
+  bpm: 130,
+  key: 'Em',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'pgGZBQmBjmXtSSPLakdlbY', bpm: 130, key: 'Em' }
+[reccobeats] No features returned for ids: [ '6iv3Yijr02ezt8kLhmEDmS' ]
+[reccobeats] Match: {
+  spotifyId: '9iMznGqdbOvximD7SM11lG',
+  bpm: 121,
+  key: 'G',
+  camelot: '9B',
+  popularity: 55,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: '9iMznGqdbOvximD7SM11lG',
+  bpm: 121,
+  key: 'G',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: '9iMznGqdbOvximD7SM11lG', bpm: 121, key: 'G' }
+[deezer] Search: {
+  query: 'Ancestors Dance Sibu Mahlangu',
+  resultCount: 1,
+  titles: [ 'Ancestors Dance' ]
+}
+[deezer] Match accepted: {
+  query: 'Ancestors Dance Sibu Mahlangu',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Ancestors Dance',
+  artist: 'Sibu Mahlangu'
+}
+[deezer] Lookup: {
+  isrc: 'USMKC2331270',
+  title: 'Hold the Light - Extended Mix',
+  artist: 'Odessa Kline',
+  queries: [ 'isrc:USMKC2331270', 'Hold the Light - Extended Mix Odessa Kline' ],
+  durationSec: 375
+}
+[tracks-cache] Hit: { spotifyId: 'vSiblC07J0LJWYhvOsx3l2', bpm: 124, key: 'C' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'vSiblC07J0LJWYhvOsx3l2',
+  bpm: 124,
+  musical_key: 'C',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'Pager Shy Margate', resultCount: 1, titles: [ 'Pager' ] }
+[deezer] Match accepted: {
+  query: 'Pager Shy Margate',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Pager',
+  artist: 'Shy Margate'
+}
+[deezer] Lookup: {
+  isrc: 'GBMKB2385298',
+  title: 'Two Step Romance (feat. Kayla Strand)',
+  artist: 'Dex Carrow, Kayla Strand',
+  queries: [
+    'isrc:GBMKB2385298',
+    'Two Step Romance (feat. Kayla Strand) Dex Carrow'
+  ],
+  durationSec: 288
+}
+[tracks-cache] Hit: { spotifyId: 'yMF1KaFRQM0RxCGHTMkhiw', bpm: 131, key: 'Am' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'yMF1KaFRQM0RxCGHTMkhiw',
+  bpm: 131,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: {
+  query: 'Zimbali Zuri Nkosana',
+  resultCount: 1,
+  titles: [ 'Zimbali' ]
+}
+[deezer] Match accepted: {
+  query: 'Zimbali Zuri Nkosana',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Zimbali',
+  artist: 'Zuri Nkosana'
+}
+[deezer] Search: {
+  query: 'Velvet Rope Gloria Starling',
+  resultCount: 1,
+  titles: [ 'Velvet Rope' ]
+}
+[deezer] Match accepted: {
+  query: 'Velvet Rope Gloria Starling',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Velvet Rope',
+  artist: 'Gloria Starling'
+}
+[deezer] Lookup: {
+  isrc: 'USMKD2108338',
+  title: 'Starlight Boogie',
+  artist: 'Gloria Starling',
+  queries: [ 'isrc:USMKD2108338', 'Starlight Boogie Gloria Starling' ],
+  durationSec: 346
+}
+[tracks-cache] Hit: { spotifyId: 'Se3fKWBFg6Q9rgsFdaqPsK', bpm: 120, key: 'F' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'Se3fKWBFg6Q9rgsFdaqPsK',
+  bpm: 120,
+  musical_key: 'F',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Pager artist:Shy Margate',
+  body: '{"search":[{"id":"12ozgx01","title":"Pager","uri":"https://getsongbpm.com/song/pager/12ozgx01","artist":{"id":"7beq3w19","name":"Shy Margate","uri":"https://getsongbpm.com/artist/shy-margate/7beq3w19","img":null,"genres":["uk garage","2-step"],"from":"GB","mbid":"e8ce1e61-3215-403a-8344-d940a909e71d"},"album":{"title":"Pager","uri":null,"year":"2020"},"tempo":"130","time_sig":"4/4","key_of":"Em","open_key":"2m","danceability":64,"acousticness":5}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'pgGZBQmBjmXtSSPLakdlbY',
+  bpm: 130,
+  key: 'Em',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Zimbali artist:Zuri Nkosana',
+  body: '{"search":[{"id":"1g99to81","title":"Zimbali","uri":"https://getsongbpm.com/song/zimbali/1g99to81","artist":{"id":"dtst2l70","name":"Zuri Nkosana","uri":"https://getsongbpm.com/artist/zuri-nkosana/dtst2l70","img":null,"genres":["afro house","organic house"],"from":"ZA","mbid":"ebb4f1d4-5eb4-42be-a796-fa69863fc559"},"album":{"title":"Zimbali","uri":null,"year":"2025"},"tempo":"123","time_sig":"4/4","key_of":"Dm","open_key":"12m","danceability":88,"acousticness":5}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: '6iv3Yijr02ezt8kLhmEDmS',
+  bpm: 123,
+  key: 'Dm',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: '6iv3Yijr02ezt8kLhmEDmS', bpm: 123, key: 'Dm' }
+[deezer] Lookup: {
+  isrc: 'GBMKG2168916',
+  title: 'Funky Bus Home',
+  artist: 'Rina Okoro',
+  queries: [ 'isrc:GBMKG2168916', 'Funky Bus Home Rina Okoro' ],
+  durationSec: 301
+}
+[tracks-cache] Hit: { spotifyId: '5asxpcQfnaFXKiprA63n3I', bpm: 130, key: 'Bm' }
+[audio-analysis] Cache gate: {
+  spotify_id: '5asxpcQfnaFXKiprA63n3I',
+  bpm: 130,
+  musical_key: 'Bm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Velvet Rope artist:Gloria Starling',
+  body: '{"search":[{"id":"8y103e1d","title":"Velvet Rope","uri":"https://getsongbpm.com/song/velvet-rope/8y103e1d","artist":{"id":"1jbz0k1d","name":"Gloria Starling","uri":"https://getsongbpm.com/artist/gloria-starling/1jbz0k1d","img":null,"genres":["disco house","nu disco"],"from":"US","mbid":"588526b1-9606-424a-bf55-4af0ede7ded5"},"album":{"title":"Velvet Rope","uri":null,"year":"2024"},"tempo":"121","time_sig":"4/4","key_of":"G","open_key":"2d","danceability":88,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: '9iMznGqdbOvximD7SM11lG',
+  bpm: 121,
+  key: 'G',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[deezer] Search: { query: 'isrc:USMKC2331270', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKC2331270', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKB2385298', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKB2385298', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:USMKD2108338', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKD2108338', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:GBMKG2168916', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:GBMKG2168916', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Hold the Light - Extended Mix Odessa Kline',
+  resultCount: 1,
+  titles: [ 'Hold the Light (Extended Mix)' ]
+}
+[deezer] Match accepted: {
+  query: 'Hold the Light - Extended Mix Odessa Kline',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Hold the Light (Extended Mix)',
+  artist: 'Odessa Kline'
+}
+[deezer] Search: {
+  query: 'Two Step Romance (feat. Kayla Strand) Dex Carrow',
+  resultCount: 1,
+  titles: [ 'Two Step Romance (feat. Kayla Strand)' ]
+}
+[deezer] Match accepted: {
+  query: 'Two Step Romance (feat. Kayla Strand) Dex Carrow',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Two Step Romance (feat. Kayla Strand)',
+  artist: 'Dex Carrow'
+}
+[deezer] Search: {
+  query: 'Starlight Boogie Gloria Starling',
+  resultCount: 1,
+  titles: [ 'Starlight Boogie' ]
+}
+[deezer] Match accepted: {
+  query: 'Starlight Boogie Gloria Starling',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Starlight Boogie',
+  artist: 'Gloria Starling'
+}
+[soundnet] Match: {
+  spotifyId: 'pgGZBQmBjmXtSSPLakdlbY',
+  bpm: 130,
+  key: 'Em',
+  camelot: '9A'
+}
+[soundnet] Match: {
+  spotifyId: '6iv3Yijr02ezt8kLhmEDmS',
+  bpm: 123,
+  key: 'Dm',
+  camelot: '7A'
+}
+[soundnet] Match: {
+  spotifyId: '9iMznGqdbOvximD7SM11lG',
+  bpm: 121,
+  key: 'G',
+  camelot: '9B'
+}
+[deezer] Search: {
+  query: 'Funky Bus Home Rina Okoro',
+  resultCount: 1,
+  titles: [ 'Funky Bus Home' ]
+}
+[deezer] Match accepted: {
+  query: 'Funky Bus Home Rina Okoro',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Funky Bus Home',
+  artist: 'Rina Okoro'
+}
+[spotify-auth] Using cached token
+[spotify-auth] Using cached token
+[reccobeats] Match: {
+  spotifyId: 'l8cpD20JxmJNmc1LCOrp9W',
+  bpm: 123,
+  key: 'Em',
+  camelot: '9A',
+  popularity: 60,
+  genres: []
+}
+[reccobeats] Match: {
+  spotifyId: 'kwrF0GlJWO8tLSyPxmqT6o',
+  bpm: 128,
+  key: 'F#m',
+  camelot: '11A',
+  popularity: 70,
+  genres: []
+}
+[deezer] Lookup: {
+  isrc: 'NGMKG2344976',
+  title: 'Lagos Heat',
+  artist: 'Lagos Lowlight',
+  queries: [ 'isrc:NGMKG2344976', 'Lagos Heat Lagos Lowlight' ],
+  durationSec: 378
+}
+[deezer] Lookup: {
+  isrc: 'USMKF2523418',
+  title: 'Shake the Room',
+  artist: 'Kito Reyes',
+  queries: [ 'isrc:USMKF2523418', 'Shake the Room Kito Reyes' ],
+  durationSec: 192
+}
+[tracks-cache] Hit: { spotifyId: 'l8cpD20JxmJNmc1LCOrp9W', bpm: 123, key: 'Em' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'l8cpD20JxmJNmc1LCOrp9W',
+  bpm: 123,
+  musical_key: 'Em',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[deezer] Search: { query: 'isrc:NGMKG2344976', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:NGMKG2344976', reason: 'empty_results' }
+[deezer] Search: { query: 'isrc:USMKF2523418', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKF2523418', reason: 'empty_results' }
+[reccobeats] Match: {
+  spotifyId: 'kwrF0GlJWO8tLSyPxmqT6o',
+  bpm: 128,
+  key: 'F#m',
+  camelot: '11A',
+  popularity: 70,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'kwrF0GlJWO8tLSyPxmqT6o',
+  bpm: 128,
+  key: 'F#m',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'kwrF0GlJWO8tLSyPxmqT6o', bpm: 128, key: 'F#m' }
+[deezer] Search: {
+  query: 'Lagos Heat Lagos Lowlight',
+  resultCount: 1,
+  titles: [ 'Lagos Heat' ]
+}
+[deezer] Match accepted: {
+  query: 'Lagos Heat Lagos Lowlight',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Lagos Heat',
+  artist: 'Lagos Lowlight'
+}
+[deezer] Search: {
+  query: 'Shake the Room Kito Reyes',
+  resultCount: 1,
+  titles: [ 'Shake the Room' ]
+}
+[deezer] Match accepted: {
+  query: 'Shake the Room Kito Reyes',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Shake the Room',
+  artist: 'Kito Reyes'
+}
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Shake the Room artist:Kito Reyes',
+  body: '{"search":[{"id":"gx2jzu39","title":"Shake the Room","uri":"https://getsongbpm.com/song/shake-the-room/gx2jzu39","artist":{"id":"1v2zent1","name":"Kito Reyes","uri":"https://getsongbpm.com/artist/kito-reyes/1v2zent1","img":null,"genres":["tech house","latin house"],"from":"US","mbid":"47c5e554-a2cf-4b5a-8d45-c6d5dc6cde3d"},"album":{"title":"Shake the Room","uri":null,"year":"2025"},"tempo":"128","time_sig":"4/4","key_of":"F♯m","open_key":"4m","danceability":71,"acousticness":4}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'kwrF0GlJWO8tLSyPxmqT6o',
+  bpm: 128,
+  key: 'F#m',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[soundnet] Match: {
+  spotifyId: 'kwrF0GlJWO8tLSyPxmqT6o',
+  bpm: 128,
+  key: 'F#m',
+  camelot: '11A'
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[deezer] Preview request: {
+  title: 'Low Tide Signals',
+  artist: 'Marlowe Vance',
+  isrc: 'USMKB2106674',
+  isrcSource: 'client',
+  spotifyId: 'Oyj3cenZUQ6lXuoXpqcV46',
+  duration_ms: 372000
+}
+[deezer] Lookup: {
+  isrc: 'USMKB2106674',
+  title: 'Low Tide Signals',
+  artist: 'Marlowe Vance',
+  queries: [ 'isrc:USMKB2106674', 'Low Tide Signals Marlowe Vance' ],
+  durationSec: 372
+}
+[deezer] Search: { query: 'isrc:USMKB2106674', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'isrc:USMKB2106674', reason: 'empty_results' }
+[deezer] Search: {
+  query: 'Low Tide Signals Marlowe Vance',
+  resultCount: 1,
+  titles: [ 'Low Tide Signals' ]
+}
+[deezer] Match accepted: {
+  query: 'Low Tide Signals Marlowe Vance',
+  reason: 'score_threshold',
+  score: 8,
+  title: 'Low Tide Signals',
+  artist: 'Marlowe Vance'
+}
+[deezer] Preview audio: {
+  spotifyId: 'Oyj3cenZUQ6lXuoXpqcV46',
+  deezerId: 145256412,
+  title: 'Low Tide Signals',
+  artist: 'Marlowe Vance',
+  previewUrl: 'https://cdnt-preview.dzcdn.net/api/1/1/9/d/f/0/9df7379f4389298ac3d62cf40c14c361.mp3?hdnea=exp=1796790542~acl=/api/1/1/9/d/f/0/9df7379f4389298ac3d62cf40c14c361.mp3*~data=user_id=0,application_id=42~hmac=3f6c57d5bc5e5b32f0a61dda16e6b885368f1c4922c9552aa9b0f956acd0d2a5',
+  byteLength: 2646044
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[deezer] Lookup: {
+  isrc: null,
+  title: 'Paper Satellites',
+  artist: 'Duskline',
+  queries: [ 'Paper Satellites Duskline' ],
+  durationSec: null
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[deezer] Search: { query: 'Paper Satellites Duskline', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'Paper Satellites Duskline', reason: 'empty_results' }
+[deezer] No match: { isrc: null, bestScore: 0, reasons: [ 'no_results' ] }
+[reccobeats] No features returned for ids: [ 'mock-paper-satellites' ]
+[deezer] Lookup: {
+  isrc: null,
+  title: 'DON’T BELIEVE IT',
+  artist: 'John Summit, Absolutely',
+  queries: [ 'DON’T BELIEVE IT John Summit' ],
+  durationSec: null
+}
+[deezer] Search: { query: 'DON’T BELIEVE IT John Summit', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'DON’T BELIEVE IT John Summit', reason: 'empty_results' }
+[deezer] No match: { isrc: null, bestScore: 0, reasons: [ 'no_results' ] }
+[reccobeats] No features returned for ids: [ 'mock-dont-believe-it' ]
+[deezer] Lookup: {
+  isrc: null,
+  title: 'Late Checkout',
+  artist: 'Kilo Harbor',
+  queries: [ 'Late Checkout Kilo Harbor' ],
+  durationSec: null
+}
+[deezer] Search: {
+  query: 'Late Checkout Kilo Harbor',
+  resultCount: 1,
+  titles: [ 'Late Checkout' ]
+}
+[deezer] Match accepted: {
+  reason: 'best_positive_score',
+  score: 3,
+  title: 'Late Checkout',
+  artist: 'Marlowe Vance',
+  reasons: [ 'artist_mismatch have="Marlowe Vance" want="Kilo Harbor"' ]
+}
+[reccobeats] No features returned for ids: [ 'mock-late-checkout' ]
+[deezer] Lookup: {
+  isrc: null,
+  title: 'Concrete Bloom',
+  artist: 'Mara Vey',
+  queries: [ 'Concrete Bloom Mara Vey' ],
+  durationSec: null
+}
+[deezer] Search: { query: 'Concrete Bloom Mara Vey', resultCount: 0, titles: [] }
+[deezer] Query rejected: { query: 'Concrete Bloom Mara Vey', reason: 'empty_results' }
+[deezer] No match: { isrc: null, bestScore: 0, reasons: [ 'no_results' ] }
+[reccobeats] No features returned for ids: [ 'mock-concrete-bloom' ]
+[deezer] Lookup: {
+  isrc: null,
+  title: 'Warehouse Prayer',
+  artist: 'Low Tide Club',
+  queries: [ 'Warehouse Prayer Low Tide Club' ],
+  durationSec: null
+}
+[deezer] Search: {
+  query: 'Warehouse Prayer Low Tide Club',
+  resultCount: 1,
+  titles: [ 'Warehouse Prayer' ]
+}
+[deezer] Match accepted: {
+  reason: 'best_positive_score',
+  score: 3,
+  title: 'Warehouse Prayer',
+  artist: 'June Halloway',
+  reasons: [ 'artist_mismatch have="June Halloway" want="Low Tide Club"' ]
+}
+[reccobeats] No features returned for ids: [ 'mock-warehouse-prayer' ]
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[spotify/search] Incoming query: house
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=house&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 8, tracksObject: { total: 70, limit: 8 } }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 84,
+  duplicateArtworkRowsSkipped: 4,
+  uniqueArtworkUrls: 80,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 80 }
+[tracks-cache] BPM/key catalog: 81
