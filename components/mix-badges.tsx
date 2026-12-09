@@ -101,7 +101,8 @@ export function CamelotBadge({ label, compat }: { label: string; compat?: KeyCom
         "inline-flex items-center justify-center min-w-[2.25rem] px-1.5 py-0.5 rounded-full border text-[11px] font-bold font-mono",
         !style && "border-border bg-white/5 text-foreground"
       )}
-      style={style ? { color: style.color, backgroundColor: style.bg, borderColor: style.border } : undefined}
+      // The tint sits on an opaque dark base, so artwork behind the row can't wash out the key's colour.
+      style={style ? { color: style.color, background: `linear-gradient(${style.bg}, ${style.bg}), rgb(9 9 11 / 0.92)`, borderColor: style.border } : undefined}
       title={compat?.description}
     >
       {label}

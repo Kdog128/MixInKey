@@ -252,6 +252,8 @@ export interface DigSummary {
   pool_count: number;
   /** A dig, re-dig or refill is queued or running (the gig list polls while any is). */
   researching: boolean;
+  /** The artwork of the pool's first track with a cover (the gig card's blurred background), or null. */
+  cover: string | null;
 }
 
 /**
@@ -259,10 +261,10 @@ export interface DigSummary {
  * the Dig tables aren't there yet (the list still loads).
  */
 export async function digSummaries(db: Db, clientId: string, gigIds: string[]): Promise<Map<string, DigSummary>> {
-  const summaries = new Map<string, DigSummary>(gigIds.map((id) => [id, { pool_count: 0, researching: false }]));
+  const summaries = new Map<string, DigSummary>(gigIds.map((id) => [id, { pool_count: 0, researching: false, cover: null }]));
   if (gigIds.length === 0) return summaries;
   const [pool, runs] = await Promise.all([
-    db.from("gig_pool_tracks").select("gig_id").eq("client_id", clientId).in("gig_id", gigIds),
+    db.from("gig_pool_tracks").select("gig_id, artwork_url").eq("client_id", clientId).in("gig_id", gigIds).order("position", { ascending: true }),
     db.from("research_runs").select("gig_id").eq("client_id", clientId).in("gig_id", gigIds).in("status", ["queued", "running"]),
   ]);
   const error = pool.error ?? runs.error;
@@ -273,7 +275,11 @@ export async function digSummaries(db: Db, clientId: string, gigIds: string[]): 
     }
     fail(error, "gig summaries");
   }
-  for (const row of (pool.data ?? []) as Row[]) summaries.get(String(row.gig_id))!.pool_count++;
+  for (const row of (pool.data ?? []) as Row[]) {
+    const summary = summaries.get(String(row.gig_id))!;
+    summary.pool_count++;
+    if (!summary.cover && typeof row.artwork_url === "string" && row.artwork_url) summary.cover = row.artwork_url;
+  }
   for (const row of (runs.data ?? []) as Row[]) summaries.get(String(row.gig_id))!.researching = true;
   return summaries;
 }

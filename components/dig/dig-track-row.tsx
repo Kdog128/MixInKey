@@ -10,7 +10,7 @@ import { ReactionButtons } from "@/components/dig/reaction-buttons";
 import { CamelotBadge } from "@/components/mix-badges";
 import type { BenchTrack, DigTrack, PoolTrack, Reaction } from "@/lib/dig/model";
 import { WILDCARD_LABEL } from "@/lib/dig/view";
-import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const ICON_BUTTON_CLASS =
@@ -117,6 +117,12 @@ function TempoKey({ track, wide }: { track: DigTrack; wide?: boolean }) {
   );
 }
 
+/** The row's surface with its cover, blurred, behind it (the shared card artwork treatment). */
+function rowSurface(track: DigTrack) {
+  const backdrop = artworkBackdrop(track.artwork_url, { opacity: 0.14 });
+  return { backdrop: backdrop.className, style: { ...cohesiveSurfaceStyle(), ...backdrop.style } };
+}
+
 function rowClass({ highlight, dragging, locked }: { highlight?: boolean; dragging?: boolean; locked?: boolean }) {
   return cn(
     COHESIVE_INNER_CARD_CLASS,
@@ -143,8 +149,9 @@ export function PoolTrackRow({
   onReact,
   onLock,
 }: RowProps & { track: PoolTrack; onReact: (reaction: Reaction | null) => void; onLock: (locked: boolean) => void }) {
+  const surface = rowSurface(track);
   return (
-    <div className={rowClass({ highlight, dragging, locked: track.locked })} style={cohesiveSurfaceStyle()} data-track-id={track.id}>
+    <div className={cn(rowClass({ highlight, dragging, locked: track.locked }), surface.backdrop)} style={surface.style} data-track-id={track.id}>
       <div
         className={cn(
           "grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 [grid-template-areas:'art_body_body'_'ctl_ctl_react']",
@@ -202,8 +209,9 @@ export function BenchTrackRow({
   dragging,
   onPromote,
 }: RowProps & { track: BenchTrack; onPromote: () => void }) {
+  const surface = rowSurface(track);
   return (
-    <div className={rowClass({ dragging })} style={cohesiveSurfaceStyle()} data-track-id={track.id}>
+    <div className={cn(rowClass({ dragging }), surface.backdrop)} style={surface.style} data-track-id={track.id}>
       <div className="flex items-start gap-2.5">
         {dragHandle !== undefined && (
           <span

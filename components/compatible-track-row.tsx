@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Music } from "lucide-react";
 import { CamelotBadge, TransitionBadge } from "@/components/mix-badges";
 import { keyCompatBetween, type MixBadgeTrack } from "@/lib/mix-badges";
-import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 export interface CompatibleTrackDisplay {
@@ -33,6 +33,7 @@ export function CompatibleTrackRow({
 }) {
   const compat = keyCompatBetween(from, track);
   const badge = <TransitionBadge from={from} to={track} variant="compact" />;
+  const backdrop = artworkBackdrop(track.image);
 
   return (
     <div
@@ -40,9 +41,10 @@ export function CompatibleTrackRow({
         COHESIVE_INNER_CARD_CLASS,
         "px-3 py-4 min-w-0 flex items-center gap-2 sm:gap-0",
         COMPATIBLE_TRACK_ROW_GRID_CLASS,
+        backdrop.className,
         className
       )}
-      style={cohesiveSurfaceStyle()}
+      style={{ ...cohesiveSurfaceStyle(), ...backdrop.style }}
     >
       {track.image ? (
         // eslint-disable-next-line @next/next/no-img-element

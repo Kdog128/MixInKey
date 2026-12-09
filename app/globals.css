@@ -323,3 +323,61 @@
   );
   pointer-events: none;
 }
+
+/**
+ * Album artwork as a card background (`artworkBackdrop()` in lib/ui-surfaces.ts):
+ * the cover, faint (and blurred on cards), painted between the card's surface
+ * and its content. One static layer per card, clipped to the card's corners
+ * with clip-path rather than overflow: hidden, so popovers inside still escape.
+ */
+.artwork-backdrop {
+  position: relative;
+  isolation: isolate;
+  /* Secondary text sits over artwork here, so it is lifted to keep WCAG AA (qa/contrast.mjs). */
+  --muted-foreground: oklch(0.76 0.03 265);
+}
+
+.artwork-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--artwork) center / cover no-repeat;
+  opacity: var(--artwork-opacity, 0.22);
+  filter: blur(var(--artwork-blur, 22px)) saturate(1.2) brightness(0.8);
+  clip-path: inset(0 round var(--artwork-radius, 1.05rem));
+  pointer-events: none;
+}
+
+/** Set Planner rows: a dark scrim behind the text, fading out towards the badges. */
+.artwork-backdrop-scrim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.45) 55%, rgba(0, 0, 0, 0.2) 100%);
+  pointer-events: none;
+}
+
+/**
+ * The app's dark ground instead of flat black (components/app-shell.tsx):
+ * `.app-texture` under the artwork mosaic — a deep violet-to-ink gradient with
+ * low purple/blue sheens — and `.app-grain` over it — a fine static grain
+ * (SVG turbulence, one 180 px tile the browser draws once) and a vignette.
+ * Static layers, no blend modes: they cost nothing per frame while the
+ * mosaic crossfades.
+ */
+.app-texture {
+  background:
+    radial-gradient(120% 70% at 50% 115%, rgba(76, 29, 149, 0.28) 0%, transparent 60%),
+    radial-gradient(80% 55% at 100% 0%, rgba(30, 58, 138, 0.2) 0%, transparent 60%),
+    radial-gradient(70% 50% at 0% 30%, rgba(88, 28, 135, 0.14) 0%, transparent 60%),
+    linear-gradient(180deg, #08070f 0%, #0a0815 55%, #0d0a1a 100%);
+}
+
+.app-grain {
+  background:
+    radial-gradient(140% 110% at 50% 35%, transparent 50%, rgba(0, 0, 0, 0.5) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.82 0 0 0 0 0.78 0 0 0 0 1 0 0 0 0.11 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}

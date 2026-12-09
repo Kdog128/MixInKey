@@ -19,7 +19,7 @@ import { moveItem } from "@/lib/dig/view";
 import { transitionKeyShift } from "@/lib/key-shift";
 import { keyCompatBetween } from "@/lib/mix-badges";
 import { hydrateFavoritesFromServer, isFavorite, toggleFavorite } from "@/lib/favorites";
-import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const SETLIST_TRACK_GRID_CLASS =
@@ -106,6 +106,7 @@ function SetlistTrackRow({
 }: SetlistTrackRowProps) {
   const { style: dragStyle, ...draggableProps } = dragProvided.draggableProps;
   const isDraggingVisual = snapshot.isDragging || snapshot.isClone;
+  const backdrop = artworkBackdrop(track.image, { blur: 0, opacity: 0.18, scrim: true });
 
   return (
     <div
@@ -120,9 +121,10 @@ function SetlistTrackRow({
           "h-full w-full px-3 py-4 min-w-0",
           "flex flex-wrap items-center gap-2 sm:gap-0",
           SETLIST_TRACK_GRID_CLASS,
+          backdrop.className,
           isDraggingVisual && "shadow-lg ring-1 ring-white/10"
         )}
-        style={cohesiveSurfaceStyle()}
+        style={{ ...cohesiveSurfaceStyle(), ...backdrop.style }}
       >
         <button
           type="button"

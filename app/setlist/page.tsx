@@ -550,7 +550,7 @@ export default function SetlistPage() {
 
   return (
     <main className="min-h-screen font-sans">
-      <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
+      <div className={cn(PAGE_CONTENT_CLASS, "gap-4 lg:max-w-5xl")}>
         <header className="flex flex-col gap-2">
           <PageHeader
             icon="list-music"

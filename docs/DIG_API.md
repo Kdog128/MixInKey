@@ -54,7 +54,7 @@ Call on the brief screen (Krate's header dot and the "Build the 50" guard). Neve
 - `PATCH /api/gigs/[id]` also takes `brief_settings` (replaces the object).
 - `brief_settings` (`BriefSettings`, validated by `briefSettingsSchema`): Krate's `theme`, `ageMin`/`ageMax` (18–60), `crowdType`, `decadeMin`/`decadeMax` (1950–2020, multiples of 10), `genres` (≤ 20), `energyMin`/`energyMax` (1–10), plus `popularity` (0 underground … 100 mainstream; 50 when unset), `wanted` (`[{ spotify_id?, title, artist, mix? }]`, ≤ 15: "tracks I already want", from the existing track search; researched first) and `vibe` (seed-flow answers). Only send keys the DJ touched.
 - Composer helpers in `lib/dig/brief.ts`: `THEMES`, `CROWD_TYPES`, `GENRE_CHIPS` (Krate's 18 + Deep House + UK Garage), `EXAMPLE_BRIEFS` (Halloween — Krate's verbatim — Fourth of July, rooftop day party; each with settings), `settingsSummary(settings)` (Krate's mono summary line, "none set" when empty), `popularityLabel(n)`.
-- `GET /api/gigs` → `{ gigs: (Gig & { dig: { pool_count, researching } | null })[] }`. Krate polled the list every 3 s while any gig was researching.
+- `GET /api/gigs` → `{ gigs: (Gig & { dig: { pool_count, researching, cover } | null })[] }` (`cover`: the first pool track's artwork URL, for the gig card's blurred background). Krate polled the list every 3 s while any gig was researching.
 
 ### Seed one track (second way in)
 

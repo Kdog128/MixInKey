@@ -7,7 +7,7 @@ import { readVisitorClientId } from "@/lib/visitor-id";
 
 /**
  * The visitor's gigs, newest first, each with its linked sets and its Dig
- * summary (`dig: { pool_count, researching }`, or null before the Dig
+ * summary (`dig: { pool_count, researching, cover }`, or null before the Dig
  * migration). Tables: supabase/migrations/*_cycle_*.sql.
  */
 export async function GET(request: NextRequest) {
