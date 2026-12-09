@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/recommendations/next-track/route";
-import { TRACK_2 } from "@/lib/recs/mock/fixtures";
+import { TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 
 const post = (body: unknown) =>
   POST(
@@ -37,17 +37,30 @@ describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
     const data = await res.json();
     expect(data.empty).toBeNull();
     expect(data.notes).toEqual([]);
-    expect(data.sources_used).toEqual(["playlists"]);
+    expect(data.sources_used).toEqual(["sets"]);
     expect(data.tracks).toHaveLength(3);
     expect(data.tracks[0]).toMatchObject({
-      name: "Late Checkout",
+      name: "Static Bloom (Extended Mix)",
       artist: "Kilo Harbor",
-      bpm: 127,
-      camelot: "8A",
-      compatibility: { type: "perfect" },
-      source: "playlists",
-      reason: "Next to “DON'T BELIEVE IT” in 1 public playlist",
+      bpm: 126,
+      camelot: "9A",
+      compatibility: { type: "energy_boost" },
+      source: "sets",
+      reason: "Played right after it in 3 sets, including Defected Ibiza 2026",
+      label: "Harbor Sound",
+      links: { tracklist: "https://tracklists.example/defected-ibiza-2026", beatport: "https://beatport.example/track/static-bloom" },
     });
+  });
+
+  it("never returns Track 1 of the pair or a song inside it", async () => {
+    const pair = { spotify_id: TRACK_1.id, name: TRACK_1.name, artist: TRACK_1.artists.join(", "), album: TRACK_1.album };
+    for (const widen of [false, true]) {
+      const data = await (await post({ track2, paired_with: pair, widen, exclude_spotify_ids: [] })).json();
+      for (const track of data.tracks) {
+        expect(track.spotify_id).not.toBe(TRACK_1.id);
+        expect(track.name).not.toMatch(/Witch Doctor/);
+      }
+    }
   });
 
   it("re-rolls with exclusions to new tracks", async () => {

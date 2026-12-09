@@ -10,7 +10,8 @@
 # 2. Applies, as `postgres`: qa/db/bootstrap.sql (Supabase-like roles, grants,
 #    auth.uid() stub) → qa/db/baseline-inferred.sql (the pre-existing tables)
 #    → qa/db/snapshot.sql (schema snapshot + test helpers) → every
-#    supabase/migrations/*.sql in name order → qa/db/assertions.sql.
+#    supabase/migrations/*.sql in name order → qa/db/assertions.sql, then
+#    each qa/db/assertions-*.sql (one per later feature) in name order.
 # 3. Prints every assertion as PASS/FAIL with a total. Exit 1 if any failed or
 #    a file didn't apply.
 # 4. Always stops the server and deletes the cluster (trap), unless KEEP_PGDATA=1.
@@ -76,7 +77,9 @@ for file in "${migrations[@]}"; do
 done
 
 assert_status=0
-apply "$DB_DIR/assertions.sql" || assert_status=$?
+for file in "$DB_DIR"/assertions.sql "$DB_DIR"/assertions-*.sql; do
+  apply "$file" || { assert_status=$?; break; }
+done
 
 echo
 echo "Assertions:"
@@ -94,7 +97,7 @@ read -r total failed < <("${PSQL[@]}" -At -F ' ' -c "select count(*), count(*) f
 echo
 echo "RLS/migration assertions: $((total - failed)) passed, $failed failed, $total total"
 if [ "$assert_status" != 0 ]; then
-  echo "test-db: assertions.sql stopped early (see the error above)" >&2
+  echo "test-db: the assertions stopped early (see the error above)" >&2
   exit 1
 fi
 [ "$failed" = 0 ] || exit 1
