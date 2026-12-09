@@ -8,7 +8,8 @@
  * tables) and `seed.ts`. To add a table in a later phase, add one entry to
  * `MOCK_TABLES` (mirroring its migration) and a test in `client.test.ts`.
  *
- * Key exports: `MOCK_TABLES`, `TableName`, `TableSchema`, `Row`.
+ * Key exports: `MOCK_TABLES`, `TableName`, `TableSchema`, `Row`, `MockTables`,
+ * `tableSchema`, `materializeRow`.
  */
 
 export type Row = Record<string, unknown>;
@@ -93,6 +94,18 @@ export const MOCK_TABLES = {
 
 export type TableName = keyof typeof MOCK_TABLES;
 
+/** Every table's rows, keyed by table name. */
+export type MockTables = Record<TableName, Row[]>;
+
 export function tableSchema(name: string): TableSchema | undefined {
   return Object.hasOwn(MOCK_TABLES, name) ? MOCK_TABLES[name as TableName] : undefined;
+}
+
+/** A full row: the given values, then column defaults, then null (an explicit `null` stays null). */
+export function materializeRow(schema: TableSchema, values: Row): Row {
+  const row: Row = {};
+  for (const column of schema.columns) {
+    row[column] = values[column] !== undefined ? values[column] : (schema.defaults?.[column]?.() ?? null);
+  }
+  return row;
 }

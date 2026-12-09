@@ -1,0 +1,78 @@
+=== pnpm build (7b8a93d Scope history, setlists, and favorites per visitor with client_id) ===
+
+> my-project@0.1.0 build /home/murmur/wt-phase0-before
+> next build
+
+▲ Next.js 16.2.6 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1734ms
+  Skipping validation of types
+  Finished TypeScript config validation in 4ms ...
+  Collecting page data using 17 workers ...
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+  Generating static pages using 17 workers (0/23) ...
+  Generating static pages using 17 workers (5/23) 
+  Generating static pages using 17 workers (11/23) 
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+  Generating static pages using 17 workers (17/23) 
+✓ Generating static pages using 17 workers (23/23) in 139ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /api/auth/callback/spotify
+├ ƒ /api/auth/spotify
+├ ƒ /api/deezer/preview
+├ ƒ /api/favorites
+├ ƒ /api/history
+├ ƒ /api/recommendations/bridge
+├ ƒ /api/recommendations/from-favorites
+├ ƒ /api/recommendations/next-track
+├ ƒ /api/setlists
+├ ƒ /api/setlists/[id]
+├ ƒ /api/spotify/features
+├ ƒ /api/spotify/recently-played
+├ ƒ /api/spotify/search
+├ ƒ /api/tracks/analysis
+├ ƒ /api/tracks/artwork-wall
+├ ƒ /api/tracks/essentia
+├ ƒ /api/tracks/metadata
+├ ƒ /favorites
+├ ƒ /history
+├ ƒ /recommendations
+└ ƒ /setlist
+
+
+ƒ Proxy (Middleware)
+
+ƒ  (Dynamic)  server-rendered on demand
+
+=== next start :3200 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3200
+- Network:       http://127.0.0.1:3200
+✓ Ready in 67ms
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
+[tracks-cache] Artwork wall: Supabase client unavailable
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 0 }
+[spotify/search] Incoming query: low tide
+[spotify-auth] Missing credentials: { hasClientId: false, hasClientSecret: false }
+[spotify/search] Unhandled error: Error: Spotify credentials are not configured. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in your project settings.
+    at r (.next/server/chunks/[root-of-the-server]__0gz.tb0._.js:1:1247)
+    at T (.next/server/chunks/[root-of-the-server]__0~26v5y._.js:1:4029)
+[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
+[tracks-cache] Artwork wall: Supabase client unavailable
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 0 }
+[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
+[tracks-cache] Artwork wall: Supabase client unavailable
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 0 }
+[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
+[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
+[tracks-cache] Artwork wall: Supabase client unavailable
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 0 }
+[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
+[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
+[supabase] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY
