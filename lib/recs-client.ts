@@ -1,0 +1,118 @@
+/**
+ * The one adapter between the DJ set cycle (Dig's bench, later Plan) and
+ * the recommendation engine the recs agent owns (`lib/recs/`). Server only.
+ *
+ * INTERIM ADAPTER. The recs agent will publish an official
+ * `getRecommendations()` (requested on Kdog128/MixInKey#2; none posted as of
+ * 2026-12-09). Until then this calls their existing published function,
+ * `recommendNextTracks(seed, { providers: getProviders() })` from
+ * `lib/recs/next-track.ts`, read-only: once per seed (🔥 and locked tracks
+ * with a Spotify id, BPM and key; at most `MAX_SEEDS`), excluding what the
+ * caller already has, and merges the picks (first seed's picks first, no
+ * duplicates). Swapping in the official interface is a change to this file
+ * only. It is not a second engine: no ranking or candidate generation
+ * happens here, and the caller's own filters and ordering (taste, 🧊,
+ * popularity, pool membership) stay in the caller (`lib/dig/rank.ts`).
+ *
+ * Seeds without a BPM or Camelot key can't seed `recommendNextTracks`; they
+ * are skipped and reported in `skipped`, and the caller falls back (Dig
+ * runs a small research query of its own, or reports that the bench
+ * couldn't refill).
+ *
+ * In mock mode the engine uses its own fixture catalog (`lib/recs/mock/`),
+ * so refill picks come from that catalog. Key exports: `getRecommendations`,
+ * `RecommendationInput`, `Recommendation`, `RecommendationResult`.
+ */
+import { recommendNextTracks } from "@/lib/recs/next-track";
+import { getProviders } from "@/lib/recs/providers";
+import type { Track } from "@/lib/track";
+
+const MAX_SEEDS = 3;
+
+export interface RecommendationInput {
+  /** Tracks to find more like (🔥, locked, or the set's last track). */
+  seeds: Pick<Track, "spotify_id" | "title" | "artist" | "album" | "bpm" | "camelot" | "release_date">[];
+  /** Spotify ids not to return (pool, bench, iced, already shown). */
+  exclude?: Iterable<string>;
+  /** Picks wanted per seed. */
+  count?: number;
+  /** Re-roll breadth (looser BPM, wider Last.fm). */
+  widen?: boolean;
+}
+
+export interface Recommendation {
+  spotify_id: string;
+  title: string;
+  artist: string;
+  artwork_url: string | null;
+  bpm: number;
+  camelot: string;
+  /** The engine's step, e.g. "playlists", "lastfm_track", "cache". */
+  source: string;
+  /** The engine's one line on why. */
+  reason: string;
+  /** Which seed it came from ("Artist — Title"). */
+  seed: string;
+  low_confidence: boolean;
+}
+
+export interface RecommendationResult {
+  picks: Recommendation[];
+  /** Seeds that couldn't be used (no Spotify id, BPM or key). */
+  skipped: string[];
+  /** The engine's "why nothing" messages and notes, for the log. */
+  notes: string[];
+}
+
+export async function getRecommendations(input: RecommendationInput): Promise<RecommendationResult> {
+  const providers = getProviders();
+  const exclude = new Set(input.exclude ?? []);
+  const picks: Recommendation[] = [];
+  const skipped: string[] = [];
+  const notes: string[] = [];
+
+  const usable = input.seeds.filter((seed) => {
+    const ok = Boolean(seed.spotify_id && seed.bpm && seed.camelot);
+    if (!ok) skipped.push(`${seed.artist} — ${seed.title}`);
+    return ok;
+  });
+
+  for (const seed of usable.slice(0, MAX_SEEDS)) {
+    const name = `${seed.artist} — ${seed.title}`;
+    try {
+      const outcome = await recommendNextTracks(
+        {
+          spotify_id: seed.spotify_id!,
+          bpm: seed.bpm!,
+          camelot: seed.camelot!,
+          name: seed.title,
+          artist: seed.artist,
+          album: seed.album || "",
+          release_date: seed.release_date ?? "",
+        },
+        { providers, count: input.count ?? 5, exclude: [...exclude], widen: input.widen }
+      );
+      for (const pick of outcome.tracks) {
+        if (exclude.has(pick.spotify_id)) continue;
+        exclude.add(pick.spotify_id);
+        picks.push({
+          spotify_id: pick.spotify_id,
+          title: pick.name,
+          artist: pick.artist,
+          artwork_url: pick.image,
+          bpm: pick.bpm,
+          camelot: pick.camelot,
+          source: pick.source,
+          reason: pick.reason,
+          seed: name,
+          low_confidence: pick.low_confidence === true,
+        });
+      }
+      if (outcome.empty) notes.push(`${name}: ${outcome.empty.message}`);
+      notes.push(...outcome.notes);
+    } catch (err) {
+      notes.push(`${name}: the recommendation engine failed (${err instanceof Error ? err.message : String(err)})`);
+    }
+  }
+  return { picks, skipped, notes };
+}

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import { useDocumentVisible } from "@/lib/use-document-visible";
+import { useVisualizerRunning } from "@/lib/visualizer/use-running";
 
 interface ArtworkMosaicWallProps {
   active?: boolean;
@@ -349,6 +350,8 @@ export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWal
   const [layoutSeed] = useState(() => Math.random());
   const cols = useMosaicGridCols();
   const documentVisible = useDocumentVisible();
+  // A running visualizer gets the GPU: the covers hold still behind it.
+  const visualizerRunning = useVisualizerRunning();
 
   useEffect(() => {
     if (!active) return;
@@ -412,7 +415,7 @@ export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWal
                 tileIndex={tileIndex}
                 initialUrlA={pair.urlA}
                 initialUrlB={pair.urlB}
-                canCycle={gridLayout.uniqueUrls.length > 1 && documentVisible}
+                canCycle={gridLayout.uniqueUrls.length > 1 && documentVisible && !visualizerRunning}
               />
             ))}
           </div>

@@ -14,6 +14,8 @@
  * - Reduced motion (context + `emulateMedia`), screenshots with
  *   `animations: "disabled"`, and a seeded `Math.random` (mosaic layout and
  *   placeholder picks repeat exactly).
+ * - The `next dev` dev-tools button is hidden, so dev-server runs (e2e) can
+ *   tap the phone nav underneath it.
  * - `freeze: true` additionally reports the tab as hidden to the app, which
  *   pauses the artwork-mosaic crossfades and placeholder rotation (they only
  *   run while `document.hidden` is false) — used for before/after stills.
@@ -82,6 +84,12 @@ export async function openPage(browser, { baseURL, viewport = "desktop", clientI
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
+      // `next dev`'s floating dev-tools button sits on top of the phone nav; hide it (no-op on production builds).
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent = "nextjs-portal { display: none; }";
+        document.head.append(style);
+      });
       if (freeze) {
         Object.defineProperty(Document.prototype, "hidden", { configurable: true, get: () => true });
         Object.defineProperty(Document.prototype, "visibilityState", { configurable: true, get: () => "hidden" });
@@ -99,7 +107,8 @@ export async function openPage(browser, { baseURL, viewport = "desktop", clientI
 /**
  * Collects console messages, page errors and failed requests per step.
  * `attach(page)` wires a page; `step(name)` starts a new group; `format()`
- * renders the grouped log with totals and the distinct errors.
+ * renders the grouped log (a message repeated within a step is written once
+ * with its count) with totals and the distinct errors.
  */
 export class ConsoleLog {
   constructor(header) {
@@ -166,9 +175,17 @@ export class ConsoleLog {
     for (const group of this.groups) {
       if (group.lines.length === 0) continue;
       out.push(`== ${group.name} ==`);
+      const seen = new Map();
       for (const line of group.lines) {
-        out.push(line.kind === "note" ? `  ${line.text}` : `  [${line.kind}] ${line.text}`);
+        if (line.kind === "note") {
+          out.push(`  ${line.text}`);
+          continue;
+        }
+        const text = `  [${line.kind}] ${line.text}`;
+        if (seen.has(text)) out[seen.get(text)].count += 1;
+        else seen.set(text, out.push({ text, count: 1 }) - 1);
       }
+      for (const i of seen.values()) out[i] = out[i].count > 1 ? `${out[i].text} (×${out[i].count})` : out[i].text;
       out.push("");
     }
     const c = this.counts();

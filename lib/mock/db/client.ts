@@ -23,6 +23,14 @@
  *   key 23503 (`on delete cascade` honoured), bad `onConflict` 42P10,
  *   `single()` on ≠ 1 row PGRST116, unfiltered update/delete 21000
  *   (Supabase's safeupdate).
+ * - Foreign keys `on delete cascade | restrict | set null`, and a schema
+ *   `touch` column (`updated_at`) set to now() on every update, like the
+ *   migrations' trigger.
+ *
+ * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
+ *   `claim_research_run` (returns the claimed row in an array, like a
+ *   `setof` function) and `heartbeat_research_run` (boolean). Unknown
+ *   functions answer PGRST202, like PostgREST before a migration is applied.
  *
  * Per-visitor tables trigger the lazy demo seed for every client_id the query
  * names (an `eq`/`match` on `client_id`, or `client_id` in written rows).
@@ -276,7 +284,7 @@ function project(tables: MockTables, table: TableName, row: Row, items: SelectIt
   const out: Row = {};
   for (const item of items) {
     if (item.kind === "all") Object.assign(out, row);
-    else if (item.kind === "column") out[item.alias] = row[item.name];
+    else if (item.kind === "column") out[item.alias] = row[item.name] ?? null;
     else {
       const { many, local, foreign } = relation(table, item.table);
       const related = tables[item.table].filter(
@@ -338,13 +346,14 @@ function checkConstraints(tables: MockTables, table: TableName, next: Row[], cha
   }
 }
 
-/** Deletes `doomed` from `tables[table]`, cascading (or refusing) per foreign keys. */
+/** Deletes `doomed` from `tables[table]`, cascading, nulling or refusing per foreign keys. */
 function removeRows(tables: MockTables, table: TableName, doomed: Set<Row>): void {
   for (const [child, schema] of Object.entries(MOCK_TABLES) as [TableName, TableSchema][]) {
     for (const [column, fk] of Object.entries(schema.references ?? {})) {
       if (fk.table !== table) continue;
       const keys = [...doomed].map((row) => row[fk.column]).filter((key) => !isNull(key));
-      const children = tables[child].filter((row) => !isNull(row[column]) && has(keys, row[column]));
+      const references = (row: Row) => !isNull(row[column]) && has(keys, row[column]);
+      const children = tables[child].filter(references);
       if (children.length === 0) continue;
       if (fk.onDelete === "restrict") {
         throw new DbError(
@@ -353,7 +362,15 @@ function removeRows(tables: MockTables, table: TableName, doomed: Set<Row>): voi
           `update or delete on table "${table}" violates foreign key constraint "${child}_${column}_fkey" on table "${child}"`
         );
       }
-      removeRows(tables, child, new Set(children));
+      if (fk.onDelete === "set null") {
+        // New row objects: the staged tables must not share mutations with the committed ones.
+        // Rows being deleted themselves (a self-reference) stay as they are, so the filter below still drops them.
+        tables[child] = tables[child].map((row) =>
+          references(row) && !doomed.has(row) ? { ...row, [column]: null } : row
+        );
+      } else {
+        removeRows(tables, child, new Set(children));
+      }
     }
   }
   tables[table] = tables[table].filter((row) => !doomed.has(row));
@@ -637,7 +654,7 @@ class MockQuery implements PromiseLike<MockResult> {
             next.push(materializeRow(schema, value));
             rows.push(next[next.length - 1]);
           } else if (!this.ignoreDuplicates) {
-            next[index] = { ...next[index], ...value };
+            next[index] = this.touched({ ...next[index], ...value });
             rows.push(next[index]);
           }
         }
@@ -650,7 +667,7 @@ class MockQuery implements PromiseLike<MockResult> {
         const rows: Row[] = [];
         staged[table] = current.map((row) => {
           if (!matches(row)) return row;
-          rows.push({ ...row, ...this.values[0] });
+          rows.push(this.touched({ ...row, ...this.values[0] }));
           return rows[rows.length - 1];
         });
         checkConstraints(staged, table, staged[table], rows);
@@ -663,6 +680,12 @@ class MockQuery implements PromiseLike<MockResult> {
         return { rows, count: rows.length, tables: staged, commit };
       }
     }
+  }
+
+  /** An updated row with the schema's `touch` column set to now (the updated_at trigger). */
+  private touched(row: Row): Row {
+    const column = this.schema?.touch;
+    return column ? { ...row, [column]: new Date().toISOString() } : row;
   }
 
   private requireFilter(): void {
@@ -699,9 +722,78 @@ class MockQuery implements PromiseLike<MockResult> {
   }
 }
 
-const client = { from: (table: string) => new MockQuery(table) };
+// ─── RPC (Postgres functions) ────────────────────────────────────────────────
 
-/** The mock DB as a `SupabaseClient` (only `from()` is implemented). */
+type RpcFunction = (args: Row) => unknown;
+
+const leaseSeconds = (value: unknown) => Math.max(5, Math.min(typeof value === "number" ? value : 60, 900));
+const isoIn = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
+
+/** Emulations of the migrations' functions, with the same rules (see 20261209020100_cycle_dig.sql). */
+const RPC: Record<string, RpcFunction> = {
+  /** Claims the oldest queued run or running run with an expired lease (or `p_run_id`, if claimable). Returns 0 or 1 rows. */
+  claim_research_run({ p_worker, p_lease_seconds, p_run_id }) {
+    const db = mockDb();
+    const now = Date.now();
+    const claimable = sortRows(
+      db.tables.research_runs.filter(
+        (run) =>
+          (p_run_id == null || run.id === p_run_id) &&
+          (run.status === "queued" ||
+            (run.status === "running" && Date.parse(String(run.lease_expires_at ?? "")) < now))
+      ),
+      [{ column: "created_at", ascending: true, nullsFirst: false }]
+    )[0];
+    if (!claimable) return [];
+    const stamp = new Date(now).toISOString();
+    const claimed: Row = {
+      ...claimable,
+      status: "running",
+      lease_owner: p_worker,
+      lease_expires_at: isoIn(leaseSeconds(p_lease_seconds)),
+      heartbeat_at: stamp,
+      started_at: claimable.started_at ?? stamp,
+      attempts: Number(claimable.attempts ?? 0) + 1,
+      updated_at: stamp,
+    };
+    db.tables = { ...db.tables, research_runs: db.tables.research_runs.map((run) => (run === claimable ? claimed : run)) };
+    markDirty();
+    return [claimed];
+  },
+  /** Extends the lease while `p_worker` holds it on a running run; false when the lease was lost. */
+  heartbeat_research_run({ p_run_id, p_worker, p_lease_seconds }) {
+    const db = mockDb();
+    const held = db.tables.research_runs.find(
+      (run) => run.id === p_run_id && run.status === "running" && run.lease_owner === p_worker
+    );
+    if (!held) return false;
+    const stamp = new Date().toISOString();
+    const next = { ...held, heartbeat_at: stamp, lease_expires_at: isoIn(leaseSeconds(p_lease_seconds)), updated_at: stamp };
+    db.tables = { ...db.tables, research_runs: db.tables.research_runs.map((run) => (run === held ? next : run)) };
+    markDirty();
+    return true;
+  },
+};
+
+function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {
+  return Promise.resolve().then((): MockResult => {
+    const call = Object.hasOwn(RPC, fn) ? RPC[fn] : undefined;
+    if (!call) {
+      const error = {
+        message: `Could not find the function public.${fn} in the schema cache`,
+        code: "PGRST202",
+        details: null,
+        hint: null,
+      };
+      return { data: null, error, count: null, status: 404, statusText: STATUS_TEXT[404] };
+    }
+    return { data: wire(call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
+  });
+}
+
+const client = { from: (table: string) => new MockQuery(table), rpc };
+
+/** The mock DB as a `SupabaseClient` (`from()` and `rpc()` for the functions in `RPC`). */
 export function createMockSupabaseClient(): SupabaseClient {
   return client as unknown as SupabaseClient;
 }

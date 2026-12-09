@@ -124,7 +124,9 @@ export async function findDeezerPreview(input: {
     durationSec: durationSec ?? null,
   });
 
-  let best: DeezerSearchTrack | null = null;
+  // Not `let best: DeezerSearchTrack | null = null`: TS narrows that to `null` and misses the
+  // assignment in the nested loop, so the best_positive_score branch below looked unreachable.
+  let best = null as DeezerSearchTrack | null;
   let bestScore = 0;
   let bestReasons: string[] = ["no_results"];
 
