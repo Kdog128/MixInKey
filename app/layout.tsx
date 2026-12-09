@@ -5,6 +5,7 @@ import { headers } from 'next/headers'
 import { AppMobileNav } from '@/components/app-mobile-nav'
 import { AppShell } from '@/components/app-shell'
 import { AppSidebar } from '@/components/app-sidebar'
+import { Toaster } from '@/components/ui/toast'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -56,6 +57,7 @@ export default async function RootLayout({
         <AppSidebar initialPathname={initialPathname} />
         <AppMobileNav initialPathname={initialPathname} />
         <AppShell>{children}</AppShell>
+        <Toaster />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

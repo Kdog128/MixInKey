@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ListMusic } from "lucide-react";
+import { CalendarDays, Layers, ListMusic } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
 import { formatGigDate, formatGigTimes, type Gig } from "@/lib/gigs/model";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -7,7 +7,29 @@ import { cn } from "@/lib/utils";
 
 const trackCount = (n: number) => `${n} ${n === 1 ? "track" : "tracks"}`;
 
-/** One gig in the list: name, when, its set, and where it is in the cycle. */
+/** Krate's card status: researching (pulsing), "{n} in pool", or not dug; nothing before the Dig migration. */
+function PoolLine({ dig }: { dig: Gig["dig"] }) {
+  if (!dig) return null;
+  return (
+    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Layers className="size-3.5 flex-shrink-0" />
+      {dig.researching ? (
+        <span className="flex items-center gap-1.5 font-medium text-[#c084fc]">
+          <span className="size-1.5 animate-pulse rounded-full bg-[#c084fc] motion-reduce:animate-none" aria-hidden="true" />
+          Researching · {dig.pool_count}/50 in pool
+        </span>
+      ) : dig.pool_count > 0 ? (
+        <span>
+          <span className="text-foreground/90">{dig.pool_count}</span> in pool
+        </span>
+      ) : (
+        "Not dug yet"
+      )}
+    </p>
+  );
+}
+
+/** One gig in the list: name, when, its pool, its set, and where it is in the cycle. */
 export function GigCard({ gig }: { gig: Gig }) {
   const when = [formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ");
   const set = gig.sets[0];
@@ -28,6 +50,7 @@ export function GigCard({ gig }: { gig: Gig }) {
           <CalendarDays className="size-3.5 flex-shrink-0" />
           <span className="truncate">{when || "No date yet"}</span>
         </p>
+        <PoolLine dig={gig.dig} />
         <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
           <ListMusic className="size-3.5 flex-shrink-0" />
           <span className="truncate">
