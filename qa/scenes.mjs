@@ -1666,6 +1666,9 @@ const PHASE_6A = {
               await page.getByLabel("Notes").fill("UKG run landed. Pull the peak a track earlier next time; the off-plan pick saved the middle.");
               await page.getByRole("button", { name: "Save review" }).click(QUICK);
               await page.getByRole("button", { name: "Update review" }).waitFor(QUICK);
+              // The "Review saved" toast would sit over the frame's edge (the frozen clock keeps it up).
+              await page.getByRole("button", { name: "Dismiss" }).click(QUICK).catch(() => undefined);
+              await page.getByText("Review saved").waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
             }
             await showSection(page, "#rate");
           },
