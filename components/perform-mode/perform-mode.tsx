@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeftRight, Cable, ChevronLeft, ChevronRight, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
+import { ArrowLeftRight, AudioWaveform, Cable, ChevronLeft, ChevronRight, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
 import { DeckStrip } from "@/components/perform/deck-strip";
 import { IntelChips, CONTRAST_LABEL } from "@/components/perform-mode/intel-chips";
 import { OffPlanDialog, type OffPlanContrast } from "@/components/perform-mode/off-plan-dialog";
@@ -11,6 +11,11 @@ import { SetPanel, type SetPanelTab } from "@/components/perform-mode/set-panel"
 import { StatusChips } from "@/components/perform-mode/status-chips";
 import { NowPlaying, UpNext } from "@/components/perform-mode/track-panels";
 import { toast } from "@/components/ui/toast";
+import { useAudioSource } from "@/components/visualizer/use-audio-source";
+import type { PerformVisuals } from "@/components/visualizer/use-perform-visuals";
+import { Visualizer } from "@/components/visualizer/visualizer";
+import { VisualsPanel } from "@/components/visualizer/visuals-panel";
+import { AUDIO_SOURCE_LABELS, PRESETS } from "@/lib/visualizer/settings";
 import { setTimeline } from "@/lib/perform/intel";
 import type { GigClockInput } from "@/lib/perform/peak";
 import { playingIndex, upNextIndex, type PerformAction } from "@/lib/perform/state";
@@ -47,6 +52,7 @@ const SHORTCUTS: [string, string][] = [
   ["←", "Back"],
   ["S", "Swap"],
   ["O", "Off-plan"],
+  ["V", "Visuals"],
   ["F", "Full screen"],
 ];
 
@@ -64,8 +70,10 @@ function isShortcut(event: globalThis.KeyboardEvent): boolean {
  * badge and key-shift advice; the set's elapsed/remaining time across the
  * colour-language arc with "you are here"; live chips (peak-hour countdown,
  * the set's own peak, fatigue); big Back / Swap / Next and Off-plan, with
- * keyboard shortcuts; the controller's deck strip when one is connected. The
- * screen is kept awake while it's open.
+ * keyboard shortcuts; the controller's deck strip when one is connected; the
+ * live visualizer as a panel or behind everything (`visuals`, the DJ's
+ * choice in the side panel's Visuals tab, which also holds the crowd screen
+ * controls, `crowd`). The screen is kept awake while it's open.
  *
  * A modal dialog over the `/perform` launcher, which owns the session
  * (`usePerformSession`): exiting leaves the set running, and the launcher
@@ -79,6 +87,9 @@ export function PerformMode({
   session,
   gigId,
   gig,
+  visuals,
+  crowd,
+  crowdScreens,
 }: {
   open: boolean;
   onExit: () => void;
@@ -87,6 +98,11 @@ export function PerformMode({
   session: PerformSessionApi;
   gigId: string | null;
   gig: GigClockInput | null;
+  visuals: PerformVisuals;
+  /** The crowd screen's controls, at the top of the Visuals tab. */
+  crowd: ReactNode;
+  /** Crowd screens connected on this device: a preview plays there, not here. */
+  crowdScreens: number;
 }) {
   const { state, act, controller, log, restart } = session;
   const ended = state.endedAt != null;
@@ -107,6 +123,15 @@ export function PerformMode({
   const timeline = setTimeline(state, at);
   const cue = nowTrack ? mixCue(nowTrack, nextTrack, clock.trackElapsedMs) : null;
   const connected = controller.status === "ready" && controller.input != null;
+  const { choice } = visuals;
+  const showVisuals = open && !ended && choice.placement !== "off";
+  const audio = useAudioSource({
+    source: showVisuals ? choice.source : "clock",
+    deviceId: choice.deviceId,
+    preview: nowTrack ? { id: nowTrack.spotify_id || nowTrack.key, title: nowTrack.name, artist: nowTrack.artist, duration_ms: nowTrack.duration_ms } : null,
+    audible: crowdScreens === 0,
+  });
+  const visualizer = showVisuals ? <Visualizer preset={choice.preset} safe={choice.safe} scene={visuals.scene} analyser={audio.analyser} className="size-full" /> : null;
 
   const step = (action: PerformAction) => {
     setConfirmEnd(false);
@@ -135,6 +160,9 @@ export function PerformMode({
       case "o":
       case "O":
         return run(() => openOffPlan());
+      case "v":
+      case "V":
+        return run(() => setPanel({ open: true, tab: "visuals" }));
       case "f":
       case "F":
         return run(fullscreen.toggle);
@@ -163,6 +191,11 @@ export function PerformMode({
           className="app-texture fixed inset-0 z-[100] flex flex-col overflow-y-auto outline-none"
           data-perform-mode
         >
+          {choice.placement === "background" && visualizer && (
+            <div className="pointer-events-none fixed inset-0 opacity-90" data-testid="visualizer-background">
+              {visualizer}
+            </div>
+          )}
           <div className="app-grain pointer-events-none fixed inset-0" aria-hidden="true" />
           <div className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 pt-3 md:px-8 md:pt-4">
             <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -179,6 +212,9 @@ export function PerformMode({
                 </HeaderButton>
                 <HeaderButton label="Controller" onClick={() => setPanel({ open: true, tab: "controller" })}>
                   <Cable className="size-4" />
+                </HeaderButton>
+                <HeaderButton label="Visuals and crowd screen" onClick={() => setPanel({ open: true, tab: "visuals" })}>
+                  <AudioWaveform className="size-4" />
                 </HeaderButton>
                 {fullscreen.supported && (
                   <HeaderButton label={fullscreen.active ? "Leave full screen" : "Full screen"} onClick={fullscreen.toggle}>
@@ -211,13 +247,32 @@ export function PerformMode({
             ) : (
               <>
                 <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                  <NowPlaying track={nowTrack} elapsedMs={clock.trackElapsedMs} cue={cue} />
+                  <NowPlaying track={nowTrack} elapsedMs={clock.trackElapsedMs} cue={cue} onTaps={visuals.onTaps} />
                   <div className="flex min-w-0 flex-col gap-4">
                     <UpNext playing={nowTrack} track={nextTrack} then={thenTrack} onSkip={() => step({ type: "skip" })} />
                     {/* The phases 10–18 track's deck strip, as is, under up next: the transport stays on screen. */}
                     {connected && (
                       <section aria-label="Decks" className="rounded-xl border border-border p-2.5" style={cohesiveSurfaceStyle()}>
                         <DeckStrip sync={controller.sync} trackTitle={(p) => `#${p + 1} ${state.order[p]?.name ?? "Unknown track"}`} />
+                      </section>
+                    )}
+                    {/* Fills what up next leaves of the row (no height of its own), so the dashboard never grows for it. */}
+                    {choice.placement === "panel" && visualizer && (
+                      <section aria-label="Visualizer" className="flex min-h-[8rem] flex-1 flex-col gap-2 rounded-xl border border-border p-2.5" style={cohesiveSurfaceStyle()}>
+                        <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg" data-testid="visualizer-panel">
+                          <div className="absolute inset-0">{visualizer}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPanel({ open: true, tab: "visuals" })}
+                          className="flex items-center justify-between gap-2 rounded-md px-1 text-left text-xs text-foreground/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+                        >
+                          <span className="truncate">
+                            {PRESETS[choice.preset].label} · {audio.analyser ? AUDIO_SOURCE_LABELS[choice.source].label : "BPM clock"}
+                            {!choice.safe && " · safe mode off"}
+                          </span>
+                          <span className="flex-shrink-0 font-medium text-[#c084fc]">Visuals</span>
+                        </button>
                       </section>
                     )}
                   </div>
@@ -279,6 +334,16 @@ export function PerformMode({
             state={state}
             controller={controller}
             onPlayNext={(position) => step({ type: "play_next", position })}
+            visuals={
+              <VisualsPanel
+                choice={choice}
+                onChange={visuals.update}
+                audio={{ status: showVisuals ? audio.status : "clock", label: audio.label, detail: audio.detail, resume: audio.resume }}
+                bpm={nowTrack?.bpm ?? null}
+                onTaps={visuals.onTaps}
+                crowd={crowd}
+              />
+            }
           />
         </Dialog.Popup>
       </Dialog.Portal>

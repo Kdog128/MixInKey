@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { RotateCcw } from "lucide-react";
 import { addTap, compareTempo, TAP_RESET_MS, tapTempo, type TempoRelation } from "@/lib/tap-tempo";
@@ -22,13 +22,25 @@ const RELATION: Record<TempoRelation, { tone: string; text: (listed: number, tap
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
-/** The pad and the reading; `T` taps while it's open. */
-function TapPad({ listed }: { listed: number | null }) {
+/**
+ * The pad and the reading; `T` taps while it's open. `onTaps` hears the
+ * run of taps (epoch ms) after each one — the visualizer's BPM clock takes
+ * its phase (and, once steady, its tempo) from them.
+ */
+export function TapPad({ listed, onTaps }: { listed: number | null; onTaps?: (taps: readonly number[]) => void }) {
   const [taps, setTaps] = useState<number[]>([]);
   const [paused, setPaused] = useState(false);
+  const current = useRef<number[]>([]);
+  const onTapsRef = useRef(onTaps);
+  useEffect(() => {
+    onTapsRef.current = onTaps;
+  });
   const tap = useCallback(() => {
-    setTaps((prev) => addTap(prev, performance.now()));
+    const next = addTap(current.current, performance.now());
+    current.current = next;
+    setTaps(next);
     setPaused(false);
+    onTapsRef.current?.(next.map((t) => performance.timeOrigin + t));
   }, []);
   const result = tapTempo(taps);
   const relation = result.bpm != null ? compareTempo(result.bpm, listed) : null;
@@ -87,6 +99,7 @@ function TapPad({ listed }: { listed: number | null }) {
         <button
           type="button"
           onClick={() => {
+            current.current = [];
             setTaps([]);
             setPaused(false);
           }}
@@ -105,9 +118,22 @@ function TapPad({ listed }: { listed: number | null }) {
  * A BPM display that opens a tap-tempo pad: tap (or press T) along to the
  * track and compare with the listed BPM, half/double-time included. Wraps
  * the BPM wherever one is shown (pool and bench rows, set rows, track cards,
- * Prep); `children` is the BPM as that place shows it.
+ * Prep); `children` is the BPM as that place shows it. In Perform mode
+ * `onTaps` also lines the visualizer's beat up with the taps.
  */
-export function TapTempo({ bpm, title, children, className }: { bpm: number | null; title?: string; children: ReactNode; className?: string }) {
+export function TapTempo({
+  bpm,
+  title,
+  children,
+  className,
+  onTaps,
+}: {
+  bpm: number | null;
+  title?: string;
+  children: ReactNode;
+  className?: string;
+  onTaps?: (taps: readonly number[]) => void;
+}) {
   return (
     <Popover.Root>
       <Popover.Trigger
@@ -129,7 +155,7 @@ export function TapTempo({ bpm, title, children, className }: { bpm: number | nu
               <span className="truncate font-mono text-[11px] text-muted-foreground">{bpm != null ? `listed ${fmt(bpm)}` : "no listed BPM"}</span>
             </div>
             {title && <Popover.Description className="-mt-1.5 mb-2.5 truncate text-xs text-foreground/80">{title}</Popover.Description>}
-            <TapPad listed={bpm} />
+            <TapPad listed={bpm} onTaps={onTaps} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

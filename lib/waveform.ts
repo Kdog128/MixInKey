@@ -11,9 +11,11 @@
  * at once, a track loads once however many rows ask, and a track with no
  * preview is remembered for the session.
  *
- * Used by `components/waveform-peek.tsx` (pool rows, set rows, track cards).
- * Key exports: `computePeaks` (pure), `loadWaveform`, `cachedWaveform`,
- * `WaveformSource`, `WAVEFORM_BINS`.
+ * Used by `components/waveform-peek.tsx` (pool rows, set rows, track cards);
+ * the visualizer's preview source (`lib/visualizer/audio.ts`) fetches its
+ * audio through `previewBytes`. Key exports: `computePeaks` (pure),
+ * `loadWaveform`, `cachedWaveform`, `previewBytes`, `WaveformSource`,
+ * `WAVEFORM_BINS`.
  */
 import { keyValueStore } from "@/lib/idb-store";
 
@@ -70,7 +72,7 @@ async function limited<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /** The preview's bytes: its URL when it has one (falling back if the CDN refuses a cross-origin read), else the Deezer route. */
-async function previewBytes(source: WaveformSource): Promise<ArrayBuffer | null> {
+export async function previewBytes(source: WaveformSource): Promise<ArrayBuffer | null> {
   if (source.preview_url) {
     const res = await fetch(source.preview_url).catch(() => null);
     if (res?.ok) return res.arrayBuffer();

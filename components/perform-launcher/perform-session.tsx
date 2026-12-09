@@ -6,6 +6,7 @@ import { Music, Pencil, Play } from "lucide-react";
 import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
 import { PerformMode } from "@/components/perform-mode/perform-mode";
 import { TapTempo } from "@/components/tap-tempo";
+import { usePerformVisuals } from "@/components/visualizer/use-perform-visuals";
 import { formatGigTimes, type Gig } from "@/lib/gigs/model";
 import { playingIndex, upNextIndex, type PerformTrack } from "@/lib/perform/state";
 import { usePerformSession } from "@/lib/perform/use-perform-session";
@@ -62,6 +63,7 @@ export function PerformSession({
   const { tracks } = set;
   const session = usePerformSession({ key: pickKey, tracks, gigId: set.gigId, setlistId: set.setlistId });
   const { state, controller } = session;
+  const visuals = usePerformVisuals(state);
   const [open, setOpen] = useState(startOpen);
   const pushed = useRef(false);
   const playing = playingIndex(state);
@@ -146,7 +148,18 @@ export function PerformSession({
         </ol>
       </section>
 
-      <PerformMode open={open} onExit={exit} title={set.title} source={set.source} session={session} gigId={set.gigId} gig={set.gig} />
+      <PerformMode
+        open={open}
+        onExit={exit}
+        title={set.title}
+        source={set.source}
+        session={session}
+        gigId={set.gigId}
+        gig={set.gig}
+        visuals={visuals}
+        crowd={null}
+        crowdScreens={0}
+      />
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tabs } from "@base-ui/react/tabs";
 import { X } from "lucide-react";
@@ -11,7 +12,7 @@ import type { PerformState } from "@/lib/perform/state";
 import { COHESIVE_CARD_CLASS, COHESIVE_INNER_CARD_CLASS, EYEBROW_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-export type SetPanelTab = "order" | "controller";
+export type SetPanelTab = "order" | "controller" | "visuals";
 
 const TAB_CLASS = cn(
   "flex-1 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors",
@@ -21,9 +22,10 @@ const TAB_CLASS = cn(
 
 /**
  * Perform mode's side panel: the running order (played, playing, up next
- * and the rest, each later track with "Play next"; what was skipped) and the
+ * and the rest, each later track with "Play next"; what was skipped), the
  * controller — the phases 10–18 track's Live sync panel, rendered as is on
- * the session's controller.
+ * the session's controller — and `visuals` (the visualizer and crowd screen
+ * controls).
  */
 export function SetPanel({
   open,
@@ -33,6 +35,7 @@ export function SetPanel({
   state,
   controller,
   onPlayNext,
+  visuals,
 }: {
   open: boolean;
   tab: SetPanelTab;
@@ -41,6 +44,7 @@ export function SetPanel({
   state: PerformState;
   controller: ControllerSync;
   onPlayNext: (position: number) => void;
+  visuals: ReactNode;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -64,6 +68,9 @@ export function SetPanel({
               <Tabs.Tab value="controller" className={TAB_CLASS}>
                 Controller
               </Tabs.Tab>
+              <Tabs.Tab value="visuals" className={TAB_CLASS}>
+                Visuals
+              </Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="order">
               <RunningOrder state={state} onPlayNext={onPlayNext} />
@@ -72,6 +79,7 @@ export function SetPanel({
             <Tabs.Panel value="controller" keepMounted>
               <LiveSyncPanel controller={controller} tracks={state.order} />
             </Tabs.Panel>
+            <Tabs.Panel value="visuals">{visuals}</Tabs.Panel>
           </Tabs.Root>
         </Dialog.Popup>
       </Dialog.Portal>

@@ -1,0 +1,135 @@
+/**
+ * The visualizer's audio inputs (browser only): an `AnalyserNode` on the
+ * microphone / line-in, or on a track's 30-second preview, from one shared
+ * `AudioContext` per window. The third source, the BPM clock, needs no audio.
+ *
+ * - `openMic(deviceId)`: `getUserMedia` with the browser's voice processing
+ *   off (echo cancellation, noise suppression and auto gain would flatten a
+ *   mixer's line out), into an analyser — never to the speakers.
+ * - `openPreview(track, { audible })`: the preview's bytes (`previewBytes`
+ *   from `lib/waveform.ts`: the track's preview URL or the Deezer route; mock
+ *   mode's synthesized clips) looped in an `<audio>` element routed through
+ *   the analyser, and to the speakers only when `audible` (`setAudible`
+ *   changes it later), so one window plays it while others only analyse it.
+ * - `audioInputs()`: the microphones / line-ins for the device picker (their
+ *   names show once the browser has been allowed the microphone).
+ * - `resumeAudio()`: browsers start an `AudioContext` suspended until a
+ *   click; the crowd screen asks for one when it needs to.
+ *
+ * Used by `components/visualizer/use-audio-source.ts`. Key exports:
+ * `AudioInput`, `openMic`, `openPreview`, `audioInputs`, `audioContext`,
+ * `resumeAudio`, `audioSuspended`, `PreviewTrack`.
+ */
+import { ANALYSER_SMOOTHING } from "@/lib/visualizer/dsp";
+import { previewBytes } from "@/lib/waveform";
+
+export interface AudioInput {
+  analyser: AnalyserNode;
+  /** The device's or the track's name. */
+  label: string;
+  /** Preview only: route it to the speakers or not. */
+  setAudible?: (audible: boolean) => void;
+  stop: () => void;
+}
+
+export interface PreviewTrack {
+  id: string;
+  title: string;
+  artist: string;
+  duration_ms?: number | null;
+}
+
+let context: AudioContext | null = null;
+
+export function audioContext(): AudioContext {
+  context ??= new AudioContext({ latencyHint: "interactive" });
+  return context;
+}
+
+export const audioSuspended = () => context?.state === "suspended";
+
+/** Resumes the shared context (call from a click). */
+export async function resumeAudio(): Promise<boolean> {
+  const ctx = audioContext();
+  if (ctx.state === "suspended") await ctx.resume().catch(() => undefined);
+  return ctx.state === "running";
+}
+
+function analyser(ctx: AudioContext): AnalyserNode {
+  const node = ctx.createAnalyser();
+  node.fftSize = 2048;
+  node.smoothingTimeConstant = ANALYSER_SMOOTHING;
+  node.minDecibels = -100;
+  node.maxDecibels = -30;
+  return node;
+}
+
+export async function openMic(deviceId: string | null): Promise<AudioInput> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+    },
+  });
+  const ctx = audioContext();
+  const node = analyser(ctx);
+  const source = ctx.createMediaStreamSource(stream);
+  source.connect(node);
+  void ctx.resume().catch(() => undefined);
+  const track = stream.getAudioTracks()[0];
+  return {
+    analyser: node,
+    label: track?.label || "Microphone",
+    stop: () => {
+      source.disconnect();
+      for (const t of stream.getTracks()) t.stop();
+    },
+  };
+}
+
+export async function openPreview(track: PreviewTrack, { audible }: { audible: boolean }): Promise<AudioInput | null> {
+  const bytes = await previewBytes({ id: track.id, title: track.title, artist: track.artist, preview_url: null, duration_ms: track.duration_ms ?? null });
+  if (!bytes) return null;
+  const url = URL.createObjectURL(new Blob([bytes]));
+  const element = new Audio(url);
+  element.loop = true;
+  const ctx = audioContext();
+  const node = analyser(ctx);
+  const source = ctx.createMediaElementSource(element);
+  source.connect(node);
+  let out = false;
+  const setAudible = (on: boolean) => {
+    if (on === out) return;
+    out = on;
+    if (on) node.connect(ctx.destination);
+    else node.disconnect();
+  };
+  setAudible(audible);
+  void ctx.resume().catch(() => undefined);
+  // Autoplay may wait for a click (the crowd screen asks); it starts as soon as the context runs.
+  void element.play().catch(() => {
+    const retry = () => void element.play().catch(() => undefined);
+    ctx.addEventListener("statechange", retry, { once: true });
+  });
+  return {
+    analyser: node,
+    label: `${track.title} · preview`,
+    setAudible,
+    stop: () => {
+      element.pause();
+      source.disconnect();
+      node.disconnect();
+      URL.revokeObjectURL(url);
+    },
+  };
+}
+
+export async function audioInputs(): Promise<{ id: string; label: string }[]> {
+  if (!navigator.mediaDevices?.enumerateDevices) return [];
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  return devices
+    .filter((d) => d.kind === "audioinput")
+    .map((d, i) => ({ id: d.deviceId, label: d.label || (d.deviceId === "default" ? "Default input" : `Input ${i + 1}`) }));
+}

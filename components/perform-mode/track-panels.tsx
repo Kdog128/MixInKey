@@ -14,12 +14,12 @@ import { cn } from "@/lib/utils";
 
 const CARD = cn(COHESIVE_INNER_CARD_CLASS, "relative flex min-w-0 flex-col gap-4 p-4 md:p-5");
 
-function Readings({ track, size }: { track: PerformTrack; size: "lg" | "md" }) {
+function Readings({ track, size, onTaps }: { track: PerformTrack; size: "lg" | "md"; onTaps?: (taps: readonly number[]) => void }) {
   const big = size === "lg";
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className={cn("rounded-lg border border-white/15 bg-black/40 px-3 py-1 font-mono font-bold tabular-nums text-foreground", big ? "text-2xl md:text-4xl" : "text-xl md:text-2xl")}>
-        <TapTempo bpm={track.bpm} title={track.name}>
+        <TapTempo bpm={track.bpm} title={track.name} onTaps={onTaps}>
           {track.bpm != null ? Math.round(track.bpm) : "—"}
         </TapTempo>
         <span className={cn("ml-1.5 font-sans font-semibold text-foreground/60", big ? "text-sm md:text-base" : "text-xs md:text-sm")}>BPM</span>
@@ -59,8 +59,8 @@ function cueText(cue: MixCue): { lead: string; time: string } {
   }
 }
 
-/** Now playing at booth size: cover, title, artist, BPM (tap to check it) and key, the track's progress with the mix cue on it. */
-export function NowPlaying({ track, elapsedMs, cue }: { track: PerformTrack | null; elapsedMs: number; cue: MixCue | null }) {
+/** Now playing at booth size: cover, title, artist, BPM (tap to check it — and line the visuals' beat up) and key, the track's progress with the mix cue on it. */
+export function NowPlaying({ track, elapsedMs, cue, onTaps }: { track: PerformTrack | null; elapsedMs: number; cue: MixCue | null; onTaps?: (taps: readonly number[]) => void }) {
   const backdrop = artworkBackdrop(track?.image, { blur: 40, opacity: 0.18 });
   return (
     <section aria-labelledby="now-playing-label" className={cn(CARD, backdrop.className)} style={{ ...cohesiveSurfaceStyle(), ...backdrop.style }}>
@@ -78,7 +78,7 @@ export function NowPlaying({ track, elapsedMs, cue }: { track: PerformTrack | nu
                 </h2>
                 <p className="mt-1 truncate text-lg text-foreground/75 md:text-2xl xl:text-3xl">{track.artist}</p>
               </div>
-              <Readings track={track} size="lg" />
+              <Readings track={track} size="lg" onTaps={onTaps} />
             </div>
           </div>
           {cue && <TrackProgress elapsedMs={elapsedMs} cue={cue} />}
