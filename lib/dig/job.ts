@@ -253,13 +253,17 @@ async function persistOutcome(job: Job, state: GigState, outcome: VerifyOutcome,
   await job.save();
 }
 
-/** Verifies candidates from the cursor until done, full, or out of time. Returns true when finished. */
+/**
+ * Verifies candidates from the cursor until done, full, or out of time —
+ * always at least one chunk, so a step that started late still moves the
+ * cursor. Returns true when finished.
+ */
 export async function verifyFromCursor(job: Job, deadline: number, benchLimit: number): Promise<boolean> {
   const state = await gigState(job);
   const ctx = job.rankContext();
   const full = () => state.poolCount >= POOL_SIZE && state.benchCount >= benchLimit;
-  while (job.cursor < job.candidates.length && !full()) {
-    if (Date.now() >= deadline) return false;
+  for (let first = true; job.cursor < job.candidates.length && !full(); first = false) {
+    if (!first && Date.now() >= deadline) return false;
     const chunk = job.candidates.slice(job.cursor, job.cursor + VERIFY_CHUNK);
     await verifyCandidates(chunk, (outcome) => job.serial(() => persistOutcome(job, state, outcome, ctx, benchLimit)));
     job.cursor += chunk.length;
