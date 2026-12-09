@@ -81,7 +81,7 @@ every route is listed for Phase 8's security pass.
 Apply in order, after the earlier ones (`20261209010000_playlist_scan_cache.sql`
 → `20261209020000_cycle_gigs.sql` → `20261209020100_cycle_dig.sql` →
 `20261209020200_cycle_perform.sql` → `20261209020300_cycle_share.sql` →
-`20261209030000_dig_research_state.sql` → `20261209040000_review_share.sql` → `20261209045000_festival_lookups.sql` (Festival Match, same PR)):
+`20261209030500_dig_research_state.sql` → `20261209040000_review_share.sql` → `20261209045000_festival_lookups.sql` (Festival Match, same PR)):
 
 - `supabase/migrations/20261209050000_accounts_claim.sql` — additive: two
   tables (`account_links`, `client_claims`) with RLS, and three functions
