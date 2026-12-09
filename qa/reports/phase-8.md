@@ -97,11 +97,49 @@ Sections 6 and 11 now expect `null` for tracklist tokens, and section 1 counts p
 | `POST /api/me/spotify/playlist` (the DJ's Spotify) | `playlist` | 10 / 10 min per IP | none |
 | `POST /api/auth/account` (Supabase sends an email) | `signInEmail` | 6 / 10 min per IP + 3 / 10 min per address | Supabase's own limits only |
 | `POST`/`DELETE /api/backup/token` | `backupToken` | 20 / 10 min per IP | none |
-| `GET /api/spotify/search`, `POST /api/spotify/features`, `/api/tracks/*`, `POST /api/deezer/preview` | `search`, `features`, `metadata`, `preview` | see "Pipeline reliability" | none |
+| `GET /api/spotify/search` (Spotify) | `search` | 30 / 10 s and 600 / 10 min per IP; 3000 / min per instance | none |
+| `POST`/`GET /api/spotify/features`, `POST /api/tracks/analysis`, `POST /api/tracks/essentia` (ReccoBeats, GetSongBPM, SoundNet, MusicBrainz, Last.fm) | `features` | 60 / min and 1500 / h per IP; 2000 / min per instance | none |
+| `POST /api/tracks/metadata`, `GET /api/tracks/artwork-wall`, `GET /api/spotify/recently-played` | `metadata` | 60 / min per IP; 2000 / min per instance | none |
+| `POST /api/deezer/preview` | `preview` | 120 / min per IP; 3000 / min per instance | none |
 | guest request / party / react, backup export / restore / pull | Phase 5c / 6 limiters (now in `lib/rate-limit.ts`) | unchanged | yes |
 
 - **Tests.** `app/api/rate-limited-routes.test.ts` covers each route: once its IP is over the policy, it answers 429 with `Retry-After` and the policy's message, while another IP still reaches the route. It also checks the per-address email limit across IPs and that bad input is refused before it counts. `lib/rate-limit.test.ts` adds 6 tests: the window, per route, per key, the global cap, the IP fallback, and the scale in mock mode only.
 - **What the user sees.** The UIs already show the JSON `error`, which for a 429 is the policy's sentence: Dig's toasts, Festival Match's error line, and Settings' inline errors.
+
+### Zod on every route we own
+
+Full inventory, one row per route file: `qa/reports/phase-8-routes.md`. It covers inputs, Zod before → after, the rate-limit policy and the claimed-id binding.
+
+| Of the 67 routes we own (4 mock-only) | Phase 7 head | 8a |
+| --- | --- | --- |
+| Every input validated with Zod (body, query, path params) | 33 | 55 |
+| No input to validate | 9 | 9 |
+| Path token checked by a regex only | 5 | 0 |
+| Read by hand, wholly or partly | 18 | 1 (`auth/account` GET: a provider allow-list plus `safeReturnTo`) |
+| Mock allow-lists (artwork, audio) | 2 | 2 |
+
+**Coordinated, not ours:** `app/api/recommendations/{bridge,next-track,from-favorites}` (recs) and `app/api/studio/suggest` (phases 10–18; validated with its own schema).
+
+**Shared helpers:**
+- `parseQuery(request, schema)` next to `parseJsonBody` in `lib/gigs/http.ts`.
+- `oauthCallbackParams` (`lib/spotify-oauth.ts`).
+- `savedSetlistSchema` (`lib/setlist.ts`).
+- `isShareToken`, now backed by Zod.
+
+**Bugs fixed on the way:**
+- `PUT /api/favorites` with no `tracks` list deleted all of the visitor's favorites. It's now a 400, and nothing is deleted.
+- A `setlists/[id]` id that isn't a uuid reached Postgres and came back as a 500 with the database's message. It's now a 404 before any query.
+- Invalid JSON sent to setlists, favorites or history gave a 500. It's now a 400.
+
+**Kept lenient on purpose:**
+- Saved-set rows with empty or `rekordbox:` ids, because the planner makes them.
+- Legacy favorites rows.
+- The legacy body `client_id`.
+
+**Tests:**
+- Bad-input route tests in `app/api/{setlists,favorites,history,placeholders}`.
+- Bad-input cases in the crowd, Spotify and account route tests.
+- The provider routes' 400s in the pipeline tests (below).
 
 ### Secrets
 
@@ -115,6 +153,102 @@ Sections 6 and 11 now expect `null` for tracklist tokens, and section 1 counts p
 
 Nothing was rotated.
 
+## 8a — Pipeline reliability
+
+### 429 backoff for every provider
+
+`lib/http/backoff.ts` `providerFetch(provider, …)`:
+- honours `Retry-After`, given in seconds or as an HTTP date;
+- otherwise backs off exponentially with jitter;
+- caps each wait and the total, so routes stay inside their time budgets;
+- has a per-provider **cooldown circuit**: after a 429, calls to that provider answer a local 429 without sending anything until the cooldown ends, so every caller's existing "provider failed" path runs unchanged.
+
+Spotify has one circuit for the app token and the user calls, because Spotify rate-limits per app. The mock interceptor's forced 429s now carry `Retry-After` (`MOCK_RETRY_AFTER`, default 1 s). We didn't import or edit `lib/recs/limiter.ts`, which belongs to the recs agent.
+
+Proved with `MOCK_FAIL=<provider>:429` (Vitest). In every row, a call made while the provider is cooling down sends no request, and the first call after the cooldown succeeds.
+
+| Provider (what the test calls) | Requests before giving up | Waits | Cooldown |
+| --- | --- | --- | --- |
+| Spotify app token (`getSpotifyToken`) | 2 | 1 s | 1 s |
+| Spotify search route | 1 | none: a 30 s `Retry-After` is too long to wait | 30 s, answers from iTunes meanwhile |
+| ReccoBeats (2 endpoints) | 4 | 1 s + 1 s | 1 s |
+| GetSongBPM | 2 | 1 s | 1 s |
+| SoundNet (RapidAPI) | 2 | 1 s | 1 s |
+| MusicBrainz | 1 (no retry) | — | 1 s; its throttling 503 → 10 s |
+| Last.fm (`user.getTopArtists`, our calls) | 3 | 1 s + 1 s | 1 s |
+| Deezer | 3 | 1 s + 1 s | 1 s |
+| Perplexity (Dig research, Festival Match) | 3 | 1 s + 1 s | 1 s, then `rate_limited` |
+| iTunes (while Spotify is also cooling down) | 2 | 1 s | 1 s |
+
+`lib/lastfm.ts` is shared with the recs track and returns empty on any error. We didn't edit it. Our own Last.fm calls skip Last.fm while it's cooling down, and the one-line opt-in for that file is on the coordination comment.
+
+### Analysis timeout and "still analyzing…"
+
+| | Phase 7 | 8a |
+| --- | --- | --- |
+| Server features budget (`FEATURES_OVERALL_TIMEOUT_MS`) | 6 s | 11 s |
+| Browser wait for a lookup (`lib/features-client.ts`) | none, so a slow lookup could hang | gives up at 12 s |
+| What a slow first lookup shows | "Analyzing tracks…" for as long as it takes | after 4 s, "Still analyzing… First lookups can take up to 12 seconds…" (Compatibility's loading card, Set Planner's Add Track) |
+| A lookup held 7 s (e2e `qa/e2e/pipeline.test.mjs`) | — | the result still arrives |
+
+The timing is unit-tested in `lib/features-client.test.ts`.
+
+### Search: debounce and caches
+
+| | Phase 7 | 8a |
+| --- | --- | --- |
+| Typeahead debounce | 350 ms | 800 ms |
+| Browser memory | none | answers kept 5 min (60 queries). A query it has seen shows at once with no request. A longer query is narrowed at once from the closest earlier answer while the request waits out the debounce. |
+| Server cache (`app/api/spotify/search`) | none | LRU, 500 entries. Spotify answers live 10 min, iTunes fallbacks 1 min. Identical searches in flight share one call. |
+| A 429 or failure | "No tracks found" | "Search is busy. Try again in 9 s.", and the results already shown stay |
+| Guest search and Rekordbox import on a 429 | treated as no result / failure | guest search explains it; the import waits out `Retry-After` and says so |
+
+Fixed on the way: a late answer for an old query no longer reopens the dropdown after a track is picked.
+
+**Tests:**
+- Fake-timer debounce and memory tests.
+- LRU tests.
+- `qa/e2e/pipeline.test.mjs` (4 tests).
+
+### Provider routes
+
+`spotify/search`, `spotify/features` (GET + POST), `spotify/recently-played`, `deezer/preview` and `tracks/{analysis,metadata,essentia,artwork-wall}`:
+- None of the 9 had Zod or a rate limit before.
+- After: 8 have Zod (recently-played takes no input), and all 9 are limited.
+- Policies: `search`, `features`, `metadata`, `preview`. No numbers changed in `lib/rate-limit.ts`.
+- Bad input is a 400 naming the field, checked before the limit, so it costs nothing.
+
+### Dead providers removed
+
+- **AcousticBrainz is gone.** That covers `lib/acousticbrainz.ts`, its call from `lib/musicbrainz.ts`, the mock fixtures, and `run-capture.sh`'s env stripping. There were no AudD remnants.
+- **MusicBrainz otherwise behaves as before.** It now returns only a recording id; it hasn't given BPM or key since AcousticBrainz shut down in 2022.
+- **For 8b or later:** the MusicBrainz step is now pure delay (1.1 s spacing plus 800 ms), so it's worth removing.
+
+### Secrets in logs
+
+**Removed:**
+- The GetSongBPM key printed at module load.
+- GetSongBPM's raw response-body log.
+- The signed Deezer preview URLs and search URLs in logs.
+- The tracks-cache row dump.
+
+**Added:** `lib/http/redact.ts` `errorText` masks `api_key`, `token`, other key-like query values and bearer tokens in error messages. It's used by the GetSongBPM, SoundNet, Deezer and Last.fm user clients; a "Failed to parse URL" error would otherwise have printed the GetSongBPM key.
+
+**Capped:** Spotify and features failure bodies are logged up to 200 characters.
+
+### Before/after pairs (the visible changes)
+
+Shot with `qa/run-capture.sh --pairs` (scene set `phase-8a` in `qa/scenes.mjs`):
+- Base: `/home/murmur/wt-phase8-before` at `origin/murmur/phase-7-integrations`.
+- Both halves in mock mode, with a frozen clock and a fixed client id.
+
+The only console errors in `qa/console/phase-8a-pairs.log` are the injected 429s.
+
+1. **"Still analyzing…"** (desktop 1440×900). Both halves are the same two tracks, 5 s after the second pick, with every features lookup held for 9 s. Before: "Analyzing tracks…". After: "Still analyzing… First lookups can take up to 12 seconds…".
+   ![Still analyzing](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/353d964d-4754-43f0-8b1e-f34b81a4eaa8)
+2. **A rate-limited search** (desktop 1440×900, Spotify search answers 429 with `Retry-After: 9`, injected). Before: "No tracks found for 'umoya'". After: "Search is busy. Try again in 9 s.", with the results already shown kept.
+   ![Rate-limited search](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/ca5b3de8-268e-4996-bc69-5ef37f37998e)
+
 ## 8a — Coordinated with other agents
 
 Posted on Kdog128/MixInKey#25 (issuecomment-7557368758). We didn't edit their files.
@@ -125,3 +259,4 @@ Posted on Kdog128/MixInKey#25 (issuecomment-7557368758). We didn't edit their fi
   - `lib/lastfm.ts` logs error 6 ("artist could not be found") as an API error.
 - **Phases 10–18:** `app/api/studio/suggest` keys its per-visitor daily limit on a raw client header. A fresh uuid on each request gets a fresh allowance, so only the global cap holds.
 - **Compatibility dashboard:** `components/compatibility-card.tsx` on `main` (142182f) still has the 3 tsc errors, so `typescript.ignoreBuildErrors` stays.
+- **Edited later on the same comment:** `lib/lastfm.ts` can't back off on 429 (it returns empty on any error). The opt-in is `providerFetch("lastfm", …)`.

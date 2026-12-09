@@ -21,7 +21,7 @@ Every `app/api/**/route.ts` (71 files) as of the 8a Zod pass on `murmur/phase-8-
 | `backup/pull/[token]` | GET | ours | path token | regex → full (`isShareToken`) | backup pull (per IP + per link) | n.a. (the link is the key) |
 | `backup` | GET | ours | — | no input | backup `export` (per visitor) | yes |
 | `backup/token` | GET, POST, DELETE | ours | body `{ rotate? }` | full → full — main agent | `backupToken` (POST, DELETE) | yes |
-| `deezer/preview` | POST | ours | body | none → pipeline fork | pipeline fork | n.a. |
+| `deezer/preview` | POST | ours | body | none → full | `preview` | n.a. |
 | `dig/runs/[id]` | GET | ours | path id | full → full | — | yes |
 | `dig/runs/[id]/tick` | POST | ours | path id | full → full | — (worker step) | yes (`workerScope` for the run) |
 | `dig/status` | GET | ours | — | no input | — | yes |
@@ -71,32 +71,31 @@ Every `app/api/**/route.ts` (71 files) as of the 8a Zod pass on `murmur/phase-8-
 | `setlists/[id]` | GET, PUT, DELETE | ours | path id, body `{ name, tracks[] }` | none → full (a non-uuid id used to reach Postgres and come back as a 500 with its error; now 404 before any query) | — | yes |
 | `setlists` | GET, POST | ours | body `{ name, tracks[] }` | none → full (`savedSetlistSchema`: name 1–200 chars, 1–1000 rows, integer positions; empty/synthetic row ids kept) | — | yes |
 | `share/[token]` | GET | ours | path token | regex → full (`isShareToken`) | — | n.a. (public, by token) |
-| `spotify/features` | GET, POST | ours | body, query | none → pipeline fork | pipeline fork | n.a. |
-| `spotify/recently-played` | GET | ours | — | no input → pipeline fork | pipeline fork | n.a. (Spotify cookie) |
-| `spotify/search` | GET | ours | `?q` | none → pipeline fork | pipeline fork | n.a. |
+| `spotify/features` | GET, POST | ours | body, query | none → full | `features` | n.a. |
+| `spotify/recently-played` | GET | ours | — | no input | `metadata` | n.a. (Spotify cookie) |
+| `spotify/search` | GET | ours | `?q` | none → full | `search` | n.a. |
 | `studio/suggest` | POST | phases 10–18 | body | full (`AssistInputSchema`; coordinated, not ours) | own daily caps (per visitor + global) | n.a. |
 | `taste/listening` | POST, DELETE | ours | body, `?source` | full → full — main agent | `listening` | yes |
 | `taste/reset` | POST | ours | — | no input | — | yes |
 | `taste` | GET, PUT | ours | body `{ answers }` | full → full | — | yes |
-| `tracks/analysis` | POST | ours | body | none → pipeline fork | pipeline fork | n.a. |
-| `tracks/artwork-wall` | GET | ours | query | none → pipeline fork | pipeline fork | n.a. |
-| `tracks/essentia` | POST | ours | body | none → pipeline fork | pipeline fork | n.a. |
-| `tracks/metadata` | POST | ours | body | none → pipeline fork | pipeline fork | n.a. |
+| `tracks/analysis` | POST | ours | body | none → full | `features` | n.a. |
+| `tracks/artwork-wall` | GET | ours | query | none → full | `metadata` | n.a. |
+| `tracks/essentia` | POST | ours | body | none → full | `features` | n.a. |
+| `tracks/metadata` | POST | ours | body | none → full | `metadata` | n.a. |
 
 ## Totals
 
 71 route files: 63 ours, 4 mock-only (ours) and 4 coordinated (3 recs, 1 phases 10–18).
 
-| Of the 67 routes we own | Before (Phase 7 head) | After the 8a Zod pass |
+| Of the 67 routes we own | Before (Phase 7 head) | After 8a (Zod pass + pipeline fork) |
 | --- | --- | --- |
-| Every input validated with Zod (*full*) | 33 | 48 |
-| No input to validate | 9 | 8 |
+| Every input validated with Zod (*full*) | 33 | 55 |
+| No input to validate | 9 | 9 (incl. `spotify/recently-played`) |
 | Path token checked by a regex only (share, backup pull, crowd, 2 × guest) | 5 | 0 |
-| Read by hand, wholly or partly (*none / partial*) | 18 (11 + 7 provider routes) | 1 (`auth/account` GET query, main agent's route) |
-| Provider routes with the pipeline fork (`spotify/*`, `deezer/preview`, `tracks/*`; `recently-played` has no input) | (in the rows above) | 8 pending |
+| Read by hand, wholly or partly (*none / partial*) | 18 | 1 (`auth/account` GET: `?provider` against the configured allow-list, `?return_to` through `safeReturnTo`) |
 | Mock allow-list (artwork, audio) | 2 | 2 |
 
-Pending in this table: the 8 provider routes (`spotify/*`, `deezer/preview`, `tracks/*`) are validated and rate-limited by the pipeline fork. The main agent fills in their rows on merge.
+Rate limits: before 8a, 6 handlers (guest request / party / react; backup export / restore / pull). After: those 6, plus 8 handlers in the main agent's pass (`research`, `festival`, `candidates`, `listening`, `playlist`, `signInEmail`, `backupToken` × 2), plus 9 provider routes (`search`; `features` on features GET + POST, analysis and essentia; `metadata` on metadata, artwork-wall and recently-played; `preview`).
 
 **New in the 8a Zod pass**
 - Helpers: `parseQuery(request, schema)` next to `parseJsonBody` in `lib/gigs/http.ts` (one 400 format for bodies and query strings), `oauthCallbackParams` in `lib/spotify-oauth.ts`, `savedSetlistSchema` in `lib/setlist.ts`, and `isShareToken` now Zod-backed (`lib/share-tokens.ts`).
