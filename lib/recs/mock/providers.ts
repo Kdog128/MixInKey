@@ -3,13 +3,16 @@
  * the whole engine runs with no API keys, network, or database.
  */
 import { parseMusicalKeyString } from "@/lib/camelot";
-import { foldText, splitArtists, trackKey } from "@/lib/recs/normalize";
+import { cleanTitle, foldText, primaryArtist, splitArtists, trackKey } from "@/lib/recs/normalize";
 import { pickSearchMatch } from "@/lib/recs/spotify";
 import type { RecsProviders, TrackAnalysis } from "@/lib/recs/providers";
-import type { SpotifyApiTrack } from "@/lib/spotify-track";
+import { mapSpotifyTrack, type SpotifyApiTrack } from "@/lib/spotify-track";
 import type { TracksCacheRow } from "@/lib/tracks-cache";
 import {
+  ARTIST_GENRES,
   FIXTURE_TRACKS,
+  OWN_PLAYLISTS,
+  PUBLIC_PLAYLISTS,
   SIMILAR_ARTISTS,
   SIMILAR_TRACKS,
   TOP_TRACKS,
@@ -78,6 +81,31 @@ export const mockProviders: RecsProviders = {
   async artistTopTracks(artist, limit) {
     const lead = splitArtists(artist)[0] ?? "";
     return (TOP_TRACKS[foldText(lead)] ?? []).slice(0, limit).map((name) => ({ name, artist: lead }));
+  },
+  async artistGenres(artist) {
+    return ARTIST_GENRES[foldText(primaryArtist(artist))] ?? [];
+  },
+  async publicPlaylists(query) {
+    const q = foldText(query);
+    const mentions = ([title, artist]: [string, string]) =>
+      q.includes(foldText(cleanTitle(title, { dropRemix: true }))) && q.includes(foldText(primaryArtist(artist)));
+    return PUBLIC_PLAYLISTS.filter((p) => p.tracks.some(mentions)).map((p) => ({
+      id: p.id,
+      source: "deezer" as const,
+      name: p.name,
+      tracks: p.tracks.map(([title, artist]) => ({ title, artist })),
+    }));
+  },
+  async ownPlaylists() {
+    return OWN_PLAYLISTS.map((p) => ({
+      id: p.id,
+      source: "own" as const,
+      name: p.name,
+      tracks: p.trackIds.map((id) => {
+        const spotify = mapSpotifyTrack(toSpotifyApiTrack(byId.get(id)!));
+        return { title: spotify.name, artist: spotify.artist, spotify };
+      }),
+    }));
   },
   async searchTrack(title, artist) {
     const wanted = trackKey(title, artist).split("::")[0];

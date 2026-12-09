@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createLimiter, fetchWithBackoff, retryAfterMs } from "@/lib/recs/limiter";
+import { createLimiter, createWindowBudget, fetchWithBackoff, retryAfterMs } from "@/lib/recs/limiter";
 
 describe("createLimiter", () => {
   it("never runs more than n tasks at once", async () => {
@@ -78,5 +78,17 @@ describe("fetchWithBackoff", () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(404));
     expect((await fetchWithBackoff("https://x", {}, { fetcher })).status).toBe(404);
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createWindowBudget", () => {
+  it("allows max calls per rolling window", () => {
+    let now = 0;
+    const budget = createWindowBudget(2, 1000, () => now);
+    expect([budget.take(), budget.take(), budget.take()]).toEqual([true, true, false]);
+    now = 999;
+    expect(budget.take()).toBe(false);
+    now = 1000;
+    expect(budget.take()).toBe(true);
   });
 });

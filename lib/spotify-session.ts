@@ -5,7 +5,8 @@ const REFRESH_TOKEN_COOKIE = "spotify_refresh_token";
 const EXPIRES_AT_COOKIE = "spotify_token_expires_at";
 const OAUTH_STATE_COOKIE = "spotify_oauth_state";
 
-const SPOTIFY_SCOPES = "user-read-recently-played";
+/** `playlist-read-private` lets What's Next read the DJ's own playlists; older sessions need a reconnect. */
+const SPOTIFY_SCOPES = "user-read-recently-played playlist-read-private";
 
 function getSpotifyCredentials() {
   const clientId = (process.env.SPOTIFY_CLIENT_ID ?? "").trim();

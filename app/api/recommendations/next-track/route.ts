@@ -6,6 +6,7 @@ import { CACHE_POOL_LIMIT, rankNextTracksFromCacheRows } from "@/lib/next-track-
 import { isMockMode } from "@/lib/recs/mock/providers";
 import { recommendNextTracks, type NextTrackOutcome, type NextTrackSeed } from "@/lib/recs/next-track";
 import { getProviders } from "@/lib/recs/providers";
+import { getUserAccessToken } from "@/lib/spotify-session";
 import { createSupabaseServerClient } from "@/lib/supabase";
 
 export const maxDuration = 60;
@@ -163,15 +164,17 @@ export async function POST(request: NextRequest) {
     }
 
     const widen = body.widen === true;
-    const cacheable = !isMockMode() && !widen && excludeIds.length === 0;
-    const cacheKey = seed.spotify_id;
+    const userToken = await getUserAccessToken().catch(() => null);
+    // A signed-in DJ's own playlists make results personal: don't serve or store them via the shared cache.
+    const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken;
+    const cacheKey = `next:v2:${seed.spotify_id}`;
 
     if (cacheable && request.nextUrl.searchParams.get("bust") !== "1") {
       const cached = await getFreshNextTrackCache(cacheKey);
       if (cached) return NextResponse.json(cached);
     }
 
-    const outcome = await recommendNextTracks(seed, { providers, exclude: excludeIds, widen });
+    const outcome = await recommendNextTracks(seed, { providers, exclude: excludeIds, widen, userToken });
     console.log("[next-track] Outcome:", {
       seed: seed.spotify_id,
       picks: outcome.tracks.length,

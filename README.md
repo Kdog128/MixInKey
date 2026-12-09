@@ -8,9 +8,10 @@ Live at [mixinkey.vercel.app](https://mixinkey.vercel.app)
 
 - **Compatibility** — scores two tracks on Camelot key, BPM, and whatever metadata is available (popularity, duration, genres, release date). No score until both tracks have BPM and key.
 - **Camelot wheel** — visual key relationship between the pair.
+- **Live sync** — connect a DJ controller (DDJ-400 built in, anything else via learn mode) over Web MIDI; now playing and up next follow the decks. See `docs/CONTROLLERS.md`.
 - **Key shift** — when two keys clash, the smallest pitch shift (key lock on) that makes them mix, its pitch-fader cost with key lock off, and optional energy moves (+1, +2, +7, −1, −2). Shown on Compatibility and on clashing Set Planner transitions.
 - **Bridge paths** — when keys do not mix directly, search `tracks_cache` for intermediate tracks within a BPM window.
-- **What's Next** — tracks that mix out of Track 2: Last.fm similar tracks, then similar artists' top tracks, then the cache. Every pick is checked on Spotify for BPM and key, and an empty result says why. See `lib/recs/`.
+- **What's Next** — tracks that mix out of Track 2: neighbours in your own Spotify playlists and in public playlists, then Last.fm similar tracks, then similar artists' top tracks, then the cache. Every pick is checked on Spotify for BPM and key, and an empty result says why. See `lib/recs/`.
 - **Set planner** — ordered setlist with mix labels between adjacent tracks, plus a recommended next track from the cache (Camelot, BPM, genre overlap, release-year proximity).
 
 ## Architecture
@@ -30,6 +31,7 @@ pnpm install
 pnpm dev        # live APIs (needs keys)
 pnpm dev:mock   # MOCK_APIS=1: whole app on fixtures, no keys, no network, no Supabase
 pnpm test       # Vitest
+pnpm test:e2e   # browser tests against a running `pnpm dev:mock` (BASE_URL, default :3000)
 pnpm lint       # ESLint
 ```
 

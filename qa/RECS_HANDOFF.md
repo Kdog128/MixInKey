@@ -7,12 +7,12 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 
 | Part | Branch | Base | State |
 | --- | --- | --- | --- |
-| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | Done, PR open |
-| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | recs-1 | Not started |
+| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** ([#3](https://github.com/Kdog128/MixInKey/pull/3), `e22ff42`), deployed |
+| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` (contains recs-1) | Done, PR open |
 | 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2 | Not started |
 | 4. Unified engine | `murmur/recs-4-unified-engine` | recs-3 | Not started |
 
-Merge order: 1 → 2 → 3 → 4. Nothing is merged. No production database changes.
+Merge order: 1 → 2 → 3 → 4. Part 1 was merged by the owner; nothing else is merged. No production database changes; the migration below is a file only.
 
 ## Run it
 
@@ -32,10 +32,17 @@ in a no-key browser session stub `/api/tracks/metadata` and
 
 - Engine: `lib/recs/` (see `lib/recs/README.md`).
 - Route: `app/api/recommendations/next-track/route.ts`. Response:
-  `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]} }`.
+  `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]}, notes[] }`. Sources: `own_playlists`, `playlists`, `lastfm_track`, `lastfm_artist`, `cache`.
   Request adds optional `widen: true` and `exclude_spotify_ids` (re-roll).
   `pool: "tracks_cache"` (Set Planner) still returns `{ tracks }` only.
 - UI: `NextTrackSection` / `NextTrackCard` in `components/compatibility-card.tsx`.
+- Playlist co-occurrence: `lib/recs/playlists.ts` (+ `deezer-playlists.ts`, `scan-cache.ts`). Spotify access facts: `qa/SPOTIFY_ACCESS.md`.
+
+## Migrations (files only — not applied anywhere)
+
+| File | Creates | Notes |
+| --- | --- | --- |
+| `supabase/migrations/20261209010000_playlist_scan_cache.sql` | `playlist_scan_cache` | RLS on, no policies (server-only via secret key). The app works without it (memory cache only). |
 
 ## Env vars
 
@@ -45,11 +52,15 @@ in a no-key browser session stub `/api/tracks/metadata` and
 | `LASTFM_API_KEY` | similar tracks/artists, genres | live |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_MARKET` | search, track metadata | live |
 | `RAPIDAPI_KEY` | SoundNet BPM/key fallback | optional |
+| `SPOTIFY_RECS_BUDGET` | recs Spotify calls per 30 s per instance (default 60) | optional |
+| `SPOTIFY_REDIRECT_URI` | OAuth; scope now includes `playlist-read-private` | for own playlists |
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` | `tracks_cache`, `next_track_cache` | live |
 
 ## Known issues / next steps
 
 - `getBpmCompatibility` in `lib/camelot.ts` scores any ratio < 2.1 as half-time (see log). The engine uses `bpmGap` instead; the shared function still needs a fix.
-- No live-source run yet: this VM has no API keys. To check the production pair live, POST to `/api/recommendations/next-track` with `track2` = DON'T BELIEVE IT's Spotify id, `camelot`, `bpm`, `name`, `artist`.
+- Live check (production, after #3): DON'T BELIEVE IT (`5TbTOkgK8UAjtjIuIVPAjE`, 128 BPM, 4B) returns 3 cache-pool picks. Last.fm contributes nothing on production, probably because `LASTFM_API_KEY` is missing or invalid on Vercel; check the logs. Reproduce with `curl -X POST https://mixinkey.vercel.app/api/recommendations/next-track -H 'content-type: application/json' -d '{"track2":{"spotify_id":"5TbTOkgK8UAjtjIuIVPAjE","camelot":"4B","bpm":128,"name":"DON'"'"'T BELIEVE IT","artist":"John Summit, Absolutely"}}'`.
+- Spotify tier unknown: run `scripts/check-spotify-access.mjs` with the app's credentials. If `/playlists/{id}/items` on someone else's playlist works, the public co-occurrence source uses Spotify; otherwise it uses Deezer.
+- DJs who connected Spotify before this change must reconnect to grant `playlist-read-private`; until then What's Next shows a reconnect note.
 - `findNextTracksFromCache` in `lib/next-track-cache.ts` is no longer called by the route (the route ranks `providers.cachePool()` rows directly so mock mode works). Kept for the other agent's phases.
 - When `murmur/phase-*` lands, `lib/recs/mock/providers.ts#isMockMode` can delegate to `lib/mock/env.ts`.

@@ -117,6 +117,8 @@ interface NextTrackResponse {
   /** Why there are no tracks; absent on cached and older responses. */
   empty?: { code: string; message: string } | null;
   seed?: { low_confidence: boolean; originals: string[] };
+  /** Things the DJ can do for better results, e.g. reconnect Spotify. */
+  notes?: string[];
 }
 
 interface NextTrackRequest {
@@ -694,6 +696,12 @@ function NextTrackSection({
           ))}
         </div>
       )}
+      {!loading &&
+        result?.notes?.map((note) => (
+          <p key={note} className="text-[11px] leading-snug text-muted-foreground/70">
+            {note}
+          </p>
+        ))}
     </div>
   );
 }

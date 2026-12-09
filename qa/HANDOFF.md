@@ -2,7 +2,7 @@
 
 This file is a complete prompt for any coding agent taking over **phases 10–18**. Read it top to bottom, then do "Next action". Keep it current at the end of every step, together with `qa/LOG.md` and `CHANGELOG.md`.
 
-Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-set-cycle-build` on `murmur/phase-N-*` branches (N = 0–9). Phase 0 is Kdog128/MixInKey#2, still open and in progress. If that track has its own handoff, it lives in the same file name on the newest `murmur/phase-[0-9]-*` branch; don't take over that track from this file.
+Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-set-cycle-build` on `murmur/phase-N-*` branches (N = 0–9), with its own handoff in `qa/CYCLE_HANDOFF.md`. The recommendation engine has a third agent (`qa/RECS_HANDOFF.md`). Don't take over either of those tracks from this file.
 
 ## Repo and runtime
 
@@ -29,20 +29,24 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 
 | Phase | Branch | PR | Status |
 | --- | --- | --- | --- |
-| 11 Key-shift suggestions | `murmur/phase-11-key-shift` (from `murmur/phase-0-baseline`) | being opened | Shipped for Compatibility and Set Planner. Perform up-next waits for Phase 5 (see open items). |
-| 18 RMX proposal | — | — | Next: post the proposal early so the owner can answer before Phase 17 ends. |
-| 10 Web MIDI controller sync | — | — | Engine, DDJ-400 map, learn mode and deck inference can start now. The Perform-mode deck strip needs Phase 5. |
+| 11 Key-shift suggestions | `murmur/phase-11-key-shift` (from `murmur/phase-0-baseline`) | Kdog128/MixInKey#4 (**merged by the owner**, now on `main` via Phase 0) | Shipped for Compatibility and Set Planner. Perform up-next waits for Phase 5 (see open items). |
+| 18 RMX | `murmur/phase-18-rmx` (from phase 11) | Kdog128/MixInKey#5 (merged by the owner into the Phase 11 branch after that branch had gone into `main`, so it reaches `main` through Phase 10's PR; there's no reply choosing an option yet) | Proposal only (`docs/RMX_PROPOSAL.md`, recommends B, "RMX this set"). Waiting for the owner's choice; if there's no reply by the end of Phase 17, build B on top of Phase 17. |
+| 10 Web MIDI controller sync | `murmur/phase-10-midi` (from `murmur/phase-18-rmx`, `main` merged in) | Kdog128/MixInKey#7 (base `main`) | Engine, DDJ-400 map, learn mode, inference, deck strip and Live sync panel shipped in the Set Planner. Perform-mode hosting and the `perform_events` writer wait for phases 5 and 1. |
 | 17 Studio | — | — | Independent of phases 1–9; can start now. |
 | 12, 13, 14, 15, 16 | — | — | Wait for phases 1 (gigs, `perform_events`), 2 (Dig), 4 (library match), 5 (Perform) and 6 (review), plus `lib/recs`. |
 
 ## Open items
 
 - **Phase 11 → Perform mode up-next:** when Phase 5 lands, render `KeyShiftNote` (or `KeyShiftChip`) from `components/key-shift.tsx` for now-playing → up-next, using `transitionKeyShift(nowPlaying, upNext)` from `lib/key-shift.ts`.
-- `lib/recs` isn't published yet. Phase 16 needs it; until then use a single adapter, the way the 0–9 track does with `lib/recs-client.ts`.
+- The recommendation engine is in progress on the `murmur/recs-*` stack (Kdog128/MixInKey#3 first; see `lib/recs/README.md` and `qa/RECS_HANDOFF.md` on that branch). Phase 16 calls it through one adapter and doesn't build a second engine.
+- Before starting Phase 18's build, check the Phase 18 PR for the owner's reply.
+- **Phase 10 → Perform mode:** when Phase 5 lands, mount `LiveSyncPanel` (or `useControllerSync` + `DeckStrip`) in Perform mode, and write `PerformEvent`s to `perform_events` through the hook's `onEvent`. The XDJ-XZ's MIDI message list isn't built in; learn mode covers it.
 
 ## Next action
 
-Open the Phase 11 PR, then write the Phase 18 RMX proposal as its own PR (`murmur/phase-18-rmx`, proposal only). After that, start Phase 10's engine.
+Start Phase 17 (studio) on `murmur/phase-17-studio` (from `murmur/phase-10-midi`). Check licences first. Candidates: a Demucs-family ONNX build or Open-Unmix for stems, running in a Web Worker with WebGPU and a WASM fallback; and a WASM time-stretch library (Rubber Band is GPL, SoundTouch is LGPL, Signalsmith Stretch is MIT). Fixtures must be generated or royalty-free. Before Phases 12–16, check whether the 0–9 track has pushed `murmur/phase-1-*` … `murmur/phase-6-*`.
+
+Branch rule for this track: the newest `murmur/phase-1[0-8]-*` branch carries the current copy of this file.
 
 ---
 
