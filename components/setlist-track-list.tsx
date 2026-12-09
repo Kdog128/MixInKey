@@ -191,6 +191,7 @@ function SetlistTrackRow({
             {camelotLabel && (
               <CamelotBadge label={camelotLabel} compat={keyCompat} />
             )}
+            {nextTrack ? <TransitionBadge from={track} to={nextTrack} variant="compact" /> : null}
           </div>
         </div>
 
@@ -213,6 +214,8 @@ function SetlistTrackRow({
           )}
         </div>
 
+        {/* Phones: 🔥/🧊, favourite and remove share a second line, so the title gets the first. */}
+        <span aria-hidden="true" className="order-last basis-full sm:hidden" />
         {feedback && (
           <ReactionButtons
             track={{ title: track.name, reaction: feedback.reactionOf(track) }}
@@ -220,7 +223,7 @@ function SetlistTrackRow({
             onReact={(reaction) => void feedback.react(track, reaction === "fire" || reaction === "ice" ? reaction : null)}
             reactions={SET_REACTIONS}
             hints={feedbackHints(feedback, track)}
-            className="order-last sm:order-none sm:justify-center"
+            className="order-last -ml-1 sm:order-none sm:ml-0 sm:justify-center"
           />
         )}
 
@@ -232,7 +235,7 @@ function SetlistTrackRow({
           }
           aria-pressed={favoriteIds.has(track.spotify_id)}
           className={cn(
-            "flex-shrink-0 size-8 rounded-full flex items-center justify-center transition-colors",
+            "order-last ml-auto flex-shrink-0 size-8 rounded-full flex items-center justify-center transition-colors sm:order-none sm:ml-0",
             favoriteIds.has(track.spotify_id)
               ? "text-rose-400 hover:text-rose-300 hover:bg-rose-400/10"
               : "text-muted-foreground hover:text-rose-400 hover:bg-rose-400/10"
@@ -247,7 +250,7 @@ function SetlistTrackRow({
           type="button"
           onClick={() => onRemove(track.spotify_id)}
           aria-label={`Remove ${track.name}`}
-          className="flex-shrink-0 size-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-colors"
+          className="order-last flex-shrink-0 size-8 rounded-full sm:order-none flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-colors"
         >
           <Trash2 className="size-4" />
         </button>
