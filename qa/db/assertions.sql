@@ -832,3 +832,45 @@ select qa.row_count('shared_tracklist: holding the token, anon can''t un-revoke 
        select * from t union all select * from e$sql$, 0);
 reset role;
 select qa.headers('{}');
+
+-- ─── Phase 7: Festival Match lookup ledger (20261209050500_festival_lookups.sql) ──
+
+select qa.ok('festival_lookups: RLS enabled', (select relrowsecurity from pg_class where oid = 'public.festival_lookups'::regclass));
+select qa.ok('festival_lookups: client_id is not null and indexed',
+  (select attnotnull from pg_attribute where attrelid = 'public.festival_lookups'::regclass and attname = 'client_id')
+  and exists (select 1 from pg_indexes where schemaname = 'public' and tablename = 'festival_lookups' and indexdef like '%(client_id%'));
+select qa.scalar_is('festival_lookups: only a select policy (visitors read their own rows, never write)',
+  $sql$select string_agg(policyname || ':' || cmd, ',' order by policyname) from pg_policies where schemaname = 'public' and tablename = 'festival_lookups'$sql$,
+  'festival_lookups_visitor_read:SELECT');
+
+insert into public.festival_lookups (client_id, url, url_hash, searches, festival)
+values
+  ('11111111-1111-4111-8111-111111111111', 'https://goldenhourfest.com/lineup', repeat('a', 64), 1, '{"name": "Golden Hour", "acts": [{"name": "Amani Sol"}]}'),
+  ('22222222-2222-4222-8222-222222222222', 'https://other.example.org/', repeat('b', 64), 1, '{}');
+
+set role anon;
+select qa.visitor('11111111-1111-4111-8111-111111111111');
+select qa.scalar_is('festival_lookups: visitor A reads only their own lookup',
+  $sql$select string_agg(url, ',') from public.festival_lookups$sql$, 'https://goldenhourfest.com/lineup');
+select qa.denied('festival_lookups: visitor A can''t add a lookup through the anon key (caps stay server-side)',
+  $sql$insert into public.festival_lookups (client_id, url, url_hash) values ('11111111-1111-4111-8111-111111111111', 'https://x.org/', repeat('c', 64))$sql$);
+select qa.row_count('festival_lookups: visitor A can''t delete their own lookups to reset the caps',
+  $sql$delete from public.festival_lookups$sql$, 0);
+select qa.row_count('festival_lookups: visitor A can''t rewrite a lookup',
+  $sql$update public.festival_lookups set searches = 0$sql$, 0);
+select qa.visitor('22222222-2222-4222-8222-222222222222');
+select qa.scalar_is('festival_lookups: visitor B never sees A''s lookup',
+  $sql$select count(*) from public.festival_lookups where client_id = '11111111-1111-4111-8111-111111111111'$sql$, '0');
+select qa.headers('{}');
+select qa.scalar_is('festival_lookups: no client id, no rows', $sql$select count(*) from public.festival_lookups$sql$, '0');
+reset role;
+select qa.scalar_is('festival_lookups: both rows still there after the anon attempts',
+  $sql$select sum(searches) from public.festival_lookups$sql$, '2');
+do $$
+begin
+  insert into public.festival_lookups (client_id, url, url_hash) values ('11111111-1111-4111-8111-111111111111', 'https://x.org/', 'short');
+  perform qa.ok('festival_lookups: a url_hash must be a SHA-256 hex digest (64 chars)', false, 'insert succeeded');
+exception when check_violation then
+  perform qa.ok('festival_lookups: a url_hash must be a SHA-256 hex digest (64 chars)', true);
+end
+$$;
