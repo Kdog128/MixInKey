@@ -8,6 +8,7 @@ import { SetlistTrackList } from "@/components/setlist-track-list";
 import { SetlistRecommendedNext, type RecommendedNextTrack } from "@/components/setlist-recommended-next";
 import { usePlannerFeedback } from "@/components/use-planner-feedback";
 import { EnergyArc } from "@/components/energy-arc";
+import { RmxPanel } from "@/components/rmx/rmx-panel";
 import { PageHeader } from "@/components/page-header";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
 import {
@@ -851,6 +852,12 @@ export default function SetlistPage() {
             <SourceBadgesFooter />
           </div>
         </section>
+
+        {tracks.length > 1 && (
+          <section aria-label="RMX this set" className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()}>
+            <RmxPanel tracks={tracks} />
+          </section>
+        )}
 
         {message && (
           <p className="text-sm text-center text-emerald-400">{message}</p>

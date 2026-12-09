@@ -44,6 +44,34 @@ function copyEssentiaPublicAssets() {
 
 copyEssentiaPublicAssets();
 
+/** Copy onnxruntime-web's WebGPU/WASM build (glue + binary) into /public/ort
+ * for the stem separation worker (`ort.env.wasm.wasmPaths = "/ort/"`), so it's
+ * served from our own origin instead of a CDN. */
+function copyOrtPublicAssets() {
+  const dist = path.join(projectRoot, "node_modules/onnxruntime-web/dist");
+  const dest = path.join(projectRoot, "public/ort");
+  fs.mkdirSync(dest, { recursive: true });
+  for (const file of ["ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"]) {
+    const from = path.join(dist, file);
+    const to = path.join(dest, file);
+    if (!fs.existsSync(to) || fs.statSync(to).size !== fs.statSync(from).size) fs.copyFileSync(from, to);
+  }
+}
+
+copyOrtPublicAssets();
+
+/** Copy Signalsmith Stretch unbundled into /public/studio: its AudioWorklet
+ * must load the original file (bundling breaks the code it stringifies). */
+function copyStretchPublicAsset() {
+  const from = path.join(projectRoot, "node_modules/signalsmith-stretch/SignalsmithStretch.mjs");
+  const dest = path.join(projectRoot, "public/studio");
+  const to = path.join(dest, "signalsmith-stretch.mjs");
+  fs.mkdirSync(dest, { recursive: true });
+  if (!fs.existsSync(to) || fs.statSync(to).size !== fs.statSync(from).size) fs.copyFileSync(from, to);
+}
+
+copyStretchPublicAsset();
+
 /** @type {import('next').NextConfig} */
 // DJ Track Compatibility Tool
 const nextConfig = {
@@ -63,6 +91,19 @@ const nextConfig = {
     ],
   },
   allowedDevOrigins: ["*.vusercontent.net"],
+  // Cross-origin isolation lets the Studio's stem model use multi-threaded WASM.
+  // `credentialless` keeps cross-origin artwork loading without CORP headers.
+  // Workers started from an isolated page must carry COEP themselves, so the
+  // worker scripts get it too; on ordinary scripts the header does nothing.
+  async headers() {
+    const coep = { key: "Cross-Origin-Embedder-Policy", value: "credentialless" };
+    return [
+      { source: "/studio", headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin" }, coep] },
+      { source: "/essentia/:path*", headers: [coep] },
+      { source: "/ort/:path*", headers: [coep] },
+      { source: "/_next/static/:path*", headers: [coep] },
+    ];
+  },
 }
 
 export default nextConfig
