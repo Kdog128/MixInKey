@@ -30,6 +30,10 @@ Kdog128/MixInKey#2. No new features for DJs yet; this makes the app runnable and
 
 #### Changed
 
+- What's Next holds every pick to a style bar: a shared specific genre, a similar artist, or co-occurrence chosen by people (your playlists, Last.fm listeners). Broad tags like "electronic" don't count. Picks rank by style, then key, then BPM, and must clear a minimum quality score; the card shows fewer picks or says why instead of padding.
+- The reason line says why a pick fits ("Tech House, like “DON'T BELIEVE IT”", "Kilo Harbor is close to John Summit's sound"); where it came from moved to the badge.
+- What's Next lives in `components/whats-next.tsx` so the redesigned Compatibility card can place it.
+
 - The artwork mosaic also accepts same-origin cover paths, not only `http(s)://` URLs.
 
 ### Phase 11 — Key-shift suggestions
@@ -59,5 +63,7 @@ Kdog128/MixInKey#2. No new features for DJs yet; this makes the app runnable and
 - What's Next only suggests tracks with a known BPM and key that mix from Track 2 (±10% tempo or half/double time).
 
 #### Fixed
+
+- What's Next suggested Radiohead, a radio-stream upload and Track 1 itself for "DON'T BELIEVE IT". It now excludes both tracks of the pair and every song inside a mashup, filters radio rips, stream uploads, catalogue-coded uploads and DJ-mix cuts, prefers the original or extended release, and cleans display titles.
 
 - What's Next showed a bare "No suggestions found" for new releases like "DON'T BELIEVE IT" (John Summit, Absolutely). It now finds suggestions through similar artists, or says why there are none.

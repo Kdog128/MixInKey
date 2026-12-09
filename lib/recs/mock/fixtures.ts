@@ -95,8 +95,10 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
     hue: 190,
   }),
   // Originals inside the Track 1 mashup.
+  // In the cache, like production: the remix inside Track 1 must never come back as a pick.
   track("witch-doctor-hs82", "Witch Doctor (Hot Since 82 Remix)", ["John Summit", "Nic Fanciulli", "Hot Since 82"], 125, "9A", {
     release_date: "2024-05-03",
+    cached: true,
   }),
   track("u-wont-c-me", "U Won't C Me", ["Mystic Bill"], 124, "9A", { release_date: "1999-01-01", genres: ["house"] }),
   // Top tracks of artists Last.fm calls similar to John Summit.
@@ -109,6 +111,19 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
   track("basement-weather", "Basement Weather", ["Duskline"], 100, "8A"),
   track("pressure-point", "Pressure Point", ["Oto Ferro"], 128, "9B", { hue: 95 }),
   track("second-wind", "Second Wind", ["Low Tide Club"], 126, "10A", { hue: 5 }),
+  // Production regression (2026-12-09): cache rows that mix by key but are wrong picks.
+  track("radiohead-right-place", "Everything In Its Right Place", ["Radiohead"], 126, "8A", {
+    cached: true,
+    genres: ["alternative rock", "electronic", "art rock"],
+    hue: 10,
+  }),
+  track("lost-frequencies-stream", "Reality (Armada Stream) [ANR039]", ["Lost Frequencies"], 125, "8B", {
+    cached: true,
+    genres: ["deep house", "tropical house"],
+    album: "A State Of Trance Episode 1200",
+  }),
+  track("untagged-tool", "Untitled Tool", ["Unknown Producer"], 126, "8A", { cached: true, genres: [] }),
+  track("sin-retorno", "Sin Retorno", ["Rey De Reyes"], 126, "8A", { genres: ["latin", "reggaeton"] }),
   // Cache-only tracks (the "Your cache" pool).
   track("concrete-bloom", "Concrete Bloom", ["Mara Vey"], 125, "8A", { cached: true, hue: 280 }),
   track("paper-satellites", "Paper Satellites", ["Duskline"], 124, "9B", {
@@ -175,6 +190,30 @@ type PlaylistFixture = { id: string; name: string; tracks: Array<[title: string,
  * so seed matching goes through normalization.
  */
 export const PUBLIC_PLAYLISTS: PlaylistFixture[] = [
+  // Junk co-occurrence, like production's random public playlists: wrong genres,
+  // a stream upload, and the remix inside Track 1, all right after the seed.
+  {
+    id: "mock-pl-gym-mix",
+    name: "Gym Motivation 2026",
+    tracks: [
+      ["DON'T BELIEVE IT", "John Summit"],
+      ["Sin Retorno", "Rey De Reyes"],
+      ["Everything In Its Right Place", "Radiohead"],
+      ["Reality (Armada Stream) [ANR039]", "Lost Frequencies"],
+      ["Witch Doctor (Hot Since 82 Remix)", "John Summit, Nic Fanciulli, Hot Since 82"],
+    ],
+  },
+  {
+    id: "mock-pl-late-drive",
+    name: "late night drive",
+    tracks: [
+      ["DON'T BELIEVE IT", "John Summit, Absolutely"],
+      ["Everything In Its Right Place", "Radiohead"],
+      ["Sin Retorno", "Rey De Reyes"],
+      ["Witch Doctor (Hot Since 82 Remix)", "John Summit, Nic Fanciulli, Hot Since 82"],
+      ["Reality (Armada Stream) [ANR039]", "Lost Frequencies"],
+    ],
+  },
   {
     id: "mock-pl-tech-house-weekly",
     name: "Tech House Weekly",

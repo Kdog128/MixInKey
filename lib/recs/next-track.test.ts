@@ -12,6 +12,8 @@ import {
 import type { RecsProviders } from "@/lib/recs/providers";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
+/** Track 1 of the production pair, sent as `paired_with`. */
+const PAIR = { spotify_id: TRACK_1.id, name: TRACK_1.name, artist: TRACK_1.artists.join(", "), album: TRACK_1.album };
 
 const seedOf = (track: typeof TRACK_2, extra: Partial<NextTrackSeed> = {}): NextTrackSeed => ({
   spotify_id: track.id,
@@ -58,9 +60,9 @@ describe("production pair: DON'T BELIEVE IT (no Last.fm track data)", () => {
     expect(outcome.empty).toBeNull();
     expect(outcome.sources_used).toEqual(["playlists"]);
     expect(outcome.tracks.map((t) => [t.name, t.reason])).toEqual([
-      ["Late Checkout", "Next to “DON'T BELIEVE IT” in 1 public playlist"],
-      ["Pressure Point", "Played right after “DON'T BELIEVE IT” in 2 public playlists"],
-      ["Concrete Bloom", "Next to “DON'T BELIEVE IT” in 1 public playlist"],
+      ["Late Checkout", "Next to “DON'T BELIEVE IT” in 1 public playlist · close to John Summit"],
+      ["Fever Logic", "Next to “DON'T BELIEVE IT” in 2 public playlists · close to John Summit"],
+      ["Pressure Point", "Played right after “DON'T BELIEVE IT” in 2 public playlists · close to John Summit"],
     ]);
     expectVerified(outcome.tracks, seed);
   });
@@ -104,7 +106,7 @@ describe("production pair: DON'T BELIEVE IT (no Last.fm track data)", () => {
     expect(outcome.sources_used).toEqual(["lastfm_artist"]);
     expect(outcome.tracks.map((t) => t.name)).toEqual(["Late Checkout", "Static Bloom", "Hold The Floor"]);
     expect(outcome.tracks.every((t) => t.source === "lastfm_artist")).toBe(true);
-    expect(outcome.tracks[0].reason).toBe("Kilo Harbor is similar to John Summit on Last.fm");
+    expect(outcome.tracks[0].reason).toBe("Kilo Harbor is close to John Summit's sound");
     expectVerified(outcome.tracks, seed);
   });
 
@@ -134,7 +136,7 @@ describe("fallback chain", () => {
     expect(outcome.sources_used).toEqual(["lastfm_track"]);
     expect(outcome.tracks).toHaveLength(3);
     expect(outcome.tracks[0].reason).toBe("Last.fm listeners pair it with “DON'T BELIEVE IT”");
-    expect(p.similarArtists).not.toHaveBeenCalled();
+    expect(p.artistTopTracks).not.toHaveBeenCalled();
     expect(p.cachePool).not.toHaveBeenCalled();
   });
 
@@ -150,7 +152,7 @@ describe("fallback chain", () => {
 
   it("step 3: falls back to the cache pool when Last.fm has nothing", async () => {
     const seed = seedOf(TRACK_2);
-    const outcome = await run(seed, providers({ ...noPlaylists, similarArtists: vi.fn(async () => []) }));
+    const outcome = await run(seed, providers({ ...noPlaylists, similarArtists: vi.fn(async () => []) }), { pairedWith: PAIR });
 
     expect(outcome.sources_used).toEqual(["cache"]);
     expect(outcome.tracks.map((t) => t.name)).toEqual(["Late Checkout", "Concrete Bloom", "Warehouse Prayer"]);
@@ -158,12 +160,12 @@ describe("fallback chain", () => {
     expectVerified(outcome.tracks, seed);
   });
 
-  it("widen lets cache picks outside the seed's genres through", async () => {
+  it("re-rolls look wider but never lower the style bar", async () => {
     const quiet = { ...noPlaylists, similarArtists: vi.fn(async () => []) };
-    const normal = await run(seedOf(TRACK_2), providers(quiet), { count: 10 });
-    const widened = await run(seedOf(TRACK_2), providers(quiet), { count: 10, widen: true });
-    expect(normal.tracks.map((t) => t.name)).not.toContain("Paper Satellites");
-    expect(widened.tracks.map((t) => t.name)).toContain("Paper Satellites");
+    const widened = await run(seedOf(TRACK_2), providers(quiet), { count: 10, widen: true, pairedWith: PAIR });
+    expect(widened.tracks.map((t) => t.name)).not.toContain("Everything In Its Right Place");
+    expect(widened.tracks.map((t) => t.name)).not.toContain("Paper Satellites"); // deep house, adjacent key: below the bar
+    expect(widened.notes).toEqual(["Only 3 tracks met the bar for style, key and BPM."]);
   });
 
   it("combines sources to reach the count", async () => {
@@ -235,7 +237,7 @@ describe("empty results always say why", () => {
 describe("DJ-mix segments and mashups", () => {
   it("looks up the original songs and flags low confidence", async () => {
     const seed = seedOf(TRACK_1, { album: TRACK_1.album });
-    const p = providers();
+    const p = providers(noPlaylists);
     const outcome = await run(seed, p);
 
     expect(outcome.seed).toEqual({
@@ -269,6 +271,7 @@ describe("DJ-mix segments and mashups", () => {
         artist: "Kilo Harbor",
         album: "Ibiza Sessions (DJ Mix)",
         release_date: "2026-01-01",
+        image: null,
       })),
     });
     const outcome = await run({ spotify_id: "mock-late-checkout", camelot: "8A", bpm: 127 }, p);
@@ -317,5 +320,53 @@ describe("guardrails", () => {
     const p = providers();
     await run(seedOf(TRACK_2), p, { count: 1 });
     expect((p.lookupAnalysis as ReturnType<typeof vi.fn>).mock.calls.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("regression: production pair on 2026-12-09 (Radiohead, a stream upload, Track 1 from the cache)", () => {
+  // Nothing but the cache can answer, as in production when Last.fm returned nothing.
+  const cacheOnly = () => providers({ publicPlaylists: vi.fn(async () => []), similarTracks: vi.fn(async () => []), similarArtists: vi.fn(async () => []) });
+
+  it("never picks Radiohead, a stream upload, Track 1 or a song inside Track 1's mashup", async () => {
+    for (const widen of [false, true]) {
+      const outcome = await run(seedOf(TRACK_2), cacheOnly(), { pairedWith: PAIR, widen, count: 10 });
+      const picked = outcome.tracks.map((t) => `${t.name} — ${t.artist}`).join("\n");
+      expect(picked).not.toMatch(/Radiohead/);
+      expect(picked).not.toMatch(/Armada|ASOT|\[ANR\d+\]|Lost Frequencies/);
+      expect(picked).not.toMatch(/Witch Doctor|U Won't C Me/);
+      expect(picked).not.toMatch(/Untitled Tool/); // no genre or artist evidence at all
+      expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain(TRACK_1.id);
+    }
+  });
+
+  it("explains instead of padding when nothing fits the style", async () => {
+    const outcome = await run(
+      seedOf(TRACK_2),
+      providers({
+        publicPlaylists: vi.fn(async () => []),
+        similarTracks: vi.fn(async () => []),
+        similarArtists: vi.fn(async () => []),
+        cachePool: vi.fn(async () => (await mockProviders.cachePool()).filter((r) => /Radiohead|Unknown Producer|Lost Frequencies/.test(r.artist ?? ""))),
+      }),
+      { pairedWith: PAIR }
+    );
+    expect(outcome.tracks).toEqual([]);
+    expect(outcome.empty?.code).toBe("low_quality");
+    expect(outcome.empty?.message).toMatch(/matched the style of “DON'T BELIEVE IT”/);
+  });
+
+  it("ranks style first: a tech house track beats a better key match from another lane", async () => {
+    const outcome = await run(seedOf(TRACK_2), cacheOnly(), { pairedWith: PAIR, count: 10 });
+    expect(outcome.tracks[0].reason).toBe("Tech House, like “DON'T BELIEVE IT”");
+    expect(outcome.tracks.every((t) => t.source === "cache")).toBe(true);
+  });
+
+  it("fills in missing cover art", async () => {
+    const outcome = await run(seedOf(TRACK_2), providers({ ...noPlaylists, searchTrack: vi.fn(async (title, artist) => {
+      const found = await mockProviders.searchTrack(title, artist);
+      return found ? { ...found, image: null } : null;
+    }) }));
+    expect(outcome.tracks.length).toBeGreaterThan(0);
+    expect(outcome.tracks.every((t) => t.image?.startsWith("data:image/svg+xml"))).toBe(true);
   });
 });

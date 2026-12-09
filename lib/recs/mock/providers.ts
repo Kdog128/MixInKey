@@ -69,7 +69,13 @@ export const mockProviders: RecsProviders = {
   async trackMetadata(spotifyId) {
     const track = byId.get(spotifyId);
     return track
-      ? { name: track.name, artist: track.artists.join(", "), album: track.album, release_date: track.release_date }
+      ? {
+          name: track.name,
+          artist: track.artists.join(", "),
+          album: track.album,
+          release_date: track.release_date,
+          image: fixtureArtwork(track.hue),
+        }
       : null;
   },
   async similarTracks(title, artist, limit) {
@@ -83,7 +89,16 @@ export const mockProviders: RecsProviders = {
     return (TOP_TRACKS[foldText(lead)] ?? []).slice(0, limit).map((name) => ({ name, artist: lead }));
   },
   async artistGenres(artist) {
-    return ARTIST_GENRES[foldText(primaryArtist(artist))] ?? [];
+    const lead = foldText(primaryArtist(artist));
+    return ARTIST_GENRES[lead] ?? FIXTURE_TRACKS.find((t) => foldText(t.artists[0]) === lead)?.genres ?? [];
+  },
+  async trackGenres(spotifyIds) {
+    return new Map(
+      spotifyIds.flatMap((id) => {
+        const track = byId.get(id);
+        return track?.cached && track.genres.length > 0 ? [[id, track.genres] as const] : [];
+      })
+    );
   },
   async publicPlaylists(query) {
     const q = foldText(query);

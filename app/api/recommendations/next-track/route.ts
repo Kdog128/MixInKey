@@ -4,7 +4,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { CACHE_POOL_LIMIT, rankNextTracksFromCacheRows } from "@/lib/next-track-cache";
 import { isMockMode } from "@/lib/recs/mock/providers";
-import { recommendNextTracks, type NextTrackOutcome, type NextTrackSeed } from "@/lib/recs/next-track";
+import {
+  recommendNextTracks,
+  type NextTrackOutcome,
+  type NextTrackSeed,
+  type PairedTrack,
+} from "@/lib/recs/next-track";
 import { getProviders } from "@/lib/recs/providers";
 import { getUserAccessToken } from "@/lib/spotify-session";
 import { createSupabaseServerClient } from "@/lib/supabase";
@@ -112,6 +117,19 @@ function parseSeed(raw: unknown): NextTrackSeed | null {
   };
 }
 
+function parsePaired(raw: unknown): PairedTrack | null {
+  if (!raw || typeof raw !== "object") return null;
+  const track = raw as Record<string, unknown>;
+  const spotifyId = optionalText(track.spotify_id);
+  if (!spotifyId) return null;
+  return {
+    spotify_id: spotifyId,
+    name: optionalText(track.name),
+    artist: optionalText(track.artist),
+    album: optionalText(track.album) || null,
+  };
+}
+
 function parseExcludeIds(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return [
@@ -137,6 +155,7 @@ export async function POST(request: NextRequest) {
       exclude_spotify_ids?: unknown;
       limit?: unknown;
       widen?: unknown;
+      paired_with?: unknown;
     };
     const seed = parseSeed(body.track2);
 
@@ -167,14 +186,15 @@ export async function POST(request: NextRequest) {
     const userToken = await getUserAccessToken().catch(() => null);
     // A signed-in DJ's own playlists make results personal: don't serve or store them via the shared cache.
     const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken;
-    const cacheKey = `next:v2:${seed.spotify_id}`;
+    const pairedWith = parsePaired(body.paired_with);
+    const cacheKey = `next:v3:${seed.spotify_id}:${pairedWith?.spotify_id ?? ""}`;
 
     if (cacheable && request.nextUrl.searchParams.get("bust") !== "1") {
       const cached = await getFreshNextTrackCache(cacheKey);
       if (cached) return NextResponse.json(cached);
     }
 
-    const outcome = await recommendNextTracks(seed, { providers, exclude: excludeIds, widen, userToken });
+    const outcome = await recommendNextTracks(seed, { providers, pairedWith, exclude: excludeIds, widen, userToken });
     console.log("[next-track] Outcome:", {
       seed: seed.spotify_id,
       picks: outcome.tracks.length,

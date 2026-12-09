@@ -25,6 +25,7 @@ import { fetchSoundNetAnalysis } from "@/lib/soundnet";
 import type { SpotifyTrackResult } from "@/lib/spotify-track";
 import { resolveTrackMetadataByIds } from "@/lib/track-metadata";
 import {
+  getCachedTrackRowsByIds,
   getCachedTracksAnalysis,
   getCachedTracksWithBpmAndKey,
   type TracksCacheRow,
@@ -40,6 +41,7 @@ export interface SeedMetadata {
   artist: string;
   album: string;
   release_date: string | null;
+  image: string | null;
 }
 
 export interface RecsProviders {
@@ -48,6 +50,8 @@ export interface RecsProviders {
   similarArtists(artist: string, limit: number): Promise<LastFmSimilarArtist[]>;
   artistTopTracks(artist: string, limit: number): Promise<LastFmSimilarTrack[]>;
   artistGenres(artist: string): Promise<string[]>;
+  /** Genres stored in `tracks_cache`, by Spotify id (missing ids have none stored). */
+  trackGenres(spotifyIds: string[]): Promise<Map<string, string[]>>;
   /** User-made public playlists matching a search (Spotify if allowed, else Deezer). */
   publicPlaylists(query: string): Promise<ScannedPlaylist[]>;
   /** The signed-in DJ's own Spotify playlists; null when not allowed. */
@@ -64,6 +68,21 @@ export interface RecsProviders {
 }
 
 const EXTERNAL_LOOKUP_TIMEOUT_MS = 6000;
+const MEMO_TTL_MS = 60 * 60 * 1000;
+const memo = new Map<string, { value: Promise<unknown>; expires: number }>();
+
+/** Per-instance memo for Last.fm artist lookups, which every request repeats for the same artists. */
+function memoize<A extends unknown[], R>(name: string, fn: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
+  return (...args) => {
+    const key = `${name}:${JSON.stringify(args).toLowerCase()}`;
+    const hit = memo.get(key);
+    if (hit && hit.expires > Date.now()) return hit.value as Promise<R>;
+    if (memo.size > 2000) memo.clear();
+    const value = fn(...args);
+    memo.set(key, { value, expires: Date.now() + MEMO_TTL_MS });
+    return value;
+  };
+}
 const NO_ANALYSIS: TrackAnalysis = { bpm: null, camelot: null };
 
 const hasKeyData = (analysis: TrackAnalysis) => analysis.camelot != null || analysis.bpm != null;
@@ -80,12 +99,16 @@ export const liveProviders: RecsProviders = {
   async trackMetadata(spotifyId) {
     const meta = (await resolveTrackMetadataByIds([spotifyId])).get(spotifyId);
     if (!meta) return null;
-    return { name: meta.name, artist: meta.artist, album: meta.album, release_date: meta.release_date };
+    return { name: meta.name, artist: meta.artist, album: meta.album, release_date: meta.release_date, image: meta.image };
   },
   similarTracks: fetchLastFmSimilarTracks,
-  similarArtists: fetchLastFmSimilarArtists,
+  similarArtists: memoize("similar", fetchLastFmSimilarArtists),
   artistTopTracks: fetchLastFmArtistTopTracks,
-  artistGenres: fetchLastFmArtistGenres,
+  artistGenres: memoize("genres", fetchLastFmArtistGenres),
+  async trackGenres(spotifyIds) {
+    const rows = await getCachedTrackRowsByIds(spotifyIds);
+    return new Map([...rows].flatMap(([id, row]) => (row.genres?.length ? [[id, row.genres] as const] : [])));
+  },
   publicPlaylists: scanPublicPlaylists,
   ownPlaylists: scanOwnPlaylists,
   searchTrack: searchSpotifyTrack,

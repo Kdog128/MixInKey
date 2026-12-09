@@ -7,12 +7,15 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 
 | Part | Branch | Base | State |
 | --- | --- | --- | --- |
-| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** ([#3](https://github.com/Kdog128/MixInKey/pull/3), `e22ff42`), deployed |
-| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` (contains recs-1) | Done, PR open |
-| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2 | Not started |
+| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** ([#3](https://github.com/Kdog128/MixInKey/pull/3)) |
+| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** ([#6](https://github.com/Kdog128/MixInKey/pull/6)) |
+| 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | PR open |
+| 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | Built locally; rebasing onto 2a |
+| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2b | Agent built locally (not pushed); MCP next |
 | 4. Unified engine | `murmur/recs-4-unified-engine` | recs-3 | Not started |
+| 5+. Lab/golden set, reactions, library/history, vibe, label graph, variety, new this week | — | recs-4 | Not started (owner's list, in that order) |
 
-Merge order: 1 → 2 → 3 → 4. Part 1 was merged by the owner; nothing else is merged. No production database changes; the migration below is a file only.
+Merge order: 2a → 2b → 3 → 4 → 5+. Parts 1 and 2 were merged by the owner. No production database changes; the migration below is a file only.
 
 ## Run it
 
@@ -35,7 +38,8 @@ in a no-key browser session stub `/api/tracks/metadata` and
   `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]}, notes[] }`. Sources: `own_playlists`, `playlists`, `lastfm_track`, `lastfm_artist`, `cache`.
   Request adds optional `widen: true` and `exclude_spotify_ids` (re-roll).
   `pool: "tracks_cache"` (Set Planner) still returns `{ tracks }` only.
-- UI: `NextTrackSection` / `NextTrackCard` in `components/compatibility-card.tsx`.
+- UI: `components/whats-next.tsx` (`WhatsNext`), rendered by `components/compatibility-card.tsx` with `pairedWith` = Track 1.
+- Quality bar: `grade()` in `lib/recs/next-track.ts` (`QUALITY_WEIGHTS`, `MIN_STYLE`, `MIN_QUALITY`) + `lib/recs/style.ts`. Request takes `paired_with` (Track 1) so neither track nor any mashup part comes back.
 - Playlist co-occurrence: `lib/recs/playlists.ts` (+ `deezer-playlists.ts`, `scan-cache.ts`). Spotify access facts: `qa/SPOTIFY_ACCESS.md`.
 
 ## Migrations (files only — not applied anywhere)
