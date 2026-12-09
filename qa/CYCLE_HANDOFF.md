@@ -10,13 +10,13 @@ Other tracks in this repo (don't take them over from this file):
 
 | Phase | Branch | PR | Status |
 | --- | --- | --- | --- |
-| 0 Baseline, mock mode, QA tooling, Krate teardown | `murmur/phase-0-baseline` (from `main`; `main` merged back in at 9cb5236) | Kdog128/MixInKey#2 | Mock mode, in-memory DB, capture/pairs tooling, BASELINE.md and KRATE_SPEC.md are in. Coverage file, IDEAS.md, phase report and the final PR write-up are being finished. |
+| 0 Baseline, mock mode, QA tooling, Krate teardown | `murmur/phase-0-baseline` (from `main`) | Kdog128/MixInKey#2 (merged by the owner at 2026-12-09 01:12Z as 22da4f2, PR head 56fec10); wrap-up docs in Kdog128/MixInKey#8 from the same branch | Done. Mock mode, in-memory DB, capture/pairs tooling, `BASELINE.md` and `KRATE_SPEC.md` are in `main`. `ROADMAP_COVERAGE.md` (111 rows: 10 shipped, 101 planned), `IDEAS.md` entries, `qa/reports/phase-0.md` and the Phase 0 CHANGELOG entry landed after the merge and ride the follow-up PR. `origin/main` (with Phase 10 and recs-2) was merged back into the branch at 9e824d1. Waiting on the recs agent's `getRecommendations()` interface (requested on Kdog128/MixInKey#2). |
 | 1 Foundations | `murmur/phase-1-foundations` | — | Next |
 | 2–9 | — | — | Not started |
 
 ## Next action
 
-Finish Phase 0 (coverage file, IDEAS.md, phase report, PR body with before/after pairs), then start Phase 1 from `murmur/phase-0-baseline`.
+Start Phase 1 from `murmur/phase-0-baseline` (it is `origin/main` plus the Phase 0 wrap-up docs): branch `murmur/phase-1-foundations`. Open its PR against `murmur/phase-0-baseline` while the wrap-up PR (Kdog128/MixInKey#8) is open, and retarget it to `main` once that merges. Before building anything that calls the recs engine, check Kdog128/MixInKey#2's comments for the posted `getRecommendations()` interface. `pnpm test:e2e` already exists (Phase 10, Kdog128/MixInKey#7, `node --test` over `qa/e2e/`), so extend it rather than adding a second runner. At the end of the phase, update `qa/ROADMAP_COVERAGE.md`, `CHANGELOG.md`, this Status table and `qa/LOG.md`.
 
 ---
 
@@ -31,6 +31,7 @@ Read this together with `qa/CYCLE_BRIEF.md` (the requester's verbatim brief, wit
 - Build artefacts that churn: `next-env.d.ts` and `tsconfig.tsbuildinfo` get rewritten by builds — **never commit those incidental changes** (`git checkout next-env.d.ts tsconfig.tsbuildinfo` before committing, unless you deliberately change them).
 - Already installed by the orchestrator: PostgreSQL 15 (`/usr/lib/postgresql/15/bin`, `psql`), `ffmpeg`, Playwright system deps, and Playwright **1.65.2** Chromium in `~/.cache/ms-playwright/`. Pin `playwright` / `@playwright/test` to `1.65.2` in the repo so the cached browser is reused. A scratch Playwright install also exists at `/home/murmur/pw-scratch`. No Docker. 7 GB RAM, 18 cores.
 - Krate reference bundle: `/home/murmur/krate-ref/` (not committed — keep it out of the repo).
+- The local `main` branch is stale (7b8a93d); compare against `origin/main` (`git fetch origin` first). The Phase 0 base worktree `/home/murmur/wt-phase0-before` is a detached checkout of `origin/main` (e22ff42). For later phases pass `qa/run-capture.sh --pairs --base-dir=/home/murmur/wt-phaseN-before --base-ref=origin/<previous phase branch>` (a remote ref gives a detached checkout; a local branch that is checked out here would make `git worktree add` fail).
 - Work only in `/home/murmur/workspace/...` or `/home/murmur/...`, never `/tmp`.
 - Background processes die when your turn ends. Run the dev server for screenshots inside the same foreground command (start → wait for ready → run Playwright → kill), or with `nohup`/`setsid` and kill it before you finish.
 
