@@ -211,7 +211,7 @@ test("off-plan: the best fit from the gig's pool and bench goes in as up next, a
     );
     assert.equal(events[2].at, new Date(T0 + 6 * 60_000).toISOString());
     assert.match(events[3].payload.off_plan, /^(pool|bench|recs)$/);
-    assert.deepEqual(events.at(-1).payload, { played: 3, skipped: 1, off_plan: 1, unplayed: 5 });
+    assert.deepEqual(events.at(-1).payload, { played: 3, skipped: 1, off_plan: 1, requests: 0, unplayed: 5 });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
