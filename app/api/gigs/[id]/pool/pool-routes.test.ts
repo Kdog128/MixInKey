@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as reactRoute } from "@/app/api/gigs/[id]/pool/[trackId]/react/route";
 import { POST as lockRoute } from "@/app/api/gigs/[id]/pool/[trackId]/lock/route";
+import { POST as readingRoute } from "@/app/api/gigs/[id]/pool/[trackId]/reading/route";
 import { POST as promoteRoute } from "@/app/api/gigs/[id]/bench/[trackId]/promote/route";
 import { POST as orderRoute } from "@/app/api/gigs/[id]/order/route";
 import { seedDugGig } from "@/lib/dig/pool.fixture";
@@ -234,5 +235,31 @@ describe("bench → pool, order, sorts", () => {
     const energies = energy.pool.map((t) => t.energy!);
     expect(energies).toEqual([...energies].sort((a, b) => a - b));
     expect((await order({ sort: "camelot" })).status).toBe(200);
+  });
+});
+
+describe("a confirmed reading from the DJ's own file (Prep)", () => {
+  const reading = async (gigId: string, trackId: string, body: unknown, clientId = A) => {
+    const res = await readingRoute(post(`/api/gigs/${gigId}/pool/${trackId}/reading`, body, clientId), params({ id: gigId, trackId }));
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("replaces BPM and key, makes confidence high and adds the source once", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[3];
+    await reading(gigId, track.id, { bpm: 123.96, musical_key: "A minor" });
+    const { status, body } = await reading(gigId, track.id, { bpm: 124, musical_key: "8A" });
+    expect(status).toBe(200);
+    const saved = (body.dig as DigView).pool.find((t) => t.id === track.id)!;
+    expect(saved).toMatchObject({ bpm: 124, camelot: "8A", musical_key: "Am", confidence: "high", note: "Your file (Essentia): 124 BPM, 8A.", needs_analysis: false });
+    expect(saved.sources.filter((s) => s.label === "Your file (Essentia)")).toEqual([{ kind: "provider", label: "Your file (Essentia)", bpm: 124, camelot: "8A" }]);
+  });
+
+  it("validates the reading and scopes to the visitor", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    expect((await reading(gigId, track.id, { bpm: 20, musical_key: "Am" })).status).toBe(400);
+    expect((await reading(gigId, track.id, { bpm: 124, musical_key: "H major" })).status).toBe(400);
+    expect((await reading(gigId, track.id, { bpm: 124, musical_key: "Am" }, B)).status).toBe(404);
   });
 });

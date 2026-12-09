@@ -24,8 +24,10 @@
  * mutations. `importToPool` (Phase 3's Rekordbox import) appends tracks the
  * DJ brought in: into the pool up to 50, the rest onto the bench (origin
  * `import`), skipping tracks already in either and tracks without a Spotify
- * id. Key exports: `reactToTrack`, `setLocked`, `promoteFromBench`,
- * `reorderPool`, `importToPool`, `ImportTrack`, `ActionResult`.
+ * id. `setReading` (Phase 4) saves a BPM/key the DJ confirmed from their own
+ * file. Key exports: `reactToTrack`, `setLocked`, `setReading`,
+ * `promoteFromBench`, `reorderPool`, `importToPool`, `ImportTrack`,
+ * `ConfirmedReading`, `ActionResult`.
  */
 import { candidateKey } from "@/lib/dig/candidates";
 import { TOASTS, type Toast } from "@/lib/dig/copy";
@@ -134,6 +136,50 @@ export async function reactToTrack(db: Db, clientId: string, gigId: string, trac
 export async function setLocked(db: Db, clientId: string, gigId: string, trackId: string, locked: boolean): Promise<ActionResult> {
   await poolRow(db, clientId, gigId, trackId);
   await check(db.from("gig_pool_tracks").update({ locked }).eq("id", trackId).eq("client_id", clientId).select("id"), "lock");
+  return { dig: await loadDigView(db, clientId, gigId), toast: null };
+}
+
+/** A BPM and key the DJ confirmed for a pool track, e.g. Essentia's reading of their own file (Phase 4 Prep). */
+export interface ConfirmedReading {
+  bpm: number;
+  camelot: string;
+  musical_key: string;
+  /** Where it came from, shown in the sources, e.g. "Your file (Essentia)". */
+  label: string;
+}
+
+/**
+ * Replaces a pool track's BPM and key with a reading the DJ confirmed: it's
+ * the file they'll play, so confidence becomes high, the reading joins the
+ * sources (replacing an earlier one from the same place) and the track no
+ * longer needs analysis.
+ */
+export async function setReading(db: Db, clientId: string, gigId: string, trackId: string, reading: ConfirmedReading): Promise<ActionResult> {
+  const row = await poolRow(db, clientId, gigId, trackId);
+  const { bpm, camelot, musical_key, label } = reading;
+  const sources = [
+    ...(Array.isArray(row.sources) ? row.sources : []).filter((s) => (s as Row | null)?.label !== label),
+    { kind: "provider", label, bpm, camelot },
+  ];
+  const providerData = row.provider_data && typeof row.provider_data === "object" ? (row.provider_data as Row) : {};
+  await check(
+    db
+      .from("gig_pool_tracks")
+      .update({
+        bpm,
+        camelot,
+        musical_key,
+        confidence: "high",
+        confidence_score: 1,
+        note: `${label}: ${bpm} BPM, ${camelot}.`,
+        sources,
+        provider_data: { ...providerData, needs_analysis: false },
+      })
+      .eq("id", trackId)
+      .eq("client_id", clientId)
+      .select("id"),
+    "reading"
+  );
   return { dig: await loadDigView(db, clientId, gigId), toast: null };
 }
 
