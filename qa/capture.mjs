@@ -7,7 +7,8 @@
  *
  * Walks today's pages (Compatibility empty → one track → two-track report),
  * then the DJ set cycle gigs → gig page → brief → research → pool →
- * reactions → taste → seed track → set → prep (library scan, export) → perform → review, then
+ * reactions → taste → seed track → set → prep (library scan, export) → perform (Perform mode, guest
+ * requests from a second page as the guest's phone, Chill mode) → review, then
  * Favorites, Recommendations and History. Cycle stages that don't
  * exist yet (route 404s or its landmark is missing) are skipped with a log line
  * naming the phase that adds them; that phase replaces the stage's `path`,
@@ -31,6 +32,7 @@ import {
   CLOCK,
   ConsoleLog,
   REPO_ROOT,
+  VIEWPORTS,
   clientIdFor,
   ensureDir,
   loadLargestSavedSet,
@@ -246,6 +248,49 @@ const STEPS = [
       await page.keyboard.press("o");
       await page.getByRole("dialog", { name: /^Off-plan/ }).getByText(/Play next|Stay on the plan/).first().waitFor();
       await page.getByRole("button", { name: "Close off-plan" }).click();
+    },
+  },
+  {
+    id: "perform-requests",
+    title: "Guest requests — Perform mode on Blue Light Friday opens requests, a guest's phone requests a track and taps 🔥, the DJ accepts it",
+    addedIn: "Phase 5c (guest requests)",
+    path: "/perform",
+    landmark: "Perform",
+    async run(page) {
+      await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
+      await page.getByRole("button", { name: "Start Perform mode" }).click();
+      const mode = page.getByRole("dialog", { name: /^Perform mode/ });
+      await mode.getByRole("button", { name: "Start set" }).click();
+      await mode.locator("[data-testid=log-status][data-log=saved]").waitFor();
+      await page.keyboard.press("r");
+      await page.getByRole("button", { name: "Open requests" }).click();
+      const url = new URL(await page.getByTestId("request-url").textContent());
+      const guest = await page.context().newPage();
+      log.attach(guest);
+      await guest.setViewportSize(VIEWPORTS.mobile.viewport);
+      await guest.goto(url.pathname);
+      await guest.getByTestId("guest-search").fill("Quay Lights");
+      await guest.getByTestId("guest-results").getByRole("button", { name: /Quay Lights/ }).first().click();
+      await guest.getByRole("button", { name: "Send request" }).click();
+      await guest.getByTestId("guest-sent").waitFor();
+      await guest.getByRole("button", { name: "Fire", exact: true }).click();
+      await page.getByRole("button", { name: "Accept Quay Lights" }).click();
+      await guest.getByTestId("guest-mine").locator("[data-status=accepted]").waitFor();
+      await guest.close();
+    },
+  },
+  {
+    id: "chill-mode",
+    title: "Chill mode — Blue Light Friday's previews with the visualizer, the queue and rolling recommendations",
+    addedIn: "Phase 5c (Chill mode)",
+    path: "/perform",
+    landmark: "Perform",
+    async run(page) {
+      await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
+      await page.getByRole("button", { name: "Start Chill mode" }).click();
+      const mode = page.getByRole("dialog", { name: /^Chill mode/ });
+      await mode.locator("[data-testid=chill-now-playing]").waitFor();
+      await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20000 });
     },
   },
   { id: "review", title: "Review — post-set review", addedIn: "Phase 6 (Review)", path: "/review", landmark: /review/i },
