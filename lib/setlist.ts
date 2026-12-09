@@ -14,8 +14,10 @@
  * `setSetlistTracks`, `addTrackToSetlist`, `removeTrackFromSetlist`,
  * `reorderSetlistTracks`, `clearSetlistTracks`, `formatSetDuration`,
  * `SetlistGig`, `SETLIST_GIG_KEY`, `parseSetlistGig`, `getSetlistGig`,
- * `setSetlistGig`.
+ * `setSetlistGig`, `savedSetlistSchema` (the body `POST /api/setlists` and
+ * `PUT /api/setlists/[id]` accept).
  */
+import { z } from "zod";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { emptyTrack, normalizeTrack, type Track, type TrackAnalysis } from "@/lib/track";
 
@@ -220,3 +222,16 @@ export function formatSetDuration(trackCount: number, minutesPerTrack = 6): stri
   const minutes = totalMinutes % 60;
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
 }
+
+/**
+ * A saved set as the planner sends it: `{ name, tracks: [{ spotify_id,
+ * position }] }`. A row's id may be empty (a pool track Spotify didn't
+ * match) or synthetic (`rekordbox:<id>`), as the planner keeps them.
+ */
+export const savedSetlistSchema = z.object({
+  name: z.string().trim().min(1, "Setlist name is required").max(200),
+  tracks: z
+    .array(z.object({ spotify_id: z.string().trim().max(200), position: z.number().int().nonnegative().max(100_000) }))
+    .min(1, "At least one track is required")
+    .max(1000),
+});

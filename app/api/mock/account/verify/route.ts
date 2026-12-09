@@ -8,20 +8,29 @@
  * app's own callback is accepted as `redirect_to`.
  */
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { ACCOUNT_CALLBACK_PATH } from "@/lib/account/session";
 import { isMockMode } from "@/lib/mock/env";
 import { mockAuthCode } from "@/lib/mock/providers/supabase-auth";
 import { requestOrigin } from "@/lib/spotify-oauth";
 
+const querySchema = z
+  .object({
+    redirect_to: z.url(),
+    challenge: z.string().min(1).max(256),
+    email: z.email().max(320).optional(),
+    provider: z.string().regex(/^[a-z0-9_-]{1,32}$/).optional(),
+  })
+  .refine((q) => q.email || q.provider);
+
 export async function GET(request: NextRequest) {
   if (!isMockMode()) return new Response("Not found", { status: 404 });
-  const params = request.nextUrl.searchParams;
-  const redirect = URL.canParse(params.get("redirect_to") ?? "") ? new URL(params.get("redirect_to")!) : null;
-  const challenge = params.get("challenge") ?? "";
-  const email = params.get("email") ?? (params.get("provider") ? `${params.get("provider")}.dj@example.com` : "");
-  if (!redirect || redirect.origin !== requestOrigin(request) || redirect.pathname !== ACCOUNT_CALLBACK_PATH || !challenge || !email) {
+  const query = querySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+  const redirect = query.success ? new URL(query.data.redirect_to) : null;
+  if (!query.success || !redirect || redirect.origin !== requestOrigin(request) || redirect.pathname !== ACCOUNT_CALLBACK_PATH) {
     return new Response("Invalid magic link", { status: 400 });
   }
-  redirect.searchParams.set("code", mockAuthCode(challenge, email));
+  const { challenge, email, provider } = query.data;
+  redirect.searchParams.set("code", mockAuthCode(challenge, email ?? `${provider}.dj@example.com`));
   return NextResponse.redirect(redirect);
 }

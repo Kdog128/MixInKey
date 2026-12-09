@@ -25,6 +25,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 type Db = Pick<SupabaseClient, "from">;
 export type DbFail = (error: { code?: string; message: string }, context: string) => never;
@@ -44,7 +45,9 @@ export interface ResolvedShareToken {
 const newToken = () => randomBytes(18).toString("base64url");
 
 /** Tokens we make: base64url, 22–64 characters. Anything else is not worth a query. */
-export const isShareToken = (token: string | undefined): token is string => typeof token === "string" && /^[A-Za-z0-9_-]{22,64}$/.test(token);
+const shareToken = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
+
+export const isShareToken = (token: string | undefined): token is string => shareToken.safeParse(token).success;
 
 const ownerColumns = (owner: ShareOwner): { session_id: string | null; gig_id: string | null } =>
   owner === "visitor" ? { session_id: null, gig_id: null } : "session_id" in owner ? { session_id: owner.session_id, gig_id: null } : { session_id: null, gig_id: owner.gig_id };

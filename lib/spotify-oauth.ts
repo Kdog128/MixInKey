@@ -11,10 +11,12 @@
  *
  * Key exports: `SPOTIFY_SCOPES`, `spotifyOAuthConfig`, `createPkce`,
  * `challengeFor`, `authorizeUrl`, `exchangeCode`, `refreshTokens`,
- * `needsRefresh`, `missingScopes`, `requestOrigin`, `safeReturnTo`, `SpotifyAuthError`,
- * `SpotifyTokens`.
+ * `needsRefresh`, `missingScopes`, `requestOrigin`, `safeReturnTo`,
+ * `oauthCallbackParams` (also used by the account sign-in callback),
+ * `SpotifyAuthError`, `SpotifyTokens`.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { z } from "zod";
 import { isMockMode } from "@/lib/mock/env";
 
 /**
@@ -158,4 +160,20 @@ export function requestOrigin(request: { headers: Headers; nextUrl: URL }): stri
 /** A same-site path to come back to after sign-in; anything else → `/settings`. */
 export function safeReturnTo(value: string | null | undefined): string {
   return value && /^\/(?![/\\])/.test(value) ? value : "/settings";
+}
+
+const callbackSchema = z.object({
+  code: z.string().min(1).max(2048).optional(),
+  state: z.string().max(512).optional(),
+  error: z.string().max(512).optional(),
+});
+
+/**
+ * An OAuth callback's query checked with Zod: `code`, `state` and `error`
+ * only (the rest dropped). A malformed one comes back empty, which sign-in
+ * reports as `state` (start again) without sending a junk code anywhere.
+ */
+export function oauthCallbackParams(search: URLSearchParams): URLSearchParams {
+  const parsed = callbackSchema.safeParse(Object.fromEntries(search));
+  return new URLSearchParams(parsed.success ? Object.entries(parsed.data).filter((entry): entry is [string, string] => entry[1] != null) : []);
 }

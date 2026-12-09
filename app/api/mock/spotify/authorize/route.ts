@@ -7,21 +7,29 @@
  * mode; only this app's own callback is accepted as `redirect_uri`.
  */
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { isMockMode } from "@/lib/mock/env";
 import { requestOrigin } from "@/lib/spotify-oauth";
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const querySchema = z.object({
+  redirect_uri: z.url(),
+  code_challenge: z.string().min(1).max(256),
+  code_challenge_method: z.literal("S256"),
+  state: z.string().max(512).default(""),
+  scope: z.string().max(1000).default(""),
+});
+
 export async function GET(request: NextRequest) {
   if (!isMockMode()) return new Response("Not found", { status: 404 });
-  const params = request.nextUrl.searchParams;
-  const redirect = URL.canParse(params.get("redirect_uri") ?? "") ? new URL(params.get("redirect_uri")!) : null;
-  const challenge = params.get("code_challenge") ?? "";
-  if (!redirect || redirect.origin !== requestOrigin(request) || redirect.pathname !== "/api/auth/callback/spotify" || params.get("code_challenge_method") !== "S256" || !challenge) {
+  const query = querySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+  const redirect = query.success ? new URL(query.data.redirect_uri) : null;
+  if (!query.success || !redirect || redirect.origin !== requestOrigin(request) || redirect.pathname !== "/api/auth/callback/spotify") {
     return new Response("INVALID_CLIENT: Invalid redirect URI or PKCE parameters", { status: 400 });
   }
-  const state = params.get("state") ?? "";
-  const scopes = (params.get("scope") ?? "").split(/\s+/).filter(Boolean);
+  const { code_challenge: challenge, state } = query.data;
+  const scopes = query.data.scope.split(/\s+/).filter(Boolean);
   const back = (extra: Record<string, string>) => {
     const url = new URL(redirect);
     for (const [k, v] of Object.entries({ ...extra, state })) url.searchParams.set(k, v);
