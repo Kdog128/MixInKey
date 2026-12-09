@@ -4,8 +4,9 @@
  * `create table` comments in `lib/tracks-cache.ts` and the
  * favorites/history/setlists/bridge/next-track routes, also in
  * `qa/db/baseline-inferred.sql`) and the DJ set cycle tables from
- * `supabase/migrations/2026120902*_cycle_*.sql` and Phase 2's
- * `20261209030000_dig_research_state.sql` (same columns, defaults,
+ * `supabase/migrations/2026120902*_cycle_*.sql`, Phase 2's
+ * `20261209030000_dig_research_state.sql` and Phase 7b's
+ * `20261209050000_accounts_claim.sql` (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -294,6 +295,21 @@ export const MOCK_TABLES = {
       session_id: { table: "perform_sessions", column: "id", onDelete: "cascade" },
     },
     clientScoped: true,
+  },
+  // 20261209050000_accounts_claim.sql (written only by the claim emulation, lib/mock/db/claim.ts)
+  account_links: {
+    columns: ["user_id", "client_id", "created_at"],
+    primaryKey: ["user_id"],
+    unique: [["client_id"]],
+    notNull: ["client_id", "created_at"],
+    defaults: { created_at: now },
+  },
+  client_claims: {
+    columns: ["client_id", "user_id", "canonical_client_id", "mode", "moved", "kept", "claimed_at"],
+    primaryKey: ["client_id"],
+    notNull: ["user_id", "canonical_client_id", "mode", "moved", "kept", "claimed_at"],
+    defaults: { moved: emptyObject, kept: emptyObject, claimed_at: now },
+    references: { canonical_client_id: { table: "account_links", column: "client_id", onDelete: "cascade" } },
   },
 } satisfies Record<string, TableSchema>;
 
