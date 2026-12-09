@@ -7,6 +7,7 @@ import { POST as playlist } from "@/app/api/me/spotify/playlist/route";
 import { GET as seeds } from "@/app/api/me/spotify/seeds/route";
 import { GET as consent } from "@/app/api/mock/spotify/authorize/route";
 import { GET as recentlyPlayed } from "@/app/api/spotify/recently-played/route";
+import { POST as syncListening } from "@/app/api/taste/listening/route";
 import { MOCK_TRACKS } from "@/lib/mock/catalog";
 import { installMockMode } from "@/lib/mock/install";
 import { seal, unseal } from "@/lib/sealed-cookie";
@@ -157,6 +158,19 @@ describe("what a connection powers", () => {
     expect(body.url).toMatch(/^https:\/\/open\.spotify\.com\/playlist\/[0-9A-Za-z]{22}$/);
     expect(calls.filter((url) => /\/v1\/playlists\/[^/]+\/items$/.test(url))).toHaveLength(2);
     expect((await post({ name: "", tracks })).status).toBe(400);
+  });
+
+  it("top artists' genres join the taste profile, labelled Spotify", async () => {
+    const sync = () => syncListening(req("/api/taste/listening", { method: "POST", body: JSON.stringify({ source: "spotify" }), headers: { "content-type": "application/json", "x-client-id": "22222222-2222-4222-8222-222222222222" } }));
+    expect(await (await sync()).json()).toMatchObject({ code: "not_connected" });
+    await connect();
+    const res = await sync();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.learned.listening.spotify).toMatchObject({ label: "Spotify top artists · last 6 months", username: null, period: "medium_term" });
+    expect(body.learned.listening.spotify.artists.length).toBeGreaterThan(3);
+    expect(Object.keys(body.learned.listening.spotify.genres).length).toBeGreaterThan(0);
+    expect(body.view.listening[0].source).toBe("spotify");
   });
 
   it("explains a 403 on export", async () => {

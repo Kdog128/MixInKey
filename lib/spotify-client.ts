@@ -13,7 +13,8 @@
  */
 import { useEffect, useState } from "react";
 import type { SpotifyStatus } from "@/lib/spotify-session";
-import type { PlaylistExport, PlaylistTrack } from "@/lib/spotify-user";
+import type { PlaylistTrack } from "@/lib/spotify-playlist";
+import type { PlaylistExport } from "@/lib/spotify-user";
 
 export type { SpotifyStatus };
 
@@ -63,7 +64,7 @@ export async function disconnectSpotify(): Promise<void> {
 export type SpotifyReturn = "connected" | "denied" | "state" | "not_allowlisted" | "failed";
 
 const RETURNS: Record<SpotifyReturn, { title: string; description?: string; variant?: "destructive" }> = {
-  connected: { title: "Spotify connected", description: "Recently played fills your search, and your top artists join your taste profile." },
+  connected: { title: "Spotify connected" },
   denied: { title: "Spotify not connected", description: "You didn’t allow MixInKey on Spotify." },
   state: { title: "Spotify not connected", description: "That sign-in expired or came from another tab. Try Connect again.", variant: "destructive" },
   not_allowlisted: {

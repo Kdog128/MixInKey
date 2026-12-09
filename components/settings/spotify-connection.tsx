@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AudioLines, CheckCircle2, Loader2, LogIn, Unlink } from "lucide-react";
+import { AudioLines, CheckCircle2, Loader2, LogIn, RefreshCw, Unlink } from "lucide-react";
 import { toast } from "@/components/ui/toast";
+import { DigApiError, syncListening } from "@/lib/dig/client";
 import { disconnectSpotify, fetchSpotifyStatus, spotifyConnectUrl, takeSpotifyReturn, useSpotifyStatus } from "@/lib/spotify-client";
 import { ACCENT_BUTTON_CLASS, COHESIVE_INNER_CARD_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -21,17 +22,23 @@ const POWERS = [
  */
 export function SpotifyConnection() {
   const status = useSpotifyStatus();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"disconnect" | "sync" | null>(null);
   if (!status?.enabled) return status === undefined ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading Spotify" /> : null;
 
   async function disconnect() {
-    setBusy(true);
+    setBusy("disconnect");
     try {
       await disconnectSpotify();
-      toast({ title: "Spotify disconnected", description: "MixInKey forgot the connection in this browser." });
+      toast({ title: "Spotify disconnected", description: "MixInKey forgot the connection in this browser. Your taste profile keeps the top artists until you remove them on the Taste page." });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
+  }
+
+  async function sync() {
+    setBusy("sync");
+    toast((await syncTopArtists()).toast);
+    setBusy(null);
   }
 
   const connect = (label: string) => (
@@ -75,10 +82,16 @@ export function SpotifyConnection() {
                 <CheckCircle2 className="size-4 text-emerald-300" />
                 Connected as <span className="font-semibold">{status.user?.name}</span>
               </p>
-              <button type="button" onClick={() => void disconnect()} disabled={busy} className={cn(SECONDARY_BUTTON_CLASS, "h-10 px-4")} style={cohesiveSurfaceStyle()}>
-                {busy ? <Loader2 className="size-4 animate-spin" /> : <Unlink className="size-4" />}
-                Disconnect
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void sync()} disabled={busy != null} className={cn(SECONDARY_BUTTON_CLASS, "h-10 px-4")} style={cohesiveSurfaceStyle()}>
+                  {busy === "sync" ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                  Update top artists
+                </button>
+                <button type="button" onClick={() => void disconnect()} disabled={busy != null} className={cn(SECONDARY_BUTTON_CLASS, "h-10 px-4")} style={cohesiveSurfaceStyle()}>
+                  {busy === "disconnect" ? <Loader2 className="size-4 animate-spin" /> : <Unlink className="size-4" />}
+                  Disconnect
+                </button>
+              </div>
             </div>
             {status.missing_scopes.length > 0 && (
               <div className="flex flex-col gap-2">
@@ -99,13 +112,30 @@ export function SpotifyConnection() {
   );
 }
 
-/** App-wide: when a Spotify sign-in lands back on any page, explain how it went and refresh the shared status. */
+/** Pulls the connected DJ's top artists into the taste profile (`/api/taste/listening`); never throws. */
+async function syncTopArtists(): Promise<{ ok: boolean; toast: Parameters<typeof toast>[0] }> {
+  try {
+    const taste = await syncListening({ source: "spotify" });
+    return { ok: true, toast: taste.toast ?? { title: "Top artists updated" } };
+  } catch (err) {
+    return { ok: false, toast: { title: "Couldn’t read your top artists", description: err instanceof DigApiError || err instanceof Error ? err.message : undefined, variant: "destructive" } };
+  }
+}
+
+/**
+ * App-wide: when a Spotify sign-in lands back on any page, explain how it
+ * went, refresh the shared status, and on success pull the top artists into
+ * the taste profile.
+ */
 export function SpotifyReturnToast() {
   useEffect(() => {
     const back = takeSpotifyReturn();
     if (!back) return;
-    toast(back.toast);
     void fetchSpotifyStatus(true);
+    if (back.outcome !== "connected") return void toast(back.toast);
+    void syncTopArtists().then(({ ok, toast: synced }) =>
+      toast(ok ? { ...back.toast, description: `${synced.title}, now in your taste profile. Recently played fills your search.` } : synced)
+    );
   }, []);
   return null;
 }

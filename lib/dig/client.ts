@@ -112,7 +112,7 @@ export const saveTaste = (answers: QuizAnswers) => call<TasteResponse>("/api/tas
 export const resetTaste = () => post<TasteResponse>("/api/taste/reset");
 
 /** What `POST /api/taste/listening` syncs: one listening source. */
-export type ListeningSync = { source: "lastfm"; username: string; period: LastfmPeriod };
+export type ListeningSync = { source: "lastfm"; username: string; period: LastfmPeriod } | { source: "spotify"; period?: "short_term" | "medium_term" | "long_term" };
 
 /** Fetches a source's top artists into the taste profile (replacing that source's last sync). */
 export const syncListening = (body: ListeningSync) => post<TasteResponse>("/api/taste/listening", body);

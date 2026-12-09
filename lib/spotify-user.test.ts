@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chunk, PLAYLIST_BATCH, playlistPlan, userErrorFrom } from "@/lib/spotify-user";
+import { chunk, PLAYLIST_BATCH, playlistPlan } from "@/lib/spotify-playlist";
+import { userErrorFrom } from "@/lib/spotify-user";
 
 const ID = "4uLU6hMCjMI75M1A2tKUQC";
 const json = (status: number, body: unknown, headers?: HeadersInit) => new Response(JSON.stringify(body), { status, headers });

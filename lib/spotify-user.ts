@@ -14,19 +14,17 @@
  * `failed`.
  *
  * Key exports: `getRecentlyPlayed`, `getTopArtists`, `personalSeeds`,
- * `personalContext`, `exportPlaylist`, `playlistPlan`, `chunk`,
- * `userErrorFrom`, `spotifyErrorResponse`, `SpotifyUserError`,
+ * `personalContext`, `exportPlaylist` (with `lib/spotify-playlist.ts`), `userErrorFrom`, `spotifyErrorResponse`, `SpotifyUserError`,
  * `PersonalSeed`, `PlaylistExport`.
  */
 import { NextResponse } from "next/server";
 import { fetchLastFmArtistGenres } from "@/lib/lastfm";
 import { clearSpotifySession, getUserAccessToken, readSpotifySession } from "@/lib/spotify-session";
 import { mapSpotifyTrack, type SpotifyApiTrack, type SpotifyTrackResult } from "@/lib/spotify-track";
+import { chunk, PLAYLIST_BATCH, playlistPlan, type PlaylistTrack } from "@/lib/spotify-playlist";
 import { getCachedTrackRowsByIds } from "@/lib/tracks-cache";
 
 const API = "https://api.spotify.com/v1";
-/** Spotify's cap on uris per add-items request. */
-export const PLAYLIST_BATCH = 100;
 
 export type SpotifyErrorCode = "not_connected" | "expired" | "not_allowlisted" | "scope" | "rate_limited" | "failed";
 
@@ -165,29 +163,6 @@ export async function personalContext(): Promise<PersonalContext> {
   } catch {
     return { userToken: null, seeds: [] };
   }
-}
-
-export function chunk<T>(items: readonly T[], size: number): T[][] {
-  return Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
-}
-
-const SPOTIFY_ID = /^[0-9A-Za-z]{22}$/;
-
-export interface PlaylistTrack {
-  spotify_id: string | null;
-  title: string;
-  artist: string;
-}
-
-/** Track uris in order, and the tracks that can't go on a Spotify playlist (no Spotify id). */
-export function playlistPlan(tracks: readonly PlaylistTrack[]) {
-  const uris: string[] = [];
-  const missing: { title: string; artist: string }[] = [];
-  for (const track of tracks) {
-    if (track.spotify_id && SPOTIFY_ID.test(track.spotify_id)) uris.push(`spotify:track:${track.spotify_id}`);
-    else missing.push({ title: track.title, artist: track.artist });
-  }
-  return { uris, missing };
 }
 
 export interface PlaylistExport {

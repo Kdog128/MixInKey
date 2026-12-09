@@ -6,6 +6,7 @@ import { getTaste, saveTaste } from "@/lib/dig/store";
 import { applyListening, LASTFM_PERIODS, LISTENING_SOURCES, listeningSignals, tasteBody, type ListeningSignals } from "@/lib/dig/taste";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { fetchLastfmTopArtists } from "@/lib/lastfm-user";
+import { getTopArtists, spotifyErrorResponse } from "@/lib/spotify-user";
 import { readVisitorClientId } from "@/lib/visitor-id";
 
 const bodySchema = z.discriminatedUnion("source", [
@@ -16,12 +17,22 @@ const bodySchema = z.discriminatedUnion("source", [
       period: z.enum(LASTFM_PERIODS).default("12month"),
     })
     .strict(),
+  z.object({ source: z.literal("spotify"), period: z.enum(["short_term", "medium_term", "long_term"]).default("medium_term") }).strict(),
 ]);
 
 const STATUS = { no_key: 503, not_found: 404, failed: 502 } as const;
 
 /** Fetches one source's top artists → `{ signals }`, or `{ response }` with `{ error, code }`. */
 async function sync(body: z.infer<typeof bodySchema>): Promise<{ signals: ListeningSignals } | { response: Response }> {
+  if (body.source === "spotify") {
+    try {
+      const artists = await getTopArtists(body.period);
+      if (artists.length === 0) return { response: NextResponse.json({ error: "Spotify has no top artists for you yet. Listen a little more, then update.", code: "empty" }, { status: 422 }) };
+      return { signals: listeningSignals("spotify", { artists, period: body.period }) };
+    } catch (err) {
+      return { response: spotifyErrorResponse(err, "top artists") };
+    }
+  }
   const result = await fetchLastfmTopArtists(body.username, body.period);
   if (!result.ok) return { response: NextResponse.json({ error: result.message, code: result.error }, { status: STATUS[result.error] }) };
   if (result.artists.length === 0) {
@@ -33,9 +44,11 @@ async function sync(body: z.infer<typeof bodySchema>): Promise<{ signals: Listen
 /**
  * Syncs a listening source into the taste profile's learned signals
  * (`learned.listening`, `lib/dig/taste.ts`), replacing what that source
- * gave before. Today: `{ source: "lastfm", username, period }` (Last.fm
- * `user.getTopArtists`). Answers the taste body with a toast; failures are
- * `{ error, code }` — 503 `no_key`, 404 `not_found`, 422 `empty`, 502 `failed`.
+ * gave before: `{ source: "lastfm", username, period }` (Last.fm
+ * `user.getTopArtists`) or `{ source: "spotify", period? }` (the connected
+ * DJ's `/me/top/artists`, `lib/spotify-user.ts`). Answers the taste body with
+ * a toast; failures are `{ error, code }` — 503 `no_key`, 404 `not_found`,
+ * 422 `empty`, 502 `failed`, and Spotify's 401/403/429 codes.
  */
 export async function POST(request: NextRequest) {
   const clientId = readVisitorClientId(request);
