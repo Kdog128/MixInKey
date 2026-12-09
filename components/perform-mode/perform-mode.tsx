@@ -237,10 +237,11 @@ export function PerformMode({
                 <HeaderButton label={requests.pending.length > 0 ? `Requests (${requests.pending.length} waiting)` : "Requests"} onClick={() => setPanel({ open: true, tab: "requests" })} count={requests.pending.length}>
                   <Inbox className="size-4" />
                 </HeaderButton>
-                <HeaderButton label="Controller" onClick={() => setPanel({ open: true, tab: "controller" })}>
+                {/* On a phone the controller and crowd chips below open these tabs, leaving the set's name room. */}
+                <HeaderButton label="Controller" onClick={() => setPanel({ open: true, tab: "controller" })} className="max-sm:hidden">
                   <Cable className="size-4" />
                 </HeaderButton>
-                <HeaderButton label="Visuals and crowd screen" onClick={() => setPanel({ open: true, tab: "visuals" })}>
+                <HeaderButton label="Visuals and crowd screen" onClick={() => setPanel({ open: true, tab: "visuals" })} className="max-sm:hidden">
                   <AudioWaveform className="size-4" />
                 </HeaderButton>
                 {fullscreen.supported && (
@@ -393,9 +394,9 @@ export function PerformMode({
   );
 }
 
-function HeaderButton({ label, onClick, count = 0, children }: { label: string; onClick: () => void; count?: number; children: ReactNode }) {
+function HeaderButton({ label, onClick, count = 0, className, children }: { label: string; onClick: () => void; count?: number; className?: string; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className={cn(SECONDARY_BUTTON_CLASS, "relative size-9 p-0 md:size-10")} style={cohesiveSurfaceStyle()}>
+    <button type="button" onClick={onClick} aria-label={label} title={label} className={cn(SECONDARY_BUTTON_CLASS, "relative size-9 p-0 md:size-10", className)} style={cohesiveSurfaceStyle()}>
       {children}
       {count > 0 && (
         <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-[#a855f7] px-1 text-center font-mono text-[11px] font-bold leading-5 text-white shadow-[0_0_12px_rgba(168,85,247,0.6)]" aria-hidden="true">

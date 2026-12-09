@@ -1,7 +1,6 @@
 "use client";
 
 import { QrCode } from "@/components/crowd/qr-code";
-
 import { cn } from "@/lib/utils";
 
 /** The guest request page's QR on a screen the room sees (Chill mode, the crowd screen), big enough to scan from across the room. */

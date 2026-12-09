@@ -90,6 +90,7 @@ export function PerformSession({
     sessionId: session.sessionId,
     ready: onServer,
     now: nowTrack ? { position: playing!, track: snapshotTrack(nowTrack), show: visuals.choice.showTrack } : null,
+    playingRequest: nowTrack?.request?.id ?? null,
   });
   const crowd = useCrowdLink({ link: pickKey, state, clock: visuals.clock, visuals: visuals.choice, showTrack: visuals.choice.showTrack, requestUrl: requests.url });
   const remote = useRemoteCrowd({ sessionId: session.sessionId, ready: onServer, snapshot: crowd.snapshot, changeKey: crowd.changeKey });

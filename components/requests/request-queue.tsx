@@ -38,7 +38,7 @@ const ago = (iso: string, at: number) => {
 
 /**
  * The DJ's request queue (Perform mode's Requests tab, Chill mode's panel):
- * the request page's link (QR, copy, new link, close), then every pending
+ * the request page's link (QR unless it's already on screen, copy, new link, close), then every pending
  * request scored against now playing and the rest of the running order
  * (`scoreRequest`: 0–100, a verdict, the badge out of now playing, and its
  * best slot with the badges either side), best first. Accept hands the
@@ -50,6 +50,7 @@ export function RequestQueue({
   ready,
   order,
   from,
+  qrOnScreen = false,
   onAccept,
 }: {
   requests: GuestRequests;
@@ -58,6 +59,8 @@ export function RequestQueue({
   order: readonly (MixBadgeTrack & { name: string })[];
   /** The first position a request may take (up next). */
   from: number;
+  /** The room already sees the QR on this screen (Chill mode): the link section leaves it out. */
+  qrOnScreen?: boolean;
   onAccept: (request: GuestRequest, fit: RequestFit) => void;
 }) {
   const scored = useMemo(
@@ -65,11 +68,11 @@ export function RequestQueue({
     [requests.pending, order, from]
   );
   const playing = from > 0 ? (order[from - 1] ?? null) : null;
-  const at = useMinuteClock();
+  const at = useMinuteClock() + requests.skewMs;
 
   return (
     <div className="flex flex-col gap-4" data-testid="request-queue" data-status={requests.status}>
-      <RequestLink requests={requests} ready={ready} />
+      <RequestLink requests={requests} ready={ready} qrOnScreen={qrOnScreen} />
       {requests.url && (
         <div className="flex flex-col gap-2">
           <p className={EYEBROW_CLASS}>{scored.length === 0 ? "Requests" : `${scored.length} waiting · best fit first`}</p>
@@ -137,7 +140,7 @@ function RequestRow({
           <p className="truncate text-xs text-muted-foreground">
             {track.artist} · {track.bpm != null ? `${Math.round(track.bpm)} BPM` : "BPM —"} · {track.camelot_label ?? "key —"}
           </p>
-          <p className="mt-0.5 truncate text-xs text-foreground/70">
+          <p className="mt-0.5 line-clamp-2 text-xs text-foreground/70">
             {request.guest_name ?? "A guest"} · {age}
             {request.message && <span className="text-foreground/85"> · “{request.message}”</span>}
           </p>
@@ -145,6 +148,7 @@ function RequestRow({
         <div className="flex flex-shrink-0 flex-col items-end gap-1">
           <span className="font-mono text-lg font-bold leading-none text-foreground" aria-label={`Score ${fit.score} of 100`}>
             {fit.score}
+            <span className="text-xs font-medium text-foreground/50" aria-hidden="true">/100</span>
           </span>
           <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider", VERDICT_TONE[fit.verdict])}>{VERDICT_LABELS[fit.verdict]}</span>
         </div>
@@ -172,7 +176,7 @@ function RequestRow({
 }
 
 /** Open / show / rotate / close the request page's link, with its QR for the booth or a flyer. */
-function RequestLink({ requests, ready }: { requests: GuestRequests; ready: boolean }) {
+function RequestLink({ requests, ready, qrOnScreen }: { requests: GuestRequests; ready: boolean; qrOnScreen: boolean }) {
   const [copied, setCopied] = useState(false);
   const { url, status, error } = requests;
   if (!url) {
@@ -200,9 +204,9 @@ function RequestLink({ requests, ready }: { requests: GuestRequests; ready: bool
   }
   return (
     <div className="flex items-start gap-3" data-testid="request-link">
-      <QrCode value={url} label="QR code for the request page" className="size-28 flex-shrink-0 p-1" />
+      {!qrOnScreen && <QrCode value={url} label="QR code for the request page" className="size-28 flex-shrink-0 p-1" />}
       <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="text-xs text-muted-foreground">Requests are open. It’s on the crowd screen too.</p>
+        <p className="text-xs text-muted-foreground">{qrOnScreen ? "Requests are open. The QR is on screen." : "Requests are open. It’s on the crowd screen too."}</p>
         <code className="truncate rounded bg-black/40 px-1.5 py-1 text-[11px] text-foreground/85" data-testid="request-url">
           {url}
         </code>

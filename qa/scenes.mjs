@@ -1262,6 +1262,8 @@ const PHASE_5B = {
         let url = "/crowd/no-crowd-links-on-phase-5a-0000";
         try {
           const dj = await page.context().newPage();
+          // The DJ is on a laptop (on a phone the Visuals tab opens from the crowd chip instead of a header button).
+          await dj.setViewportSize({ width: 1440, height: 900 });
           await launcherOnGig(dj);
           await dj.getByRole("button", { name: "Start Perform mode" }).click(QUICK);
           await dj.getByRole("button", { name: "Start set" }).click(QUICK);

@@ -52,6 +52,7 @@ export function ChillLauncher({
     sessionId: session.sessionId,
     ready: onServer,
     now: live ? { position: playing, track: snapshotTrack(state.order[playing]), show: true } : null,
+    playingRequest: live ? (state.order[playing].request?.id ?? null) : null,
   });
 
   useEffect(() => {
@@ -105,7 +106,7 @@ export function ChillLauncher({
         requests={
           <div className="flex flex-col gap-3">
             {requests.url && live && <ReactionMeter counts={requests.reactions} />}
-            <RequestQueue requests={requests} ready={onServer} order={state.order} from={state.starts.length} onAccept={(request, fit) => act(requestStep(request, fit))} />
+            <RequestQueue requests={requests} ready={onServer} order={state.order} from={state.starts.length} qrOnScreen onAccept={(request, fit) => act(requestStep(request, fit))} />
           </div>
         }
       />

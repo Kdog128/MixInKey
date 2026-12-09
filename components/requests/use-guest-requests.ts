@@ -7,7 +7,9 @@
  * guests what's playing (`PUT …/requests` on every change and every
  * `NOW_REFRESH_MS`, so their 🔥/❄️/🙌 land on the right track), polling the
  * queue and the crowd's taps on now playing (`GET …/requests` every
- * `POLL_MS`), and answering a request (`PATCH …/requests/<requestId>`).
+ * `POLL_MS`, with the server's clock so request ages hold on a device whose
+ * clock is off: `skewMs`), and answering a request (`PATCH …/requests/<requestId>`;
+ * an accepted request is marked played once it plays: `playingRequest`).
  *
  * Requests stay open across a reload: remembered per session in this
  * browser and picked up again once the session is on the server.
@@ -43,10 +45,12 @@ interface Link {
 
 const OFF: Link = { status: "off", token: null, error: null };
 
-export function useGuestRequests({ sessionId, ready, now }: { sessionId: string; ready: boolean; now: NowPlaying | null }) {
+export function useGuestRequests({ sessionId, ready, now, playingRequest = null }: { sessionId: string; ready: boolean; now: NowPlaying | null; playingRequest?: string | null }) {
   const [link, setLink] = useState<Link>(OFF);
   const [pending, setPending] = useState<GuestRequest[]>([]);
   const [reactions, setReactions] = useState<ReactionCounts>(EMPTY_COUNTS);
+  /** The server's clock minus this device's (request ages are server times). */
+  const [skewMs, setSkewMs] = useState(0);
   const base = `/api/perform/sessions/${sessionId}/requests`;
   const { token } = link;
 
@@ -105,9 +109,11 @@ export function useGuestRequests({ sessionId, ready, now }: { sessionId: string;
     let live = true;
     const poll = async () => {
       const res = await visitorFetch(base).catch(() => null);
-      const body = (await res?.json().catch(() => null)) as { pending?: GuestRequest[]; reactions?: ReactionCounts; position?: number | null } | null;
+      const body = (await res?.json().catch(() => null)) as { pending?: GuestRequest[]; reactions?: ReactionCounts; position?: number | null; server_time?: string } | null;
       if (!live || !res?.ok || !body) return;
       setPending(body.pending ?? []);
+      const serverTime = Date.parse(body.server_time ?? "");
+      if (Number.isFinite(serverTime)) setSkewMs(serverTime - Date.now());
       // Taps for a track that's no longer playing (the PUT hasn't landed yet) don't belong on the meter.
       setReactions(body.position === position && body.reactions ? body.reactions : EMPTY_COUNTS);
     };
@@ -119,6 +125,14 @@ export function useGuestRequests({ sessionId, ready, now }: { sessionId: string;
     };
   }, [token, base, position]);
 
+  // A request that's now playing is marked played, so the guest's page says so.
+  const marked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!playingRequest || marked.current.has(playingRequest)) return;
+    marked.current.add(playingRequest);
+    void visitorFetch(`${base}/${playingRequest}`, { method: "PATCH", ...json({ status: "played" }) }).catch(() => null);
+  }, [base, playingRequest]);
+
   const decide = useCallback(
     async (id: string, status: "accepted" | "dismissed", score: number | null = null) => {
       setPending((list) => list.filter((r) => r.id !== id));
@@ -128,7 +142,7 @@ export function useGuestRequests({ sessionId, ready, now }: { sessionId: string;
   );
 
   const url = token && typeof window !== "undefined" ? `${window.location.origin}/request/${token}` : null;
-  return { ...link, url, pending, reactions, open, close, decide };
+  return { ...link, url, pending, reactions, skewMs, open, close, decide };
 }
 
 export type GuestRequests = ReturnType<typeof useGuestRequests>;

@@ -77,7 +77,7 @@ export function GuestSearch({ onPick, label }: { onPick: (pick: GuestPick) => vo
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Song or artist"
-          className={cn(FIELD_CLASS, "h-14 rounded-2xl pl-12 pr-12 text-base")}
+          className={cn(FIELD_CLASS, "h-14 rounded-2xl pl-12 pr-12 text-base [&::-webkit-search-cancel-button]:appearance-none")}
           data-testid="guest-search"
         />
         {query && (

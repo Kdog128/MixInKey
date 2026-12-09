@@ -18,11 +18,16 @@ async function owner(request: NextRequest, context: RouteContext) {
   return clientId && isUuid(id) ? { id, clientId } : null;
 }
 
-/** The DJ's request queue: `{ pending, reactions, position }` — pending requests oldest first, and the crowd's taps on now playing. */
+/**
+ * The DJ's request queue: `{ pending, reactions, position, server_time }` — pending requests oldest first, the crowd's
+ * taps on now playing, and this server's clock (so "3 min ago" holds on a device whose clock is off).
+ */
 export async function GET(request: NextRequest, context: RouteContext) {
   const who = await owner(request, context);
   if (!who) return notFound();
-  return withGigsDb(async (db) => NextResponse.json(await sessionQueue(db, who.clientId, who.id), { headers: { "Cache-Control": "no-store" } }));
+  return withGigsDb(async (db) =>
+    NextResponse.json({ ...(await sessionQueue(db, who.clientId, who.id)), server_time: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } })
+  );
 }
 
 const openSchema = z.object({ rotate: z.boolean().optional() }).optional();
