@@ -60,6 +60,8 @@ interface SetlistTrackListProps {
   onDragPreview?: (order: SetlistTrack[] | null) => void;
   /** 🔥/🧊 per track (`usePlannerFeedback`). */
   feedback?: PlannerFeedback;
+  /** Rows to point out (a pacing alert's "Show me"), by index, inclusive. */
+  highlight?: { from: number; to: number } | null;
 }
 
 function feedbackHints(feedback: PlannerFeedback, track: SetlistTrack) {
@@ -102,6 +104,7 @@ interface SetlistTrackRowProps {
   camelotLabel: string | null;
   audioAnalyzing?: boolean;
   feedback?: PlannerFeedback;
+  highlighted?: boolean;
 }
 
 function SetlistTrackRow({
@@ -120,6 +123,7 @@ function SetlistTrackRow({
   camelotLabel,
   audioAnalyzing = false,
   feedback,
+  highlighted = false,
 }: SetlistTrackRowProps) {
   const { style: dragStyle, ...draggableProps } = dragProvided.draggableProps;
   const isDraggingVisual = snapshot.isDragging || snapshot.isClone;
@@ -130,7 +134,8 @@ function SetlistTrackRow({
       ref={dragProvided.innerRef}
       {...draggableProps}
       style={dragStyle}
-      className={cn(index < trackCount - 1 && "mb-2.5")}
+      data-set-index={index}
+      className={cn("scroll-mt-24", index < trackCount - 1 && "mb-2.5")}
     >
       <div
         className={cn(
@@ -139,7 +144,8 @@ function SetlistTrackRow({
           "flex flex-wrap items-center gap-2 sm:gap-0",
           SETLIST_TRACK_GRID_CLASS,
           backdrop.className,
-          isDraggingVisual && "shadow-lg ring-1 ring-white/10"
+          isDraggingVisual && "shadow-lg ring-1 ring-white/10",
+          highlighted && "ring-2 ring-[#c084fc]/70 shadow-[0_0_24px_rgba(168,85,247,0.35)]"
         )}
         style={{ ...cohesiveSurfaceStyle(), ...backdrop.style }}
       >
@@ -283,6 +289,7 @@ export function SetlistTrackList({
   onRemove,
   onDragPreview,
   feedback,
+  highlight = null,
 }: SetlistTrackListProps) {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
 
@@ -396,6 +403,7 @@ export function SetlistTrackList({
                           onRemove={onRemove}
                           audioAnalyzing={audioAnalyzingIds?.has(track.spotify_id) ?? false}
                           feedback={feedback}
+                          highlighted={highlight != null && index >= highlight.from && index <= highlight.to}
                         />
                       )}
                     </Draggable>

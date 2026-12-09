@@ -8,11 +8,12 @@
  * Used by the Dig UI: the composer (`/gigs/new`), the gig page's Dig section
  * and the taste page (`/taste`). Key exports: `DigApiError`, `fetchDigStatus`,
  * `fetchGigDig`, `startResearch`, `reactToTrack`, `lockTrack`,
- * `promoteTrack`, `reorderPool`, `sortPool`, `fetchTaste`, `saveTaste`,
+ * `promoteTrack`, `reorderPool`, `sortPool`, `importToPool`, `fetchTaste`, `saveTaste`,
  * `resetTaste`, `DigStatus`, `GigDigResponse`, `TasteResponse`.
  */
 import type { Toast } from "@/lib/dig/copy";
 import type { BenchTrack, DigView, PoolTrack, Reaction, ResearchRunView } from "@/lib/dig/model";
+import type { ImportTrack } from "@/lib/dig/pool";
 import type { PoolSort } from "@/lib/dig/sort";
 import type { QuizAnswers, tasteBody } from "@/lib/dig/taste";
 import type { Gig } from "@/lib/gigs/model";
@@ -91,6 +92,10 @@ export const promoteTrack = (gigId: string, trackId: string, index?: number) =>
 export const reorderPool = (gigId: string, ids: string[]) => post<DigMutation>(`${gigPath(gigId)}/order`, { ids });
 
 export const sortPool = (gigId: string, sort: PoolSort) => post<DigMutation>(`${gigPath(gigId)}/order`, { sort });
+
+/** Imported tracks (Rekordbox) into the pool, overflow onto the bench. */
+export const importToPool = (gigId: string, tracks: ImportTrack[], playlist: string) =>
+  post<DigMutation & { added: number; benched: number; skipped: number }>(`${gigPath(gigId)}/pool/import`, { tracks, playlist });
 
 /** The visitor's quiz answers and what reactions taught (`tasteBody` in `taste.ts`). */
 export type TasteResponse = ReturnType<typeof tasteBody> & { toast?: Toast | null };

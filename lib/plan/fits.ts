@@ -30,6 +30,7 @@ export interface FitCandidate extends MixBadgeTrack {
   spotify_id: string;
   title: string;
   artist: string;
+  camelot: string | null;
   artwork_url: string | null;
   popularity?: number | null;
   duration_ms?: number | null;

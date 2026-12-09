@@ -21,12 +21,16 @@
  * below 8 a refill is queued.
  *
  * Every action returns the full `DigView` (and the toast), like Krate's
- * mutations. Key exports: `reactToTrack`, `setLocked`, `promoteFromBench`,
- * `reorderPool`, `ActionResult`.
+ * mutations. `importToPool` (Phase 3's Rekordbox import) appends tracks the
+ * DJ brought in: into the pool up to 50, the rest onto the bench (origin
+ * `import`), skipping tracks already in either and tracks without a Spotify
+ * id. Key exports: `reactToTrack`, `setLocked`, `promoteFromBench`,
+ * `reorderPool`, `importToPool`, `ImportTrack`, `ActionResult`.
  */
 import { candidateKey } from "@/lib/dig/candidates";
 import { TOASTS, type Toast } from "@/lib/dig/copy";
 import { BENCH_MIN, POOL_SIZE, toPoolTrack, trackLine, type DigView, type PoolTrack, type Reaction } from "@/lib/dig/model";
+import type { Track } from "@/lib/track";
 import { check, moveToBench, moveToPool, rankBench, renumber } from "@/lib/dig/bench";
 import { queueRefill } from "@/lib/dig/refill";
 import { sortPool, type PoolSort } from "@/lib/dig/sort";
@@ -186,4 +190,64 @@ export async function reorderPool(db: Db, clientId: string, gigId: string, order
     await check(db.from("gigs").update({ pool_ordered: true }).eq("id", gigId).eq("client_id", clientId).select("id"), "mark ordered");
   }
   return { dig: await loadDigView(db, clientId, gigId), toast: null };
+}
+
+/** A track the DJ imports (Rekordbox): the shared track fields a pool row keeps. */
+export type ImportTrack = Pick<Track, "spotify_id" | "title" | "artist" | "album" | "mix" | "bpm" | "musical_key" | "camelot" | "genres" | "artwork_url" | "preview_url" | "duration_ms" | "popularity" | "release_date" | "isrc" | "sources">;
+
+/**
+ * Appends imported tracks: into the pool until it holds 50, the rest onto the
+ * bench (origin `import`, after the ranked tracks). Tracks already in the
+ * pool or on the bench, repeats and tracks without a Spotify id are skipped.
+ * `reason` is each row's "why it's here" line (e.g. the playlist's name).
+ */
+export async function importToPool(
+  db: Db,
+  clientId: string,
+  gigId: string,
+  tracks: readonly ImportTrack[],
+  reason: string
+): Promise<ActionResult & { added: number; benched: number; skipped: number }> {
+  await loadGig(db, clientId, gigId);
+  const [pool, bench] = await Promise.all([poolRows(db, clientId, gigId), benchRows(db, clientId, gigId)]);
+  const seen = new Set([...pool, ...bench].map((row) => String(row.spotify_id)));
+  const fresh = tracks.filter((t) => t.spotify_id && !t.spotify_id.startsWith("rekordbox:") && !seen.has(t.spotify_id) && seen.add(t.spotify_id));
+  const room = Math.max(0, POOL_SIZE - pool.length);
+  const row = (t: ImportTrack, position: number) => ({
+    client_id: clientId,
+    gig_id: gigId,
+    position,
+    spotify_id: t.spotify_id,
+    isrc: t.isrc,
+    title: t.title,
+    artist: t.artist,
+    mix: t.mix,
+    album: t.album || null,
+    bpm: t.bpm,
+    musical_key: t.musical_key,
+    camelot: t.camelot,
+    genres: t.genres,
+    year: t.release_date ? Number(t.release_date.slice(0, 4)) || null : null,
+    release_date: t.release_date,
+    duration_ms: t.duration_ms,
+    popularity: t.popularity,
+    artwork_url: t.artwork_url,
+    preview_url: t.preview_url,
+    preview_provider: t.preview_url ? "spotify" : null,
+    sources: t.sources,
+    reason,
+  });
+  const nextPool = pool.reduce((max, r) => Math.max(max, Number(r.position) + 1), 0);
+  const nextBench = bench.reduce((max, r) => Math.max(max, Number(r.position) + 1), 0);
+  const toPool = fresh.slice(0, room).map((t, i) => row(t, nextPool + i));
+  const toBench = fresh.slice(room).map((t, i) => ({ ...row(t, nextBench + i), origin: "import", rank_score: null, rank_reason: reason }));
+  if (toPool.length > 0) await check(db.from("gig_pool_tracks").insert(toPool).select("id"), "import to pool");
+  if (toBench.length > 0) await check(db.from("gig_bench_tracks").insert(toBench).select("id"), "import to bench");
+  return {
+    dig: await loadDigView(db, clientId, gigId),
+    toast: null,
+    added: toPool.length,
+    benched: toBench.length,
+    skipped: tracks.length - fresh.length,
+  };
 }

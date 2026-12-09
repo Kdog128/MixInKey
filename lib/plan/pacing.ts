@@ -115,6 +115,12 @@ export interface PacingAlert {
   from: number;
   to: number;
   fix: PacingFix | null;
+  /**
+   * What a track must be to break the run (a breather, a tempo change, a key
+   * change): the gap-fill panel filters pool/bench/recs candidates with it
+   * for a `gap_fill` fix. Null for time alerts.
+   */
+  contrast: ((track: MixBadgeTrack) => boolean) | null;
 }
 
 const trackMinutes = (track: PacingTrack) => (track.duration_ms && track.duration_ms > 0 ? track.duration_ms : DEFAULT_TRACK_MS) / 60_000;
@@ -133,7 +139,7 @@ export function formatClock(minutes: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
-function keyNumber(track: PacingTrack): number | null {
+function keyNumber(track: MixBadgeTrack): number | null {
   const label = track.camelot_label ?? (typeof track.camelot === "string" ? track.camelot : track.camelot?.label) ?? track.musical_key ?? "";
   return parseMusicalKeyString(label)?.number ?? null;
 }
@@ -186,7 +192,7 @@ const transitionsTotal = (tracks: readonly PacingTrack[]) =>
  * the middle of the run: the one leaving the smoothest set (lowest total
  * transition cost after the move). Null when no track qualifies.
  */
-function contrastMove(tracks: readonly PacingTrack[], from: number, to: number, contrast: (t: PacingTrack) => boolean) {
+function contrastMove(tracks: readonly PacingTrack[], from: number, to: number, contrast: (t: MixBadgeTrack) => boolean) {
   const mid = from + Math.ceil((to - from + 1) / 2);
   let best: { from: number; to: number; cost: number } | null = null;
   tracks.forEach((track, i) => {
@@ -200,7 +206,7 @@ function contrastMove(tracks: readonly PacingTrack[], from: number, to: number, 
   return best as { from: number; to: number; cost: number } | null;
 }
 
-function fixFor(tracks: readonly PacingTrack[], from: number, to: number, contrast: (t: PacingTrack) => boolean, what: string): PacingFix {
+function fixFor(tracks: readonly PacingTrack[], from: number, to: number, contrast: (t: MixBadgeTrack) => boolean, what: string): PacingFix {
   const move = contrastMove(tracks, from, to, contrast);
   if (move) return { kind: "move", label: `Move #${move.from + 1} ${tracks[move.from].name} in as ${what}`, from: move.from, to: move.to };
   const index = from + Math.ceil((to - from + 1) / 2);
@@ -220,6 +226,7 @@ export function pacingAlerts(
   const peakFrom = peakThreshold(bpms);
   if (peakFrom != null) {
     const isPeak = (t: PacingTrack) => (t.bpm != null && t.bpm >= peakFrom ? true : null);
+    const breather = (t: MixBadgeTrack) => t.bpm != null && t.bpm < peakFrom - 1;
     for (const run of longRuns(tracks, isPeak, () => true, thresholds.peakMinutes)) {
       alerts.push({
         id: `set-${run.from}`,
@@ -229,7 +236,8 @@ export function pacingAlerts(
         detail: `${range(run.from, run.to)} stay at peak energy (${Math.ceil(peakFrom)}+ BPM) for ${mins(run.minutes)}, over your ${thresholds.peakMinutes}. Give the floor a breather.`,
         from: run.from,
         to: run.to,
-        fix: fixFor(tracks, run.from, run.to, (t) => t.bpm != null && t.bpm < peakFrom - 1, "a breather"),
+        fix: fixFor(tracks, run.from, run.to, breather, "a breather"),
+        contrast: breather,
       });
     }
   }
@@ -238,6 +246,7 @@ export function pacingAlerts(
   for (const run of longRuns(tracks, (t) => t.bpm ?? null, (b) => Math.max(...b) - Math.min(...b) <= window, thresholds.bpmMinutes)) {
     const slice = bpms.slice(run.from, run.to + 1) as number[];
     const [lo, hi] = [Math.min(...slice), Math.max(...slice)];
+    const tempoChange = (t: MixBadgeTrack) => t.bpm != null && (t.bpm < lo - thresholds.bpmWindow || t.bpm > hi + thresholds.bpmWindow);
     alerts.push({
       id: `bpm-${run.from}`,
       kind: "bpm",
@@ -246,13 +255,18 @@ export function pacingAlerts(
       detail: `${range(run.from, run.to)} sit within ±${thresholds.bpmWindow} BPM for ${mins(run.minutes)}, over your ${thresholds.bpmMinutes}. A tempo change would wake it up.`,
       from: run.from,
       to: run.to,
-      fix: fixFor(tracks, run.from, run.to, (t) => t.bpm != null && (t.bpm < lo - thresholds.bpmWindow || t.bpm > hi + thresholds.bpmWindow), "a tempo change"),
+      fix: fixFor(tracks, run.from, run.to, tempoChange, "a tempo change"),
+      contrast: tempoChange,
     });
   }
 
   for (const run of longRuns(tracks, keyNumber, (keys) => wheelSpan(keys) <= thresholds.keySpan, thresholds.keyMinutes)) {
     const keys = tracks.slice(run.from, run.to + 1).map(keyNumber) as number[];
     const area = [...new Set(keys)].sort((a, b) => a - b).join("/");
+    const keyChange = (t: MixBadgeTrack) => {
+      const n = keyNumber(t);
+      return n != null && wheelSpan([...keys, n]) > thresholds.keySpan;
+    };
     alerts.push({
       id: `key-${run.from}`,
       kind: "key",
@@ -261,10 +275,8 @@ export function pacingAlerts(
       detail: `${range(run.from, run.to)} stay around ${area} on the wheel for ${mins(run.minutes)}, over your ${thresholds.keyMinutes}. A key move would add colour.`,
       from: run.from,
       to: run.to,
-      fix: fixFor(tracks, run.from, run.to, (t) => {
-        const n = keyNumber(t);
-        return n != null && wheelSpan([...keys, n]) > thresholds.keySpan;
-      }, "a key change"),
+      fix: fixFor(tracks, run.from, run.to, keyChange, "a key change"),
+      contrast: keyChange,
     });
   }
 
@@ -292,13 +304,13 @@ function timeAlerts(tracks: readonly PacingTrack[], bpms: (number | null)[], thr
     const peakMinute = (starts[first] + starts[last] + trackMinutes(tracks[last])) / 2;
     const lands = formatClock(start + peakMinute);
     if (plannedClock == null) {
-      alerts.push({ id: "time-peak", kind: "time", severity: "ok", title: `Peak at ${lands}`, detail: `The peak lands at ${lands}. Set the gig's peak hour to check it against the plan.`, from: first, to: last, fix: null });
+      alerts.push({ id: "time-peak", kind: "time", severity: "ok", title: `Peak at ${lands}`, detail: `The peak lands at ${lands}. Set the gig's peak hour to check it against the plan.`, from: first, to: last, fix: null, contrast: null });
     } else {
       const planned = (plannedClock - start + 1440) % 1440;
       const off = peakMinute - planned;
       const plannedText = formatClock(plannedClock);
       if (Math.abs(off) <= thresholds.peakToleranceMinutes) {
-        alerts.push({ id: "time-peak", kind: "time", severity: "ok", title: `Peak at ${lands}, on time`, detail: `The peak lands at ${lands}, within ${thresholds.peakToleranceMinutes} min of the planned peak at ${plannedText}.`, from: first, to: last, fix: null });
+        alerts.push({ id: "time-peak", kind: "time", severity: "ok", title: `Peak at ${lands}, on time`, detail: `The peak lands at ${lands}, within ${thresholds.peakToleranceMinutes} min of the planned peak at ${plannedText}.`, from: first, to: last, fix: null, contrast: null });
       } else {
         const peakAt = Math.max(0, Math.min(1, planned / total));
         alerts.push({
@@ -313,6 +325,7 @@ function timeAlerts(tracks: readonly PacingTrack[], bpms: (number | null)[], thr
           from: first,
           to: last,
           fix: { kind: "reorder", label: planned >= total ? "Reorder to peak at the end" : `Reorder to peak at ${plannedText}`, peakAt },
+          contrast: null,
         });
       }
     }
@@ -334,6 +347,7 @@ function timeAlerts(tracks: readonly PacingTrack[], bpms: (number | null)[], thr
         from: first,
         to: tracks.length - 1,
         fix: { kind: "jump", label: `Show #${first + 1}, the first track past the end`, index: first },
+        contrast: null,
       });
     }
   }

@@ -9,6 +9,7 @@ import { DigSection } from "@/components/dig/dig-section";
 import { useGigDig } from "@/components/dig/use-gig-dig";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
+import { GigPlanCard } from "@/components/plan/gig-plan-card";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { PageHeader } from "@/components/page-header";
 import { CYCLE_STAGES, type GigStatus } from "@/lib/cycle";
@@ -35,7 +36,7 @@ const NEXT_STEP: Record<GigStatus, string> = {
 
 /** The gig page: where it is in the cycle, its Dig pool and bench, its set, its details, and delete. */
 export function GigDetail({ id }: { id: string }) {
-  const { gig, setGig, dig, digError, load, stale, busy, highlight, react, lock, promote, move, sort, research } = useGigDig(id);
+  const { gig, setGig, dig, digError, load, stale, busy, highlight, react, lock, promote, move, sort, research, refresh } = useGigDig(id);
 
   useEffect(() => {
     if (gig) document.title = `${gig.name} | Gigs`;
@@ -76,6 +77,7 @@ export function GigDetail({ id }: { id: string }) {
               description={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
             />
             <StageCard gig={gig} onChange={save} />
+            {dig && <GigPlanCard gig={gig} pool={dig.pool} onImported={() => void refresh()} />}
             <DigSection
               gig={gig}
               dig={dig}
