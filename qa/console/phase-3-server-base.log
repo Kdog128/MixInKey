@@ -2,11 +2,9 @@
 ▲ Next.js 16.2.6
 - Local:         http://127.0.0.1:3200
 - Network:       http://127.0.0.1:3200
-✓ Ready in 64ms
+✓ Ready in 62ms
 [mock] MOCK_APIS=1: 11 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer, perplexity), in-memory DB (MOCK_SEED=demo), other hosts blocked
 [getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
-[spotify/search] Incoming query: Glasshouse
-[spotify-auth] Requesting new access token...
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 64,
   duplicateArtworkRowsSkipped: 1,
@@ -14,83 +12,6 @@
   requestedLimit: 500
 }
 [artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
-[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
-[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Glasshouse&type=track&limit=8&market=US
-[spotify/search] Search succeeded: { trackCount: 3, tracksObject: { total: 3, limit: 8 } }
-[spotify/search] Incoming query: Hold the Light
-[spotify-auth] Using cached token
-[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Hold%20the%20Light&type=track&limit=8&market=US
-[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
-[spotify/search] Incoming query: Somebody Like You Tonight
-[spotify-auth] Using cached token
-[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Somebody%20Like%20You%20Tonight&type=track&limit=8&market=US
-[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
-[spotify/search] Incoming query: Backroom Ritual
-[spotify-auth] Using cached token
-[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Backroom%20Ritual&type=track&limit=8&market=US
-[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
-[spotify-auth] Using cached token
-[tracks-cache] Batch row mapped: {
-  spotify_id: 'NyaVNMuhTm93IIDlw0j9Hk',
-  bpm: 122,
-  musical_key: 'Em',
-  lookup_attempted_at: null,
-  raw_lookup_attempted_at: null
-}
-[tracks-cache] Batch row mapped: {
-  spotify_id: 'ACTvGGpPsgwX7k65bqQl4g',
-  bpm: 125,
-  musical_key: 'G',
-  lookup_attempted_at: null,
-  raw_lookup_attempted_at: null
-}
-[tracks-cache] Batch row mapped: {
-  spotify_id: 'u2vvQ2NLwY4dzEkzZ6ar0q',
-  bpm: 127,
-  musical_key: 'Am',
-  lookup_attempted_at: null,
-  raw_lookup_attempted_at: null
-}
-[tracks-cache] Batch row mapped: {
-  spotify_id: 'vSiblC07J0LJWYhvOsx3l2',
-  bpm: 124,
-  musical_key: 'C',
-  lookup_attempted_at: null,
-  raw_lookup_attempted_at: null
-}
-[audio-analysis] Cache gate: {
-  spotify_id: 'NyaVNMuhTm93IIDlw0j9Hk',
-  bpm: 122,
-  musical_key: 'Em',
-  lookup_attempted_at: null,
-  essentia_attempted_at: null,
-  branch: 'positive'
-}
-[audio-analysis] Cache gate: {
-  spotify_id: 'vSiblC07J0LJWYhvOsx3l2',
-  bpm: 124,
-  musical_key: 'C',
-  lookup_attempted_at: null,
-  essentia_attempted_at: null,
-  branch: 'positive'
-}
-[audio-analysis] Cache gate: {
-  spotify_id: 'ACTvGGpPsgwX7k65bqQl4g',
-  bpm: 125,
-  musical_key: 'G',
-  lookup_attempted_at: null,
-  essentia_attempted_at: null,
-  branch: 'positive'
-}
-[audio-analysis] Cache gate: {
-  spotify_id: 'u2vvQ2NLwY4dzEkzZ6ar0q',
-  bpm: 127,
-  musical_key: 'Am',
-  lookup_attempted_at: null,
-  essentia_attempted_at: null,
-  branch: 'positive'
-}
-[spotify/features] Tracks resolved for 4 of 4 ids
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 64,
   duplicateArtworkRowsSkipped: 1,
@@ -98,9 +19,6 @@
   requestedLimit: 500
 }
 [artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
-[spotify/search] Incoming query: Low Tide Signals
-[spotify-auth] Using cached token
-[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Low%20Tide%20Signals&type=track&limit=8&market=US
 [tracks-cache] Artwork wall Supabase result: {
   rowsFetched: 64,
   duplicateArtworkRowsSkipped: 1,
@@ -108,75 +26,3 @@
   requestedLimit: 500
 }
 [artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
-[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
-[spotify/search] Incoming query: Umoya
-[spotify-auth] Using cached token
-[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Umoya&type=track&limit=8&market=US
-[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
-[spotify/search] Incoming query: Kwaito Memory
-[spotify-auth] Using cached token
-[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Kwaito%20Memory&type=track&limit=8&market=US
-[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
-[spotify/search] Incoming query: Okada Ride
-… 5015 routine lines trimmed by qa/run-capture.sh; 1 error/warning lines kept …
-[soundnet] Request failed: { spotifyId: '3QqpNyULlqdxe85Rs4d9Ta', status: 404 }
-…
-  bpm: 123,
-  musical_key: 'Em',
-  lookup_attempted_at: null,
-  essentia_attempted_at: null,
-  branch: 'positive'
-}
-[audio-analysis] Cache gate: {
-  spotify_id: '2AFtEMFFu0s5dG2JH4yHca',
-  bpm: 126,
-  musical_key: 'Em',
-  lookup_attempted_at: null,
-  essentia_attempted_at: null,
-  branch: 'positive'
-}
-[audio-analysis] Cache gate: {
-  spotify_id: 'u2vvQ2NLwY4dzEkzZ6ar0q',
-  bpm: 127,
-  musical_key: 'Am',
-  lookup_attempted_at: null,
-  essentia_attempted_at: null,
-  branch: 'positive'
-}
-[audio-analysis] Cache gate: {
-  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
-  bpm: 128,
-  musical_key: 'Fm',
-  lookup_attempted_at: null,
-  essentia_attempted_at: null,
-  branch: 'positive'
-}
-[spotify/features] Tracks resolved for 8 of 8 ids
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 69,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 68,
-  requestedLimit: 500
-}
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 68 }
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 69,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 68,
-  requestedLimit: 500
-}
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 68 }
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 69,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 68,
-  requestedLimit: 500
-}
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 68 }
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 69,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 68,
-  requestedLimit: 500
-}
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 68 }

@@ -409,9 +409,8 @@ async function linkedPlanner(page, h, pick) {
 }
 
 async function scrollPastStage(page) {
-  const stage = page.getByRole("region", { name: "Stage" });
-  const box = await stage.boundingBox();
-  await page.evaluate((y) => window.scrollTo(0, y), box.y + window.scrollY + box.height - 24);
+  const bottom = await page.getByRole("region", { name: "Stage" }).evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
+  await page.evaluate((y) => window.scrollTo(0, y), bottom - 24);
 }
 
 /** The bottom of the Track List card at the top of the screen (what comes after the list). */
@@ -426,7 +425,7 @@ const ARC_SHAPE_ROWS = [
   ["🌅 Slow burn", /Slow burn/],
   ["🔥 Bangers from minute one", /Bangers from minute one/],
   ["⛰️ Peak in the middle", /Peak in the middle/],
-  ["🎡 Around the Camelot wheel", /Around the Camelot wheel/],
+  ["🎡 Around the Camelot wheel (keys under the track numbers walk clockwise)", /Around the Camelot wheel/],
   ["✏️ Custom: a V drawn high-low-high", /Custom/, true],
 ];
 
@@ -487,7 +486,7 @@ const REKORDBOX_FIXTURE = `<?xml version="1.0" encoding="UTF-8"?>
 const PHASE_3 = {
   labels: {
     before: "Before — Phase 2 (mock mode)",
-    after: "After — Phase 3a (mock mode)",
+    after: "After — Phase 3 (mock mode)",
   },
   scenes: [
     {
@@ -736,7 +735,7 @@ const PHASE_3 = {
     // ── 3b ──────────────────────────────────────────────────────────────
     {
       id: "plan-arc-shapes",
-      title: "Build a set from the gig's pool: one auto-built set per arc shape (8 tracks, Energy Arc maximized, colour-language line) — before, the planner had no way to start from a pool",
+      title: "Build a set from the gig's pool: one auto-built set per arc shape (8 tracks, Energy Arc maximized, colour-language line, each track's key under its number) — before, the planner had no way to start from a pool",
       viewport: "desktop",
       keepScroll: true,
       beforeOnce: "Set Planner linked to Blue Light Friday: no auto-build, the set starts empty",
@@ -766,7 +765,7 @@ const PHASE_3 = {
     },
     {
       id: "plan-pacing",
-      title: "Pacing alerts under the Energy Arc: quiet chips in the colour language (26 min at peak, the peak 2 h before the gig's peak hour), each with Show me and a suggested fix; thresholds in a popover",
+      title: "Pacing alerts under the Energy Arc: quiet chips in the colour language (16 min at peak; the peak 113 min before the gig's 00:30 peak hour), each with Show me and a suggested fix; thresholds in a popover",
       viewport: "desktop",
       keepScroll: true,
       clip: (page) => boxOf(arcSection(page)),
@@ -797,7 +796,8 @@ const PHASE_3 = {
       viewport: "desktop",
       keepScroll: true,
       async steps(page, h) {
-        await linkedPlanner(page, h, (pool) => pool.slice(4, 9));
+        // A smooth set (no gaps), so only the new card shows below What's Next.
+        await linkedPlanner(page, h, (pool) => [pool.find((t) => t.camelot === "8A" && t.bpm === 121), pool.find((t) => t.camelot === "9A" && t.bpm === 122), pool.find((t) => t.camelot === "9A" && t.bpm === 126)]);
         await scrollTo(page, page.getByRole("heading", { name: /Recommended Next/ }), 24);
         await page.getByRole("list", { name: "Tracks that would fit your set" }).getByRole("listitem").first().waitFor(QUICK);
       },

@@ -58,7 +58,8 @@ export default async function RootLayout({
         <AppMobileNav initialPathname={initialPathname} />
         <AppShell>{children}</AppShell>
         <Toaster />
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {/* The analytics script only exists on Vercel; elsewhere (next start, mock-mode QA) it 404s. */}
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   )

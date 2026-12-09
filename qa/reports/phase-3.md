@@ -81,3 +81,69 @@ Page-level horizontal overflow: 0 px in every case, both sides. The phone's visi
 - The colour language is in the planner; Perform mode (Phase 5) reuses `lib/arc-colors.ts`.
 - Saved sets don't carry `gig_id` yet, so the planner's gig link is per device (localStorage) and is dropped when a saved set is loaded or a new set started.
 - `@hello-pangea/dnd` keyboard lifting doesn't start from Playwright's Space on the grip, so e2e drags rows with the mouse; keyboard reordering itself is the library's and unchanged.
+
+## 3b — what changed, and why
+
+1. **Build a set from this pool** (gig page, `components/plan/gig-plan-card.tsx`): a length in minutes or tracks, five arc shapes (Slow burn, Bangers from minute one, Peak in the middle, Around the Camelot wheel, Custom with a drawable 5-point curve — drag or ↑/↓), a preview of the built set against the arc, **Another take** (next seed) and **Open in the Set Planner**, which writes the rows, links the gig and opens `/setlist?gig=<id>` (still draggable). The ordering is `lib/plan/auto-build.ts`: a greedy start, then annealed local search (swap, 2-opt, insertion, swap-in, add/drop) over a documented objective — arc fit per slot, transition quality (badge tone + key distance + tempo jump), a clockwise Camelot walk for the wheel shape, 🔥 kept / locked always in, artist variety, length. Never worse than the greedy start (tested), deterministic per seed. Objective, search and scores: `lib/plan/README.md`.
+2. **Seed one track → Build a starting set:** a gig created from the vibe questions gets the same card titled "Build a starting set", with the arc preset from the answers (`shapeForVibe`).
+3. **Pacing alerts** (`lib/plan/pacing.ts`, `components/plan/pacing-alerts.tsx`): quiet chips under the Energy Arc — set fatigue (> 15 min at the arc's own peak band), BPM fatigue (> 30 min within ±2 BPM), key fatigue (> 25 min within one wheel step) and, for a set linked to a gig with times, where the peak lands against the planned peak hour and whether the set overruns. Colour language: red peak, amber tempo, purple keys, blue clock, green when on time. Each opens Show me (scrolls to and rings the rows) and a fix: move a contrasting track from elsewhere into the run (the one leaving the smoothest set), reorder with auto-build so the peak sits at the peak hour, or search the pool/bench/recs for a breather / tempo / key change at that slot; Undo. Thresholds in a popover, saved per browser.
+4. **Fill the gaps** (`lib/plan/gap-fill.ts`, `components/plan/gap-fill.tsx`): every Hard Transition or key clash, with bridges that make both halves smooth — the linked gig's pool and bench first, then the recs engine's picks for both sides — showing where each slots and its two badges; one click inserts it.
+5. **Tracks that would fit your set** (`lib/plan/fits.ts`, `components/plan/fit-recommendations.tsx`): the gig's bench and pool plus the recs engine's picks for the last track (cache + Last.fm similar tracks, through `lib/recs-client.ts` via `POST /api/plan/candidates`), with the mix badge, Perfect Match first, Hard Transitions dropped, BPM direction (building / winding down / holding), 🔥 artists up and 🧊 out, the popularity slider, one-click add. Rows reuse What's Next's `CompatibleTrackRow` and "Add to Set" look (the adjacent reference).
+6. **Import from Rekordbox** (`lib/rekordbox/`, `components/plan/rekordbox-import.tsx`; Set Planner header and gig page): the XML is parsed in the browser by a small streaming tag scanner (no DOMParser, so Vitest, the browser and Phase 12's server code share it), playlists listed with their folders, into the working set (add or replace) or a gig's pool (`POST /api/gigs/[id]/pool/import`, overflow to the bench); every track goes search → features → Camelot with progress. Rekordbox's own BPM/key win (analysed from the DJ's file); unmatched tracks keep Rekordbox's data in a set and are skipped for a pool (pool rows need a Spotify id).
+7. **Hybrid placeholder pool** (`lib/placeholder-pool.ts`, `GET /api/placeholders`): the Add Track example alternates recent `tracks_cache` tracks with the hard-coded pool, which stays the seed and fallback.
+8. **Energy Arc x-axis** shows each track's key next to its number (makes "Around the Camelot wheel" readable on the arc; useful for any set).
+9. **Coordinated pieces:** `AddToSetButton` / `addTrackToSet()` for the bridge cards; `GET /api/placeholders?kind=artists` for Compatibility's artist placeholders (`app/page.tsx`). Both are the dashboard/recs agents' surfaces; described on the PR.
+10. Merged `origin/main` (Studio, RMX this set, the Vercel branch switch) twice: the planner keeps main's RMX section and leaves Live sync on `/perform`; the mobile nav keeps the bar + Tools sheet with Studio in the sheet. `<Analytics />` now renders only on Vercel (its script 404'd on every page in `next start` / mock QA).
+
+Judgment calls are in `qa/LOG.md` (`[phase-3]`, 06:00–07:20Z).
+
+## 3b before/after pairs
+
+Same harness as 3a (mock mode both sides, clock 2026-12-09 21:30 PT, per-scene visitor; base = `/home/murmur/wt-phase3-before` at `origin/murmur/phase-2-dig`). Every composite was inspected before upload.
+
+| # | Change | Viewport | Upload |
+| --- | --- | --- | --- |
+| 15 | An auto-built set per arc shape (8 tracks from Blue Light Friday's pool, Energy Arc maximized, colour-language line, keys under the track numbers): one before (the planner linked to the gig, empty) against five afters | desktop | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/a133b454-cb76-453f-a248-8a7edad475c2 |
+| 16 | The gig page's Plan step: length, arc shapes, the custom curve drawn, the result against the arc | desktop | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/a7a5190f-ec41-49e8-9899-fdd60ef34fc5 |
+| 17 | Pacing chips under the arc (16 min at peak; peak 113 min early) with the set-fatigue detail and its fix | desktop | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/449b14fa-685c-4c23-ada0-dd64a8e99a0c |
+| 18 | Fill the gaps: 121 BPM 8A → 130 BPM 10A (Hard Transition) with pool bridges first, then recs (the before is clamped higher: the base page ends after What's Next) | desktop | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/0f0a51bf-3e53-49ae-91a1-88451b6a43ba |
+| 19 | Tracks that would fit your set after a smooth 3-track set: badges, Perfect Match first, direction, source, popularity slider (the before is clamped higher: the base page ends after What's Next) | desktop | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/8b0475dc-03c5-45f7-af24-61147cd4f649 |
+| 20 | Import from Rekordbox: playlists with folders and where the playlist goes | desktop | https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/c443365e-ca1d-4840-a5ec-e6cbb9e9f05a |
+
+Not pictured: the hybrid placeholder (only the example string changes — numbers below), the thresholds popover, Undo, the Rekordbox progress and summary steps (covered by e2e).
+
+## 3b numbers
+
+**Auto-build vs its greedy start** (demo pool, seed 1; full table with the cost parts in `lib/plan/README.md`):
+
+| Shape | 12 tracks: greedy → final | 90 min: greedy → final | Time |
+| --- | --- | --- | --- |
+| Slow burn | 12.66 → 5.00 (−60%) | 14.63 → 5.36 (−63%) | 29–37 ms |
+| Bangers from minute one | 15.46 → 13.43 (−13%) | 21.75 → 16.56 (−24%) | 22–24 ms |
+| Peak in the middle | 12.82 → 6.70 (−48%) | 10.66 → 7.17 (−33%) | 35–46 ms |
+| Around the Camelot wheel | 12.18 → 7.29 (−40%) | 11.61 → 9.90 (−15%) | 23–27 ms |
+| Custom (default curve) | 11.49 → 4.76 (−59%) | 11.99 → 5.35 (−55%) | 25–31 ms |
+
+Rough transitions in the result: 0 in nine of ten runs, 1 in the 90-minute wheel set. Bangers keeps both calm 🔥 tracks out at 12 tracks (each costs 3; fitting them would cost more arc fit) and takes one in at 90 minutes.
+
+**Hybrid placeholder pool** (mock mode, `GET /api/placeholders`): before, 52 hard-coded examples, 0 from the cache; after, 48 = 24 recent cache tracks + 24 seed examples, alternating (e.g. "Glasshouse — Marlowe Vance", "Summer — Calvin Harris", "Umoya — Amani Sol"); with an empty or unreadable cache, the seed pool.
+
+**Checks** (3b adds to 3a's column):
+
+| | Phase 2 head | After 3a | After 3b (PR) |
+| --- | --- | --- | --- |
+| `pnpm test` (Vitest) | 583 + 2 todo | 611 + 2 todo | TEST_COUNT |
+| `pnpm test:db` | 187 | 187 | DB_COUNT (no migration) |
+| `pnpm test:e2e` | 21 | 33 | E2E_COUNT |
+| `pnpm lint` | 0 errors / 20 warnings | 0 / 19 | LINT |
+| `tsc --noEmit` errors | 3 | 3 | 3 (compatibility-card) |
+| `pnpm build` | passes | passes | passes |
+
+## Known limits (3b)
+
+- Recommendations, gap-fill candidates and bridges come from the interim `lib/recs-client.ts` (over `recommendNextTracks`); no `getRecommendations()` has been posted. In mock mode the engine answers from its own catalog, so recs picks are tracks outside the demo pool.
+- Auto-build is a heuristic: another seed ("Another take") can land a little better or worse (spread over seeds 1–5 in the README); every result beats its greedy start.
+- Pool tracks carry energy; set rows don't, so the planner's pacing and "reorder for the peak hour" use BPM alone.
+- Rekordbox import was tested on fixture XML that follows the documented schema, not on a real export (none in this VM).
+- Time awareness shows where the peak lands; the live countdown is Phase 5.
+- "Add to Set" on bridge cards and Compatibility's hybrid artist placeholders wait on the dashboard/recs agents (pieces ready).

@@ -4,6 +4,28 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 3 — Plan
+
+Stacked on Phase 2 (Kdog128/MixInKey#15).
+
+#### Added
+
+- **Build a set from a gig's pool.** On the gig page, pick a length (minutes or tracks) and an arc shape: **Slow burn**, **Bangers from minute one**, **Peak in the middle**, **Around the Camelot wheel**, or **Custom** (drag five points to draw your own). MixInKey orders the pool to fit the arc with smooth mixes, keeps your locked and 🔥 tracks, avoids the same artist back to back and hits the length; you see the result against the arc, can ask for **Another take**, then **Open in the Set Planner**, where everything stays draggable and the set is linked to the gig.
+- **Build a starting set** for gigs started from one seed track, with the arc picked from your vibe answers.
+- **Pacing alerts** under the Energy Arc, as quiet chips: **set fatigue** (more than 15 minutes at peak energy), **BPM fatigue** (too long within ±2 BPM), **key fatigue** (too long in one area of the wheel) and, for a set linked to a gig with times, **where the peak lands** against the planned peak hour and whether the set runs past the end. Each chip has **Show me** and a suggested fix (move a calmer track in, reorder for the peak hour, or find the right track in the pool), with Undo. Thresholds are yours to change.
+- **Fill the gaps.** Every rough mix in the set (Hard Transition or clashing keys) gets tracks that would bridge it, from the gig's pool and bench first, then from the recommendation engine, each with the two mix badges it makes. One click inserts it.
+- **Tracks that would fit your set**, after the last track: from the gig's bench and pool and the recommendation engine, mix badge shown, Perfect Match first, whether it builds or winds down the tempo, the popularity slider, one click to add.
+- **Import from Rekordbox** (Set Planner and gig page): pick your `rekordbox.xml` (it never leaves the browser), choose a playlist, and bring it into your set or a gig's pool. Every track is matched for BPM, key and artwork, with progress shown; Rekordbox's own BPM and key are kept.
+- **Energy Arc, rebuilt:** a sensible BPM axis (122–127 now reads 118–136), 160 px per track with smooth horizontal scrolling and nothing cut off, **maximize** to full screen, covers ringed in the colour of the next mix, the line cool → warm or in the **colour language** (blue building, red peak, purple comedown), a visible drag handle, auto-scroll to a new track, a card with a glowing mini Camelot wheel on hover, focus or tap, and the arc following live while you drag rows.
+- **Multi-factor mix badges everywhere** (Smooth Mix, Subtle Shift, Building Energy, Energy Push, Wind Down, Energy Drop, Hard Transition) from tempo change and key relation.
+- 🔥/🧊 on Set Planner rows; for a set linked to a gig they also reach the gig's pool.
+- Album artwork across Set Planner rows, blurred artwork behind cards, and a richer dark background.
+- The Add Track search's example now mixes recently analysed tracks with the built-in examples.
+
+#### For developers
+
+- `lib/plan/` (auto-build's documented objective and search, pacing, gap filling, set fits; see `lib/plan/README.md`) and `lib/rekordbox/` (a streaming XML parser Phases 4 and 12 reuse). New routes: `POST /api/plan/candidates` (through `lib/recs-client.ts`), `POST /api/gigs/[id]/pool/import`, `GET /api/placeholders`. `AddToSetButton` / `addTrackToSet` are ready for bridge cards. No migrations, no new env vars.
+
 ### Phase 2 — Dig
 
 Kdog128/MixInKey#15 (stacked on Kdog128/MixInKey#12).

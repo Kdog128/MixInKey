@@ -100,11 +100,11 @@ export function CurveEditor({ points, onChange }: { points: readonly number[]; o
 
   const line = points.map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i)},${yAt(v)}`).join(" ");
   return (
-    <div className="rounded-xl border border-border bg-zinc-950/60 p-2">
+    <div className="max-w-md rounded-xl border border-border bg-zinc-950/60 p-2">
       <svg
         ref={svg}
         viewBox={`0 0 ${EDITOR_W} ${EDITOR_H}`}
-        className="h-28 w-full touch-none select-none"
+        className="h-auto w-full touch-none select-none"
         onPointerMove={(e) => {
           if (dragging.current == null) return;
           const v = valueFromPointer(e);
