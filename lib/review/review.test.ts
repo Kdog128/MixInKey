@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { snapshotTrack, type PerformLogEvent } from "@/lib/perform/model";
 import { initialPerformState, perform, toPerformTrack, type PerformAction, type PerformTrack } from "@/lib/perform/state";
 import { readSetLog, type LogEvent } from "@/lib/review/log";
-import { buildSetReview, wheelSteps } from "@/lib/review/review";
+import { buildSetReview, summarizeSet, wheelSteps } from "@/lib/review/review";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import type { SetlistTrack } from "@/lib/setlist";
 
@@ -209,5 +209,14 @@ describe("buildSetReview", () => {
   it("is empty for an empty log", () => {
     const review = buildSetReview(readSetLog({ plan: [] }, []));
     expect(review).toMatchObject({ planned: [], played: [], transitions: [], length: { planned_ms: 0, played_ms: 0 }, reactions: { top: [] } });
+  });
+});
+
+describe("summarizeSet", () => {
+  it("sums a set up in a line", () => {
+    const { session, events } = played([next, offPlan("X"), next, request("R", 2), next, end]);
+    const log = readSetLog(session, [...events, crowd(1, { fire: 3, ice: 1 }, "2026-12-05T22:06:00Z")]);
+    expect(summarizeSet(log)).toEqual({ played: 3, planned: 5, played_ms: 15 * MIN, off_plan: 1, requests: 1, taps: 4 });
+    expect(summarizeSet(readSetLog({ plan: [] }, []))).toEqual({ played: 0, planned: 0, played_ms: 0, off_plan: 0, requests: 0, taps: 0 });
   });
 });

@@ -23,7 +23,9 @@
  *   change in net mood (🔥 + 🙌 − ❄️) from the track before.
  * - Requests taken, set length (planned and played) and counts.
  *
- * Key exports: `buildSetReview`, `SetReview`, `PlannedSlot`, `PlanFate`,
+ * `summarizeSet` is the one-line version for lists (`/review`).
+ *
+ * Key exports: `buildSetReview`, `summarizeSet`, `SetSummary`, `SetReview`, `PlannedSlot`, `PlanFate`,
  * `ReviewTransition`, `TransitionKind`, `KeyStep`, `KeyMove`, `CurvePoint`,
  * `wheelSteps`, `TOP_RESPONSES`.
  */
@@ -215,5 +217,28 @@ export function buildSetReview(log: SetLog): SetReview {
       total: log.reactions,
       top: [...transitions].filter((t) => t.response > 0).sort((a, b) => b.response - a.response || b.lift - a.lift).slice(0, TOP_RESPONSES),
     },
+  };
+}
+
+export interface SetSummary {
+  played: number;
+  planned: number;
+  played_ms: number;
+  off_plan: number;
+  requests: number;
+  /** Crowd taps over the set. */
+  taps: number;
+}
+
+/** A set in a line: tracks played of planned, how long, off-plan picks, requests and crowd taps. */
+export function summarizeSet(log: SetLog): SetSummary {
+  const last = log.played.at(-1);
+  return {
+    played: log.played.length,
+    planned: log.plan.length,
+    played_ms: last ? last.offset + last.ms : 0,
+    off_plan: log.played.filter((p) => p.source === "off_plan").length,
+    requests: log.played.filter((p) => p.source === "request").length,
+    taps: log.reactions.fire + log.reactions.ice + log.reactions.hands,
   };
 }

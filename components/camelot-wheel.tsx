@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { CamelotKey } from "@/lib/camelot";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +23,10 @@ interface CamelotWheelProps {
    * its width).
    */
   compact?: boolean;
+  /** The Track 1 / Track 2 key legend above the wheel (default on). */
+  legend?: boolean;
+  /** Drawn over the wheel in its 400 × 400 viewBox (place keys with `camelotWheelPoint`), e.g. the review's key journey. */
+  children?: ReactNode;
 }
 
 interface WheelSegment {
@@ -84,7 +88,16 @@ function describeSegment(
   return `M ${s1.x} ${s1.y} A ${outerR} ${outerR} 0 ${large} 1 ${e1.x} ${e1.y} L ${s2.x} ${s2.y} A ${innerR} ${innerR} 0 ${large} 0 ${e2.x} ${e2.y} Z`;
 }
 
-export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote, glow, compact }: CamelotWheelProps) {
+const WHEEL_CENTER = 200;
+const RING_RADIUS = { B: (168 + 118) / 2, A: (113 + 63) / 2 } as const;
+
+/** Where a key's segment sits in the wheel's 400 × 400 viewBox (the middle of its ring). */
+export function camelotWheelPoint(key: Pick<CamelotKey, "number" | "letter">): { x: number; y: number } {
+  const index = SEGMENTS.findIndex((seg) => seg.number === key.number);
+  return polarToCart(WHEEL_CENTER, WHEEL_CENTER, RING_RADIUS[key.letter], index * 30 + 15);
+}
+
+export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote, glow, compact, legend = true, children }: CamelotWheelProps) {
   const uid = useId();
   const glowId = `cw-glow-${uid}`;
   const centerId = `cw-center-${uid}`;
@@ -103,7 +116,7 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote, 
   return (
     <div className={cn("flex w-full max-w-full flex-col items-center gap-3", className)}>
       {/* Legend */}
-      {!disabled && !compact && (keyA || keyB) && (
+      {legend && !disabled && !compact && (keyA || keyB) && (
         <div className="flex flex-wrap justify-center gap-4 text-xs">
           {keyA && (
             <div className="flex items-center gap-1.5">
@@ -303,6 +316,7 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote, 
             </g>
           );
         })}
+        {children}
       </svg>
       {disabled && comingSoonNote && (
         <div className="absolute inset-0 flex items-center justify-center px-4">
