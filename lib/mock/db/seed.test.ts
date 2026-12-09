@@ -112,13 +112,14 @@ describe("MOCK_SEED=demo (default)", () => {
 });
 
 describe("demo gigs", () => {
-  it("gives each visitor Blue Light Friday (planned, in 2 days) and Rooftop Day Party (digging, 17 days out)", async () => {
+  it("gives each visitor a reviewed Thursday last week, Blue Light Friday (planned, in 2 days) and Rooftop Day Party (digging, 17 days out)", async () => {
     const { data } = await db
       .from("gigs")
       .select("name, status, gig_date, start_time, end_time, peak_time, timezone, brief, brief_settings, venue_notes")
       .eq("client_id", A)
       .order("gig_date");
     expect(data).toEqual([
+      expect.objectContaining({ name: "Question Mark Tavern Thursday", status: "reviewed", gig_date: "2026-12-03", peak_time: "23:30:00" }),
       expect.objectContaining({
         name: "Blue Light Friday",
         status: "planned",
@@ -140,7 +141,7 @@ describe("demo gigs", () => {
         venue_notes: null,
       }),
     ]);
-    expect(data?.[1].brief.split(". ")).toHaveLength(2);
+    expect(data?.[2].brief.split(". ")).toHaveLength(2);
   });
 
   it("links UKG Peak Hour to Blue Light Friday and leaves the other set unlinked", async () => {
@@ -152,6 +153,7 @@ describe("demo gigs", () => {
     const { data: gigs } = await db.from("gigs").select("name, setlists(name)").eq("client_id", A).order("name");
     expect(gigs).toEqual([
       { name: "Blue Light Friday", setlists: [{ name: "UKG Peak Hour" }] },
+      { name: "Question Mark Tavern Thursday", setlists: [] },
       { name: "Rooftop Day Party", setlists: [] },
     ]);
   });
@@ -160,7 +162,7 @@ describe("demo gigs", () => {
     await db.from("gigs").select("id").eq("client_id", A);
     await db.from("gigs").select("id").eq("client_id", B);
     const rows = mockDb().tables.gigs;
-    expect(rows.map((r) => r.client_id).sort()).toEqual([A, A, B, B]);
+    expect(rows.map((r) => r.client_id).sort()).toEqual([A, A, A, B, B, B]);
     const [a, b] = rows.filter((r) => r.name === "Blue Light Friday");
     expect(a.id).not.toBe(b.id);
     expect(a.brief_settings).not.toBe(b.brief_settings);

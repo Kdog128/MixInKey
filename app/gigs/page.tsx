@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, MapPin, Plus } from "lucide-react";
 import { GigFeedCard } from "@/components/gig-feed/gig-feed-card";
 import { GigCard } from "@/components/gigs/gig-card";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
@@ -46,6 +47,10 @@ export default function GigsPage() {
           title="Gigs"
           description="Every set starts with a gig. Name the night, brief it, and link the set you'll play."
         />
+        <Link href="/gigs/venues" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
+          <MapPin className="size-3.5" />
+          Venues
+        </Link>
 
         {unavailable ? (
           <GigsUnavailable error={unavailable} />

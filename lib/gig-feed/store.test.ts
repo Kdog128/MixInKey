@@ -168,6 +168,6 @@ describe("before the migration", () => {
     expect(await code(getFeed(noFeed, A, ORIGIN))).toBe("needs_migration");
     expect(await code(loadPublicFeed(noFeed, "whatever-0123456789abcdef", ORIGIN))).toBe("needs_migration");
     expect(await code(getPublication(noFeed, A, await gigId(A, "Blue Light Friday"), ORIGIN))).toBe("needs_migration");
-    expect((await listGigs(noFeed, A)).length).toBe(2);
+    expect((await listGigs(noFeed, A)).length).toBe(3);
   });
 });

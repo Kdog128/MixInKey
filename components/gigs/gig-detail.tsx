@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Trash2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
 import { GigPublicationCard } from "@/components/gig-feed/gig-publication-card";
+import { GigVenueCard } from "@/components/venues/gig-venue-card";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
@@ -92,7 +93,9 @@ export function GigDetail({ id }: { id: string }) {
             />
             <StageCard gig={gig} onChange={save} />
             <GigSetCard gig={gig} onChange={save} />
-            <GigDetailsForm gig={gig} onSave={save} />
+            <GigVenueCard gig={gig} onChange={save} />
+            {/* Keyed on the brief, so a brief started from the venue shows in the form. */}
+            <GigDetailsForm key={gig.brief} gig={gig} onSave={save} />
             <GigPublicationCard gig={gig} />
             <DeleteGig gig={gig} />
           </>
