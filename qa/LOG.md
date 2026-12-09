@@ -112,6 +112,7 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
   - "Save name" stacked full width under its input on phones; it now stays on the same row.
   - Full-page stills painted the fixed phone nav mid-page; it's hidden for stills only.
 - 2026-12-09T05:10Z [phase-14] Checks: 523 unit tests (39 new), `pnpm test:db` 203/203, `pnpm test:e2e` 17/17 (new: gig feed), lint 0 errors / 20 warnings, `tsc` 3 (unchanged from Phase 1), build passes. Evidence: before/after of `/gigs` and a gig page on both viewports, the new states, and full recordings with every distinct frame inspected. The mobile JSON tab was too small to read, so it isn't shared; the PR shows the JSON as text.
+- 2026-12-09T05:20Z [phase-14] PR open: Kdog128/MixInKey#18 (base `murmur/phase-1-foundations`, stacked on #12). Evidence: 14 screenshots and 2 recordings plus a JSON-tab clip, through Murmur uploads; live preview in mock mode on :3000.
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 
