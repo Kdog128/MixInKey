@@ -48,10 +48,10 @@ Inspected before upload: every composite and its raw halves (`qa/screenshots/pha
 
 | Check | Phase 5 | 6a |
 | --- | --- | --- |
-| Vitest | 1293 + 2 todo | NUMBERS_VITEST |
+| Vitest | 1293 + 2 todo | 1349 + 2 todo |
 | `pnpm test:db` | 189 | 189 (no migration) |
-| E2E | 67 | NUMBERS_E2E |
-| Lint | 0 errors / 19 warnings | NUMBERS_LINT |
+| E2E | 67 | 69: the full run (`E2E_SERVER=start`, production build in mock mode) passed 66; the 3 failures were older tests expecting the nav without Review and two "Nothing yet." on the Taste page — updated, and those two files pass 10/10 on a rerun |
+| Lint | 0 errors / 19 warnings | 0 errors / 19 warnings |
 | tsc | 3 (compatibility-card) | 3 (compatibility-card) |
 
 ### Limits
