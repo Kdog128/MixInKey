@@ -6,7 +6,8 @@
  * reactions, one locked track and three wildcards — so the gig page, Plan
  * and later phases have a pool without running research first.
  *
- * Used by `seed.ts` (`MOCK_SEED=demo`). Key export: `seedDemoPool`.
+ * Used by `seed.ts` (`MOCK_SEED=demo`). Key exports: `seedDemoPool`,
+ * `trackRow`.
  */
 import { assessConfidence, providerLabel, type Reading } from "@/lib/dig/confidence";
 import { trackLine } from "@/lib/dig/model";
@@ -20,7 +21,8 @@ const WILDCARD_STYLES = ["nu disco", "disco house", "italo disco"];
 const POOL = 50;
 const BENCH = 10;
 
-function trackRow(track: MockTrack, wildcard: boolean) {
+/** A pool/bench row for a catalog track, as a mock dig would verify it (shared with `seed-review.ts`). */
+export function trackRow(track: MockTrack, wildcard: boolean) {
   const web = webReading(track);
   const readings: Reading[] = [
     // Like a real dig: the pipeline's reading (ReccoBeats first for these tracks) against the web's.
