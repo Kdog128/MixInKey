@@ -1,6 +1,6 @@
 // -- CREATE TABLE next_track_cache (cache_key text PRIMARY KEY, result jsonb NOT NULL, created_at timestamptz DEFAULT now());
 
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { CACHE_POOL_LIMIT, rankNextTracksFromCacheRows } from "@/lib/next-track-cache";
 import { isMockMode } from "@/lib/recs/mock/providers";
@@ -187,14 +187,22 @@ export async function POST(request: NextRequest) {
     // A signed-in DJ's own playlists make results personal: don't serve or store them via the shared cache.
     const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken;
     const pairedWith = parsePaired(body.paired_with);
-    const cacheKey = `next:v3:${seed.spotify_id}:${pairedWith?.spotify_id ?? ""}`;
+    const cacheKey = `next:v4:${seed.spotify_id}:${pairedWith?.spotify_id ?? ""}`;
 
     if (cacheable && request.nextUrl.searchParams.get("bust") !== "1") {
       const cached = await getFreshNextTrackCache(cacheKey);
       if (cached) return NextResponse.json(cached);
     }
 
-    const outcome = await recommendNextTracks(seed, { providers, pairedWith, exclude: excludeIds, widen, userToken });
+    const outcome = await recommendNextTracks(seed, {
+      providers,
+      pairedWith,
+      exclude: excludeIds,
+      widen,
+      userToken,
+      // DJ-set and Beatport research runs after the response; results show up next time.
+      defer: (task) => after(task),
+    });
     console.log("[next-track] Outcome:", {
       seed: seed.spotify_id,
       picks: outcome.tracks.length,

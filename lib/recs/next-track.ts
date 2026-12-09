@@ -3,11 +3,16 @@
  *
  * Sources run as a fallback chain, each consulted only while fewer than
  * `count` verified picks are found:
- *   1. The signed-in DJ's own Spotify playlists (co-occurrence with the seed)
- *   2. User-made public playlists (co-occurrence; Spotify if allowed, else Deezer)
- *   3. Last.fm track.getSimilar (on the original songs for DJ-mix segments and mashups)
- *   4. Last.fm artist.getSimilar → those artists' top tracks
- *   5. The `tracks_cache` pool
+ *   1. DJ sets: tracks played next to the seed in real tracklists (strongest signal)
+ *   2. Beatport charts (DJ and genre) that include the seed
+ *   3. The signed-in DJ's own Spotify playlists (co-occurrence with the seed)
+ *   4. User-made public playlists (co-occurrence; Spotify if allowed, else Deezer)
+ *   5. Last.fm track.getSimilar (on the original songs for DJ-mix segments and mashups)
+ *   6. Last.fm artist.getSimilar → those artists' top tracks
+ *   7. The `tracks_cache` pool
+ * A track sharing a Beatport chart with the seed gets a boost whatever its
+ * source, and every pick is matched to its canonical Beatport release (title
+ * with mix, label, BPM, key, link) when one is known.
  * A candidate is only returned once it exists on Spotify, is a real release
  * (not a radio rip, stream upload or DJ-mix cut), isn't either track of the
  * pair or part of a mashup in it, has a known BPM and Camelot key that mix
@@ -42,11 +47,28 @@ import {
   titleVariants,
   trackKey,
 } from "@/lib/recs/normalize";
-import type { RecsProviders, TrackAnalysis } from "@/lib/recs/providers";
+import {
+  beatportKey,
+  chartLabel,
+  chartReason,
+  rankChartNeighbours,
+  releaseTitle,
+  type BeatportRelease,
+  type ChartNeighbour,
+} from "@/lib/recs/beatport";
+import type { Defer, RecsProviders, TrackAnalysis } from "@/lib/recs/providers";
+import { rankSetCooccurrence, setReason, type DjSet, type SetTrack } from "@/lib/recs/sets";
 import { styleMatch, type StyleMatch, type StyleProfile } from "@/lib/recs/style";
 import type { SpotifyTrackResult } from "@/lib/spotify-track";
 
-export type NextTrackSource = "own_playlists" | "playlists" | "lastfm_track" | "lastfm_artist" | "cache";
+export type NextTrackSource =
+  | "sets"
+  | "beatport_chart"
+  | "own_playlists"
+  | "playlists"
+  | "lastfm_track"
+  | "lastfm_artist"
+  | "cache";
 
 export interface NextTrackSeed {
   spotify_id: string;
@@ -71,6 +93,10 @@ export interface NextTrackPick {
   reason: string;
   /** BPM/key may describe a DJ-mix edit rather than the original. */
   low_confidence?: true;
+  /** Source tracklist (Played in sets) and Beatport page (buy list). */
+  links?: { tracklist?: string; beatport?: string };
+  /** Record label, from Beatport. */
+  label?: string | null;
 }
 
 export type EmptyReasonCode =
@@ -114,6 +140,8 @@ export interface NextTrackOptions {
   widen?: boolean;
   /** Signed-in DJ's Spotify token, to use their own playlists. */
   userToken?: string | null;
+  /** Runs slow web research after the response (the route passes `after`). */
+  defer?: Defer;
   now?: number;
 }
 
@@ -122,6 +150,15 @@ export interface NextTrackOptions {
  * source's own signal (co-occurrence strength, Last.fm match).
  */
 export const QUALITY_WEIGHTS = { style: 0.45, key: 0.25, bpm: 0.15, signal: 0.15 } as const;
+/**
+ * DJ sets and the DJ's own playlists rank by their own signal first: "played
+ * right after it in real sets" outranks a slightly better key match.
+ */
+const SIGNAL_LED = { style: 0.25, key: 0.2, bpm: 0.1, signal: 0.45 } as const;
+const SOURCE_WEIGHTS: Partial<Record<NextTrackSource, typeof QUALITY_WEIGHTS | typeof SIGNAL_LED>> = {
+  sets: SIGNAL_LED,
+  own_playlists: SIGNAL_LED,
+};
 /** Below this a pick is filler and isn't shown. */
 export const MIN_QUALITY = 0.55;
 /** Minimum style evidence for any pick. */
@@ -131,7 +168,14 @@ export const MIN_STYLE = 0.4;
  * DJ's own playlists and Last.fm listeners. Public playlists and the cache
  * need real genre or artist evidence.
  */
-const STYLE_FLOOR: Partial<Record<NextTrackSource, number>> = { own_playlists: 0.7, lastfm_track: 0.6 };
+const STYLE_FLOOR: Partial<Record<NextTrackSource, number>> = {
+  sets: 0.7,
+  beatport_chart: 0.7,
+  own_playlists: 0.7,
+  lastfm_track: 0.6,
+};
+/** Extra source signal for sharing a Beatport chart with the seed. */
+const CHART_BOOST = 0.25;
 /** Fewer public playlists than this from song searches → also search by artist + genre. */
 const MIN_SONG_PLAYLISTS = 3;
 
@@ -150,6 +194,7 @@ interface Candidate {
   artist: string;
   /** Why the source suggested it (co-occurrence, similarity); style evidence is added on top. */
   reason: string;
+  links?: NextTrackPick["links"];
   /** Known up front for cache rows, so no lookups are needed. */
   analysis?: TrackAnalysis;
   genres?: string[];
@@ -176,6 +221,8 @@ interface Run {
   blocked: Array<{ title: string; artists: string[] }>;
   /** Candidates that mixed but failed the style or quality bar. */
   rejected: number;
+  /** Tracks sharing a Beatport chart with the seed → the chart they share. */
+  chartBoost: Map<string, string>;
 }
 
 /**
@@ -233,12 +280,14 @@ async function grade(
   const tags = genres.length > 0 ? genres : await run.providers.artistGenres(primaryArtist(track.artist)).catch(() => []);
   const match = styleMatch(run.profile, { artist: track.artist, genres: tags });
   const style = Math.max(match.score, STYLE_FLOOR[source] ?? 0);
+  const chart = source === "beatport_chart" ? undefined : run.chartBoost.get(trackKey(track.name, track.artist));
   const bpmScore = run.seedBpm > 0 ? getBpmCompatibility(run.seedBpm, analysis.bpm) / 100 : 0.5;
+  const weights = SOURCE_WEIGHTS[source] ?? QUALITY_WEIGHTS;
   const quality =
-    QUALITY_WEIGHTS.style * style +
-    QUALITY_WEIGHTS.key * (compatibility.score / 100) +
-    QUALITY_WEIGHTS.bpm * bpmScore +
-    QUALITY_WEIGHTS.signal * Math.min(1, candidate.weight ?? 0);
+    weights.style * style +
+    weights.key * (compatibility.score / 100) +
+    weights.bpm * bpmScore +
+    weights.signal * Math.min(1, (candidate.weight ?? 0) + (chart ? CHART_BOOST : 0));
   if (style < MIN_STYLE || quality < MIN_QUALITY) {
     run.rejected++;
     return null;
@@ -253,7 +302,8 @@ async function grade(
     camelot: analysis.camelot.label,
     compatibility,
     source,
-    reason: fitReason(source, candidate, match),
+    reason: chart ? `${fitReason(source, candidate, match)} · on ${chart}` : fitReason(source, candidate, match),
+    ...(candidate.links ? { links: candidate.links } : {}),
     quality,
   };
 }
@@ -371,6 +421,69 @@ function playlistReason(track: CooccurringTrack, seedTitle: string, own: boolean
   return track.after > 0
     ? `Played right after “${seedTitle}” in ${plural(track.after, "public playlist")}`
     : `Next to “${seedTitle}” in ${plural(track.playlists, "public playlist")}`;
+}
+
+/** Pasted text has no page to link back to. */
+const linkTo = (url: string | undefined) => (url ? { links: { tracklist: url } } : {});
+
+async function fromSets(run: Run, sets: DjSet[], seeds: SetTrack[], now: number): Promise<number> {
+  const ranked = rankSetCooccurrence(sets, seeds, now);
+  run.similarFound += ranked.length;
+  return verify(
+    run,
+    ranked.slice(0, 30).map((n) => ({
+      name: n.title,
+      artist: n.artist,
+      weight: n.strength,
+      reason: setReason(n),
+      ...linkTo(n.sets.find((set) => /^https?:\/\//.test(set.url))?.url),
+    })),
+    "sets"
+  );
+}
+
+async function fromCharts(run: Run, neighbours: ChartNeighbour[]): Promise<number> {
+  run.similarFound += neighbours.length;
+  return verify(
+    run,
+    neighbours.slice(0, 30).map((n) => ({ name: n.title, artist: n.artist, weight: n.strength, reason: chartReason(n) })),
+    "beatport_chart"
+  );
+}
+
+/**
+ * Swap each pick for its canonical Beatport release when known: title with
+ * mix, label, link, and Beatport's BPM/key — dropping a pick whose Beatport
+ * key no longer mixes.
+ */
+async function applyBeatportReleases(run: Run, notes: string[], defer?: Defer): Promise<void> {
+  if (run.picks.length === 0) return;
+  const releases = await run.providers
+    .beatportReleases(run.picks.map((p) => ({ title: p.name, artist: p.artist })), { defer })
+    .catch(() => new Map<string, BeatportRelease>());
+  run.picks = run.picks.flatMap((pick) => {
+    const release = releases.get(trackKey(pick.name, pick.artist));
+    if (!release) return [pick];
+    const key = beatportKey(release.key);
+    const bpm = release.bpm ?? pick.bpm;
+    const compatibility = key ? getKeyCompatibility(run.seedKey, key) : pick.compatibility;
+    if (compatibility.type === "incompatible" || (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > MAX_BPM_GAP_WIDE)) {
+      notes.push(`Left out “${pick.name}”: Beatport lists it at ${bpm} BPM in ${key?.label ?? pick.camelot}.`);
+      return [];
+    }
+    return [
+      {
+        ...pick,
+        name: releaseTitle(release),
+        artist: release.artists.join(", "),
+        bpm,
+        camelot: key?.label ?? pick.camelot,
+        compatibility,
+        label: release.label,
+        links: { ...pick.links, beatport: release.url },
+      },
+    ];
+  });
 }
 
 async function fromPlaylists(
@@ -558,7 +671,7 @@ async function fillArtwork(run: Run): Promise<void> {
 
 export async function recommendNextTracks(
   seed: NextTrackSeed,
-  { providers, pairedWith = null, count = 3, exclude = [], widen = false, userToken = null, now = Date.now() }: NextTrackOptions
+  { providers, pairedWith = null, count = 3, exclude = [], widen = false, userToken = null, defer, now = Date.now() }: NextTrackOptions
 ): Promise<NextTrackOutcome> {
   const seedKey = parseMusicalKeyString(seed.camelot);
   if (!seedKey) throw new Error(`Invalid Camelot key: ${seed.camelot}`);
@@ -595,6 +708,7 @@ export async function recommendNextTracks(
         : []),
     ],
     rejected: 0,
+    chartBoost: new Map(),
   };
   const used = new Set<NextTrackSource>();
   const notes: string[] = [];
@@ -614,7 +728,17 @@ export async function recommendNextTracks(
     const seedTitle = segment.lowConfidence ? lookups.map((l) => cleanTitle(l.title)).join(" / ") : cleanTitle(name);
     const artists = segment.lowConfidence ? segment.artists : splitArtists(artist);
     const seeds = [{ title: name, artist, spotify_id: seed.spotify_id }, ...lookups];
-    run.profile = await styleProfile(providers, seed.spotify_id, seedTitle, artists);
+    const [profile, sets, beatport] = await Promise.all([
+      styleProfile(providers, seed.spotify_id, seedTitle, artists),
+      Promise.all(lookups.map((l) => providers.djSets(l.title, l.artist, { defer }).catch(() => []))).then((s) => s.flat()),
+      Promise.all(lookups.map((l) => providers.beatportCharts(l.title, l.artist, { defer }).catch(() => null))),
+    ]);
+    run.profile = profile;
+    const chartNeighbours = rankChartNeighbours(beatport.flatMap((b) => b?.charts ?? []), seeds);
+    for (const n of chartNeighbours) run.chartBoost.set(trackKey(n.title, n.artist), chartLabel(n.charts[0]));
+
+    await step("sets", () => fromSets(run, sets, seeds, now));
+    await step("beatport_chart", () => fromCharts(run, chartNeighbours));
 
     if (userToken) {
       const own = await providers.ownPlaylists(userToken).catch(() => null);
@@ -626,6 +750,7 @@ export async function recommendNextTracks(
     await step("lastfm_artist", () => fromSimilarArtists(run, artists));
   }
   await step("cache", () => fromCachePool(run, seed));
+  await applyBeatportReleases(run, notes, defer);
   await fillArtwork(run);
   if (run.picks.length > 0 && run.picks.length < count && run.rejected > 0) {
     notes.push(`Only ${run.picks.length} track${run.picks.length === 1 ? "" : "s"} met the bar for style, key and BPM.`);

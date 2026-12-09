@@ -3,17 +3,20 @@
 /**
  * What's Next: tracks that mix out of Track 2, from `/api/recommendations/next-track`.
  *
- * Each pick shows its BPM, key, how it mixes from Track 2, a badge for where
- * it came from, and a one-line reason it fits. The dice re-rolls (excluding
- * what you've seen); an empty result explains why and offers other sources.
+ * Each pick shows its BPM, key, label, how it mixes from Track 2, a badge for
+ * where it came from, a one-line reason it fits, and links to the source
+ * tracklist and Beatport when known. The dice re-rolls (excluding what you've
+ * seen); an empty result explains why and offers other sources. "Add a DJ set
+ * tracklist" feeds the Played-in-sets source.
  * Rendered by `CompatibilityCard`; self-contained so a compact layout can
  * reuse it.
  */
-import { useEffect, useRef, useState } from "react";
-import { Dices, Loader2, Music, Sparkles } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Dices, ExternalLink, ListPlus, Loader2, Music, Sparkles } from "lucide-react";
 import { getKeyCompatStyle, parseMusicalKeyString, type CamelotKey, type KeyCompatibility } from "@/lib/camelot";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
+import { visitorFetch } from "@/lib/visitor-id";
 
 interface NextTrackResult {
   spotify_id: string;
@@ -26,16 +29,26 @@ interface NextTrackResult {
   reason?: string;
   low_confidence?: boolean;
   source?: string;
+  label?: string | null;
+  links?: { tracklist?: string; beatport?: string };
 }
 
 /** Badge text for each recommendation source. */
 const SOURCE_BADGES: Record<string, string> = {
+  sets: "Played in sets",
+  beatport_chart: "Beatport chart",
   own_playlists: "Your playlists",
   playlists: "Playlists",
   lastfm_track: "Last.fm",
   lastfm_artist: "Last.fm",
   cache: "Your cache",
 };
+
+const RECS_LINK_CLASS =
+  "inline-flex items-center gap-1 rounded-sm text-[10px] font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50";
+
+const RECS_ACTION_CLASS =
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-2 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50";
 
 interface NextTrackResponse {
   tracks: NextTrackResult[];
@@ -153,6 +166,7 @@ function NextTrackCard({ track }: { track: NextTrackResult }) {
               {track.camelot}
             </span>
           )}
+          {track.label && <span className="truncate text-[10px] text-muted-foreground/80">{track.label}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span
@@ -174,8 +188,111 @@ function NextTrackCard({ track }: { track: NextTrackResult }) {
         {track.reason && (
           <p className="text-[11px] leading-snug text-muted-foreground/80">{track.reason}</p>
         )}
+        {(track.links?.tracklist || track.links?.beatport) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {track.links.tracklist && (
+              <a href={track.links.tracklist} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
+                Tracklist
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            )}
+            {track.links.beatport && (
+              <a href={track.links.beatport} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
+                Beatport
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+/** "Add a DJ set tracklist": a link or pasted text that feeds the Played-in-sets source. */
+function TracklistImport({ onAdded }: { onAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const fieldId = useId();
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const input = value.trim();
+    if (!input) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const res = await visitorFetch("/api/recommendations/tracklists", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(/^https?:\/\/\S+$/.test(input) ? { url: input } : { text: input }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      if (!res.ok) {
+        setStatus({ ok: false, text: data.error ?? "Couldn’t add that tracklist." });
+        return;
+      }
+      setStatus({ ok: true, text: data.message ?? "Tracklist added." });
+      setValue("");
+      onAdded();
+    } catch {
+      setStatus({ ok: false, text: "Couldn’t reach MixInKey. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex w-fit items-center gap-1.5 rounded-sm text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+        >
+          <ListPlus className="size-3.5" aria-hidden="true" />
+          Add a DJ set tracklist
+        </button>
+        {status?.ok && <p className="text-[11px] leading-snug text-[#c084fc]">{status.text}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-xl border border-border/50 bg-background/30 p-3">
+      <label htmlFor={fieldId} className="text-[11px] leading-snug text-muted-foreground">
+        Paste a 1001Tracklists, YouTube or SoundCloud link, or the tracklist itself (one “Artist - Title” per line).
+      </label>
+      <textarea
+        id={fieldId}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        rows={3}
+        placeholder="https://www.1001tracklists.com/tracklist/…"
+        className="w-full min-w-0 resize-y rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" disabled={busy || !value.trim()} className={RECS_ACTION_CLASS}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <ListPlus className="size-3.5" aria-hidden="true" />}
+          Add tracklist
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setStatus(null);
+          }}
+          className="rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+        >
+          Cancel
+        </button>
+      </div>
+      {status && (
+        <p className={cn("text-[11px] leading-snug", status.ok ? "text-[#c084fc]" : "text-[#fbbf24]")}>{status.text}</p>
+      )}
+    </form>
   );
 }
 
@@ -218,6 +335,17 @@ export function WhatsNext({
   function show(next: NextTrackResponse | null) {
     setResult(next);
     for (const track of next?.tracks ?? []) seenRef.current.add(track.spotify_id);
+  }
+
+  async function reload() {
+    setLoading(true);
+    try {
+      show(await fetchNextTracksOnce(requestKey, requestBody, { bust: true }));
+    } catch {
+      show(null);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleReroll() {
@@ -317,11 +445,7 @@ export function WhatsNext({
       ) : tracks.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-2 py-4 text-center">
           <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">{emptyMessage}</p>
-          <button
-            type="button"
-            onClick={handleReroll}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-2 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
-          >
+          <button type="button" onClick={handleReroll} className={RECS_ACTION_CLASS}>
             <Dices className="size-3.5" aria-hidden="true" />
             {result ? "Try other sources" : "Try again"}
           </button>
@@ -333,6 +457,7 @@ export function WhatsNext({
           ))}
         </div>
       )}
+      <TracklistImport onAdded={() => void reload()} />
       {!loading &&
         result?.notes?.map((note) => (
           <p key={note} className="text-[11px] leading-snug text-muted-foreground/70">
