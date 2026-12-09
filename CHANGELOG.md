@@ -4,6 +4,12 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Live APIs centered on Compatibility — Kdog128/MixInKey#29
+
+#### Changed
+
+- On the Compatibility results, the Live APIs badges and stack line are centered, like the Live APIs strip on every other page.
+
 ### What's Next: quality bar, DJ sets and Beatport — Kdog128/MixInKey#9
 
 #### Added
