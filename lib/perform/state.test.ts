@@ -147,3 +147,25 @@ describe("perform state", () => {
     expect(names(state)).toBe("ACEBD");
   });
 });
+
+describe("perform state: guest requests", () => {
+  const request = (name: string, bpm: number, camelot: string) => ({ ...toPerformTrack(row(name, bpm, camelot), `request-${name}`), request: { id: `req-${name}`, guest: "Sam" } });
+
+  it("slots an accepted request at its position and logs request_accepted with the request id, score and guest", () => {
+    const { state, events } = run([{ type: "next" }, { type: "next" }, { type: "request", track: request("R", 125, "8A"), position: 3, score: 88 }]);
+    expect(names(state)).toBe("ABCRDE");
+    expect(events.at(-1)).toMatchObject({ type: "request_accepted", position: 3, spotify_id: "id-R", payload: { request_id: "req-R", score: 88, guest: "Sam" } });
+  });
+
+  it("never puts a request before up next or past the end, and needs the set running", () => {
+    expect(names(run([{ type: "next" }, { type: "next" }, { type: "request", track: request("R", 125, "8A"), position: 0, score: null }]).state)).toBe("ABRCDE");
+    expect(names(run([{ type: "next" }, { type: "request", track: request("R", 125, "8A"), position: 99, score: null }]).state)).toBe("ABCDER");
+    expect(run([{ type: "request", track: request("R", 125, "8A"), position: 1, score: null }]).events).toEqual([]);
+  });
+
+  it("tags the request's own track_started and counts played requests at the end", () => {
+    const { events } = run([{ type: "next" }, { type: "request", track: request("R", 125, "8A"), position: 1, score: 90 }, { type: "next" }, { type: "end" }]);
+    expect(events.find((e) => e.type === "track_started" && e.spotify_id === "id-R")).toMatchObject({ payload: { request_id: "req-R" } });
+    expect(events.at(-1)).toMatchObject({ type: "session_ended", payload: { played: 2, requests: 1 } });
+  });
+});

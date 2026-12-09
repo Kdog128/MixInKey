@@ -22,6 +22,9 @@
  *   inference, or the Live sync panel's own Back/Next): a step forward is a
  *   `next`, further forward skips the tracks in between, backwards is `back`.
  * - `off_plan` — a track from outside the plan becomes up next. Logs `off_plan`.
+ * - `request` — a guest request the DJ accepted goes in at a position from
+ *   up next on (its best slot, `lib/requests/score.ts`). Logs
+ *   `request_accepted` with the request id, its score and the guest's name.
  * - `end` — the set is over. Logs `session_ended`.
  *
  * A step that can't apply (Back on the first track, Swap with one track
@@ -40,6 +43,8 @@ export interface PerformTrack extends SetlistTrack {
   key: string;
   /** Where an off-plan pick came from; null for planned tracks. */
   off_plan: { source: FitSource; reason: string | null } | null;
+  /** The guest request it came from (Phase 5c); absent for everything else. */
+  request?: { id: string; guest: string | null } | null;
 }
 
 export interface PerformState {
@@ -61,6 +66,7 @@ export type PerformAction =
   | { type: "play_next"; position: number }
   | { type: "go_to"; position: number }
   | { type: "off_plan"; track: PerformTrack }
+  | { type: "request"; track: PerformTrack & { request: { id: string; guest: string | null } }; position: number; score: number | null }
   | { type: "end" };
 
 export interface StepContext {
@@ -108,7 +114,7 @@ function logEvent(
     confidence: ctx.confidence ?? null,
     spotify_id: track?.spotify_id || null,
     track: track ? snapshotTrack(track) : null,
-    payload: track?.off_plan ? { ...payload, off_plan: track.off_plan.source } : payload,
+    payload: { ...payload, ...(track?.off_plan && { off_plan: track.off_plan.source }), ...(track?.request && { request_id: track.request.id }) },
   };
 }
 
@@ -182,12 +188,24 @@ function offPlan(state: PerformState, track: PerformTrack, ctx: StepContext): St
   };
 }
 
+function acceptRequest(state: PerformState, action: Extract<PerformAction, { type: "request" }>, ctx: StepContext): StepResult {
+  const position = Math.min(Math.max(action.position, state.starts.length), state.order.length);
+  const order = [...state.order];
+  order.splice(position, 0, action.track);
+  const { id, guest } = action.track.request;
+  return {
+    state: { ...state, order },
+    events: [logEvent(ctx, "request_accepted", { position, track: action.track, payload: { request_id: id, score: action.score, guest } })],
+  };
+}
+
 function end(state: PerformState, ctx: StepContext): StepResult {
   if (state.starts.length === 0) return unchanged(state);
   const payload = {
     played: state.starts.length,
     skipped: state.skipped.length,
     off_plan: state.order.slice(0, state.starts.length).filter((t) => t.off_plan).length,
+    requests: state.order.slice(0, state.starts.length).filter((t) => t.request).length,
     unplayed: state.order.length - state.starts.length,
   };
   return { state: { ...state, endedAt: ctx.at }, events: [logEvent(ctx, "session_ended", { payload })] };
@@ -212,6 +230,8 @@ export function perform(state: PerformState, action: PerformAction, ctx: StepCon
       return goTo(state, action.position, ctx);
     case "off_plan":
       return playingIndex(state) == null ? unchanged(state) : offPlan(state, action.track, ctx);
+    case "request":
+      return playingIndex(state) == null ? unchanged(state) : acceptRequest(state, action, ctx);
     case "end":
       return end(state, ctx);
   }
