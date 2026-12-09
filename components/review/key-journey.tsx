@@ -92,16 +92,13 @@ export function KeyJourney({ review }: { review: SetReview }) {
           <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
             Key {step + 1} of {journey.length} · {formatDuration(current.offset)}
           </p>
-          <p className="mt-1 text-lg font-semibold text-foreground">
-            {previous && move ? (
-              <>
-                {previous.camelot} → {current.camelot}
-                <span className="ml-2 text-sm font-medium text-muted-foreground">{RELATION[move.relation]}{moveText(move) && move.relation !== "same" ? ` · ${moveText(move)}` : ""}</span>
-              </>
-            ) : (
-              <>Opened in {current.camelot}</>
-            )}
-          </p>
+          <p className="mt-1 text-lg font-semibold text-foreground">{previous ? `${previous.camelot} → ${current.camelot}` : `Opened in ${current.camelot}`}</p>
+          {move && (
+            <p className={cn("text-sm font-medium", move.relation === "clash" ? "text-red-300" : "text-foreground/75")}>
+              {RELATION[move.relation]}
+              {move.relation !== "same" && moveText(move) ? ` · ${moveText(move)}` : ""}
+            </p>
+          )}
           <p className="truncate text-sm text-muted-foreground">
             {track.name} · {track.artist}
           </p>

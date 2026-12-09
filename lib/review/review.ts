@@ -19,8 +19,9 @@
  *   line's own build / peak / comedown phases (`arcPhases`), so the review
  *   draws them in the Energy Arc's colours (`lib/arc-colors.ts`).
  * - Crowd: taps per track (in `played`) and the transitions that got the
- *   biggest response — the 🔥 + 🙌 taps on the incoming track, with the
- *   change in net mood (🔥 + 🙌 − ❄️) from the track before.
+ *   biggest response — the 🔥 + 🙌 taps on the incoming track (only where
+ *   they outnumber its ❄️), with the change in net mood (🔥 + 🙌 − ❄️) from
+ *   the track before.
  * - Requests taken, set length (planned and played) and counts.
  *
  * `summarizeSet` is the one-line version for lists (`/review`).
@@ -215,7 +216,8 @@ export function buildSetReview(log: SetLog): SetReview {
     },
     reactions: {
       total: log.reactions,
-      top: [...transitions].filter((t) => t.response > 0).sort((a, b) => b.response - a.response || b.lift - a.lift).slice(0, TOP_RESPONSES),
+      // A response counts when the room was warm on the incoming track: more 🔥 + 🙌 than ❄️.
+      top: [...transitions].filter((t) => t.response > log.played[t.to].reactions.ice).sort((a, b) => b.response - a.response || b.lift - a.lift).slice(0, TOP_RESPONSES),
     },
   };
 }

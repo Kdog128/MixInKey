@@ -146,13 +146,13 @@ describe("buildSetReview", () => {
 
   it("names the transitions with the biggest crowd response", () => {
     const { session, events } = played([next, next, next, next, end]);
-    const taps = [crowd(1, { fire: 2 }, "2026-12-05T22:06:00Z"), crowd(2, { fire: 6, hands: 3 }, "2026-12-05T22:11:00Z"), crowd(3, { ice: 4 }, "2026-12-05T22:16:00Z")];
+    const taps = [crowd(1, { fire: 2 }, "2026-12-05T22:06:00Z"), crowd(2, { fire: 6, hands: 3 }, "2026-12-05T22:11:00Z"), crowd(3, { fire: 1, ice: 4 }, "2026-12-05T22:16:00Z")];
     const review = buildSetReview(readSetLog(session, [...events, ...taps]));
     expect(review.reactions.top.map((t) => [t.from, t.to, t.response, t.lift])).toEqual([
       [1, 2, 9, 7],
       [0, 1, 2, 2],
     ]);
-    expect(review.reactions.total).toEqual({ fire: 8, ice: 4, hands: 3 });
+    expect(review.reactions.total).toEqual({ fire: 9, ice: 4, hands: 3 });
   });
 
   it("walks the key journey round the wheel", () => {
