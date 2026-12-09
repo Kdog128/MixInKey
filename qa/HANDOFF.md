@@ -32,7 +32,7 @@ Phases 0–9 are a **different track**, owned by the Murmur agent `mixinkey/dj-s
 | 11 Key-shift suggestions | `murmur/phase-11-key-shift` (from `murmur/phase-0-baseline`) | Kdog128/MixInKey#4 (**merged by the owner**, now on `main` via Phase 0) | Shipped for Compatibility and Set Planner. Perform up-next waits for Phase 5 (see open items). |
 | 18 RMX | `murmur/phase-18-rmx` (from phase 11) Kdog128/MixInKey#5 (merged; on `main` through #7) | **Decided by the owner: B, "RMX this set"** (`docs/RMX_PROPOSAL.md`), plus A's quantized loop rolls and echo-outs as an optional Studio re-edit tool; C dropped. Build as Phase 18 on top of Phase 17. |
 | 10 Web MIDI controller sync | `murmur/phase-10-midi` (from `murmur/phase-18-rmx`, `main` merged in) | Kdog128/MixInKey#7 (**merged by the owner**) | Engine, DDJ-400 map, learn mode, inference, deck strip and Live sync panel shipped in the Set Planner. Perform-mode hosting and the `perform_events` writer wait for phases 5 and 1. |
-| 17 Studio | `murmur/phase-17-studio` (from `murmur/phase-10-midi`, `main` merged in) | being opened | Shipped: stem separation (HTDemucs ONNX in a worker), mashup editor, re-edits, ideas (Claude or rule-based), WAV export, e2e with the real model. See `docs/STUDIO.md`. |
+| 17 Studio | `murmur/phase-17-studio` (from `murmur/phase-10-midi`, `main` merged in) | Kdog128/MixInKey#13 (base `main`) | Shipped: stem separation (HTDemucs ONNX in a worker), mashup editor, re-edits, ideas (Claude or rule-based), WAV export, e2e with the real model. See `docs/STUDIO.md`. |
 | 12, 13, 14, 15, 16 | — | — | Wait for phases 1 (gigs, `perform_events`), 2 (Dig), 4 (library match), 5 (Perform) and 6 (review), plus `lib/recs`. |
 
 ## Open items

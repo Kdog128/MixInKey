@@ -71,6 +71,7 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
 - 2026-12-09T02:00Z [phase-17] Owner request already covered on `main`: the Compatibility redesign (Kdog128/MixInKey#10) puts the key-shift advice (`KeyShiftSection`) in the verdict row column. Nothing to change here.
 - 2026-12-09T02:05Z [phase-17] Visual pass: the mobile nav had a hardcoded `grid-cols-5`, so a sixth item (Studio) spilled out at 390 px; it now sizes columns to the item count. Mashup controls wrap label-and-control together. Re-edit loops use phrase-sized units (8/4/2/1 bars), not 3-bar loops on short tracks. Essentia read the synthetic instrumental as 7B instead of 8A, so BPM and key are now editable in the deck, and bar 1 can be moved by a beat.
 - 2026-12-09T02:10Z [phase-17] Checks: 237+ unit tests; `pnpm test:e2e` 3/3 (Live sync ×2, Studio with the real model) in dev and against a production build (`next start`); lint 0 errors / 20 warnings (vendor files copied into `/public` are now ignored); `tsc` 11 (unchanged); build passes.
+- 2026-12-09T02:25Z [phase-17] PR open: Kdog128/MixInKey#13 (base `main`). Evidence: nav before/after, Studio states on desktop and mobile, two full recordings (every distinct frame inspected).
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 
