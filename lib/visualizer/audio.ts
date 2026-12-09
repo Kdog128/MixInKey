@@ -16,8 +16,9 @@
  * - `resumeAudio()`: browsers start an `AudioContext` suspended until a
  *   click; the crowd screen asks for one when it needs to.
  *
- * Used by `components/visualizer/use-audio-source.ts`. Key exports:
- * `AudioInput`, `openMic`, `openPreview`, `audioInputs`, `audioContext`,
+ * Used by `components/visualizer/use-audio-source.ts` and Chill mode's
+ * playback (`lib/chill/playback.ts`). Key exports: `AudioInput`, `openMic`,
+ * `openPreview`, `audioInputs`, `audioContext`, `createAnalyser`,
  * `resumeAudio`, `audioSuspended`, `PreviewTrack`.
  */
 import { ANALYSER_SMOOTHING } from "@/lib/visualizer/dsp";
@@ -55,7 +56,8 @@ export async function resumeAudio(): Promise<boolean> {
   return ctx.state === "running";
 }
 
-function analyser(ctx: AudioContext): AnalyserNode {
+/** An analyser set up the way the engine reads it (FFT size, smoothing, dB range); Chill mode's playback uses it too. */
+export function createAnalyser(ctx: AudioContext): AnalyserNode {
   const node = ctx.createAnalyser();
   node.fftSize = 2048;
   node.smoothingTimeConstant = ANALYSER_SMOOTHING;
@@ -74,7 +76,7 @@ export async function openMic(deviceId: string | null): Promise<AudioInput> {
     },
   });
   const ctx = audioContext();
-  const node = analyser(ctx);
+  const node = createAnalyser(ctx);
   const source = ctx.createMediaStreamSource(stream);
   source.connect(node);
   void ctx.resume().catch(() => undefined);
@@ -96,7 +98,7 @@ export async function openPreview(track: PreviewTrack, { audible }: { audible: b
   const element = new Audio(url);
   element.loop = true;
   const ctx = audioContext();
-  const node = analyser(ctx);
+  const node = createAnalyser(ctx);
   const source = ctx.createMediaElementSource(element);
   source.connect(node);
   let out = false;

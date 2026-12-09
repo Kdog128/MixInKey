@@ -22,6 +22,8 @@
  *   inference, or the Live sync panel's own Back/Next): a step forward is a
  *   `next`, further forward skips the tracks in between, backwards is `back`.
  * - `off_plan` — a track from outside the plan becomes up next. Logs `off_plan`.
+ * - `queue` — a track joins the end of the running order (Chill mode's
+ *   rolling recommendations, `lib/chill/queue.ts`). Logs `queued`.
  * - `request` — a guest request the DJ accepted goes in at a position from
  *   up next on (its best slot, `lib/requests/score.ts`). Logs
  *   `request_accepted` with the request id, its score and the guest's name.
@@ -66,6 +68,7 @@ export type PerformAction =
   | { type: "play_next"; position: number }
   | { type: "go_to"; position: number }
   | { type: "off_plan"; track: PerformTrack }
+  | { type: "queue"; track: PerformTrack }
   | { type: "request"; track: PerformTrack & { request: { id: string; guest: string | null } }; position: number; score: number | null }
   | { type: "end" };
 
@@ -188,6 +191,14 @@ function offPlan(state: PerformState, track: PerformTrack, ctx: StepContext): St
   };
 }
 
+function queue(state: PerformState, track: PerformTrack, ctx: StepContext): StepResult {
+  const position = state.order.length;
+  return {
+    state: { ...state, order: [...state.order, track] },
+    events: [logEvent(ctx, "queued", { position, track, payload: { reason: track.off_plan?.reason ?? null } })],
+  };
+}
+
 function acceptRequest(state: PerformState, action: Extract<PerformAction, { type: "request" }>, ctx: StepContext): StepResult {
   const position = Math.min(Math.max(action.position, state.starts.length), state.order.length);
   const order = [...state.order];
@@ -230,6 +241,8 @@ export function perform(state: PerformState, action: PerformAction, ctx: StepCon
       return goTo(state, action.position, ctx);
     case "off_plan":
       return playingIndex(state) == null ? unchanged(state) : offPlan(state, action.track, ctx);
+    case "queue":
+      return playingIndex(state) == null ? unchanged(state) : queue(state, action.track, ctx);
     case "request":
       return playingIndex(state) == null ? unchanged(state) : acceptRequest(state, action, ctx);
     case "end":

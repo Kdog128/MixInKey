@@ -27,7 +27,9 @@
  *   hands } }` — a row holds one guest's batch, so per-track totals are the
  *   sum of `counts` over the rows for that `position`/`spotify_id`).
  * - Chill mode (`mode: "chill"`) logs `track_started` with source `auto`
- *   when a preview ends and the queue moves on.
+ *   when a preview ends and the queue moves on, and `queued` when a rolling
+ *   recommendation joins the end of the queue (payload `{ reason,
+ *   off_plan: <bench | pool | recs> }`).
  *
  * Key exports: `PERFORM_EVENT_TYPES`, `PerformEventType`, `PerformLogEvent`,
  * `TrackSnapshot`, `snapshotTrack`, `controllerLogEvent`,
@@ -53,6 +55,7 @@ export const PERFORM_EVENT_TYPES = [
   "track_stopped",
   "request_accepted",
   "crowd_reaction",
+  "queued",
 ] as const;
 
 export type PerformEventType = (typeof PERFORM_EVENT_TYPES)[number];

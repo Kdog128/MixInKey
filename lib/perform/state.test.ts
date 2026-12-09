@@ -169,3 +169,13 @@ describe("perform state: guest requests", () => {
     expect(events.at(-1)).toMatchObject({ type: "session_ended", payload: { played: 2, requests: 1 } });
   });
 });
+
+describe("perform state: queue (Chill mode)", () => {
+  it("appends a track at the end and logs queued with its source and reason, once the set runs", () => {
+    const rec = toPerformTrack(row("Q", 125, "9A"), "rec:Q", { source: "recs", reason: "Similar" });
+    const { state, events } = run([{ type: "next" }, { type: "queue", track: rec }]);
+    expect(names(state)).toBe("ABCDEQ");
+    expect(events.at(-1)).toMatchObject({ type: "queued", position: 5, spotify_id: "id-Q", payload: { reason: "Similar", off_plan: "recs" } });
+    expect(run([{ type: "queue", track: rec }]).events).toEqual([]);
+  });
+});
