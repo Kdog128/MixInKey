@@ -10,9 +10,11 @@ import { ReactionButtons } from "@/components/dig/reaction-buttons";
 import { TrackMarkMenu } from "@/components/graveyard/track-mark-menu";
 import { CamelotBadge } from "@/components/mix-badges";
 import { TapTempo } from "@/components/tap-tempo";
+import { TrackLinkOuts } from "@/components/track-links";
 import { useWaveformReveal, WaveformPeek } from "@/components/waveform-peek";
 import type { BenchTrack, DigTrack, PoolTrack, Reaction } from "@/lib/dig/model";
 import { markInput } from "@/lib/graveyard/client";
+import { trackLinks } from "@/lib/track-links";
 import { WILDCARD_LABEL } from "@/lib/dig/view";
 import type { WaveformSource } from "@/lib/waveform";
 import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -73,7 +75,7 @@ interface RowProps {
   dragging?: boolean;
 }
 
-/** The parts both rows share: play artwork, title + mix + wildcard, artist + reason, then confidence, features, year/genre, sources. */
+/** The parts both rows share: play artwork, title + mix + wildcard, artist + reason, then confidence, features, year/genre, SoundCloud/Hypeddit, sources. */
 function TrackBody({ track, why, aside, children }: { track: DigTrack; why: string | null; aside?: React.ReactNode; children?: React.ReactNode }) {
   const details = [track.year, track.genres[0]].filter(Boolean).join(" · ");
   return (
@@ -97,6 +99,7 @@ function TrackBody({ track, why, aside, children }: { track: DigTrack; why: stri
         <Confidence track={track} className="-ml-1.5" />
         <AudioFeatureChips energy={track.energy} danceability={track.danceability} />
         {details && <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">{details}</span>}
+        <TrackLinkOuts links={trackLinks(track.sources)} title={track.title} />
         <SourceLinks track={track} />
       </div>
     </div>

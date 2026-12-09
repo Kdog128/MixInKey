@@ -123,11 +123,16 @@ function why(track: MockTrack, angle: Angle): string {
   return lines[angle];
 }
 
+/** The pages a search cites for a track: Beatport always; Traxsource, Discogs, and for some tracks the artist's SoundCloud upload or Hypeddit free download. Also used by the demo pool seed. */
 export function sources(track: MockTrack, angle: Angle): { label: string; url: string }[] {
   const [n] = hashInts(`src:${track.id}`, 1);
-  const list = [{ label: "Beatport", url: `https://www.beatport.com/track/${slug(baseTitle(track.title))}/${10_000_000 + (n % 9_000_000)}` }];
-  if (n % 3 === 0) list.push({ label: "Traxsource", url: `https://www.traxsource.com/track/${1_000_000 + (n % 9_000_000)}/${slug(baseTitle(track.title))}` });
+  const title = slug(baseTitle(track.title));
+  const artist = slug(track.artists[0].name);
+  const list = [{ label: "Beatport", url: `https://www.beatport.com/track/${title}/${10_000_000 + (n % 9_000_000)}` }];
+  if (n % 3 === 0) list.push({ label: "Traxsource", url: `https://www.traxsource.com/track/${1_000_000 + (n % 9_000_000)}/${title}` });
   if (angle === "era") list.push({ label: "Discogs", url: `https://www.discogs.com/release/${100_000 + (n % 900_000)}` });
+  if (n % 5 === 1) list.push({ label: "SoundCloud", url: `https://soundcloud.com/${artist}/${title}` });
+  if (n % 7 === 3) list.push({ label: "Hypeddit", url: `https://hypeddit.com/${artist.replace(/-/g, "")}/${title}` });
   return list;
 }
 
