@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { GIG_STATUSES, type GigStatus } from "@/lib/cycle";
 import { briefSettingsSchema } from "@/lib/dig/brief";
+import { mixUrlSchema } from "@/lib/mix-embed";
 import { gigPrepPatchSchema, readPrep, type GigPrep } from "@/lib/prep/model";
 
 /** A saved set linked to the gig through `setlists.gig_id`. */
@@ -48,6 +49,8 @@ export interface Gig {
   /** Prep checklist state: acknowledged transitions, owned tracks, last export (`lib/prep/model.ts`). */
   prep: GigPrep;
   review: GigReview;
+  /** The recorded mix on SoundCloud or Mixcloud (canonical https link, `lib/mix-embed.ts`), shown on the shared tracklist. */
+  mix_url: string | null;
   created_at: string;
   updated_at: string;
   /** Linked saved sets, newest first. */
@@ -58,7 +61,7 @@ export interface Gig {
 
 /** Columns read from `gigs` (never `client_id`). */
 export const GIG_COLUMNS =
-  "id, name, brief, brief_settings, gig_date, start_time, end_time, peak_time, timezone, venue_notes, vibe_notes, status, prep, review_rating, review_notes, reviewed_at, created_at, updated_at";
+  "id, name, brief, brief_settings, gig_date, start_time, end_time, peak_time, timezone, venue_notes, vibe_notes, status, prep, review_rating, review_notes, reviewed_at, mix_url, created_at, updated_at";
 
 const time = z.iso.time().transform((value) => value.slice(0, 5)).nullable();
 
@@ -100,6 +103,8 @@ export const updateGigSchema = gigFields
     unlink_set_id: z.uuid(),
     /** Merged into the stored Prep state key by key. */
     prep: gigPrepPatchSchema,
+    /** A SoundCloud/Mixcloud link for the shared tracklist; empty clears it. */
+    mix_url: mixUrlSchema,
   })
   .partial()
   .strict()
@@ -143,6 +148,7 @@ export function toGig(row: Record<string, unknown>, sets: GigSet[] = []): Gig {
       notes: text(row.review_notes),
       reviewed_at: typeof row.reviewed_at === "string" && row.reviewed_at ? row.reviewed_at : null,
     },
+    mix_url: typeof row.mix_url === "string" && row.mix_url ? row.mix_url : null,
     created_at: text(row.created_at),
     updated_at: text(row.updated_at),
     sets,

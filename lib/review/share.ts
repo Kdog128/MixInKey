@@ -13,96 +13,24 @@
  *   SoundCloud or Mixcloud link.
  * - **Pool** (`/s/<token>`): `poolShareView` keeps `shared_gig(token)`'s
  *   name, date and pool rows (artwork, BPM, key) — not the brief.
- * - **Mix links** (`gigs.mix_url`): `mixEmbed` accepts only `https` links to
- *   a SoundCloud track or playlist (`soundcloud.com`, `www.` or `m.`; not the
- *   `on.soundcloud.com` short links, which the widget can't play — paste the
- *   full link) or a Mixcloud show (`mixcloud.com`, `www.` or `m.`), without
- *   credentials or a port, and returns the providers' official embed player
- *   (`w.soundcloud.com/player/?url=…`, `player-widget.mixcloud.com/widget/
- *   iframe/?feed=…`). Anything else is null; `mixUrlSchema` turns that into
- *   a validation error for the gig routes.
+ * - The mix player comes from `gigs.mix_url` through `lib/mix-embed.ts`.
  *
  * The URL shapes `/t/<token>` and `/s/<token>` are stable: Phase 14's public
  * gigs feed links to the tracklist. Used by `app/api/share/[token]`,
- * `components/share/` and the gig routes. Key exports: `tracklistView`,
- * `poolShareView`, `mixEmbed`, `mixUrlSchema`, `SharedTracklistRow`,
+ * `components/share/` and `lib/review/share-store.ts`. Key exports: `tracklistView`,
+ * `poolShareView`, `SharedTracklistRow`,
  * `SharedPoolRow`, `TracklistView`, `TracklistTrack`, `PoolShareView`,
- * `PoolShareTrack`, `MixEmbed`, `ShareView`, `SHARE_GONE_MESSAGE`.
+ * `PoolShareTrack`, `ShareView`, `SHARE_GONE_MESSAGE`.
  */
-import { z } from "zod";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { mixBadge, type MixBadge } from "@/lib/mix-badges";
+import { mixEmbed, type MixEmbed } from "@/lib/mix-embed";
 import type { TrackSnapshot } from "@/lib/perform/model";
 import { formatDuration } from "@/lib/perform/timing";
 import { readSetLog, type LogEvent, type PlayedSource } from "@/lib/review/log";
 
 /** What a stranger sees for a revoked, expired or unknown link. */
 export const SHARE_GONE_MESSAGE = "This link was turned off or never existed.";
-
-// ─── Mix links ──────────────────────────────────────────────────────────────
-
-export interface MixEmbed {
-  provider: "soundcloud" | "mixcloud";
-  /** The link as the DJ's listeners should open it (canonical host). */
-  url: string;
-  /** The provider's official embed player. */
-  embed_url: string;
-  /** The player's height in px. */
-  height: number;
-}
-
-const PROVIDERS = {
-  soundcloud: { hosts: ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"], canonical: "soundcloud.com" },
-  mixcloud: { hosts: ["mixcloud.com", "www.mixcloud.com", "m.mixcloud.com"], canonical: "www.mixcloud.com" },
-} as const;
-
-const SEGMENT = /^[A-Za-z0-9_.~%-]+$/;
-
-/** The official embed for a SoundCloud or Mixcloud link, or null for anything else. */
-export function mixEmbed(input: string | null | undefined): MixEmbed | null {
-  let url: URL;
-  try {
-    url = new URL((input ?? "").trim());
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
-  const host = url.hostname.toLowerCase();
-  const provider = (Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[]).find((name) => (PROVIDERS[name].hosts as readonly string[]).includes(host));
-  if (!provider) return null;
-  const segments = url.pathname.split("/").filter(Boolean);
-  if (segments.length < 2 || segments.length > 3 || !segments.every((s) => SEGMENT.test(s))) return null;
-  const path = `/${segments.join("/")}`;
-
-  if (provider === "soundcloud") {
-    // A track (/artist/track) or a playlist (/artist/sets/name).
-    if (segments.length === 3 && segments[1] !== "sets") return null;
-    const canonical = `https://soundcloud.com${path}`;
-    const params = new URLSearchParams({ url: canonical, color: "#a855f7", auto_play: "false", hide_related: "true", show_comments: "false", show_user: "true", show_reposts: "false", visual: "false" });
-    return { provider, url: canonical, embed_url: `https://w.soundcloud.com/player/?${params}`, height: 166 };
-  }
-  // A Mixcloud show: /user/show/.
-  if (segments.length !== 2) return null;
-  const feed = `${path}/`;
-  const canonical = `https://www.mixcloud.com${feed}`;
-  const params = new URLSearchParams({ hide_cover: "1", feed });
-  return { provider, url: canonical, embed_url: `https://player-widget.mixcloud.com/widget/iframe/?${params}`, height: 120 };
-}
-
-/** A mix link field: empty clears it, otherwise it must be a SoundCloud or Mixcloud link (stored canonical). */
-export const mixUrlSchema = z
-  .string()
-  .trim()
-  .max(500)
-  .transform((value, ctx) => {
-    if (!value) return null;
-    const embed = mixEmbed(value);
-    if (!embed) {
-      ctx.addIssue({ code: "custom", message: "Use a full https link to a SoundCloud track or set, or a Mixcloud show." });
-      return z.NEVER;
-    }
-    return embed.url;
-  });
 
 // ─── Tracklist ──────────────────────────────────────────────────────────────
 
