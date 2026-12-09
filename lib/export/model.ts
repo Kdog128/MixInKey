@@ -6,7 +6,7 @@
  *
  * Used by every module in `lib/export/` and by the export dialog. Key
  * exports: `ExportTrack`, `ExportList`, `ExportSettings`, `ExportFormat`,
- * `ExportFile`, `mixCredit`, `fullTitle`, `camelotKeyOf`.
+ * `ExportFile`, `mixCredit`, `fullTitle`, `camelotKeyOf`, `formatNumber`.
  */
 import { parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
 import type { Track } from "@/lib/track";
@@ -63,3 +63,6 @@ export function fullTitle(track: Pick<Track, "title" | "mix">): string {
 export function camelotKeyOf(track: Pick<Track, "camelot" | "musical_key">): CamelotKey | null {
   return parseMusicalKeyString(track.camelot ?? "") ?? parseMusicalKeyString(track.musical_key ?? "");
 }
+
+/** A BPM or 0–1 value for people: at most two decimals, a dot, no trailing zeros ("122", "121.5", "0.62"); "" when unknown. */
+export const formatNumber = (n: number | null) => (n == null ? "" : String(Math.round(n * 100) / 100));
