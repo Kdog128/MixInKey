@@ -35,6 +35,16 @@ Read this together with `qa/CYCLE_BRIEF.md` (the requester's verbatim brief, wit
 - Work only in `/home/murmur/workspace/...` or `/home/murmur/...`, never `/tmp`.
 - Background processes die when your turn ends. Run the dev server for screenshots inside the same foreground command (start → wait for ready → run Playwright → kill), or with `nohup`/`setsid` and kill it before you finish.
 
+## Deployment reality (learned 2026-12-09)
+
+- **The owner merges PRs into `main` soon after they open**, and `main` deploys to production (mixinkey.vercel.app, with Vercel preview checks on PRs). So every phase must be safe to ship on its own:
+  - **No dead ends:** no "coming soon" stub pages in navigation. A nav entry either leads to something useful or isn't shown yet. Not-yet-built stages can appear as disabled steps in the cycle indicator with a short explanation.
+  - **Migrations aren't applied in production until the owner applies them by hand.** Every DB-backed feature must handle a missing table/column gracefully: detect PostgREST "relation … does not exist" / `42P01` / missing-column errors, show a clear "this feature needs the database update" state, log it once, and never crash the page or break existing features. Existing code shows the pattern (`isMissingClientIdColumnError`).
+  - Keep existing saved data loading (setlists, favorites, history).
+- Branching: start each phase from the latest `main` (or from the previous phase's branch if its PR is still open, then merge `origin/main` in). Base the PR on `main` unless it depends on an unmerged phase PR, in which case stack it on that branch and say so. Before opening the PR, `git fetch origin && git merge origin/main` (never rebase) and resolve conflicts, keeping other tracks' work.
+- Other tracks also add to `main` while you work (the phases 10–18 track added `components/perform/` + `lib/midi/` and a Live sync panel in the Set Planner; the recs track keeps changing `lib/recs/`, What's Next and `lib/lastfm.ts`). Read what's new on `main` before building on top of it, and integrate rather than duplicate (e.g. Phase 5 Perform mode must host the phases 10–18 track's deck strip / live sync and Phase 11's `KeyShiftNote` for up-next).
+- E2E: Phase 10 added `pnpm test:e2e` (`qa/e2e/*.test.mjs`). Extend that runner; don't add a second one.
+
 ## Branches + PRs
 
 - Linear stack: `murmur/phase-0-baseline` from `main`; every later phase branches from the previous phase's branch (`murmur/phase-1-foundations` from phase-0, `murmur/phase-2-dig` from phase-1, …). Say so in each PR.
