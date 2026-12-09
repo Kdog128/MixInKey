@@ -57,20 +57,19 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class LeaseLost extends Error {}
 
+/** The gig's queued or running run (dig, re-dig or refill), if any. */
 export async function activeRun(db: Db, clientId: string, gigId: string): Promise<Row | null> {
   const { research, refill } = await latestRuns(db, clientId, gigId);
   return [research, refill].find((row) => row && (row.status === "queued" || row.status === "running")) ?? null;
 }
 
+/** Stops a run (its worker loses the lease at its next write); a cancelled refill clears the gig's refilling flag. */
 export async function cancelRun(db: Db, run: Row): Promise<void> {
   await updateRun(db, String(run.id), { status: "cancelled", finished_at: now(), lease_owner: null, lease_expires_at: null, stage: "Superseded by new research" }, null);
   if (run.kind === "refill") await db.from("gigs").update({ refilling: false }).eq("id", String(run.gig_id)).eq("client_id", String(run.client_id));
 }
 
-/**
- * Queues a bench refill seeded by `seeds` (pool Spotify ids; 🔥/locked
- * tracks are added by the worker). No-op (null) while any run is active.
- */
+/** What the worker tracks about the gig while it adds tracks. */
 export interface GigState {
   poolIds: Set<string>;
   benchIds: Set<string>;
@@ -81,6 +80,7 @@ export interface GigState {
   removed: Set<string>;
 }
 
+/** A claimed run held in memory; every save checks the worker still holds the lease. */
 export class Job {
   readonly id: string;
   readonly clientId: string;
@@ -181,6 +181,7 @@ export class Job {
   }
 }
 
+/** The gig's pool/bench as the worker starts adding to it. */
 export async function gigState(job: Job): Promise<GigState> {
   const [pool, bench, reactions] = await Promise.all([
     poolRows(job.db, job.clientId, job.gigId),

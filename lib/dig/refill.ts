@@ -29,6 +29,10 @@ import { getRecommendations } from "@/lib/recs-client";
 
 type Row = Record<string, unknown>;
 
+/**
+ * Queues a bench refill seeded by `seeds` (pool Spotify ids; 🔥/locked
+ * tracks are added by the worker). No-op (null) while any run is active.
+ */
 export async function queueRefill(db: Db, clientId: string, gigId: string, seeds: string[], reason: string): Promise<ResearchRunView | null> {
   if (await activeRun(db, clientId, gigId)) return null;
   const row = await insertRun(db, {
@@ -45,7 +49,7 @@ export async function queueRefill(db: Db, clientId: string, gigId: string, seeds
   return toRunView(row);
 }
 
-/** Queued, or running with an expired lease: nobody is working on it. */
+/** First step: recommendation-engine picks straight to the bench, then queue leftovers or one small search. */
 async function gatherRefill(job: Job, deadline: number): Promise<boolean> {
   const state = await gigState(job);
   const need = Math.min(BENCH_MAX - state.benchCount, Math.max(BENCH_TARGET - state.benchCount, 5) + (POOL_SIZE - state.poolCount));
@@ -164,9 +168,3 @@ export async function stepRefill(job: Job, deadline: number): Promise<boolean> {
   await job.finish("succeeded");
   return true;
 }
-
-/**
- * One worker step on a run: claim it, work until done or `budgetMs` runs
- * out, save, release. "done" = finished (or nothing to do), "continue" =
- * call again, "busy" = another worker holds it.
- */

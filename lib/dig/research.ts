@@ -136,7 +136,7 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
   return { run: toRunView(row), created: true, cached: false };
 }
 
-/** Stops a run (its worker loses the lease at its next write); a cancelled refill clears the gig's refilling flag. */
+/** Queued, or running with an expired lease: nobody is working on it. */
 export function isStalled(run: { status: string; lease_expires_at?: unknown } | ResearchRunView | Row, at = Date.now()): boolean {
   const row = run as Row;
   if (row.status === "queued") return true;
@@ -243,7 +243,11 @@ async function stepDig(job: Job, deadline: number): Promise<boolean> {
   return true;
 }
 
-/** Refill, first step: recommendation engine picks straight to the bench, then queue leftovers or one search. */
+/**
+ * One worker step on a run: claim it, work until done or `budgetMs` runs
+ * out, save, release. "done" = finished (or nothing to do), "continue" =
+ * call again, "busy" = another worker holds it.
+ */
 export async function stepRun(
   db: Db,
   clientId: string,
