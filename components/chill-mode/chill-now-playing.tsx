@@ -97,7 +97,19 @@ export function ChillNowPlaying({
             <span>{durationMs > 0 ? formatDuration(durationMs) : ""}</span>
           </p>
         </div>
-        <button type="button" onClick={onSkip} disabled={!canSkip} aria-label="Skip" title="Skip (→)" className={cn(SECONDARY_BUTTON_CLASS, "h-11 flex-shrink-0 border-white/15 bg-black/30 px-3 md:h-12 md:px-4")}>
+        {/* aria-disabled, not disabled: a disabled button drops its focus to <body>, outside Chill mode's keys (Space, →). */}
+        <button
+          type="button"
+          onClick={() => canSkip && onSkip()}
+          aria-disabled={!canSkip}
+          aria-label="Skip"
+          title="Skip (→)"
+          className={cn(
+            SECONDARY_BUTTON_CLASS,
+            "h-11 flex-shrink-0 border-white/15 bg-black/30 px-3 md:h-12 md:px-4",
+            "aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:border-white/15 aria-disabled:hover:bg-black/30 aria-disabled:hover:text-inherit"
+          )}
+        >
           <SkipForward className="size-4" />
           <span className="hidden sm:inline" aria-hidden="true">
             Skip
