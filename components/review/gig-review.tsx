@@ -11,6 +11,7 @@ import { KeyJourney } from "@/components/review/key-journey";
 import { PlanTimelines } from "@/components/review/plan-timelines";
 import { RateSet } from "@/components/review/rate-set";
 import { SetCurves } from "@/components/review/set-curves";
+import { ShareTracklist } from "@/components/review/share-tracklist";
 import { TransitionList } from "@/components/review/transition-list";
 import { GigsApiError, isGigsUnavailable } from "@/lib/gigs/client";
 import { formatGigDate, type Gig } from "@/lib/gigs/model";
@@ -148,9 +149,16 @@ function ReviewBody({ gig, review, source, runs, onSaved }: Extract<Load, { kind
         />
       )}
 
-      <Section id="rate" title="Rate the set">
-        <RateSet gig={gig} onSaved={onSaved} />
-      </Section>
+      <div className={cn("grid items-start gap-4", source === "server" && "lg:grid-cols-2")}>
+        <Section id="rate" title="Rate the set">
+          <RateSet gig={gig} onSaved={onSaved} />
+        </Section>
+        {source === "server" && (
+          <Section id="share" title="Share the tracklist">
+            <ShareTracklist gig={gig} onSaved={onSaved} />
+          </Section>
+        )}
+      </div>
     </>
   );
 }

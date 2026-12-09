@@ -73,11 +73,12 @@ export function mixEmbed(input: string | null | undefined): MixEmbed | null {
 
 export const MIX_URL_HINT = "Use a full https link to a SoundCloud track or set, or a Mixcloud show.";
 
-/** A mix link field: empty clears it, otherwise it must be a SoundCloud or Mixcloud link (stored canonical). */
+/** A mix link field: empty or null clears it, otherwise it must be a SoundCloud or Mixcloud link (stored canonical). */
 export const mixUrlSchema = z
   .string()
   .trim()
   .max(500)
+  .nullable()
   .transform((value, ctx) => {
     if (!value) return null;
     const embed = mixEmbed(value);

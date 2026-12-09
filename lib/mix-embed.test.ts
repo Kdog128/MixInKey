@@ -46,6 +46,7 @@ describe("mixEmbed", () => {
 
   it("mixUrlSchema: empty clears, a good link is stored canonical, anything else is a validation error", () => {
     expect(mixUrlSchema.parse("  ")).toBeNull();
+    expect(mixUrlSchema.parse(null)).toBeNull();
     expect(mixUrlSchema.parse("https://m.soundcloud.com/dj/set")).toBe("https://soundcloud.com/dj/set");
     expect(mixUrlSchema.safeParse("https://youtube.com/watch?v=1").success).toBe(false);
   });
