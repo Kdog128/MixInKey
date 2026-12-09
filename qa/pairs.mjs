@@ -19,9 +19,11 @@
  *   qa/screenshots/<phase>/<NN>-<id>.png    labeled side-by-side composite
  *   qa/screenshots/<phase>/pairs.json       manifest (id, title, files, step errors)
  * and the browser console log qa/console/<phase>-pairs.log (committed).
+ * With `--only`, the reshot scenes replace their entries in an existing
+ * manifest and the log is appended to, so a partial rerun keeps the rest.
  * Exits non-zero only if the script itself crashes.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import * as harness from "./harness.mjs";
@@ -191,7 +193,11 @@ try {
 } finally {
   await browser.close();
   await log.flush();
-  writeFileSync(logPath, log.format([`pairs: ${manifest.length}`]));
-  writeFileSync(resolve(outDir, "pairs.json"), `${JSON.stringify({ phase, labels: config.labels, urls, clock: CLOCK, pairs: manifest }, null, 2)}\n`);
+  const manifestPath = resolve(outDir, "pairs.json");
+  const kept = only && existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")).pairs.filter((p) => !only.has(p.id)) : [];
+  const pairs = [...kept, ...manifest].sort((a, b) => a.nn.localeCompare(b.nn));
+  if (only && existsSync(logPath)) appendFileSync(logPath, `\n${log.format([`pairs (--only=${[...only].join(",")}): ${manifest.length}`])}`);
+  else writeFileSync(logPath, log.format([`pairs: ${manifest.length}`]));
+  writeFileSync(manifestPath, `${JSON.stringify({ phase, labels: config.labels, urls, clock: CLOCK, pairs }, null, 2)}\n`);
   console.log(`[pairs] log → ${relPath(logPath)}; manifest → ${relPath(resolve(outDir, "pairs.json"))}`);
 }

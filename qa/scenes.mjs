@@ -425,16 +425,7 @@ const PHASE_3 = {
       viewport: "desktop",
       keepScroll: true,
       clip: (page) => boxOf(arcSection(page)),
-      rows: [
-        {
-          label: "8 tracks, scrolled to the end (a key clash into track 8)",
-          async steps(page, h) {
-            await plannerWith(page, "eight", h);
-            await arcScroller(page).evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: "instant" }));
-            await page.waitForTimeout(300);
-          },
-        },
-      ],
+      rows: [{ label: "20 tracks, at rest (the start of the night)", steps: (page, h) => plannerWith(page, "twenty", h) }],
     },
     {
       id: "arc-colour-language",
@@ -486,24 +477,34 @@ const PHASE_3 = {
     },
     {
       id: "glowing-wheel",
-      title: "The glowing Camelot wheel (phone, tap a cover): a purple→blue halo and solid highlighted keys — ready for the Compatibility card",
+      title: "The glowing Camelot wheel, close up on a phone (tap Okada Ride, 8A → 9A): a purple→blue halo and both keys lit solid — built for the Compatibility card too; before: a name/BPM/key tip",
       viewport: "mobile",
       keepScroll: true,
       live: true,
-      async steps(page, h) {
-        await plannerWith(page, "eight", h);
-        const node = page.locator("[data-arc-node]").nth(0);
-        await node.tap(QUICK);
-        await page.locator("[data-arc-card]").waitFor(QUICK);
-        await page.waitForTimeout(400);
-      },
+      clip: (page) => boxOf(arcSection(page)),
+      rows: [
+        {
+          label: "8 tracks, tapping track 4",
+          async steps(page, h) {
+            await plannerWith(page, "eight", h);
+            const marker = page.locator("[data-arc-node]").nth(3).or(page.locator(".energy-arc-scroll div.absolute.z-10 > div").nth(3));
+            await marker.first().tap(QUICK);
+            await page.locator("[data-arc-card]").waitFor(QUICK);
+            await page.waitForTimeout(400);
+          },
+        },
+      ],
     },
     {
       id: "arc-auto-scroll",
-      title: "Adding a track scrolls the arc to it (20 tracks + Umoya) — before: the arc stays at the start",
+      title: "Adding a track scrolls the arc to it (20 tracks + Umoya from Add Track) — before: the arc stays at the start",
       viewport: "desktop",
       keepScroll: true,
-      clip: (page) => boxOf(arcSection(page)),
+      async clip(page) {
+        const search = await page.getByLabel("Search for Add Track").locator("xpath=ancestor::section[1]").boundingBox();
+        const arc = await arcSection(page).boundingBox();
+        return { x: arc.x, y: search.y, width: arc.width, height: arc.y + arc.height - search.y };
+      },
       rows: [
         {
           label: "After adding track 21",
@@ -514,7 +515,7 @@ const PHASE_3 = {
             await page.getByRole("listbox").getByRole("option").filter({ hasText: "Umoya" }).first().click(QUICK);
             await page.getByText('Added "Umoya" to set').waitFor(QUICK);
             await page.waitForTimeout(900);
-            await scrollTo(page, arcSection(page), 12);
+            await scrollTo(page, page.getByLabel("Search for Add Track").locator("xpath=ancestor::section[1]"), 12);
           },
         },
       ],
@@ -544,15 +545,26 @@ const PHASE_3 = {
     },
     {
       id: "badges",
-      title: "Multi-factor mix badges (tempo + key) replace the key-only labels: Pager → Two Step Romance climbs 1 BPM into a neighbouring key (was \"Energy Drop\", now Smooth Mix); clashes read Hard Transition; Mirage → Lanterns in Kyoto drops 7 BPM on a matching key (Energy Drop)",
+      title: "Multi-factor mix badges (tempo + key) replace the key-only labels: Pager → Two Step Romance (+1 BPM, 9A → 8A) was \"Energy Drop\" from the key alone, now Smooth Mix; clashes read Hard Transition; Two Step Romance → Overtime is a Subtle Shift; Mirage → Lanterns in Kyoto drops 7 BPM on a matching key (Energy Drop)",
       viewport: "desktop",
       keepScroll: true,
-      async steps(page, h) {
-        await seedPlannerSet(page, "twenty");
-        await h.settle(page);
-        const rows = page.locator("[data-rfd-draggable-id]");
-        await scrollTo(page, rows.nth(11), 20);
-      },
+      rows: [
+        {
+          label: "20 tracks, rows 12–20 (track, BPM, key and mix columns)",
+          async steps(page, h) {
+            await seedPlannerSet(page, "twenty");
+            await h.settle(page);
+            await scrollTo(page, page.locator("[data-rfd-draggable-id]").nth(11), 20);
+          },
+          async clip(page) {
+            const rows = page.locator("[data-rfd-draggable-id]");
+            const [first, last] = [await rows.nth(11).boundingBox(), await rows.nth(19).boundingBox()];
+            // Up to the row's first toggle: 🔥 after, the favourite heart before.
+            const toggle = await rows.nth(11).locator("button[aria-pressed]").first().boundingBox();
+            return { x: first.x, y: first.y, width: toggle.x - 6 - first.x, height: last.y + last.height - first.y };
+          },
+        },
+      ],
     },
     {
       id: "planner-rows",
