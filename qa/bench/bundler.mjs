@@ -332,29 +332,48 @@ async function restartCycles(bundler, cycles) {
   }
 }
 
+const LAYOUT = join(ROOT, "app/layout.tsx");
+/** Kill points after the requests go out: mid-compile (< ~1.5 s), then across the idle window when the dev cache is persisted. */
+const KILL_AFTER_MS = [100, 400, 800, 1200, 1600, 2000, 2500, 3000, 4000, 5000, 6000, 8000];
+
 async function killCycles(bundler, cycles) {
   const targets = ["/setlist", "/gigs", "/perform", "/festival", "/studio", "/review", "/prep", "/taste", "/settings", "/history"];
+  const layout = readFileSync(LAYOUT, "utf8");
   for (let cycle = 1; cycle <= cycles; cycle++) {
     const before = panicLogs();
-    // An edit and a page nobody has compiled yet in this run, so the kill lands mid-compile.
+    // Edits to the page and the root layout, so every route recompiles and the kill lands on real work.
     setHeading(`Compatibility kill ${cycle}`);
+    writeFileSync(LAYOUT, `${layout}\n// bench kill ${cycle}\n`);
     const victim = startNext("dev", bundler, { logFile: join(OUT, `kill-${bundler}.log`) });
-    const duringStart = cycle % 3 === 0;
-    const wait = 300 + ((cycle * 977) % 3000);
+    const duringStart = cycle % 4 === 0;
+    const wait = duringStart ? 40 * (cycle / 4) : KILL_AFTER_MS[(cycle - 1) % KILL_AFTER_MS.length];
+    let finished = 0;
     if (duringStart) {
       await delay(wait);
     } else {
       await waitForOutput(victim, /Ready in/);
-      for (const path of [targets[cycle % targets.length], targets[(cycle + 3) % targets.length], "/"]) void get(PORT, path, 60_000);
+      for (const path of ["/", targets[cycle % targets.length], targets[(cycle + 3) % targets.length]]) void get(PORT, path, 60_000).then((r) => r.status && finished++);
       await delay(wait);
     }
-    const compiling = /Compiling|○ Compiling/i.test(victim.text.split("\n").slice(-3).join("\n"));
+    const cacheBefore = sizeMb(join(DIST, "dev/cache"));
     await stop(victim, "SIGKILL");
     const server = startNext("dev", bundler);
     const ready = await waitForOutput(server, /Ready in/);
     const statuses = await loadPages(PORT, ["/", targets[cycle % targets.length], targets[(cycle + 3) % targets.length], "/gigs"]);
     await stop(server);
-    record("stress", { scenario: "kill", bundler, cycle, killedAt: duringStart ? `start+${wait}ms` : `ready+${wait}ms`, compiling, ready, statuses, broken: brokenTypes(), ...panics(server, before), victimPanic: panics(victim, before).lines });
+    record("stress", {
+      scenario: "kill",
+      bundler,
+      cycle,
+      killedAt: duringStart ? `spawn+${wait}ms` : `requests+${wait}ms`,
+      requestsDoneAtKill: duringStart ? null : finished,
+      cacheMbAtKill: cacheBefore,
+      ready,
+      statuses,
+      broken: brokenTypes(),
+      ...panics(server, before),
+      victimPanic: panics(victim, before).lines,
+    });
   }
 }
 
@@ -488,7 +507,7 @@ async function modules(bundler) {
 async function stress() {
   const scenario = positional[0];
   const cycles = Number(opts.cycles ?? 10);
-  await withRestore([PAGE, CONFIG], async () => {
+  await withRestore([PAGE, CONFIG, LAYOUT], async () => {
     if (opts["fs-cache"] === "off") fsCacheOff();
     for (const bundler of BUNDLERS) {
       if (scenario === "restart") await restartCycles(bundler, cycles);
