@@ -38,17 +38,19 @@ async function call<T>(input: string, init?: RequestInit): Promise<T> {
 }
 
 /** The account status (null while loading or when the server didn't answer) and a reload. */
+const loadStatus = async () => ({ status: await call<AccountStatus>("/api/account").catch(() => null), clientId: getVisitorClientId() });
+
 export function useAccountStatus(): { status: AccountStatus | null; clientId: string; reload: () => Promise<void> } {
-  const [status, setStatus] = useState<AccountStatus | null>(null);
-  const [clientId, setClientId] = useState("");
-  const reload = useCallback(async () => {
-    setClientId(getVisitorClientId());
-    setStatus(await call<AccountStatus>("/api/account").catch(() => null));
-  }, []);
+  const [state, setState] = useState<{ status: AccountStatus | null; clientId: string }>({ status: null, clientId: "" });
   useEffect(() => {
-    void reload();
-  }, [reload]);
-  return { status, clientId, reload };
+    let live = true;
+    void loadStatus().then((next) => live && setState(next));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const reload = useCallback(async () => setState(await loadStatus()), []);
+  return { ...state, reload };
 }
 
 export const sendSignInLink = (email: string) =>
