@@ -74,7 +74,7 @@ interface RowProps {
 }
 
 /** The parts both rows share: play artwork, title + mix + wildcard, artist + reason, then confidence, features, year/genre, sources. */
-function TrackBody({ track, why, children }: { track: DigTrack; why: string | null; children?: React.ReactNode }) {
+function TrackBody({ track, why, aside, children }: { track: DigTrack; why: string | null; aside?: React.ReactNode; children?: React.ReactNode }) {
   const details = [track.year, track.genres[0]].filter(Boolean).join(" · ");
   return (
     <div className="min-w-0 flex-1">
@@ -86,6 +86,7 @@ function TrackBody({ track, why, children }: { track: DigTrack; why: string | nu
           <span className="hidden min-w-0 truncate text-xs font-medium text-[#93c5fd] @md:inline">{track.mix}</span>
         )}
         {track.is_wildcard && <WildcardBadge />}
+        {aside}
       </p>
       <p className="truncate text-xs text-muted-foreground" title={why ?? undefined}>
         <span className="text-foreground/80">{track.artist}</span>
@@ -162,9 +163,10 @@ function RowWaveform({ track, shown }: { track: DigTrack; shown: boolean }) {
 
 /**
  * A pool track (Krate §3.5.1): drag handle, number and lock, play artwork,
- * the text block, BPM + Camelot, and the four reactions. Wide rows (the
- * desktop pool) put everything on one line; narrow ones (phones) move the
- * handle, lock and reactions to a bottom bar within thumb reach.
+ * the text block, BPM + Camelot, the never/always-play menu and the four
+ * reactions. Wide rows (the desktop pool) put everything on one line; narrow
+ * ones (phones) move the handle, lock and reactions to a bottom bar within
+ * thumb reach and the list menu to the title line.
  */
 export function PoolTrackRow({
   track,
@@ -206,13 +208,17 @@ export function PoolTrackRow({
           >
             {track.locked ? <Lock className="size-4" /> : <LockOpen className="size-4" />}
           </button>
-          <TrackMarkMenu track={markInput(track)} context="pool" className={cn(ICON_BUTTON_CLASS, "rounded-xl")} />
+          <TrackMarkMenu track={markInput(track)} context="pool" className={cn(ICON_BUTTON_CLASS, "hidden rounded-xl @2xl:flex")} />
         </div>
         <div className="[grid-area:art]">
           <PlayArtwork track={track} />
         </div>
         <div className="flex min-w-0 [grid-area:body]">
-          <TrackBody track={track} why={track.reason}>
+          <TrackBody
+            track={track}
+            why={track.reason}
+            aside={<TrackMarkMenu track={markInput(track)} context="pool" className="-my-2 -mr-1.5 ml-auto size-11 @2xl:hidden" />}
+          >
             <TempoKey track={track} />
           </TrackBody>
         </div>
