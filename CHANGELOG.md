@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 3 — Plan
 
-Stacked on Phase 2 (Kdog128/MixInKey#15).
+Kdog128/MixInKey#21 (stacked on Kdog128/MixInKey#15).
 
 #### Added
 

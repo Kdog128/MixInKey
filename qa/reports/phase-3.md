@@ -1,6 +1,6 @@
 # Phase 3 report — Plan
 
-Branch `murmur/phase-3-plan` (from `murmur/phase-2-dig` at 8fc8909; `origin/main` had nothing new when 3a started). Built in two parts on the same branch: **3a** the Energy Arc, the multi-factor badges and the visual treatments (this section), **3b** the rest of Phase 3 and the PR (base `murmur/phase-2-dig`, stacked on Kdog128/MixInKey#15). Every number was measured in this VM on 2026-12-09; "before" is the Phase 2 head (8fc8909).
+Branch `murmur/phase-3-plan` (from `murmur/phase-2-dig` at 8fc8909; `origin/main` had nothing new when 3a started). Built in two parts on the same branch: **3a** the Energy Arc, the multi-factor badges and the visual treatments (this section), **3b** the rest of Phase 3 and the PR — Kdog128/MixInKey#21 (base `murmur/phase-2-dig`, stacked on Kdog128/MixInKey#15). Every number was measured in this VM on 2026-12-09; "before" is the Phase 2 head (8fc8909).
 
 ## 3a — what changed, and why
 
