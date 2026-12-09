@@ -23,6 +23,7 @@ export type GradientFlowIconName =
   | "layout-grid"
   | "sliders-horizontal"
   | "audio-waveform"
+  | "tent"
   | "settings";
 
 export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
@@ -68,4 +69,5 @@ export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
   "audio-waveform": lucideIconMaskUrl(
     '<path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/>'
   ),
+  tent: lucideIconMaskUrl('<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>'),
 };

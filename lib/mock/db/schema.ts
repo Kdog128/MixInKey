@@ -6,6 +6,7 @@
  * `qa/db/baseline-inferred.sql`) and the DJ set cycle tables from
  * `supabase/migrations/2026120902*_cycle_*.sql`, Phase 2's
  * `20261209030000_dig_research_state.sql` and Phase 7b's
+ * `20261209045000_festival_lookups.sql` and
  * `20261209050000_accounts_claim.sql` (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
@@ -294,6 +295,14 @@ export const MOCK_TABLES = {
       gig_id: gigRef("cascade"),
       session_id: { table: "perform_sessions", column: "id", onDelete: "cascade" },
     },
+    clientScoped: true,
+  },
+  // 20261209045000_festival_lookups.sql (Phase 7b, Festival Match).
+  festival_lookups: {
+    columns: ["id", "client_id", "url", "url_hash", "status", "searches", "festival", "error_code", "created_at"],
+    primaryKey: ["id"],
+    notNull: ["client_id", "url", "url_hash", "status", "searches", "festival", "created_at"],
+    defaults: { id: uuid, status: value("succeeded"), searches: value(0), festival: emptyObject, created_at: now },
     clientScoped: true,
   },
   // 20261209050000_accounts_claim.sql (written only by the claim emulation, lib/mock/db/claim.ts)

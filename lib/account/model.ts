@@ -23,10 +23,12 @@ import { BACKUP_TABLES, TABLE_LABELS } from "@/lib/backup/format";
 /**
  * Every per-visitor table a claim covers, in the order the preview lists
  * them: the backup's tables (`setlist_tracks` follow their set) plus the
- * share links and research jobs, which aren't backed up but belong to the
- * visitor all the same.
+ * share links, research jobs and Festival Match lookups, which aren't backed
+ * up but belong to the visitor all the same.
  */
-export const CLAIM_TABLES = [...BACKUP_TABLES, "share_tokens", "research_runs"] as const;
+export const CLAIM_TABLES = [...BACKUP_TABLES, "share_tokens", "research_runs", "festival_lookups"] as const;
+/** Bookkeeping rows a DJ doesn't think of as their data (moved, but not counted in previews). */
+const BOOKKEEPING: ReadonlySet<ClaimTable> = new Set(["share_tokens", "research_runs", "festival_lookups"]);
 export type ClaimTable = (typeof CLAIM_TABLES)[number];
 
 /** Rows per table (tables the database didn't report count as 0). */
@@ -102,7 +104,7 @@ export type ClaimStep =
   | { kind: "taken" };
 
 export const countsTotal = (value: ClaimCounts | null | undefined) =>
-  CLAIM_TABLES.reduce((sum, table) => sum + (table === "share_tokens" || table === "research_runs" ? 0 : (value?.[table] ?? 0)), 0);
+  CLAIM_TABLES.reduce((sum, table) => sum + (BOOKKEEPING.has(table) ? 0 : (value?.[table] ?? 0)), 0);
 
 /** The step for a signed-in visitor whose browser uses `clientId`. */
 export function claimStep(preview: ClaimPreview, clientId: string): ClaimStep {

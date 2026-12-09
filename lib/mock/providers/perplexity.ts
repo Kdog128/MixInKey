@@ -17,6 +17,9 @@
  * next-door keys, a BPM a few off, or nothing stated. Together with the
  * catalog's provider overrides and gaps this gives high, medium and low
  * confidence rows in one run.
+ *
+ * Festival Match's festival-page lookups (`lib/festival/research.ts`) are
+ * answered from `lib/mock/festival.ts` instead.
  */
 import {
   artistLine,
@@ -26,6 +29,7 @@ import {
   normalizeText,
   type MockTrack,
 } from "@/lib/mock/catalog";
+import { mockFestivalAnswer } from "@/lib/mock/festival";
 import { json, type MockProvider, type MockRequest } from "@/lib/mock/http";
 
 type Angle = "edits" | "underground" | "era" | "refill";
@@ -208,6 +212,10 @@ export function mockResearchAnswer(prompt: string): { tracks: ReturnType<typeof 
   };
 }
 
+/** The pages a research answer cites: its tracks' sources. */
+const researchUrls = (answer: ReturnType<typeof mockResearchAnswer>) =>
+  [...new Set(answer.tracks.flatMap((t) => ((t as { sources?: { url: string }[] }).sources ?? []).map((s) => s.url)))].slice(0, 12);
+
 function handle(req: MockRequest): Response {
   const path = req.url.pathname;
   const chat = path === "/chat/completions" || path === "/v1/sonar";
@@ -223,9 +231,12 @@ function handle(req: MockRequest): Response {
   } catch {
     return json({ error: { message: "Invalid JSON body", type: "invalid_request", code: 400 } }, 400);
   }
-  const answer = mockResearchAnswer(promptOf(body));
+  const prompt = promptOf(body);
+  // ─── Festival Match (Phase 7): a festival-page lookup gets the fixture festival (lib/mock/festival.ts).
+  const festival = mockFestivalAnswer(prompt);
+  const answer = festival?.answer ?? mockResearchAnswer(prompt);
   const content = JSON.stringify(answer);
-  const urls = [...new Set(answer.tracks.flatMap((t) => ((t as { sources?: { url: string }[] }).sources ?? []).map((s) => s.url)))].slice(0, 12);
+  const urls = festival?.citations ?? researchUrls(answer as ReturnType<typeof mockResearchAnswer>);
   const results = urls.map((url) => ({ title: url.split("/")[2], url, date: "2026-11-30", last_updated: "2026-12-01", snippet: "", source: "web" }));
   const usage = { prompt_tokens: 900, completion_tokens: Math.round(content.length / 4), total_tokens: 900 + Math.round(content.length / 4) };
   const model = String(body.model ?? "sonar-pro");

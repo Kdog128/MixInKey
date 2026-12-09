@@ -64,7 +64,7 @@ Supabase, and calls the function with the secret key and the verified user id.
 | Race-safe | transaction-scoped advisory locks on the account, then on the visitor id (always in that order, so no deadlocks): two tabs or two devices claiming at once run one after the other and the second sees the first's result | `pnpm test:db` runs three two-session races: two accounts on one visitor id (second waits, gets `taken`), one account's two devices claiming first at once (one canonical id, the other `needs_merge`), two tabs merging the same device (second gets `already`, rows moved once) |
 | Idempotent | a repeat by the same account answers `already` with the recorded result (same counts, same `claimed_at`) and changes nothing | `pnpm test:db`, Vitest (mock + routes), e2e `accounts.test.mjs` |
 | Exclusive | `client_claims` has one row per claimed visitor id, ever (primary key); another account gets `taken`; `account_links` has unique keys on both the account and the canonical id — these hold even if something bypassed the locks | `pnpm test:db` |
-| Covers everything | every per-visitor table: the backup's tables (`lib/backup/format.ts` `BACKUP_TABLES`; set tracks follow their set) plus `share_tokens` and `research_runs` | `pnpm test:db` checks that every `public` table with a `client_id` column is covered |
+| Covers everything | every per-visitor table: the backup's tables (`lib/backup/format.ts` `BACKUP_TABLES`; set tracks follow their set) plus `share_tokens`, `research_runs` and `festival_lookups` | `pnpm test:db` checks that every `public` table with a `client_id` column is covered |
 | Private | RLS on both new tables: a signed-in user reads only their own link and claims; anon reads nothing; nobody but the function writes; the preview never reveals another account's counts | `pnpm test:db` |
 
 Mock mode runs the same rules in `lib/mock/db/claim.ts` (one synchronous call
@@ -81,7 +81,7 @@ every route is listed for Phase 8's security pass.
 Apply in order, after the earlier ones (`20261209010000_playlist_scan_cache.sql`
 → `20261209020000_cycle_gigs.sql` → `20261209020100_cycle_dig.sql` →
 `20261209020200_cycle_perform.sql` → `20261209020300_cycle_share.sql` →
-`20261209030000_dig_research_state.sql` → `20261209040000_review_share.sql`):
+`20261209030000_dig_research_state.sql` → `20261209040000_review_share.sql` → `20261209045000_festival_lookups.sql` (Festival Match, same PR)):
 
 - `supabase/migrations/20261209050000_accounts_claim.sql` — additive: two
   tables (`account_links`, `client_claims`) with RLS, and three functions

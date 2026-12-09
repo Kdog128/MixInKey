@@ -24,12 +24,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 /** Tables moved by rewriting client_id (favorites and taste_profiles have their own rules; setlist_tracks follow their set). */
 const MOVED_TABLES = [
   "gigs", "setlists", "comparison_history", "gig_pool_tracks", "gig_bench_tracks", "track_reactions",
-  "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs",
+  "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs", "festival_lookups",
 ] as const satisfies readonly TableName[];
 
 const COUNTED_TABLES = [
   "gigs", "setlists", "favorites", "comparison_history", "gig_pool_tracks", "gig_bench_tracks", "track_reactions",
-  "taste_profiles", "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs",
+  "taste_profiles", "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs", "festival_lookups",
 ] as const satisfies readonly TableName[];
 
 export class RpcError extends Error {

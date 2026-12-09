@@ -1,15 +1,18 @@
 /**
  * Last.fm fixtures for the methods the app calls: `artist.getinfo` (tags →
  * genres), `track.getsimilar` (What's Next candidates) and
- * `user.gettopartists` (a listener's top artists for personalization: every
+ * `artist.getsimilar` (Festival Match: catalog artists sharing a genre,
+ * the closest first — `match` 1 for the nearest, falling with fewer shared
+ * genres and a wider popularity gap), `user.gettopartists` (a listener's
+ * top artists for personalization: every
  * username exists except ones containing "nobody", which answer error 6
  * "User not found"; the chart is a deterministic shuffle of the catalog's
  * artists per user and period). Errors use Last.fm's `{ error, message }`
  * bodies. Artists without `lastfmTags` in the catalog and tracks missing
  * `lastfm` are unknown, as obscure releases often are.
  *
- * To add a method (e.g. `artist.getsimilar` for later phases), add a case to
- * `METHODS` returning the documented JSON shape.
+ * To add a method, add a case to `METHODS` returning the documented JSON
+ * shape.
  */
 import { mockArtworkUrl } from "@/lib/mock/artwork";
 import {
@@ -93,6 +96,34 @@ function similarTracks(params: URLSearchParams): Response {
   });
 }
 
+/** Last.fm's `artist.getSimilar`: shared genres first, then the nearest popularity. */
+function similarArtists(params: URLSearchParams): Response {
+  const seed = findArtistByName(params.get("artist") ?? "");
+  if (!seed?.lastfmTags) return lastfmError(6, "The artist you supplied could not be found");
+  const limit = Math.min(Math.max(Number(params.get("limit") ?? 100) || 100, 1), 250);
+  const ranked = MOCK_ARTISTS.filter((a) => a !== seed && a.lastfmTags && a.genres.some((g) => seed.genres.includes(g)))
+    .map((artist) => ({ artist, score: artist.genres.filter((g) => seed.genres.includes(g)).length * 100 - Math.abs(artist.popularity - seed.popularity) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+  const top = ranked[0]?.score ?? 1;
+  return json({
+    similarartists: {
+      artist: ranked.map(({ artist, score }) => {
+        const tracks = MOCK_TRACKS.filter((t) => t.artists[0] === artist);
+        return {
+          name: artist.name,
+          mbid: mockUuid(`mb-artist:${artist.id}`),
+          match: String(Math.max(0.05, Math.round((score / top) * 1e6) / 1e6)),
+          url: artistUrl(artist),
+          image: images(tracks[0]?.album.id ?? artist.id),
+          streamable: "0",
+        };
+      }),
+      "@attr": { artist: seed.name },
+    },
+  });
+}
+
 const PERIOD_PLAYS: Record<string, number> = { "7day": 1, "1month": 4, "3month": 12, "6month": 24, "12month": 48, overall: 150 };
 
 /** A listener's chart: the catalog's artists in a per-user, per-period order, play counts falling with rank. */
@@ -128,6 +159,7 @@ function topArtists(params: URLSearchParams): Response {
 
 const METHODS: Record<string, (params: URLSearchParams) => Response> = {
   "artist.getinfo": artistInfo,
+  "artist.getsimilar": similarArtists,
   "track.getsimilar": similarTracks,
   "user.gettopartists": topArtists,
 };

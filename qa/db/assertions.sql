@@ -872,6 +872,8 @@ insert into public.perform_events (client_id, session_id, type) values
   ('44444444-4444-4444-8444-444444444444', 'd3000000-0000-4000-8000-000000000001', 'track_started');
 insert into public.share_tokens (token, client_id, gig_id, scope) values
   ('tok-d1-pool-0123456789abcdefgh', '44444444-4444-4444-8444-444444444444', 'd1000000-0000-4000-8000-000000000001', 'pool');
+insert into public.festival_lookups (client_id, url, url_hash, searches) values
+  ('44444444-4444-4444-8444-444444444444', 'https://d.example.org/lineup', repeat('d', 64), 0);
 
 -- Structure
 select qa.ok('accounts: RLS enabled on account_links',
@@ -983,6 +985,7 @@ begin
     and (first #>> '{moved,gigs}')::int = 1 and (first #>> '{moved,setlists}')::int = 1 and (first #>> '{moved,setlist_tracks}')::int = 1
     and (first #>> '{moved,gig_pool_tracks}')::int = 1 and (first #>> '{moved,perform_sessions}')::int = 1
     and (first #>> '{moved,perform_events}')::int = 1 and (first #>> '{moved,share_tokens}')::int = 1
+    and (first #>> '{moved,festival_lookups}')::int = 1
     and (first #>> '{moved,favorites}')::int = 1 and (first #>> '{kept,favorites}')::int = 1
     and (first #>> '{moved,taste_profiles}')::int = 0 and (first #>> '{kept,taste_profiles}')::int = 1, first::text);
   perform qa.ok('merge: the rows now belong to the canonical id (ids and links unchanged)',
@@ -1050,3 +1053,45 @@ select qa.scalar_is('accounts RLS: anon reads no links or claims',
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 select qa.headers('{}');
+
+-- ─── Phase 7: Festival Match lookup ledger (20261209045000_festival_lookups.sql) ──
+
+select qa.ok('festival_lookups: RLS enabled', (select relrowsecurity from pg_class where oid = 'public.festival_lookups'::regclass));
+select qa.ok('festival_lookups: client_id is not null and indexed',
+  (select attnotnull from pg_attribute where attrelid = 'public.festival_lookups'::regclass and attname = 'client_id')
+  and exists (select 1 from pg_indexes where schemaname = 'public' and tablename = 'festival_lookups' and indexdef like '%(client_id%'));
+select qa.scalar_is('festival_lookups: only a select policy (visitors read their own rows, never write)',
+  $sql$select string_agg(policyname || ':' || cmd, ',' order by policyname) from pg_policies where schemaname = 'public' and tablename = 'festival_lookups'$sql$,
+  'festival_lookups_visitor_read:SELECT');
+
+insert into public.festival_lookups (client_id, url, url_hash, searches, festival)
+values
+  ('11111111-1111-4111-8111-111111111111', 'https://goldenhourfest.com/lineup', repeat('a', 64), 1, '{"name": "Golden Hour", "acts": [{"name": "Amani Sol"}]}'),
+  ('22222222-2222-4222-8222-222222222222', 'https://other.example.org/', repeat('b', 64), 1, '{}');
+
+set role anon;
+select qa.visitor('11111111-1111-4111-8111-111111111111');
+select qa.scalar_is('festival_lookups: visitor A reads only their own lookup',
+  $sql$select string_agg(url, ',') from public.festival_lookups$sql$, 'https://goldenhourfest.com/lineup');
+select qa.denied('festival_lookups: visitor A can''t add a lookup through the anon key (caps stay server-side)',
+  $sql$insert into public.festival_lookups (client_id, url, url_hash) values ('11111111-1111-4111-8111-111111111111', 'https://x.org/', repeat('c', 64))$sql$);
+select qa.row_count('festival_lookups: visitor A can''t delete their own lookups to reset the caps',
+  $sql$delete from public.festival_lookups$sql$, 0);
+select qa.row_count('festival_lookups: visitor A can''t rewrite a lookup',
+  $sql$update public.festival_lookups set searches = 0$sql$, 0);
+select qa.visitor('22222222-2222-4222-8222-222222222222');
+select qa.scalar_is('festival_lookups: visitor B never sees A''s lookup',
+  $sql$select count(*) from public.festival_lookups where client_id = '11111111-1111-4111-8111-111111111111'$sql$, '0');
+select qa.headers('{}');
+select qa.scalar_is('festival_lookups: no client id, no rows', $sql$select count(*) from public.festival_lookups$sql$, '0');
+reset role;
+select qa.scalar_is('festival_lookups: both rows still there after the anon attempts',
+  $sql$select sum(searches) from public.festival_lookups$sql$, '2');
+do $$
+begin
+  insert into public.festival_lookups (client_id, url, url_hash) values ('11111111-1111-4111-8111-111111111111', 'https://x.org/', 'short');
+  perform qa.ok('festival_lookups: a url_hash must be a SHA-256 hex digest (64 chars)', false, 'insert succeeded');
+exception when check_violation then
+  perform qa.ok('festival_lookups: a url_hash must be a SHA-256 hex digest (64 chars)', true);
+end
+$$;

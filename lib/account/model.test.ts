@@ -8,7 +8,7 @@ const preview = (over: Partial<ClaimPreview>): ClaimPreview => ({ canonical_clie
 
 describe("CLAIM_TABLES", () => {
   it("covers every backed-up table plus share links and research jobs", () => {
-    expect(CLAIM_TABLES).toEqual([...BACKUP_TABLES, "share_tokens", "research_runs"]);
+    expect(CLAIM_TABLES).toEqual([...BACKUP_TABLES, "share_tokens", "research_runs", "festival_lookups"]);
   });
 });
 
@@ -47,8 +47,8 @@ describe("countsSummary / countsTotal", () => {
     expect(countsSummary({})).toBe("nothing yet");
     expect(countsSummary(null)).toBe("nothing yet");
   });
-  it("counts the DJ's rows, not share links or research jobs", () => {
-    expect(countsTotal({ gigs: 1, setlist_tracks: 4, share_tokens: 2, research_runs: 3 })).toBe(5);
+  it("counts the DJ's rows, not share links, research jobs or festival lookups", () => {
+    expect(countsTotal({ gigs: 1, setlist_tracks: 4, share_tokens: 2, research_runs: 3, festival_lookups: 1 })).toBe(5);
   });
 });
 

@@ -38,8 +38,9 @@
 --     duplicates, which stay behind under the device id (reported as kept),
 --     never deleted.
 --   * Covers every per-visitor table: the backup's tables (lib/backup/format.ts
---     BACKUP_TABLES; setlist_tracks follow their setlist) plus share_tokens and
---     research_runs. A later migration that adds a per-visitor table must add
+--     BACKUP_TABLES; setlist_tracks follow their setlist) plus share_tokens,
+--     research_runs and festival_lookups (20261209045000, applied before this
+--     file). A later migration that adds a per-visitor table must add
 --     it here too (qa/db/assertions.sql checks the list against the schema).
 --
 -- RLS: on for both tables. An authenticated user reads only their own rows
@@ -112,7 +113,8 @@ as $$
     'perform_events', (select count(*) from public.perform_events where client_id = p_client_id),
     'guest_requests', (select count(*) from public.guest_requests where client_id = p_client_id),
     'share_tokens', (select count(*) from public.share_tokens where client_id = p_client_id),
-    'research_runs', (select count(*) from public.research_runs where client_id = p_client_id)
+    'research_runs', (select count(*) from public.research_runs where client_id = p_client_id),
+    'festival_lookups', (select count(*) from public.festival_lookups where client_id = p_client_id)
   )
 $$;
 
@@ -253,7 +255,7 @@ begin
 
   foreach t in array array[
     'gigs', 'setlists', 'comparison_history', 'gig_pool_tracks', 'gig_bench_tracks', 'track_reactions',
-    'perform_sessions', 'perform_events', 'guest_requests', 'share_tokens', 'research_runs'
+    'perform_sessions', 'perform_events', 'guest_requests', 'share_tokens', 'research_runs', 'festival_lookups'
   ] loop
     execute format('update public.%I set client_id = $1 where client_id = $2', t) using canonical, p_client_id;
     get diagnostics n = row_count;
