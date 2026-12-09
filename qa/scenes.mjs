@@ -1871,24 +1871,25 @@ const PHASE_7A = {
     {
       id: "export-spotify",
       keepScroll: true,
-      title: "The export dialog gets a Spotify target: “Send to Spotify” makes the set a public playlist on the DJ’s account (step one of Spotify → Soundiiz → Beatport), 100 tracks per request, with an Open in Spotify link and the tracks that have no Spotify id listed",
+      title: "The export dialog gets a Spotify target: “Send to Spotify” makes the set a public playlist on the DJ’s account (step one of Spotify → Soundiiz → Beatport), 100 tracks per request, with an Open in Spotify link (any track without a Spotify id is listed under it; this set has none)",
       viewport: "desktop",
       async steps(page) {
         await connectSpotify(page);
         await seedPlannerSet(page, "eight");
         await page.mouse.move(700, 5);
         await page.getByRole("button", { name: "Export", exact: true }).click(QUICK);
-        const dialog = page.getByRole("dialog");
+        const dialog = page.getByRole("dialog", { name: /^Export / });
         await dialog.getByRole("heading", { name: /^Export / }).waitFor(QUICK);
         const target = dialog.getByTestId("spotify-export");
         if (await target.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
           await target.getByRole("button", { name: /^Spotify playlist/ }).click(QUICK);
           await target.getByTestId("spotify-export-result").waitFor(QUICK);
+          await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
         }
         await dialog.evaluate((el) => el.scrollTo(0, el.scrollHeight));
       },
       clip: async (page) => {
-        const box = await page.getByRole("dialog").boundingBox();
+        const box = await page.getByRole("dialog", { name: /^Export / }).boundingBox();
         return box ? fitClip({ x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 }) : undefined;
       },
     },

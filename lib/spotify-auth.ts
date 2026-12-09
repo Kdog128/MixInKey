@@ -59,10 +59,8 @@ export async function getSpotifyToken(): Promise<string> {
   }
 
   const data = JSON.parse(bodyText) as { access_token: string; expires_in: number };
-  console.log("[spotify-auth] Token request succeeded:", {
-    expiresIn: data.expires_in,
-    tokenPreview: `${data.access_token.slice(0, 8)}...`,
-  });
+  // Never log the token, not even a prefix.
+  console.log("[spotify-auth] Token request succeeded:", { expiresIn: data.expires_in });
   cachedToken = {
     token: data.access_token,
     expires: Date.now() + data.expires_in * 1000,
