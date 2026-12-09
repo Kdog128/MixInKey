@@ -8,7 +8,7 @@
 
 ---
 
-## Status (updated 2026-12-09 17:00Z)
+## Status (updated 2026-12-09 17:25Z)
 
 | Phase | Branch | PR | Status |
 | --- | --- | --- | --- |
@@ -20,24 +20,42 @@
 | 5 Perform | `murmur/phase-5-perform` (from `murmur/phase-4-prep`; `origin/main` and `origin/murmur/phase-4-prep` had nothing new) | Kdog128/MixInKey#23 (base `murmur/phase-4-prep`, stacked on Kdog128/MixInKey#22) | Done, PR open. **5a** Perform mode core (full screen from `/perform`, mix cue, off-plan pick, wake lock, perform log API + local outbox, live set intelligence, the phases 10–18 controller sync and Phase 11 key-shift hosted). **5b** live visualizer (mic/line-in → preview → BPM clock with tap resync, FFT bands + onsets → beat tracker, 4 presets on the energy curve, photosensitivity-safe mode on measured luminance, frame governor), crowd screen (BroadcastChannel + read-only crowd token, Realtime when configured), dual-view status, QR via `uqr`. **5c** guest requests by QR (scored queue with best slot, accept/dismiss, played), crowd reactions + live meter, party playlist on the gig page (approve → pool), Chill mode (previews + visualizer, rolling recs, QR requests; Spotify SDK seam behind a flag). No migrations. Vitest 1293 + 2, e2e 67, test:db 189, capture 44 ok. Report: `qa/reports/phase-5.md`. |
 | 6 Review | `murmur/phase-6-review` (from `murmur/phase-5-perform`; `origin/main` had nothing new) | Kdog128/MixInKey#24 (base `murmur/phase-5-perform`, stacked on Kdog128/MixInKey#23) | Done, PR open. **6a** post-set review (`/gigs/<id>/review`), pattern recognition + insight cards (`/review`) feeding `taste_profiles.learned.sets`, status flow played → reviewed, Review in the nav. **6b** never/always-play lists (list menu on every track card; effects on research, bench, recs via `lib/recs-client.ts`), track graveyard `/review/graveyard` with bring-back, tracklist page `/t/<token>` + pool page `/s/<token>`, backup & restore (`/settings`), Perform side-panel focus fix. One migration `20261209040000_review_share.sql`. Vitest 1429 + 2, e2e 76, test:db 210, capture 54 ok. Report: `qa/reports/phase-6.md`. |
 | 7 Integrations | `murmur/phase-7-integrations` (from `murmur/phase-6-review`; `origin/main` had nothing new) | Kdog128/MixInKey#25 (base `murmur/phase-6-review`, stacked on Kdog128/MixInKey#24) | Done, PR open. **7a** Spotify sign-in with PKCE behind `SPOTIFY_OAUTH` (sealed cookie, the recently-played 401 fixed), recently played in search, top-artist genres + Last.fm `user.getTopArtists` into `learned.listening`, personal seeds (`GET /api/me/spotify/seeds`), Send to Spotify. **7b** optional accounts behind `ACCOUNTS` (Supabase Auth with PKCE, sealed `mik_account` cookie) with the one-time, idempotent, race-safe `client_id` claim (adopt or merge on a second device), SoundCloud/Hypeddit link-outs, Festival Match (`/festival`), the buy list's Beatport note (wishlist = Phase 15). Migrations `20261209045000_festival_lookups.sql`, `20261209050000_accounts_claim.sql`. Vitest 1588 + 2, e2e 84, test:db 265, capture 56 ok / 0 console errors. Verified in mock mode only. Report: `qa/reports/phase-7.md`; setup: `docs/SPOTIFY_SETUP.md`, `docs/ACCOUNTS_SETUP.md`. |
-| 8 Hardening | `murmur/phase-8-hardening` (from `murmur/phase-7-integrations`) | — (8b opens it) | **In progress: 8a** (security, pipeline reliability, bundler, secrets) — see "Current phase and step"; 8b (Lighthouse, a11y, forced failures, coverage, full-cycle e2e, PR) after it |
+| 8 Hardening | `murmur/phase-8-hardening` (from `murmur/phase-7-integrations`) | — (8b opens it) | **8a done** (security, pipeline reliability, bundler, secrets — `qa/reports/phase-8.md` "8a"); **8b next** (Lighthouse, accessibility, forced failures, coverage, full-cycle e2e, PR) |
 | 9 Final QA | — | — | Not started |
 
 Merge order for this track: Kdog128/MixInKey#12 → #15 → #21 → #22 → #23 → #24 → #25 → … Each PR is stacked on the previous phase's branch while that PR is open; after a merge, retarget the next PR to `main` (GitHub does it automatically when the merged branch is deleted). The phases 10–18 PRs Kdog128/MixInKey#18 → #19 → #20 are stacked on `murmur/phase-1-foundations` too.
 
 ## Current phase and step
 
-**Phase 8a — Hardening (security, pipeline reliability, bundler, secrets) is in progress** on `murmur/phase-8-hardening` (pushed after every step; Kdog128/MixInKey#25 is still open, so this branch stacks on `murmur/phase-7-integrations`). Phase 8 is split: **8a** (this pass) and **8b** (Lighthouse, accessibility, forced-failure runs per provider, `lib/` coverage > 70 %, full-cycle e2e, report, PR). 8a doesn't open the PR.
+**Phase 8a is done; next is 8b** on the same branch `murmur/phase-8-hardening` (pushed; it stacks on `murmur/phase-7-integrations`, because Kdog128/MixInKey#25 is still open). Nothing is half-finished. The helper worktrees and branches (`wt-8a-pipeline`, `wt-8a-zod`, `wt-8a-bundler`) are merged and removed. The finish checks on the merged tree: lint 0 errors / 19 warnings, Vitest 1707 + 2 todo, test:db 287/287, e2e 89/89 (`E2E_SERVER=start`), build passes, tsc only the 3 compatibility-card errors, `.next/static` secrets grep clean, media check empty, no churn.
 
-**8a done so far (on the branch):**
-- `lib/rate-limit.ts` (the guest limiter moved here) + `limitRoute(request, name)` and one `ROUTE_LIMITS` table; 429 `{ error, code: "rate_limited", retry_after_ms }` + `Retry-After`; `RATE_LIMIT_SCALE` multiplies limits in mock mode only. Wired on research, Festival match, plan candidates, listening sync, Spotify playlist, sign-in email (per IP + per address), backup token (`app/api/rate-limited-routes.test.ts`).
-- Migration `supabase/migrations/20261209060000_share_scope_set_owner.sql`: `shared_gig()` answers pool tokens only (same signature/grants); `mixinkey_owns_setlist()` + two restrictive policies so `perform_sessions.setlist_id` can only name the caller's own set. `pnpm test:db` 286/286 (section 13).
-- Claimed client ids bound to the account session: `lib/account/visitor.ts` `readVisitor` in 40 route files (rule in its header and `docs/ACCOUNTS_SETUP.md`); `/api/account` gains `locked`; Settings locked notice + app-wide toast (`ACCOUNT_REQUIRED_EVENT` from `visitorFetch`). Route tests in `app/api/account/account-routes.test.ts`, e2e `qa/e2e/accounts.test.mjs` test 2.
-- `docs/SECRETS.md` (inventory, exposures incl. the GetSongBPM key in logs, bundle grep, rotation checklist).
+**What 8a built** (details in `qa/reports/phase-8.md`; route inventory in `qa/reports/phase-8-routes.md`):
+- **RLS.** Migration `supabase/migrations/20261209060000_share_scope_set_owner.sql`:
+  - `shared_gig()` answers pool tokens only, with the same signature and grants.
+  - `mixinkey_owns_setlist()` plus two restrictive policies, so `perform_sessions.setlist_id` can only name the caller's own set.
+  - `qa/db/assertions.sql` section 13 has a catch-all: every table the migrations add must have RLS on.
+- **Claimed ids are bound to the account.** `lib/account/visitor.ts` `readVisitor` is used in every per-visitor route; the rule is in its header and in `docs/ACCOUNTS_SETUP.md`.
+  - A claimed id needs its account's sealed `mik_account` cookie; without it the route answers 401 `account_required`.
+  - The Dig worker's self-fetch passes with `workerProof` (`x-mixinkey-worker`, an HMAC scoped to the run).
+  - `/api/account` reports `locked`; Settings shows a locked notice, and the app shows a toast (`ACCOUNT_REQUIRED_EVENT` from `visitorFetch`).
+- **Rate limits.** `lib/rate-limit.ts` `limitRoute` + `ROUTE_LIMITS` covers every route that costs money: 429 + `Retry-After`; `RATE_LIMIT_SCALE` works in mock mode only.
+- **Zod on every route we own.** 55 of 67 fully validated (`parseQuery`, `parseJsonBody`). Recs and Studio routes are coordinated.
+- **Pipeline.**
+  - `lib/http/backoff.ts` `providerFetch`: 429 backoff plus a cooldown circuit per provider.
+  - Analysis: the server waits 11 s, the browser 12 s, with "Still analyzing…" after 4 s (`lib/features-client.ts`).
+  - Search: 800 ms debounce, browser memory, and a server LRU.
+  - AcousticBrainz removed.
+  - Keyed logs redacted (`lib/http/redact.ts`).
+- **Bundler.** Keep Turbopack (`docs/BUNDLER.md`, `qa/bench/bundler.mjs`).
+- **Secrets.** `docs/SECRETS.md`: inventory, exposures and the owner's rotation checklist. Nothing was rotated.
+- **Coordination.** A comment on Kdog128/MixInKey#25 (issuecomment-7557368758) for the recs, phases 10–18 and dashboard agents.
 
-- Merged from the helper forks: Zod on every route we own (`qa/reports/phase-8-routes.md`: 33 → 55 of 67 fully validated) and pipeline reliability (`lib/http/backoff.ts` 429 backoff + cooldown for every provider, analysis 12 s + "Still analyzing…", search debounce 800 ms + browser memory + server LRU, AcousticBrainz removed, provider routes validated + limited, keyed logs removed, e2e `qa/e2e/pipeline.test.mjs`, pairs 01/02 uploaded). Report `qa/reports/phase-8.md` has 8a security, Zod, pipeline and coordination sections; coverage updated. Coordination comment on Kdog128/MixInKey#25 (issuecomment-7557368758, edited once).
-
-**Still open in 8a:** the bundler helper `/home/murmur/wt-8a-bundler` (local branch `phase-8a-bundler`: `qa/bench/bundler.mjs` committed, `docs/BUNDLER.md` pending) — merge it when it lands (`git merge --no-ff phase-8a-bundler`), then fill the report's bundler section and the coverage row "Evaluate Turbopack vs Webpack" (now partial). If that helper died, finish it: run `node qa/bench/bundler.mjs` (read its header), write `docs/BUNDLER.md` (numbers, panic matrix, recommendation; switch only if clearly better). Then the finish checks (done on 326b323: e2e 89/89 with `E2E_SERVER=start`, Vitest 1707 + 2 todo, test:db 287, lint 0 errors, build passes; re-run after the bundler merge).
+**What 8b must know:** see `qa/reports/phase-8.md` "For 8b".
+- `RATE_LIMIT_SCALE=20` must be set by any new server runner.
+- Forced 429s now recover, so test failures with `:500` and `:timeout` too.
+- Claimed ids need the account cookie.
+- Compatibility runs under the sidebar at 1440×900 (predates 8a).
+- Open gaps: `/api/tracks/essentia` can poison the shared cache; the restore "replace" isn't atomic.
 
 **Phase 7 recap.** **Claim design (7b):** the account's first claimed `client_id` becomes its canonical id (`account_links`); nothing moves. Another device either **adopts** the canonical id (browser switches its `dj-companion-client-id`; its guest id is remembered and restored on sign-out; no DB write) or **merges** its guest rows into it (`claim_client_data(user, client, 'merge')` re-keys `client_id` on every per-visitor table; the account's favorites/taste profile win, the device's duplicates stay behind as "kept"). `client_claims` has one row per claimed visitor id ever (PK) — idempotent ("already"), exclusive ("taken"), serialised by advisory locks (account, then visitor id). Server routes call it with the service key after verifying the Supabase JWT (`/auth/v1/user`).
 
@@ -76,9 +94,30 @@ What 5b built (details in `qa/reports/phase-5.md` "5b"):
 
 ## Exact next action
 
-1. `git fetch origin`; check `git log`, `git status`, the LOG tail and `/home/murmur/wt-8a-bundler` (the only helper left). Merge `phase-8a-bundler` when `docs/BUNDLER.md` is committed there, run `pnpm lint`, `pnpm test`, `pnpm test:db`, then remove the worktree and branch.
-2. Finish 8a: post one coordination comment on Kdog128/MixInKey#25 for the other agents (recs: `app/api/recommendations/**` have no Zod/rate limits, `lib/lastfm.ts` logs not-found as errors; phases 10–18: `app/api/studio/suggest` keys its limit on a raw client header; dashboard: the 3 tsc errors), write `qa/reports/phase-8.md` (8a: numbers tables — routes with Zod before→after, rate-limited routes, secret-grep hits, 429 recovery tests, timeout outcomes, bundler timings — plus the one uploaded pair), update `qa/ROADMAP_COVERAGE.md` (Build Log: analysis timeout, debounce + cache, Turbopack vs Webpack; Phase 8 items), then the finish checks: `pnpm lint` (0 errors), `pnpm test`, `pnpm test:db`, `pnpm test:e2e` with `E2E_SERVER=start` after `pnpm build`, the media check, no next-env/tsbuildinfo churn, push.
-3. Then **8b**: Lighthouse before/after on every page (desktop + mobile), accessibility (keyboard through the cycle, focus, contrast, reduced motion, labels), error/empty states proven with `MOCK_FAIL=<provider>` per provider (incl. `supabase-auth`), `lib/` coverage > 70 %, full-cycle e2e, `qa/run-capture.sh --phase=phase-8`, CHANGELOG, merge `origin/main` + `origin/murmur/phase-7-integrations`, then the PR (base `murmur/phase-7-integrations` while Kdog128/MixInKey#25 is open; title `Phase 8 — Hardening: … [murmur:mixinkey/dj-set-cycle-build]`). Remaining carry-overs for 8b: backup restore "replace" isn't atomic (keep documented or a definer function), link-outs on `/t/<token>` (optional), `qa/harness.mjs` counting `net::ERR_ABORTED` from the walker's own navigation, the 3 compatibility-card tsc errors (check `main`).
+1. `git fetch origin`. Check Kdog128/MixInKey#25 and #24 for comments, and check `origin/main` for anything new. Merge it in if there is; keep this track's `qa/HANDOFF.md`.
+2. Build **8b** on `murmur/phase-8-hardening`. Commit, push and add a `[phase-8]` LOG line after each step.
+   - **Lighthouse before and after on every page**, desktop and mobile. "Before" is `/home/murmur/wt-phase8-before` (at `origin/murmur/phase-7-integrations`). Put the table in the report, and fix the worst offenders. The artwork mosaic must stay cheap and keep pausing when the tab is hidden.
+   - **Accessibility:**
+     - keyboard through the whole cycle;
+     - focus states;
+     - contrast;
+     - `prefers-reduced-motion` turns the visualizer down;
+     - labels on custom controls.
+   - **Error and empty states.** Prove them by running the cycle with each mock provider forced to fail: `MOCK_FAIL=<p>:500` and `:timeout` for each of `spotify`, `reccobeats`, `getsongbpm`, `soundnet`, `musicbrainz`, `lastfm`, `deezer`, `itunes`, `perplexity` and `supabase-auth`.
+   - **`lib/` coverage above 70 %** (`pnpm test:coverage`).
+   - **e2e over the full cycle**, from brief to review.
+   - **Carry-overs:**
+     - Backup restore "replace" isn't atomic: add a definer function, or keep it documented.
+     - `/api/tracks/essentia` can poison the shared cache.
+     - Link-outs on `/t/<token>` (optional).
+     - `qa/harness.mjs` counts `net::ERR_ABORTED` from the walker's own navigation as a failed request.
+3. **Then:**
+   - `qa/run-capture.sh --phase=phase-8`;
+   - the CHANGELOG `### Phase 8 — Hardening` entry;
+   - report and coverage updates;
+   - every check (`pnpm lint`, `pnpm test`, `pnpm test:db`, `pnpm test:e2e` with `E2E_SERVER=start`, `pnpm build`, the secrets grep, the media check, no churn);
+   - merge `origin/main` and `origin/murmur/phase-7-integrations`;
+   - open the PR: base `murmur/phase-7-integrations` while Kdog128/MixInKey#25 is open, title `Phase 8 — Hardening: … [murmur:mixinkey/dj-set-cycle-build]`. In the body, embed the two 8a pairs from the report.
 
 ## Open problems
 

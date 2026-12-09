@@ -249,6 +249,39 @@ The only console errors in `qa/console/phase-8a-pairs.log` are the injected 429s
 2. **A rate-limited search** (desktop 1440×900, Spotify search answers 429 with `Retry-After: 9`, injected). Before: "No tracks found for 'umoya'". After: "Search is busy. Try again in 9 s.", with the results already shown kept.
    ![Rate-limited search](https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a25807-516d-7c70-94e3-3c3445272da1/ca5b3de8-268e-4996-bc69-5ef37f37998e)
 
+## 8a — Turbopack vs Webpack
+
+Full write-up: `docs/BUNDLER.md`. Measured with `qa/bench/bundler.mjs` (build, dev, HMR, serve and stress modes).
+
+**Recommendation: keep Turbopack**, Next 16's default for `next dev` and `next build`. Nothing was switched: the scripts and `next.config.mjs` are unchanged. `--webpack` builds and runs this app, so it's a working fallback.
+
+Numbers are medians of 3. The two bundlers ran interleaved, at load 0–5.3 on 18 vCPUs; runs taken under other agents' load are reported separately in the doc.
+
+| Measure | Turbopack | webpack |
+| --- | --- | --- |
+| `next build`, clean `.next` | **6.4 s** | 22.3 s |
+| `next build`, `.next/cache` kept | **6.5 s** | 14.5 s |
+| `.next` after a clean build | **84 MB** | 686 MB |
+| dev cold: first `/` 200 | **2.9 s** | 5.3 s |
+| dev warm: first `/` 200 | **0.8 s** | 3.5 s |
+| dev warm: first `/gigs` | **67 ms** | 1.7 s |
+| HMR: edit → browser (n=9) | **82 ms** | 780 ms |
+| `next start`: 8 pages/APIs; e2e navigation + gigs + plan | 8/8, 16/16 | 8/8, 16/16 |
+
+**Panic reproduction:**
+- **Cache abuse didn't corrupt anything.** Across 38 dev restarts with edits, 36 SIGKILLs (mid-compile, mid-start, and while the cache was being saved), 3 caches left by another branch and 6 branch switches under a running server, neither bundler ever corrupted its cache.
+- **Concurrent runs are refused cleanly.** A second `next build` or `next dev` in the same directory gets Next's lock error ("Another … is already running").
+- **The recorded panics reproduce exactly one way.** If `node_modules/next` disappears under a running Turbopack dev server (what `pnpm add` or `pnpm install` does), the server dies with `FATAL … Next.js package not found`. The text matches the 01:27Z (Phase 17) and 14:20Z panics. A restart fixes it, and nothing is corrupted.
+- **webpack has its own failure.** While recompiling under load, it served 7 HTTP 500s (`Manifest file is empty`).
+- **Two Turbopack compile stalls didn't reproduce.** Both happened under load 44–84 or right after a 486-file branch switch. A server started on a copy of the stalled cache was fast, so the cache wasn't corrupt.
+- **Side finding.** In Turbopack dev, any file written under the project root re-runs PostCSS/Tailwind, gitignored or not.
+
+**Runbook** (in the doc):
+- Stop dev servers before `pnpm add`, `pnpm install` or a dependency-changing branch switch.
+- `rm -rf .next/dev/types` clears the TS1128 seen in 7a.
+- `rm -rf .next/dev/cache` clears a stall.
+- `rm -rf .next/dev` or `rm -rf .next` is the last resort.
+
 ## 8a — Coordinated with other agents
 
 Posted on Kdog128/MixInKey#25 (issuecomment-7557368758). We didn't edit their files.
@@ -260,3 +293,31 @@ Posted on Kdog128/MixInKey#25 (issuecomment-7557368758). We didn't edit their fi
 - **Phases 10–18:** `app/api/studio/suggest` keys its per-visitor daily limit on a raw client header. A fresh uuid on each request gets a fresh allowance, so only the global cap holds.
 - **Compatibility dashboard:** `components/compatibility-card.tsx` on `main` (142182f) still has the 3 tsc errors, so `typescript.ignoreBuildErrors` stays.
 - **Edited later on the same comment:** `lib/lastfm.ts` can't back off on 429 (it returns empty on any error). The opt-in is `providerFetch("lastfm", …)`.
+
+## 8a — Checks
+
+| Check | Phase 7 head | 8a |
+| --- | --- | --- |
+| `pnpm lint` | 0 errors / 19 warnings | 0 errors / 19 warnings |
+| `pnpm test` (Vitest) | 1588 + 2 todo | 1707 + 2 todo |
+| `pnpm test:db` | 265 | 287 |
+| `pnpm test:e2e` (`E2E_SERVER=start`) | 84/84 | 89/89 (+ accounts binding, + 4 pipeline) |
+| `pnpm build` | passes | passes (Turbopack, about 6–8 s) |
+| `pnpm typecheck` | the 3 compatibility-card errors | the same 3 |
+| `.next/static` secrets grep | clean | clean (101 files) |
+| Media check, `next-env.d.ts` / `tsconfig.tsbuildinfo` churn | none | none |
+
+The e2e run was on the merged security, Zod and pipeline tree (2ae5b83). The bundler merge after it adds only a doc, a bench script and a `.gitignore` line. An earlier full run under load average 35–85, while three helpers built and tested at the same time, failed 5 tests on timeouts and one renderer crash; all of them pass on a quiet machine.
+
+## For 8b
+
+- **Lighthouse and accessibility.** Compatibility's content runs under the fixed sidebar at 1440×900 ("TRACK 1" is cut off). This predates 8a and is the same on the Phase 7 base.
+- **Forced failures.** `MOCK_FAIL=<provider>:429` now recovers through the backoff circuit, so the 8b runs should also use `:500` and `:timeout` to see the degraded states. Forced 429s carry `Retry-After` (`MOCK_RETRY_AFTER`, default 1 s). `supabase-auth` is a provider too.
+- **Rate limits in long runs.** Every request in e2e and capture comes from 127.0.0.1. `qa/e2e/server.mjs` and `qa/run-capture.sh` set `RATE_LIMIT_SCALE=20` (mock mode only); any new runner that starts a server needs it too. Route tests that call limited routes repeatedly reset the limiter (`resetRouteLimits`, also in `vitest.setup.ts`).
+- **Accounts.** A test that claims an id must keep the account cookie for later requests with that id. Without it, every per-visitor route answers 401 `account_required`, by design.
+- **Known gaps:**
+  - `/api/tracks/essentia` still lets any caller write a BPM/key into the shared `tracks_cache`. It's validated and rate-limited, but the cache can still be poisoned. A fix needs a design call: trust only confirmed values, or keep them per visitor.
+  - Backup restore "replace" isn't atomic.
+  - `shared_tracklist()` returns no link-outs.
+  - The MusicBrainz step is now a pure delay.
+- **Bundler.** Stop dev servers before `pnpm add` or `pnpm install`. QA scripts that write into the repo while `next dev` runs re-trigger PostCSS on every write.
