@@ -564,7 +564,7 @@ delete from public.setlists where id = '0d000000-0000-4000-8000-000000000001';
 select qa.ok('fk: deleting a saved set keeps its perform session (setlist_id set null)',
   (select setlist_id from public.perform_sessions where id = 'a5000000-0000-4000-8000-000000000002') is null);
 
--- ─── 10. Phase 2: research state (20261209030000_dig_research_state) ───────
+-- ─── 10. Phase 2: research state (20261209030500_dig_research_state) ───────
 
 reset role;
 select qa.headers('{}');
