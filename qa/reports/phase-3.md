@@ -132,10 +132,10 @@ Rough transitions in the result: 0 in nine of ten runs, 1 in the 90-minute wheel
 
 | | Phase 2 head | After 3a | After 3b (PR) |
 | --- | --- | --- | --- |
-| `pnpm test` (Vitest) | 583 + 2 todo | 611 + 2 todo | TEST_COUNT |
-| `pnpm test:db` | 187 | 187 | DB_COUNT (no migration) |
-| `pnpm test:e2e` | 21 | 33 | E2E_COUNT |
-| `pnpm lint` | 0 errors / 20 warnings | 0 / 19 | LINT |
+| `pnpm test` (Vitest) | 583 + 2 todo | 611 + 2 todo | 765 + 2 todo (lib/plan 76, lib/rekordbox 21, placeholder pool 6) |
+| `pnpm test:db` | 187 | 187 | 187 (no migration) |
+| `pnpm test:e2e` | 21 | 33 | 44 (`plan.test.mjs` 8; with main's RMX ×2 and Studio) |
+| `pnpm lint` | 0 errors / 20 warnings | 0 / 19 | 0 / 19 |
 | `tsc --noEmit` errors | 3 | 3 | 3 (compatibility-card) |
 | `pnpm build` | passes | passes | passes |
 
