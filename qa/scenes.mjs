@@ -1284,42 +1284,251 @@ const PHASE_5B = {
 };
 
 /**
- * Phase 5c, Chill mode (brand new: the "before" half is the Phase 5b launcher
- * on the same gig, which has no Chill mode). One desktop still
- * mid-track: the visualizer full screen on the playing preview, now playing
- * with its progress, the queue with each blend, the fits for what's playing
- * and rolling on, and the request QR when the request link is on.
+ * Phase 5c: guest requests, crowd reactions, the party playlist, Chill mode.
+ * Two sets, by base, so no "before" repeats one already posted:
+ * - `phase-5c` against the PR's base, Phase 4 (`--base-dir=/home/murmur/wt-phase5-before`):
+ *   the brand-new guest pages (before: Phase 4's 404 at the same route) and
+ *   the gig page's party playlist (before: the same spot on Phase 4's gig page).
+ * - `phase-5c-dj` against Phase 5b (55d867d, `--base-dir=/home/murmur/wt-phase5b`):
+ *   screens 5a/5b built that 5c changed — Perform mode's Requests tab and
+ *   reaction meter (before: 5b's Perform mode at the same moment), and Chill
+ *   mode on a phone (before: 5b's launcher there, which has no Chill mode).
+ *   Against Phase 4 both befores would be the launcher 5a's pairs already show.
+ * Guests other than the one on screen act through the public guest routes,
+ * exactly as their phones would (`x-guest-device` = one phone each).
  */
-const PHASE_5C_CHILL = {
+async function guestTrack(page, title) {
+  const { tracks = [] } = await (await page.request.get(`/api/spotify/search?q=${encodeURIComponent(title)}`)).json();
+  const t = tracks.find((x) => x.name === title) ?? tracks[0];
+  return { id: t.id, name: t.name, artist: t.artist, album: t.album ?? "", image: t.image ?? null, preview_url: t.preview_url ?? null, duration_ms: t.duration_ms ?? 0 };
+}
+
+/** One guest's request (or party suggestion) through the public route, from phone `device`. */
+async function guestSends(page, token, title, { name, message, device }) {
+  const res = await page.request.post(`/api/guest/${token}`, { headers: { "x-guest-device": device }, data: { track: await guestTrack(page, title), guest_name: name, ...(message && { message }) } });
+  if (!res.ok()) throw new Error(`guest request ${title}: ${res.status()} ${await res.text()}`);
+}
+
+/** A batch of 🔥/❄️/🙌 taps from phone `device` (at most 5 of each per batch, like the page sends). */
+async function guestTaps(page, token, counts, device) {
+  const res = await page.request.post(`/api/guest/${token}/react`, { headers: { "x-guest-device": device }, data: { counts } });
+  if (!res.ok()) throw new Error(`guest taps: ${res.status()} ${await res.text()}`);
+}
+
+/** Perform mode's request link (Requests tab, R): its token; null on a build without requests. */
+async function openRequests(page) {
+  await page.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
+  await page.keyboard.press("r");
+  const open = page.getByRole("button", { name: "Open requests" });
+  if (!(await open.isVisible().catch(() => false))) return null;
+  await open.click(QUICK);
+  return new URL(await page.getByTestId("request-url").textContent(QUICK)).pathname.split("/").pop();
+}
+
+/** The demo set's party playlist on the gig page: its token (the DJ turned the link on). */
+async function openParty(page) {
+  await openGig(page, "Blue Light Friday");
+  await page.getByRole("button", { name: "Share a party link" }).click(QUICK);
+  return new URL(await page.getByTestId("party-url").textContent(QUICK)).pathname.split("/").pop();
+}
+
+/** The guest on screen picks `title` from the search and sends it with their name. */
+async function guestPicks(page, title, name, send) {
+  await page.getByTestId("guest-search").fill(title);
+  await page.getByTestId("guest-results").getByRole("button", { name: new RegExp(title) }).first().click(QUICK);
+  await page.getByTestId("guest-name").fill(name);
+  await page.getByRole("button", { name: send }).click(QUICK);
+  await page.getByTestId("guest-sent").waitFor(QUICK);
+}
+
+const PHASE_5C = {
+  labels: {
+    before: "Before — Phase 4 (mock mode)",
+    after: "After — Phase 5c (mock mode)",
+  },
+  scenes: [
+    {
+      id: "guest-pages-phone",
+      title: "New guest pages on a phone, no login: the request page from the QR during a set (now playing, 🔥 ❄️ 🙌 with the room’s totals, search and request, your requests and what the DJ did) and the party playlist page from a gig’s link (suggest tracks for the pool ahead of time)",
+      viewport: "mobile",
+      beforeOnce: "Phase 4: /request/<token> and /party/<token> don’t exist (the app’s 404)",
+      rows: [
+        {
+          label: "/request/<token> 19 min into the set: the DJ shows now playing (Overtime), the room tapped 🔥 18 · ❄️ 1 · 🙌 7 on it, Ana’s request was accepted (In the set), the search is ready for the next one",
+          async steps(page) {
+            await performPage(page);
+            let path = "/request/no-request-links-on-phase-4-0000";
+            const dj = await page.context().newPage();
+            try {
+              await dj.setViewportSize({ width: 1440, height: 900 });
+              const mode = await performSet(dj, [0, 5.5, 11, 16.5]);
+              await performClock(dj, mode, 19.25);
+              await dj.getByRole("button", { name: "Visuals and crowd screen" }).click(QUICK);
+              await dj.getByRole("switch", { name: /Now playing hidden/ }).click(QUICK);
+              await dj.getByRole("button", { name: "Close the panel" }).click(QUICK);
+              const token = await openRequests(dj);
+              if (token) path = `/request/${token}`;
+            } catch {
+              // Phase 4 has no Perform mode, so no request link: the phone gets the route's 404.
+            }
+            await page.bringToFront();
+            await page.goto(path);
+            if (path.includes("no-request-links")) return;
+            const token = path.split("/").pop();
+            await page.getByTestId("guest-now").getByText("Overtime").waitFor({ timeout: 15_000 });
+            await guestPicks(page, "Quay Lights", "Ana", "Send request");
+            await dj.getByRole("button", { name: "Accept Quay Lights" }).click({ timeout: 15_000 });
+            for (const [i, counts] of [{ fire: 5, ice: 0, hands: 3 }, { fire: 5, ice: 1, hands: 2 }, { fire: 4, ice: 0, hands: 2 }].entries()) await guestTaps(page, token, counts, `scene-guest-${i}`);
+            for (const _ of [1, 2, 3, 4]) await page.getByRole("button", { name: "Fire", exact: true }).click(QUICK);
+            await page.getByTestId("room-fire").getByText("18").waitFor({ timeout: 10_000 });
+            await page.getByTestId("guest-mine").locator("[data-status=accepted]").waitFor({ timeout: 10_000 });
+            await page.getByRole("button", { name: "Request another" }).click(QUICK);
+            await dj.close();
+          },
+        },
+        {
+          label: "/party/<token> before the gig (Blue Light Friday, Fri Dec 11): search to suggest, and Sam’s suggestions — one in the pool, one turned down, one waiting for the DJ",
+          async steps(page) {
+            await performPage(page);
+            const dj = await page.context().newPage();
+            await dj.setViewportSize({ width: 1440, height: 900 });
+            const token = await openParty(dj);
+            await page.bringToFront();
+            await page.goto(`/party/${token}`);
+            const suggestions = ["Midnight Savanna", "Satellite Kiss", "Okada Ride"];
+            for (const [i, title] of suggestions.entries()) {
+              if (i > 0) {
+                await page.waitForTimeout(5200); // one suggestion every 5 s per guest
+                await page.getByRole("button", { name: "Suggest another" }).click(QUICK);
+              }
+              await guestPicks(page, title, "Sam", "Suggest it");
+            }
+            await page.getByRole("button", { name: "Suggest another" }).click(QUICK);
+            await dj.reload();
+            await dj.getByRole("button", { name: "Add Midnight Savanna to the pool" }).click(QUICK);
+            await dj.getByRole("button", { name: "Reject Satellite Kiss" }).click(QUICK);
+            await dj.getByTestId("party-decided").waitFor(QUICK);
+            await page.getByTestId("guest-mine").locator("[data-status=dismissed]").waitFor({ timeout: 10_000 });
+            await page.getByTestId("guest-mine").locator("[data-status=accepted]").waitFor({ timeout: 10_000 });
+            await dj.close();
+          },
+        },
+      ],
+    },
+    {
+      id: "party-section",
+      title: "The gig page gains a Party playlist, between Prep and the pool: a link and QR friends use to suggest tracks before the gig, and the suggestions to review — Add puts one in the pool through the pool’s own import (the pool stays at 50), ✕ turns it down",
+      viewport: "desktop",
+      keepScroll: true,
+      async steps(page) {
+        await openGig(page, "Blue Light Friday");
+        const share = page.getByRole("button", { name: "Share a party link" });
+        if (await share.waitFor(QUICK).then(() => true, () => false)) {
+          await share.click(QUICK);
+          const token = new URL(await page.getByTestId("party-url").textContent(QUICK)).pathname.split("/").pop();
+          await guestSends(page, token, "Midnight Savanna", { name: "Sam", message: "Our song from Durban", device: "scene-friend-1" });
+          await guestSends(page, token, "Okada Ride", { name: "Priya", device: "scene-friend-2" });
+          await guestSends(page, token, "Low End Theory Club", { name: "Jules", message: "Peak-time weapon", device: "scene-friend-3" });
+          await page.reload();
+          await page.getByTestId("party-suggestion").nth(2).waitFor(QUICK);
+        }
+        // Both sides: the end of the Prep section near the top, so the slot right after it fills the frame.
+        const prep = page.locator("#prep");
+        await prep.getByRole("list", { name: "Prep checklist" }).locator(":scope > li").last().waitFor(QUICK);
+        const y = await prep.evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY - 150);
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+      },
+    },
+  ],
+};
+
+const PHASE_5C_DJ = {
   labels: {
     before: "Before — Phase 5b (mock mode)",
     after: "After — Phase 5c (mock mode)",
   },
   scenes: [
     {
-      id: "chill-mode",
-      title: "Chill mode, new on the /perform launcher (Start Chill mode on Blue Light Friday): the visualizer full screen on the playing preview, now playing with its progress, Play/Pause and Skip, the queue with each blend, the fits for what’s playing with Play next, rolling recommendations on, the request QR for guests",
+      id: "perform-requests",
+      title: "Perform mode takes guest requests: the Requests tab (header button with the waiting count, or R) with the request link and its QR, each request scored against now playing and the rest of the set with its best slot; Accept slots it in there; the crowd’s 🔥 ❄️ 🙌 on a live meter under up next",
       viewport: "desktop",
-      beforeOnce: "Phase 5b: the /perform launcher on Blue Light Friday has no Chill mode (no Start Chill mode; ?mode=chill is ignored)",
-      async steps(page) {
-        await performPage(page);
-        await launcherOnGig(page);
-        const start = page.getByRole("button", { name: "Start Chill mode" });
-        if (!(await start.isVisible().catch(() => false))) return;
-        await start.click(QUICK);
-        const mode = page.getByRole("dialog", { name: /^Chill mode/ });
-        await mode.locator("[data-testid=chill-now-playing][data-status=playing]").waitFor({ timeout: 20_000 });
-        await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20_000 });
-        await mode.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
-        // The request link (QR on screen for guests), when this build has it.
-        const share = mode.getByRole("button", { name: /^(Open|Turn on) (the )?request/i }).first();
-        if (await share.isVisible().catch(() => false)) {
-          await share.click(QUICK);
-          await mode.locator("[data-qr]").first().waitFor(QUICK);
-        }
-        // A few seconds into the preview: the progress bar and the visuals have moved.
-        await page.waitForTimeout(3000);
-      },
+      beforeOnce: "Phase 5b: Perform mode at the same moment (19 min in, Overtime playing) — no requests, no reaction meter; R does nothing",
+      rows: [
+        {
+          label: "The Requests tab, three guests waiting: scored best first (fits now / fits later / tricky), each with its mix badge out of Overtime and its best slot",
+          async steps(page) {
+            const mode = await performSet(page, [0, 5.5, 11, 16.5]);
+            await performClock(page, mode, 19.25);
+            const token = await openRequests(page);
+            if (!token) return;
+            await guestSends(page, token, "Quay Lights", { name: "Ana", message: "It’s my birthday!", device: "scene-guest-1" });
+            await guestSends(page, token, "Garage Gospel", { name: "Marcus", device: "scene-guest-2" });
+            await guestSends(page, token, "Ngiyabonga", { name: "Thandi", message: "For the Durban crew", device: "scene-guest-3" });
+            await page.getByTestId("guest-request").nth(2).waitFor({ timeout: 10_000 });
+          },
+        },
+        {
+          label: "After Accept on the best fit: it’s up next with its Request pill (Ana), the header’s count went down, and the room’s taps on Overtime fill the meter",
+          async steps(page) {
+            const mode = await performSet(page, [0, 5.5, 11, 16.5]);
+            await performClock(page, mode, 19.25);
+            const token = await openRequests(page);
+            if (!token) return;
+            await guestSends(page, token, "Quay Lights", { name: "Ana", message: "It’s my birthday!", device: "scene-guest-1" });
+            await guestSends(page, token, "Garage Gospel", { name: "Marcus", device: "scene-guest-2" });
+            await page.getByTestId("guest-request").nth(1).waitFor({ timeout: 10_000 });
+            await page.getByTestId("guest-request").first().getByRole("button", { name: /^Accept/ }).click(QUICK);
+            await page.getByRole("button", { name: "Close the panel" }).click(QUICK);
+            await page.getByRole("button", { name: "Dismiss", exact: true }).click(QUICK).catch(() => undefined);
+            for (const [i, counts] of [{ fire: 5, ice: 0, hands: 3 }, { fire: 5, ice: 1, hands: 2 }, { fire: 4, ice: 0, hands: 2 }, { fire: 3, ice: 0, hands: 1 }].entries()) await guestTaps(page, token, counts, `scene-guest-${i}`);
+            await mode.locator("[data-testid=reaction-meter][data-total='26']").waitFor({ timeout: 10_000 });
+            await mode.getByTestId("request-pill").waitFor(QUICK);
+          },
+        },
+      ],
+    },
+    {
+      id: "chill-phone",
+      title: "Chill mode, new on the /perform launcher (Start Chill mode): on a phone, the visualizer on the playing preview with now playing, Play/Pause and Skip; below, the request QR for guests, the queue with each blend (an accepted request labelled with the guest), the fits for what’s playing, rolling recommendations, and the crowd meter",
+      viewport: "mobile",
+      keepScroll: true,
+      beforeOnce: "Phase 5b: the /perform launcher on Blue Light Friday on a phone — Start Perform mode and Open crowd screen, no Chill mode (?mode=chill is ignored)",
+      rows: [
+        {
+          label: "The first screen: the Camelot ring on the playing preview (Tension Wire, 4A), now playing with its progress, Play/Pause and Skip",
+          async steps(page) {
+            await performPage(page);
+            await launcherOnGig(page);
+            const start = page.getByRole("button", { name: "Start Chill mode" });
+            if (!(await start.isVisible().catch(() => false))) return scrollTo(page, page.getByRole("button", { name: "Start Perform mode" }), 300);
+            await start.click(QUICK);
+            const mode = page.getByRole("dialog", { name: /^Chill mode/ });
+            await mode.locator("[data-testid=chill-now-playing][data-status=playing]").waitFor({ timeout: 20_000 });
+            await mode.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
+            await page.waitForTimeout(3000);
+          },
+        },
+        {
+          label: "Scrolled down, requests open: the QR, Ana’s accepted request queued at its best slot (Request · Ana), the fits for what’s playing with rolling on",
+          async steps(page) {
+            await performPage(page);
+            await launcherOnGig(page);
+            const start = page.getByRole("button", { name: "Start Chill mode" });
+            if (!(await start.isVisible().catch(() => false))) return;
+            await start.click(QUICK);
+            const mode = page.getByRole("dialog", { name: /^Chill mode/ });
+            await mode.locator("[data-testid=chill-now-playing][data-status=playing]").waitFor({ timeout: 20_000 });
+            await mode.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
+            await mode.getByRole("button", { name: "Open requests" }).click(QUICK);
+            const token = new URL(await mode.getByTestId("request-url").textContent(QUICK)).pathname.split("/").pop();
+            await guestSends(page, token, "Low End Theory Club", { name: "Ana", device: "scene-guest-1" });
+            await mode.getByRole("button", { name: "Accept Low End Theory Club" }).click({ timeout: 10_000 });
+            await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20_000 });
+            await mode.getByTestId("request-qr").evaluate((el) => el.scrollIntoView({ block: "start" }));
+            await page.waitForTimeout(500);
+          },
+        },
+      ],
     },
   ],
 };
@@ -1332,5 +1541,6 @@ export const PHASES = {
   "phase-4": PHASE_4,
   "phase-5": PHASE_5,
   "phase-5b": PHASE_5B,
-  "phase-5c-chill": PHASE_5C_CHILL,
+  "phase-5c": PHASE_5C,
+  "phase-5c-dj": PHASE_5C_DJ,
 };

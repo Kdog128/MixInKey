@@ -271,7 +271,7 @@ export function PerformMode({
             <SetArc timeline={timeline} clock={clock} playing={playing} count={state.order.length} />
 
             {ended ? (
-              <SetDone elapsedMs={clock.elapsedMs} played={state.starts.length} offPlan={state.order.slice(0, state.starts.length).filter((t) => t.off_plan).length} skipped={state.skipped.length} onExit={onExit} onRestart={restart} />
+              <SetDone elapsedMs={clock.elapsedMs} played={state.starts.length} offPlan={state.order.slice(0, state.starts.length).filter((t) => t.off_plan).length} requests={state.order.slice(0, state.starts.length).filter((t) => t.request).length} skipped={state.skipped.length} onExit={onExit} onRestart={restart} />
             ) : (
               <>
                 <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -407,13 +407,14 @@ function HeaderButton({ label, onClick, count = 0, className, children }: { labe
   );
 }
 
-function SetDone({ elapsedMs, played, offPlan, skipped, onExit, onRestart }: { elapsedMs: number; played: number; offPlan: number; skipped: number; onExit: () => void; onRestart: () => void }) {
+function SetDone({ elapsedMs, played, offPlan, requests, skipped, onExit, onRestart }: { elapsedMs: number; played: number; offPlan: number; requests: number; skipped: number; onExit: () => void; onRestart: () => void }) {
   return (
     <section aria-label="Set done" className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center">
       <p className="gradient-flow-text text-4xl font-bold tracking-tight md:text-6xl">Set done</p>
       <p className="text-lg text-foreground/80 md:text-2xl">
         {formatDuration(elapsedMs)} · {played} {played === 1 ? "track" : "tracks"} played
         {offPlan > 0 && ` · ${offPlan} off-plan`}
+        {requests > 0 && ` · ${requests} ${requests === 1 ? "request" : "requests"}`}
         {skipped > 0 && ` · ${skipped} skipped`}
       </p>
       <p className="max-w-md text-sm text-foreground/60">The perform log has every step with its time, ready for the review.</p>

@@ -35,6 +35,11 @@ function Readings({ track, size, onTaps }: { track: PerformTrack; size: "lg" | "
           Off-plan · {FIT_SOURCE_LABELS[track.off_plan.source]}
         </span>
       )}
+      {track.request && (
+        <span className="rounded-full border border-fuchsia-300/45 bg-fuchsia-500/15 px-2.5 py-1 text-xs font-semibold text-fuchsia-200" data-testid="request-pill">
+          Request{track.request.guest && ` · ${track.request.guest}`}
+        </span>
+      )}
     </div>
   );
 }

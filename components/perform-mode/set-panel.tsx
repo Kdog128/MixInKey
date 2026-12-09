@@ -120,6 +120,7 @@ function RunningOrder({ state, onPlayNext }: { state: PerformState; onPlayNext: 
                 <span className="block truncate text-xs text-muted-foreground">
                   {track.artist}
                   {track.off_plan && ` · Off-plan (${FIT_SOURCE_LABELS[track.off_plan.source]})`}
+                  {track.request && ` · Request${track.request.guest ? ` (${track.request.guest})` : ""}`}
                 </span>
               </span>
               <span className="w-16 flex-shrink-0 text-right font-mono text-xs text-foreground/85">

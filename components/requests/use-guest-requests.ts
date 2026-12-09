@@ -103,6 +103,7 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
     return () => window.clearInterval(id);
   }, [token, base, nowKey]);
 
+  const answered = useRef(new Set<string>());
   const position = now?.position ?? null;
   useEffect(() => {
     if (!token) return;
@@ -111,7 +112,8 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
       const res = await visitorFetch(base).catch(() => null);
       const body = (await res?.json().catch(() => null)) as { pending?: GuestRequest[]; reactions?: ReactionCounts; position?: number | null; server_time?: string } | null;
       if (!live || !res?.ok || !body) return;
-      setPending(body.pending ?? []);
+      // A poll that left before the DJ's answer landed would bring the request back for a moment.
+      setPending((body.pending ?? []).filter((r) => !answered.current.has(r.id)));
       const serverTime = Date.parse(body.server_time ?? "");
       if (Number.isFinite(serverTime)) setSkewMs(serverTime - Date.now());
       // Taps for a track that's no longer playing (the PUT hasn't landed yet) don't belong on the meter.
@@ -135,6 +137,7 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
 
   const decide = useCallback(
     async (id: string, status: "accepted" | "dismissed", score: number | null = null) => {
+      answered.current.add(id);
       setPending((list) => list.filter((r) => r.id !== id));
       await visitorFetch(`${base}/${id}`, { method: "PATCH", ...json({ status, score }) }).catch(() => null);
     },
