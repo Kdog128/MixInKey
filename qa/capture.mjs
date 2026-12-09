@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+/**
+ * Full-cycle health walk of a running MixInKey server (normally mock mode).
+ *
+ *   node qa/capture.mjs --phase=phase-0 [--base-url=http://localhost:3000 | BASE_URL=…]
+ *                       [--viewport=desktop|mobile|both] [--no-screenshots] [--strict]
+ *
+ * Walks today's pages (Compatibility empty → one track → two-track report),
+ * then the DJ set cycle brief → pool → reactions → set → exports → perform →
+ * review, then Favorites, Recommendations and History. Cycle stages that don't
+ * exist yet (route 404s or its landmark is missing) are skipped with a log line
+ * naming the phase that adds them; that phase replaces the stage's `path`,
+ * `landmark` and `run` below with the real ones.
+ *
+ * Fixed inputs come from `qa/harness.mjs` (frozen clock, one client_id per
+ * viewport, reduced motion, seeded Math.random). Unlike `qa/pairs.mjs` the app
+ * runs "live" here (mosaic crossfades on) — this is a health check, not evidence.
+ *
+ * Outputs:
+ *   qa/screenshots/<phase>/capture/<NN>-<step>-<viewport>.png   (gitignored, kept local)
+ *   qa/console/<phase>.log   every console message, page error and failed request
+ *                            (network or HTTP >= 400), grouped by step, with totals (committed)
+ * Exit code: 1 if the script crashes or the server is unreachable; with --strict
+ * also when any console error / page error was seen; otherwise 0.
+ */
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { chromium } from "playwright";
+import {
+  CLOCK,
+  ConsoleLog,
+  REPO_ROOT,
+  clientIdFor,
+  ensureDir,
+  loadLargestSavedSet,
+  openPage,
+  parseArgs,
+  pickTrack,
+  relPath,
+  settle,
+  waitForCompatibility,
+} from "./harness.mjs";
+
+const args = parseArgs();
+const phase = args.phase ?? "phase-0";
+const baseURL = (args["base-url"] ?? process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const viewports = args.viewport && args.viewport !== "both" ? [args.viewport] : ["desktop", "mobile"];
+const screenshots = !args["no-screenshots"];
+
+/**
+ * Ordered walk. `path` is probed first (404 → skip); `landmark` must become
+ * visible after navigation (else skip); `run` performs the step's actions.
+ * Steps share one page per viewport, so later steps may rely on earlier ones.
+ * Placeholder routes for unbuilt stages are guesses — the phase that builds a
+ * stage sets the real path/landmark/run.
+ */
+const STEPS = [
+  { id: "compat-empty", title: "Compatibility — empty state", path: "/", landmark: "Compatibility" },
+  {
+    id: "compat-one-track",
+    title: "Compatibility — one track selected",
+    run: (page) => pickTrack(page, "Track 1", "low tide", "Low Tide Signals"),
+  },
+  {
+    id: "compat-results",
+    title: "Compatibility — two-track report",
+    fullPage: true,
+    async run(page) {
+      await pickTrack(page, "Track 2", "rubber floor", "Rubber Floor");
+      await waitForCompatibility(page);
+    },
+  },
+  { id: "brief", title: "Dig — gig brief", addedIn: "Phase 2 (Dig)", path: "/dig", landmark: /describe the night/i },
+  { id: "pool", title: "Dig — research pool", addedIn: "Phase 2 (Dig)", path: "/dig/pool", landmark: /pool/i },
+  { id: "reactions", title: "Dig — reactions + bench", addedIn: "Phase 2 (Dig)", path: "/dig/bench", landmark: /bench/i },
+  {
+    id: "set",
+    title: "Plan — Set Planner with the largest saved set",
+    addedIn: "Phase 3 (Plan)",
+    path: "/setlist",
+    landmark: "Energy Arc",
+    fullPage: true,
+    run: loadLargestSavedSet,
+  },
+  { id: "exports", title: "Prep — exports", addedIn: "Phase 4 (Prep)", path: "/prep", landmark: /export/i },
+  { id: "perform", title: "Play — Perform mode", addedIn: "Phase 5 (Play)", path: "/play", landmark: /perform/i },
+  { id: "review", title: "Review — post-set review", addedIn: "Phase 6 (Review)", path: "/review", landmark: /review/i },
+  { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },
+  { id: "recommendations", title: "Recommendations", path: "/recommendations", landmark: "Recommendations", fullPage: true },
+  { id: "history", title: "History", path: "/history", landmark: "History", fullPage: true },
+];
+
+const shotDir = ensureDir(resolve(REPO_ROOT, "qa/screenshots", phase, "capture"));
+const logPath = resolve(ensureDir(resolve(REPO_ROOT, "qa/console")), `${phase}.log`);
+const log = new ConsoleLog([
+  `# capture ${phase} — ${baseURL} — viewports: ${viewports.join(", ")}`,
+  `# browser clock frozen at ${CLOCK}; client_id per viewport: ${viewports.map((v) => `${v}=${clientIdFor(`capture:${v}`)}`).join(", ")}`,
+]);
+const tally = { ok: 0, failed: 0, skipped: 0 };
+let crashed = false;
+
+async function runStep(page, step, nn, viewport) {
+  log.step(`[${viewport}] ${nn} ${step.id} — ${step.title}`);
+  if (step.path) {
+    const res = await page.request.get(step.path, { failOnStatusCode: false });
+    if (res.status() === 404) {
+      tally.skipped++;
+      log.note(`skip: ${step.path} is 404 — not built yet${step.addedIn ? ` (arrives in ${step.addedIn})` : ""}`);
+      return;
+    }
+    await page.goto(step.path);
+    const found = await page
+      .getByRole("heading", { name: step.landmark })
+      .first()
+      .waitFor({ timeout: 15000 })
+      .then(() => true, () => false);
+    if (!found) {
+      tally.skipped++;
+      log.note(`skip: ${step.path} has no "${step.landmark}" landmark${step.addedIn ? ` (arrives in ${step.addedIn})` : ""}`);
+      return;
+    }
+  }
+  try {
+    await step.run?.(page);
+    tally.ok++;
+    log.note("step: ok");
+  } catch (err) {
+    tally.failed++;
+    log.note(`step: FAILED — ${String(err?.message ?? err).split("\n")[0]}`);
+    await page.keyboard.press("Escape"); // close any open search dropdown so the next step can act
+  }
+  await settle(page);
+  if (screenshots) {
+    const path = resolve(shotDir, `${nn}-${step.id}-${viewport}.png`);
+    await page.screenshot({ path, animations: "disabled", fullPage: step.fullPage ?? false });
+    log.note(`shot: ${relPath(path)}`);
+  }
+  await log.flush();
+}
+
+const browser = await chromium.launch();
+try {
+  const probe = await fetch(baseURL).catch((err) => err);
+  if (probe instanceof Error) throw new Error(`Server at ${baseURL} is unreachable (${probe.message}). Start it first (see qa/run-capture.sh).`);
+  for (const viewport of viewports) {
+    const { context, page } = await openPage(browser, { baseURL, viewport, clientId: clientIdFor(`capture:${viewport}`) });
+    log.attach(page);
+    for (const [index, step] of STEPS.entries()) {
+      await runStep(page, step, String(index + 1).padStart(2, "0"), viewport);
+    }
+    await context.close();
+  }
+} catch (err) {
+  crashed = true;
+  log.step("crash");
+  log.note(String(err?.stack ?? err));
+  console.error(err);
+} finally {
+  await browser.close();
+  await log.flush();
+  writeFileSync(
+    logPath,
+    log.format([`steps: ${tally.ok} ok, ${tally.failed} failed, ${tally.skipped} skipped${crashed ? " — SCRIPT CRASHED" : ""}`])
+  );
+}
+
+const { errors, pageErrors, failedRequests } = log.counts();
+console.log(
+  `[capture] ${tally.ok} ok, ${tally.failed} failed, ${tally.skipped} skipped; console errors ${errors}, page errors ${pageErrors}, failed requests ${failedRequests} → ${relPath(logPath)}`
+);
+process.exitCode = crashed || (args.strict && errors + pageErrors > 0) ? 1 : 0;
