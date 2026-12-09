@@ -117,8 +117,9 @@ export function renderFixture(name: StudioFixture): {
     vocal: new Float32Array(total),
   };
   const rand = mulberry32(spec.root * 977 + spec.bpm);
+  // +1 sample so a beat that starts exactly on a bar line (after rounding) belongs to that bar.
   const playing = (part: Part, sample: number) =>
-    spec.bars[Math.min(spec.bars.length - 1, Math.floor(sample / bar))].includes(part);
+    spec.bars[Math.min(spec.bars.length - 1, Math.floor((sample + 1) / bar))].includes(part);
   // i - v - VI - iv in natural minor, as semitones above the root.
   const progression = [0, 7, 8, 5];
 
