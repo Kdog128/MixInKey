@@ -149,25 +149,24 @@ export function ArcChart({ tracks, height, lineMode, onBpmChange }: ArcChartProp
   }, [idsKey, reveal]);
 
   // BPM changes: one per animation frame while dragging.
-  const flush = useCallback(() => {
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+  const apply = useCallback(() => {
     rafRef.current = null;
     const pending = pendingRef.current;
     pendingRef.current = null;
     if (pending) onBpmChange(pending.index, pending.bpm);
   }, [onBpmChange]);
 
+  const flush = useCallback(() => {
+    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    apply();
+  }, [apply]);
+
   const schedule = useCallback(
     (index: number, bpm: number) => {
       pendingRef.current = { index, bpm };
-      rafRef.current ??= requestAnimationFrame(() => {
-        rafRef.current = null;
-        const pending = pendingRef.current;
-        pendingRef.current = null;
-        if (pending) onBpmChange(pending.index, pending.bpm);
-      });
+      rafRef.current ??= requestAnimationFrame(apply);
     },
-    [onBpmChange]
+    [apply]
   );
 
   useEffect(() => () => flush(), [flush]);
