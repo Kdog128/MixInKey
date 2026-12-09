@@ -2201,10 +2201,11 @@ const PHASE_8A = {
         await page.mouse.move(5, 5);
         await page.waitForTimeout(5000);
       },
+      // The loading card only, right of the sidebar (at 1440×900 the page's content runs under it, on the base too).
       clip: async (page) => {
-        const picks = await page.getByRole("region", { name: "Track selection" }).boundingBox();
         const card = await page.getByText(/Analyzing tracks…|Still analyzing…/).locator("xpath=ancestor::div[contains(@class, 'p-12')][1]").boundingBox();
-        return picks && card ? fitClip({ x: Math.min(picks.x, card.x) - 16, y: picks.y - 16, width: Math.max(picks.width, card.width) + 32, height: card.y + card.height - picks.y + 32 }) : undefined;
+        const left = 248;
+        return card ? fitClip({ x: left, y: card.y - 16, width: card.x + card.width + 16 - left, height: card.height + 32 }) : undefined;
       },
     },
     {

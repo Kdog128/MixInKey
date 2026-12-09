@@ -1,0 +1,59 @@
+# pairs phase-8a — before http://127.0.0.1:3352, after http://127.0.0.1:3350
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 still-analyzing — before (http://127.0.0.1:3352) ==
+  [console.info] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+  [console.log] [HMR] connected
+  [console.info] [mixinkey] visitor client_id 299c32eb-800d-4e41-9cbc-afa5f63b8304
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.08425366086885333, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [console.log] [Fast Refresh] rebuilding
+  [console.log] [Fast Refresh] done in 0ms
+  steps: ok
+  shot: qa/screenshots/phase-8a/01-still-analyzing-before.png
+
+== 01 still-analyzing — after (http://127.0.0.1:3350) ==
+  [console.info] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+  [console.log] [HMR] connected
+  [console.info] [mixinkey] visitor client_id 299c32eb-800d-4e41-9cbc-afa5f63b8304
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 92, clientUniqueAfterDedupe: 92, rawFromApi: 92}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.08425366086885333, uniquePoolSize: 92, tileCount: 72, cols: 12, maxRepeatCount: 1} (×2)
+  [console.log] [Fast Refresh] rebuilding (×2)
+  [console.log] [Fast Refresh] done in 0ms (×2)
+  steps: ok
+  shot: qa/screenshots/phase-8a/01-still-analyzing-after.png
+
+== 02 search-rate-limited — before (http://127.0.0.1:3352) ==
+  [console.info] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+  [console.log] [HMR] connected
+  [console.info] [mixinkey] visitor client_id 651c6c00-fef8-4cd8-a144-c6b225bf7320
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.08425366086885333, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [console.log] [Fast Refresh] rebuilding
+  [console.log] [Fast Refresh] done in 0ms
+  [http 429] GET http://127.0.0.1:3352/api/spotify/search?q=umoya
+  [console.error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+  steps: ok
+  shot: qa/screenshots/phase-8a/02-search-rate-limited-before.png
+
+== 02 search-rate-limited — after (http://127.0.0.1:3350) ==
+  [console.info] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+  [console.log] [HMR] connected
+  [console.info] [mixinkey] visitor client_id 651c6c00-fef8-4cd8-a144-c6b225bf7320
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 92, clientUniqueAfterDedupe: 92, rawFromApi: 92}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.08425366086885333, uniquePoolSize: 92, tileCount: 72, cols: 12, maxRepeatCount: 1} (×2)
+  [console.log] [Fast Refresh] rebuilding (×2)
+  [console.log] [Fast Refresh] done in 0ms (×2)
+  [http 429] GET http://127.0.0.1:3350/api/spotify/search?q=umoya
+  [console.error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+  steps: ok
+  shot: qa/screenshots/phase-8a/02-search-rate-limited-after.png
+
+== Summary ==
+pairs: 2
+console errors: 2, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 2
+
+Distinct errors and failed requests:
+  2× [console.error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+  1× [http 429] GET http://127.0.0.1:3352/api/spotify/search?q=umoya
+  1× [http 429] GET http://127.0.0.1:3350/api/spotify/search?q=umoya

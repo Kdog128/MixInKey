@@ -195,16 +195,18 @@ export function TrackSearch({
       if (res.ok) searchMemory.remember(q, data.tracks ?? []);
       if (latestQueryRef.current !== q) return;
       const wait = rateLimitWait(res);
-      if (wait != null) {
-        setSearchNotice(`Search is busy. Try again in ${waitSeconds(wait)}.`);
-      } else if (!res.ok) {
-        setSearchNotice(data.error ?? "Search failed. Try again.");
+      if (wait != null || !res.ok) {
+        setSearchNotice(wait != null ? `Search is busy. Try again in ${waitSeconds(wait)}.` : (data.error ?? "Search failed. Try again."));
+        setOpen(true);
       } else {
         setSearchNotice(null);
         showResults(data.tracks ?? []);
       }
     } catch {
-      if (latestQueryRef.current === q) setSearchNotice("Search failed. Check your connection.");
+      if (latestQueryRef.current === q) {
+        setSearchNotice("Search failed. Check your connection.");
+        setOpen(true);
+      }
     } finally {
       pendingRef.current -= 1;
       setLoading(pendingRef.current > 0);
@@ -677,7 +679,7 @@ export function TrackSearch({
             </div>
           )}
 
-          {query.trim().length >= 2 && results.length === 0 && !loading && !isFavorites && (open || searchNotice) && (
+          {open && query.trim().length >= 2 && results.length === 0 && !loading && !isFavorites && (
             <div className={cn(SEARCH_DROPDOWN_CLASS, "p-6 text-center")}>
               <p className="text-sm text-muted-foreground" role="status">
                 {searchNotice ?? <>No tracks found for &ldquo;{query}&rdquo;</>}
