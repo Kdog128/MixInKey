@@ -302,9 +302,9 @@ async function serve() {
           stdio: ["ignore", "pipe", "pipe"],
           timeout: 600_000,
         }).toString();
-        e2e = { ok: true, summary: output.split("\n").filter((line) => /^# (tests|pass|fail)/.test(line)).join(" ") };
+        e2e = { ok: true, summary: output.split("\n").filter((line) => /^(#|ℹ) (tests|pass|fail) /.test(line)).join(" ") };
       } catch (err) {
-        e2e = { ok: false, summary: String(err.stdout ?? err.message).split("\n").filter((line) => /^# (tests|pass|fail)|not ok/.test(line)).join(" | ") };
+        e2e = { ok: false, summary: String(err.stdout ?? err.message).split("\n").filter((line) => /^(#|ℹ) (tests|pass|fail) |not ok|✖/.test(line)).join(" | ") };
       }
     }
     await stop(server);
