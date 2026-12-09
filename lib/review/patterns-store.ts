@@ -28,7 +28,7 @@ import { setPatterns, type ReviewedSet } from "@/lib/review/patterns";
 import { summarizeSet } from "@/lib/review/review";
 import { gigDigTracks, gigLogs, type GigLog } from "@/lib/review/store";
 
-type Db = Pick<SupabaseClient, "from">;
+type Db = Pick<SupabaseClient, "from" | "rpc">;
 
 const PLAYED = new Set(["played", "reviewed"]);
 
