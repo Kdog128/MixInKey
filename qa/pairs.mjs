@@ -100,7 +100,7 @@ try {
         stepErrors[side] = String(err?.message ?? err).split("\n")[0];
         log.note(`steps: FAILED — ${stepErrors[side]} (shot taken at the resulting state)`);
       }
-      await settle(page);
+      if (!scene.live) await settle(page);
       if (!scene.keepScroll) await page.evaluate(() => window.scrollTo(0, 0));
       files[side] = resolve(outDir, `${nn}-${scene.id}-${side}.png`);
       await page.screenshot({ path: files[side], animations: "disabled", fullPage: scene.fullPage ?? false });

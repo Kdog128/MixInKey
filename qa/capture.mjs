@@ -6,8 +6,9 @@
  *                       [--viewport=desktop|mobile|both] [--no-screenshots] [--strict]
  *
  * Walks today's pages (Compatibility empty → one track → two-track report),
- * then the DJ set cycle gigs → gig page → brief → pool → reactions → set →
- * exports → perform → review, then Favorites, Recommendations and History. Cycle stages that don't
+ * then the DJ set cycle gigs → gig page → brief → research → pool →
+ * reactions → taste → seed track → set → exports → perform → review, then
+ * Favorites, Recommendations and History. Cycle stages that don't
  * exist yet (route 404s or its landmark is missing) are skipped with a log line
  * naming the phase that adds them; that phase replaces the stage's `path`,
  * `landmark` and `run` below with the real ones.
@@ -81,9 +82,79 @@ const STEPS = [
       await page.getByRole("heading", { level: 1, name: "Blue Light Friday" }).waitFor();
     },
   },
-  { id: "brief", title: "Dig — gig brief", addedIn: "Phase 2 (Dig)", path: "/dig", landmark: /describe the night/i },
-  { id: "pool", title: "Dig — research pool", addedIn: "Phase 2 (Dig)", path: "/dig/pool", landmark: /pool/i },
-  { id: "reactions", title: "Dig — reactions + bench", addedIn: "Phase 2 (Dig)", path: "/dig/bench", landmark: /bench/i },
+  {
+    id: "brief",
+    title: "Dig — brief composer with the rooftop example",
+    addedIn: "Phase 2 (Dig)",
+    path: "/gigs/new",
+    landmark: "New gig",
+    fullPage: true,
+    run: (page) => page.getByRole("form", { name: "Describe the night" }).getByRole("button", { name: "Rooftop day party" }).click(),
+  },
+  {
+    id: "research",
+    title: "Dig — research streaming into the pool",
+    addedIn: "Phase 2 (Dig)",
+    async run(page) {
+      await page.getByRole("button", { name: "Build the 50" }).click();
+      await page.waitForURL(/\/gigs\/[0-9a-f-]{36}$/);
+      await page.getByText(/Your gig is safe; research keeps running on the server\.|Pool ready/).first().waitFor();
+    },
+  },
+  {
+    id: "pool",
+    title: "Dig — finished pool of 50 and the bench",
+    addedIn: "Phase 2 (Dig)",
+    async run(page) {
+      await page.getByRole("region", { name: "Research" }).getByText("Pool ready", { exact: true }).first().waitFor({ timeout: 120000 });
+    },
+  },
+  {
+    id: "reactions",
+    title: "Dig — 🔥 and 🧊 with their toasts; the bench refills and the pool stays at 50",
+    addedIn: "Phase 2 (Dig)",
+    async run(page) {
+      const rows = page.getByRole("list", { name: "Track pool" }).locator(":scope > li");
+      await rows.nth(0).getByRole("button", { name: /^Fire:/ }).click();
+      await page.getByRole("dialog").filter({ hasText: "Fire. Finding more like this for the bench." }).first().waitFor();
+      await rows.nth(1).getByRole("button", { name: /^Ice:/ }).click();
+      await page.getByRole("dialog").filter({ hasText: /^Iced\.|Removed\./ }).first().waitFor();
+      await page.waitForFunction(() => document.querySelectorAll('[aria-label="Track pool"] > li[data-rfd-draggable-id]').length === 50);
+    },
+  },
+  {
+    id: "taste",
+    title: "Dig — taste quiz, then what MixInKey knows about you",
+    addedIn: "Phase 2 (Dig)",
+    path: "/taste",
+    landmark: /^(Taste quiz|What MixInKey knows about you)$/,
+    fullPage: true,
+    async run(page) {
+      if (await page.getByRole("heading", { level: 1, name: "Taste quiz" }).isVisible()) {
+        for (let i = 1; i <= 10; i++) {
+          await page.getByText(`Taste profile · ${i} / 10`).waitFor();
+          await page.getByRole("button", { name: i % 2 ? /^This/ : /^Or that/ }).click();
+        }
+      }
+      await page.getByRole("heading", { level: 1, name: "What MixInKey knows about you" }).waitFor();
+    },
+  },
+  {
+    id: "seed",
+    title: "Dig — seed one track and answer the vibe questions",
+    addedIn: "Phase 2 (Dig)",
+    path: "/gigs/new?from=track",
+    landmark: "New gig",
+    async run(page) {
+      const flow = page.getByRole("region", { name: "Seed one track" });
+      await flow.getByLabel("Search for 1 · Pick one track").fill("rubber floor");
+      await flow.getByRole("option", { name: /Rubber Floor/ }).click();
+      for (const answer of ["Club", "Peak time", "Mixed crowd", "Build it up", "A bit of both", "Mix of eras"]) {
+        await flow.getByRole("button", { name: answer }).click();
+      }
+      await flow.getByText(/^Build a pool around "Rubber Floor"/).waitFor();
+    },
+  },
   {
     id: "set",
     title: "Plan — Set Planner with the largest saved set",
