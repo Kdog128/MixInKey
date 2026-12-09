@@ -11,6 +11,7 @@ import {
   parseCrowdMessage,
   parseCrowdState,
   pollDelay,
+  REMOTE_LOST_MS,
   type CrowdLink,
   type CrowdMessage,
   type CrowdState,
@@ -136,6 +137,8 @@ describe("the crowd screen's link", () => {
     let link = run([{ type: "message", message: msg({ type: "state", state: S(1) }), at: 0 }]);
     link = run([{ type: "tick", at: LOST_MS - 1 }], link);
     expect(link.status).toBe("connected");
+    // Through the server the heartbeat is slower: the same silence is still connected.
+    expect(run([{ type: "tick", at: LOST_MS + 1, lostMs: REMOTE_LOST_MS }], link).status).toBe("connected");
     link = run([{ type: "tick", at: LOST_MS + 1 }], link);
     expect(link.status).toBe("lost");
     // The last state stays on screen while lost or closed.

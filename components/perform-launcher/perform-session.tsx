@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MonitorUp, Music, Pencil, Play } from "lucide-react";
 import { CrowdControls, CrowdStatus } from "@/components/crowd/crowd-controls";
+import { RemoteCrowdControls } from "@/components/crowd/remote-crowd";
 import { useCrowdLink } from "@/components/crowd/use-crowd-link";
+import { useRemoteCrowd } from "@/components/crowd/use-remote-crowd";
 import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
 import { PerformMode } from "@/components/perform-mode/perform-mode";
 import { TapTempo } from "@/components/tap-tempo";
@@ -75,6 +77,9 @@ export function PerformSession({
   const playing = playingIndex(state);
   const next = upNextIndex(state);
   const live = playing != null && state.endedAt == null;
+  // The link to another device needs the session on the server: the set started and its log saved.
+  const onServer = playing != null && session.log.status === "saved" && session.log.pending === 0;
+  const remote = useRemoteCrowd({ sessionId: session.sessionId, ready: onServer, snapshot: crowd.snapshot, changeKey: crowd.changeKey });
   const times = set.gig ? formatGigTimes(set.gig) : null;
 
   useEffect(() => {
@@ -173,8 +178,16 @@ export function PerformSession({
         gigId={set.gigId}
         gig={set.gig}
         visuals={visuals}
-        crowd={<CrowdControls screens={crowd.screens} onOpen={crowd.openScreen} showTrack={visuals.choice.showTrack} onShowTrack={(showTrack) => visuals.update({ showTrack })} />}
-        crowdScreens={crowd.screens}
+        crowd={
+          <CrowdControls
+            screens={crowd.screens}
+            onOpen={crowd.openScreen}
+            showTrack={visuals.choice.showTrack}
+            onShowTrack={(showTrack) => visuals.update({ showTrack })}
+            remote={<RemoteCrowdControls remote={remote} ready={onServer} />}
+          />
+        }
+        crowdScreens={{ local: crowd.screens, remote: remote.screens }}
       />
     </>
   );

@@ -85,7 +85,8 @@ const toggleFullscreen = () => {
 };
 
 /**
- * The crowd screen: the live visualizer full-bleed, in the set's energy
+ * The crowd screen (on this device over a BroadcastChannel, or on another
+ * through a crowd token — `token-crowd-screen.tsx`): the live visualizer full-bleed, in the set's energy
  * colours, on the DJ's preset and audio source (run here: this screen's own
  * microphone, its own preview playback, or the BPM clock the DJ screen sends
  * — the clock keeps the beat whatever happens to the link); now playing only
@@ -93,7 +94,7 @@ const toggleFullscreen = () => {
  * request QR (5c, `qr`) in its corner; and the pairing status (prominent
  * until connected, then out of the way). F or a double-click: full screen.
  */
-export function CrowdView({ link, qr, waitingText }: { link: CrowdLink; qr?: ReactNode; waitingText?: string }) {
+export function CrowdView({ link, qr, waitingText, statusText }: { link: CrowdLink; qr?: ReactNode; waitingText?: string; statusText?: string }) {
   const state: CrowdState | null = link.state;
   const visuals = state?.visuals ?? DEFAULT_VISUALIZER;
   const audio = useAudioSource({ source: visuals.source, deviceId: null, preview: state?.preview ?? null, audible: true });
@@ -103,7 +104,7 @@ export function CrowdView({ link, qr, waitingText }: { link: CrowdLink; qr?: Rea
     [state?.clock, state?.camelot, state?.energy, state?.phase, state?.track?.image]
   );
   const status = STATUS[link.status];
-  const quiet = link.status === "connected" && idle;
+  const quiet = link.status === "connected" && idle && !statusText;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -122,9 +123,14 @@ export function CrowdView({ link, qr, waitingText }: { link: CrowdLink; qr?: Rea
           role="status"
           data-testid="crowd-status"
           data-status={link.status}
-          className={cn("absolute left-4 top-4 rounded-full border px-3 py-1.5 text-sm font-medium backdrop-blur-md transition-opacity duration-700 md:left-6 md:top-6", status.tone, quiet && "opacity-0")}
+          data-gone={statusText ? "true" : undefined}
+          className={cn(
+            "absolute left-4 top-4 max-w-[calc(100%-2rem)] rounded-full border px-3 py-1.5 text-sm font-medium backdrop-blur-md transition-opacity duration-700 md:left-6 md:top-6",
+            statusText ? STATUS.closed.tone : status.tone,
+            quiet && "opacity-0"
+          )}
         >
-          {link.status === "waiting" && waitingText ? waitingText : status.text}
+          {statusText ?? (link.status === "waiting" && waitingText ? waitingText : status.text)}
         </div>
 
         {!idle && (

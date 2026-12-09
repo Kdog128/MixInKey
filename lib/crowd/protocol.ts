@@ -28,7 +28,8 @@
  * Key exports: `CrowdState`, `CrowdTrack`, `CrowdMessage`, `crowdState`,
  * `crowdChannelName`, `parseCrowdMessage`, `CrowdLink`, `crowdLink`,
  * `INITIAL_CROWD_LINK`, `DjLink`, `djLink`, `connectedScreens`,
- * `pollDelay`, `HEARTBEAT_MS`, `LOST_MS`.
+ * `pollDelay`, `HEARTBEAT_MS`, `LOST_MS`, `REMOTE_HEARTBEAT_MS`,
+ * `REMOTE_LOST_MS`.
  */
 import type { ArcPhase } from "@/lib/arc-colors";
 import { setTimeline } from "@/lib/perform/intel";
@@ -40,6 +41,9 @@ import { parseVisualizerSettings, type VisualizerSettings } from "@/lib/visualiz
 export const HEARTBEAT_MS = 2000;
 /** No word from the other side for this long: not connected. */
 export const LOST_MS = 6500;
+/** Through the server the DJ screen's heartbeat is a write, so it beats slower and is missed later. */
+export const REMOTE_HEARTBEAT_MS = 10_000;
+export const REMOTE_LOST_MS = 25_000;
 
 export interface CrowdTrack {
   name: string;
@@ -175,11 +179,12 @@ export interface CrowdLink {
 
 export const INITIAL_CROWD_LINK: CrowdLink = { status: "waiting", dj: null, seenAt: null, state: null };
 
-export type LinkEvent = { type: "message"; message: CrowdMessage; at: number } | { type: "tick"; at: number };
+export type LinkEvent = { type: "message"; message: CrowdMessage; at: number } | { type: "tick"; at: number; lostMs?: number };
 
 export function crowdLink(link: CrowdLink, event: LinkEvent): CrowdLink {
   if (event.type === "tick") {
-    return link.status === "connected" && link.seenAt != null && event.at - link.seenAt > LOST_MS ? { ...link, status: "lost" } : link;
+    const lost = event.lostMs ?? LOST_MS;
+    return link.status === "connected" && link.seenAt != null && event.at - link.seenAt > lost ? { ...link, status: "lost" } : link;
   }
   const { message, at } = event;
   if (message.from !== "dj") return link;

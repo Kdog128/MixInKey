@@ -101,8 +101,8 @@ export function PerformMode({
   visuals: PerformVisuals;
   /** The crowd screen's controls, at the top of the Visuals tab. */
   crowd: ReactNode;
-  /** Crowd screens connected on this device: a preview plays there, not here. */
-  crowdScreens: number;
+  /** Crowd screens connected on this device (a preview plays there, not here) and through the link to other devices. */
+  crowdScreens: { local: number; remote: number };
 }) {
   const { state, act, controller, log, restart } = session;
   const ended = state.endedAt != null;
@@ -129,7 +129,7 @@ export function PerformMode({
     source: showVisuals ? choice.source : "clock",
     deviceId: choice.deviceId,
     preview: nowTrack ? { id: nowTrack.spotify_id || nowTrack.key, title: nowTrack.name, artist: nowTrack.artist, duration_ms: nowTrack.duration_ms } : null,
-    audible: crowdScreens === 0,
+    audible: crowdScreens.local === 0,
   });
   const visualizer = showVisuals ? <Visualizer preset={choice.preset} safe={choice.safe} scene={visuals.scene} analyser={audio.analyser} className="size-full" /> : null;
 
@@ -210,7 +210,7 @@ export function PerformMode({
                   started={playing != null}
                   controller={controller}
                   onController={() => setPanel({ open: true, tab: "controller" })}
-                  crowdScreens={crowdScreens}
+                  crowdScreens={crowdScreens.local + crowdScreens.remote}
                   onCrowd={() => setPanel({ open: true, tab: "visuals" })}
                 />
               </div>

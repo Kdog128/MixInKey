@@ -11,6 +11,8 @@
  * - Counts the crowd screens it hears (`djLink`): the "connected" status in
  *   Perform mode and on the launcher.
  * - `openScreen` opens the crowd screen as a popup (or brings it back).
+ * - `snapshot` / `changeKey` feed the link to another device
+ *   (`use-remote-crowd.ts`).
  *
  * Used by the launcher's `PerformSession`. Key exports: `useCrowdLink`,
  * `CrowdLinkApi`, `openCrowdScreen`.
@@ -92,15 +94,16 @@ export function useCrowdLink({
     };
   }, [link, send]);
 
-  // Every change the crowd can see goes out at once.
+  // Every change the crowd can see goes out at once (`changeKey` is what the remote link publishes on too).
   const track = state.order[state.starts.length - 1]?.key ?? null;
+  const changeKey = [track, state.endedAt, clock?.bpm, clock?.origin, visuals.preset, visuals.source, visuals.safe, showTrack, requestUrl].join("|");
   useEffect(() => {
     send("state");
-  }, [send, track, state.endedAt, clock, visuals.preset, visuals.source, visuals.safe, showTrack, requestUrl]);
+  }, [send, changeKey]);
 
   const count = Object.keys(screens).length;
   const openScreen = useCallback(() => openCrowdScreen(link), [link]);
-  return { screens: count, openScreen, snapshot };
+  return { screens: count, openScreen, snapshot, changeKey };
 }
 
 export type CrowdLinkApi = ReturnType<typeof useCrowdLink>;
