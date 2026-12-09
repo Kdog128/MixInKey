@@ -1535,6 +1535,201 @@ const PHASE_5C_DJ = {
   ],
 };
 
+/**
+ * Phase 6a: the post-set review, `/review`, the status flow and the taste
+ * feed, against the PR's base, Phase 5 (`--base-dir=/home/murmur/wt-phase6-before`
+ * at `origin/murmur/phase-5-perform`). The review page and `/review` are new
+ * routes, so they share one composite with one before (Phase 5's 404 there)
+ * — separate pairs would repeat the same 404 (no look-alikes). The set is
+ * played the same way on both sides: Blue Light Friday's UKG Peak Hour, a
+ * guest's request accepted, the room's taps, an off-plan pick, a skip, ended
+ * at 32 minutes (`playedSet`).
+ */
+async function playedSet(page) {
+  const mode = await performSet(page, [0]);
+  const token = await openRequests(page);
+  if (token) {
+    await guestSends(page, token, "Say It Twice", { name: "Ana", device: "scene6-guest-0" });
+    await page.getByRole("button", { name: "Accept Say It Twice" }).click({ timeout: 15_000 });
+    for (const [i, counts] of [{ fire: 3, ice: 1, hands: 1 }].entries()) await guestTaps(page, token, counts, `scene6-tap-${i}`);
+    await page.getByRole("button", { name: "Close the panel" }).click(QUICK);
+  }
+  await performAt(page, 6);
+  await page.keyboard.press("Space");
+  if (token) for (const [i, counts] of [{ fire: 5, ice: 0, hands: 4 }, { fire: 4, ice: 0, hands: 2 }].entries()) await guestTaps(page, token, counts, `scene6-tap-a${i}`);
+  await performAt(page, 10);
+  await page.keyboard.press("o");
+  const offPlan = page.getByRole("dialog", { name: "Off-plan: best for right now" });
+  await offPlan.getByRole("list", { name: "Off-plan picks" }).getByRole("listitem").first().getByRole("button", { name: "Play next" }).click(QUICK);
+  await offPlan.waitFor({ state: "hidden" });
+  for (const minute of [12, 18, 24]) {
+    await performAt(page, minute);
+    await page.keyboard.press("Space");
+    if (token && minute === 18) await guestTaps(page, token, { fire: 1, ice: 4, hands: 0 }, "scene6-tap-cold");
+  }
+  await mode.getByRole("button", { name: "Skip it" }).click(QUICK);
+  await performAt(page, 26);
+  await page.keyboard.press("Space");
+  await performAt(page, 32);
+  await mode.getByRole("button", { name: "End set" }).click(QUICK);
+  await mode.getByRole("button", { name: "Tap again to end" }).click(QUICK);
+  await mode.getByRole("region", { name: "Set done" }).waitFor(QUICK);
+  await page.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
+  return mode;
+}
+
+/** The played set's review page (on Phase 5: the same route, its 404). */
+async function reviewOfPlayedSet(page) {
+  const mode = await playedSet(page).catch(() => null);
+  const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+  const { gigs = [] } = await (await page.request.get("/api/gigs", { headers: { "x-client-id": clientId } })).json();
+  const gig = gigs.find((g) => g.name === "Blue Light Friday");
+  void mode;
+  await page.goto(`/gigs/${gig?.id ?? "00000000-0000-4000-8000-000000000000"}/review`);
+  await page.getByRole("heading", { name: "Planned vs played" }).waitFor(QUICK).catch(() => undefined);
+}
+
+const sectionClip = (selector, pad = 16) => async (page) => {
+  const box = await page.locator(selector).boundingBox();
+  if (!box) return undefined;
+  return { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + pad * 2, height: box.height + pad * 2 };
+};
+
+async function showSection(page, selector) {
+  const section = page.locator(selector);
+  if (!(await section.isVisible().catch(() => false))) return;
+  await scrollTo(page, section, 24);
+}
+
+const PHASE_6A = {
+  labels: {
+    before: "Before — Phase 5 (mock mode)",
+    after: "After — Phase 6a (mock mode)",
+  },
+  scenes: [
+    {
+      id: "review-pages",
+      title: "New post-set review, built from the perform log: /gigs/<id>/review (the set in numbers, planned vs played timelines, transitions with their badges, the key journey on the glowing wheel, BPM and energy planned vs actual, the crowd, requests taken, rate 1–5 + notes) and /review (insight cards from every set played + the played gigs)",
+      viewport: "desktop",
+      beforeOnce: "Phase 5: /gigs/<id>/review and /review don’t exist (the app’s 404); a set ended in Perform mode had nowhere to be looked back on",
+      rows: [
+        {
+          label: "/gigs/<id>/review, top: 32:00 played vs the plan’s 40:55, 6 tracks of 8 planned, 1 off-plan, Ana’s request, 25 crowd taps; planned vs played on one clock (lines join each planned track to where it played, hatched = skipped or not reached, amber = off-plan, green = request)",
+          steps: (page) => reviewOfPlayedSet(page),
+        },
+        {
+          label: "Key journey on the glowing Camelot wheel, stepped to the end: the path through every played key, the last move lit (purple → blue) with its relation, and the moves summed up (animated on arrival; still with reduced motion)",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            const slider = page.getByRole("slider", { name: "Step through the key journey" });
+            if (await slider.isVisible().catch(() => false)) await slider.press("End");
+            await showSection(page, "#keys");
+          },
+          clip: sectionClip("#keys"),
+        },
+        {
+          label: "BPM and energy, planned (dashed) vs actual (the colour language: blue building, red peak, purple comedown; nodes cool → warm by energy), when each peak landed; the crowd’s taps per track and the transitions that got the biggest response",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            await showSection(page, "#curves");
+          },
+          clip: async (page) => {
+            const [a, b] = [await page.locator("#curves").boundingBox(), await page.locator("#crowd").boundingBox()];
+            if (!a || !b) return undefined;
+            const x = Math.min(a.x, b.x) - 16;
+            return { x, y: a.y - 16, width: Math.max(a.x + a.width, b.x + b.width) - x + 16, height: b.y + b.height - a.y + 32 };
+          },
+        },
+        {
+          label: "Every transition with its multi-factor badge and how it came about (as planned, swapped in, off-plan with the planned mix it replaced, a request); then Rate the set: 4 stars + a note, saved — the gig moves to Review",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            const rate = page.getByRole("radio", { name: "4 stars" });
+            if (await rate.isVisible().catch(() => false)) {
+              await rate.click(QUICK);
+              await page.getByLabel("Notes").fill("UKG run landed. Pull the peak a track earlier next time; the off-plan pick saved the middle.");
+              await page.getByRole("button", { name: "Save review" }).click(QUICK);
+              await page.getByRole("button", { name: "Update review" }).waitFor(QUICK);
+            }
+            await showSection(page, "#transitions");
+          },
+          clip: async (page) => {
+            const [a, b] = [await page.locator("#transitions").boundingBox(), await page.locator("#rate").boundingBox()];
+            if (!a || !b) return undefined;
+            return { x: a.x - 16, y: a.y - 16, width: a.width + 32, height: b.y + b.height - a.y + 32 };
+          },
+        },
+        {
+          label: "/review: insight cards from every set played (the demo’s past gigs + this one) — clear vs early reads, each with its sample — and the played gigs, rated or waiting for a review",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            await page.goto("/review");
+            await page.getByRole("list", { name: "Insights" }).waitFor(QUICK).catch(() => undefined);
+          },
+          fullPage: true,
+        },
+      ],
+    },
+    {
+      id: "set-done-gig-stage",
+      title: "The status flow: ending a set in Perform mode moves its gig to played and Set done offers “Review the set”; the gig page’s Stage card gains “Mark as played” (no Perform-mode log) and, once played, “Review the set”",
+      viewport: "desktop",
+      rows: [
+        {
+          label: "Perform mode, Set done after the same 32-minute set",
+          steps: (page) => playedSet(page).then(() => undefined),
+        },
+        {
+          label: "Blue Light Friday’s Stage card after that set (Phase 5: still Plan; Phase 6a: Perform, with Review the set)",
+          async steps(page) {
+            await playedSet(page).catch(() => undefined);
+            await openGig(page, "Blue Light Friday");
+          },
+          clip: sectionClip("section[aria-labelledby=gig-stage-title]", 12),
+        },
+        {
+          label: "Rooftop Day Party (still digging): its Stage card",
+          async steps(page) {
+            await openGig(page, "Rooftop Day Party");
+          },
+          clip: sectionClip("section[aria-labelledby=gig-stage-title]", 12),
+        },
+      ],
+    },
+    {
+      id: "nav-review-phone",
+      title: "Review joins the nav: the phone’s bottom bar holds all five stages (Dig, Plan, Prep, Perform, Review) and the tools move to Tools; the desktop sidebar gains Review under Perform",
+      viewport: "mobile",
+      async steps(page) {
+        await page.goto("/gigs");
+        await page.getByRole("heading", { level: 1, name: "Gigs" }).waitFor(QUICK).catch(() => undefined);
+      },
+      clip: async (page) => {
+        const vp = page.viewportSize();
+        return { x: 0, y: vp.height - 96, width: vp.width, height: 96 };
+      },
+    },
+    {
+      id: "taste-from-sets",
+      title: "The loop closes: saving a review feeds what your sets show into the taste profile — “From your sets” on the Taste page (home keys, tempo ramp, when you leave the plan, go-to artists as ranking weights), used by research prompts and bench ranking, cleared by Reset",
+      viewport: "desktop",
+      async steps(page) {
+        await page.goto("/taste");
+        const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+        const headers = { "x-client-id": clientId };
+        const { gigs = [] } = await (await page.request.get("/api/gigs", { headers })).json();
+        const played = gigs.find((g) => g.status === "played");
+        if (played) await page.request.put(`/api/gigs/${played.id}/review`, { headers, data: { rating: 4, notes: "" } });
+        await page.reload();
+        const learned = page.locator("section[aria-labelledby=learned-title]");
+        await learned.waitFor(QUICK).catch(() => undefined);
+        await showSection(page, "section[aria-labelledby=learned-title]");
+      },
+      clip: sectionClip("section[aria-labelledby=learned-title]"),
+    },
+  ],
+};
+
 export const PHASES = {
   "phase-0": PHASE_0,
   "phase-1": PHASE_1,
@@ -1545,4 +1740,5 @@ export const PHASES = {
   "phase-5b": PHASE_5B,
   "phase-5c": PHASE_5C,
   "phase-5c-dj": PHASE_5C_DJ,
+  "phase-6a": PHASE_6A,
 };
