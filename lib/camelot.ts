@@ -275,7 +275,7 @@ export interface TransitionAnalysis {
 
 const BPM_STEADY_THRESHOLD = 2;
 
-function resolveTransitionCamelotKey(track: TransitionTrackInput): CamelotKey | null {
+export function resolveTransitionCamelotKey(track: TransitionTrackInput): CamelotKey | null {
   if (track.camelot_label) {
     return parseMusicalKeyString(track.camelot_label);
   }
