@@ -13,12 +13,17 @@ import { createSupabaseServerClient } from "@/lib/supabase";
 
 const memory = new Map<string, number>();
 let tableMissing = false;
+let refusedWithoutCounter = false;
+
+/** The last paid run was refused for want of the shared counter, not because a cap was reached. */
+export const sharedCounterMissing = () => refusedWithoutCounter;
 
 export const hashKey = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 32);
 
 export function resetUsage(): void {
   memory.clear();
   tableMissing = false;
+  refusedWithoutCounter = false;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -29,6 +34,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * shared counter and is refused without it.
  */
 export async function takeDailyRun(scope: string, cap: number, { paid = false } = {}): Promise<boolean> {
+  refusedWithoutCounter = false;
   if (cap <= 0) return false;
   const supabase = tableMissing || isMockMode() ? null : createSupabaseServerClient();
   if (supabase) {
@@ -37,7 +43,10 @@ export async function takeDailyRun(scope: string, cap: number, { paid = false } 
     tableMissing = /does not exist|schema cache|could not find/i.test(error.message);
     console.warn("[recs/ai] Usage counter unavailable:", error.message);
   }
-  if (paid && process.env.VERCEL) return false;
+  if (paid && process.env.VERCEL) {
+    refusedWithoutCounter = true;
+    return false;
+  }
   const key = `${today()}:${scope}`;
   const runs = memory.get(key) ?? 0;
   if (runs >= cap) return false;
