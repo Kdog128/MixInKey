@@ -19,24 +19,3 @@
   requestedLimit: 500
 }
 [artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 64,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 63,
-  requestedLimit: 500
-}
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 64,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 63,
-  requestedLimit: 500
-}
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
-[tracks-cache] Artwork wall Supabase result: {
-  rowsFetched: 64,
-  duplicateArtworkRowsSkipped: 1,
-  uniqueArtworkUrls: 63,
-  requestedLimit: 500
-}
-[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }

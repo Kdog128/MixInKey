@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { Music, Pencil } from "lucide-react";
 import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
+import { TapTempo } from "@/components/tap-tempo";
 import { useControllerSync } from "@/lib/midi/use-controller-sync";
 import { formatSetDuration, type SetlistTrack } from "@/lib/setlist";
 import {
@@ -118,7 +119,9 @@ function RunningOrderRow({ track, position, mark }: { track: SetlistTrack; posit
         </span>
       )}
       <span className="w-14 flex-shrink-0 text-right font-mono text-xs text-foreground/90">
-        {track.bpm != null ? `${Math.round(track.bpm)} BPM` : "—"}
+        <TapTempo bpm={track.bpm} title={track.name}>
+          {track.bpm != null ? `${Math.round(track.bpm)} BPM` : "—"}
+        </TapTempo>
       </span>
       <span className="w-8 flex-shrink-0 text-center font-mono text-xs font-semibold text-foreground">{track.camelot_label ?? "—"}</span>
     </li>

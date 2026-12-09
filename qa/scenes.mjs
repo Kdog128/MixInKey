@@ -940,7 +940,12 @@ const PHASE_4 = {
               writeFileSync(join(dir, "Beatport", "03 track.mp3"), taggedMp3({ TIT2: "Copper Skies", TPE1: "Saffron Hill" }));
             });
             await expandPrep(prep, "transitions");
-            for (let i = 0; i < 2; i++) await prep.getByRole("button", { name: "I'll handle it live" }).first().click(QUICK);
+            // The rows share a visitor: the row before acknowledged the first one.
+            const acknowledge = prep.getByRole("button", { name: "I'll handle it live" });
+            while (await acknowledge.count()) {
+              await acknowledge.first().click(QUICK);
+              await page.waitForTimeout(300);
+            }
             await prep.locator("[data-prep-item=transitions][data-done=true]").waitFor(QUICK);
             await prep.getByRole("button", { name: "Export", exact: true }).click(QUICK);
             await Promise.all([page.waitForEvent("download"), page.getByRole("dialog").getByRole("button", { name: /^Rekordbox XML/ }).click(QUICK)]);
