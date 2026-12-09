@@ -15,8 +15,8 @@
  *
  * Key exports: `ArcLineMode`, `ARC_LINE_MODES`, `DEFAULT_ARC_LINE_MODE`,
  * `COOL_TO_WARM`, `coolToWarm`, `energyLevels`, `ArcPhase`, `arcPhases`,
- * `PHASE_COLORS`, `PHASE_LABELS`, `PEAK_BAND`, `TONE_COLORS`, `TONE_LABELS`,
- * `lineColors`.
+ * `peakThreshold`, `PHASE_COLORS`, `PHASE_LABELS`, `PEAK_BAND`,
+ * `TONE_COLORS`, `TONE_LABELS`, `lineColors`.
  */
 import type { MixBadgeTone } from "@/lib/mix-badges";
 
@@ -83,18 +83,28 @@ export const PEAK_BAND = 0.25;
 const MIN_PEAK_RANGE = 2;
 
 /**
+ * The tempo from which a track counts as peak energy: within `PEAK_BAND` of
+ * the set's BPM range (at least 1 BPM) of its fastest track. Null when the
+ * set has no peak (no BPMs, or it moves less than 2 BPM). Shared with the
+ * planner's set-fatigue alert (`lib/plan/pacing.ts`).
+ */
+export function peakThreshold(bpms: ReadonlyArray<number | null>): number | null {
+  const known = bpms.filter((b): b is number => b != null);
+  if (known.length === 0) return null;
+  const min = Math.min(...known);
+  const max = Math.max(...known);
+  return max - min < MIN_PEAK_RANGE ? null : max - Math.max(1, (max - min) * PEAK_BAND);
+}
+
+/**
  * Where each track sits in the night. The peak runs from the first to the
  * last track within `PEAK_BAND` of the fastest tempo (a dip between two peaks
  * stays peak); everything before it is building, everything after it the
  * comedown. Tracks without a BPM take their place from their position.
  */
 export function arcPhases(bpms: ReadonlyArray<number | null>): ArcPhase[] {
-  const known = bpms.filter((b): b is number => b != null);
-  if (known.length === 0) return bpms.map(() => "building");
-  const min = Math.min(...known);
-  const max = Math.max(...known);
-  if (max - min < MIN_PEAK_RANGE) return bpms.map(() => "building");
-  const threshold = max - Math.max(1, (max - min) * PEAK_BAND);
+  const threshold = peakThreshold(bpms);
+  if (threshold == null) return bpms.map(() => "building");
   const peaks = bpms.flatMap((b, i) => (b != null && b >= threshold ? [i] : []));
   const [first, last] = [peaks[0], peaks[peaks.length - 1]];
   return bpms.map((_, i) => (i < first ? "building" : i > last ? "comedown" : "peak"));
