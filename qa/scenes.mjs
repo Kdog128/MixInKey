@@ -1746,6 +1746,213 @@ const PHASE_6A = {
   ],
 };
 
+/**
+ * Phase 6b against the same base as 6a (Phase 5). 6a already spent the 404
+ * "before" on new routes, so each new page here is paired with the screen
+ * that stood in for it on Phase 5, and says so: the graveyard with the Taste
+ * page's learned line (the only trace an iced track left), the share pages
+ * with the pool toolbar (no Share), Settings with the sidebar's Tools
+ * (no Settings). The list menus are true same-scene pairs.
+ */
+const visitorHeaders = async (page) => ({ "x-client-id": await page.evaluate(() => localStorage.getItem("dj-companion-client-id")) });
+
+async function gigId(page, name) {
+  const { gigs = [] } = await (await page.request.get("/api/gigs", { headers: await visitorHeaders(page) })).json();
+  return gigs.find((g) => g.name === name)?.id ?? null;
+}
+
+/** Ices the sixth track of Blue Light Friday's pool through the API (both sides), so the night has something buried. */
+async function iceOnePoolTrack(page) {
+  await page.goto("/gigs");
+  const headers = await visitorHeaders(page);
+  const id = await gigId(page, "Blue Light Friday");
+  const { dig } = await (await page.request.get(`/api/gigs/${id}`, { headers })).json();
+  const track = dig?.pool?.[5];
+  if (track) await page.request.post(`/api/gigs/${id}/pool/${track.id}/react`, { headers, data: { reaction: "ice" } });
+}
+
+/** /review/graveyard, or on Phase 5 (a 404 there) the Taste page's learned signals. */
+async function graveyardOrTrace(page) {
+  await iceOnePoolTrack(page);
+  const res = await page.goto("/review/graveyard");
+  if (res?.status() === 404) {
+    await page.goto("/taste");
+    await page.locator("section[aria-labelledby=learned-title]").waitFor(QUICK).catch(() => undefined);
+    return false;
+  }
+  await page.locator("[data-plot]").first().waitFor(QUICK).catch(() => undefined);
+  return true;
+}
+
+async function poolToolbar(page) {
+  await openGig(page, "Blue Light Friday");
+  const pool = page.getByRole("heading", { name: /Track pool/ });
+  await pool.waitFor(QUICK).catch(() => undefined);
+  await scrollTo(page, pool, 120);
+}
+
+async function sharedPage(page, name, scope, mixUrl) {
+  await page.goto("/gigs");
+  const headers = await visitorHeaders(page);
+  const id = await gigId(page, name);
+  if (mixUrl) await page.request.patch(`/api/gigs/${id}`, { headers, data: { mix_url: mixUrl } });
+  const res = await page.request.post(`/api/gigs/${id}/share?scope=${scope}`, { headers, data: {} });
+  const { path } = res.ok() ? await res.json() : {};
+  await page.goto(path ?? "/");
+  await page.getByRole("heading", { level: 1, name }).waitFor(QUICK).catch(() => undefined);
+}
+
+const PHASE_6B = {
+  labels: {
+    before: "Before — Phase 5 (mock mode)",
+    after: "After — Phase 6b (mock mode)",
+  },
+  scenes: [
+    {
+      id: "graveyard",
+      title: "New track graveyard (/review/graveyard): the never-play and always-play lists, then every track iced in Dig, skipped at the decks or left unplayed in a pool, as headstones in three plots — covers faded until hovered, a ground fog that holds still with reduced motion — each a “Bring back” away (clear the ice, always play, add to an upcoming gig’s pool) or laid to rest",
+      viewport: "desktop",
+      beforeOnce: "Phase 5 has no graveyard: an iced track left only a “🧊 Less like …” line among the Taste page’s learned signals; skipped and never-played tracks left nothing, and nothing could be brought back",
+      rows: [
+        {
+          label: "/review/graveyard: the two lists (empty until you mark a track) and the plots — the Blue Light Friday track iced for this shot plus the demo’s past nights",
+          async steps(page) {
+            if (!(await graveyardOrTrace(page))) await showSection(page, "section[aria-labelledby=learned-title]");
+          },
+          clip: async (page) => ((await page.locator("[data-plot]").count()) > 0 ? undefined : sectionClip("section[aria-labelledby=learned-title]")(page)),
+        },
+        {
+          label: "“Bring back” on a skipped track: clear the ice (iced tracks only), always play, into an upcoming gig’s pool, or lay it to rest on the never-play list",
+          async steps(page) {
+            await graveyardOrTrace(page);
+            const plot = page.locator("[data-plot=skipped]");
+            await scrollTo(page, plot, 24);
+            await plot.getByRole("button", { name: /^Bring back/ }).first().click(QUICK);
+            await page.getByRole("menu").waitFor(QUICK);
+          },
+        },
+      ],
+    },
+    {
+      id: "list-menus",
+      title: "Never-play / always-play on the track cards: a list menu (⋮, or the list’s ∞ / ⃠ once marked) on pool and bench rows, set rows, Perform mode’s now playing and up next, and the review’s transitions — one shared list, so a mark anywhere shows everywhere; research, the bench and recommendations steer by it",
+      viewport: "desktop",
+      rows: [
+        {
+          label: "Blue Light Friday’s pool: the list menu open on a row (the first row already marked never-play)",
+          async steps(page) {
+            await poolToolbar(page);
+            const rows = page.locator("[data-track-id]");
+            await rows.first().waitFor(QUICK);
+            const menu = (i) => rows.nth(i).getByRole("button", { name: /^Track lists for/ }).filter({ visible: true });
+            if ((await menu(0).count()) > 0) {
+              await menu(0).click(QUICK);
+              await page.getByRole("menuitemradio", { name: /Never play again/ }).click(QUICK);
+              await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
+              await menu(1).click(QUICK);
+              await page.getByRole("menu").waitFor(QUICK);
+            }
+          },
+          clip: async (page) => {
+            const rows = page.locator("[data-track-id]");
+            const [first, fourth] = [await rows.nth(0).boundingBox(), await rows.nth(3).boundingBox()];
+            if (!first || !fourth) return undefined;
+            return { x: Math.max(0, first.x - 260), y: first.y - 16, width: first.width + 276, height: fourth.y + fourth.height - first.y + 32 };
+          },
+        },
+        {
+          label: "Perform mode: now playing marked always-play (∞), the list menu next to “Skip it” on up next",
+          async steps(page) {
+            const mode = await performSet(page, [0]);
+            const marker = mode.getByRole("region", { name: "Now playing" }).getByRole("button", { name: /^Track lists for/ });
+            if ((await marker.count()) > 0) {
+              await marker.click(QUICK);
+              await page.getByRole("menuitemradio", { name: /Always play/ }).click(QUICK);
+              await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
+            }
+          },
+          clip: async (page) => {
+            const [now, next] = [await page.getByRole("region", { name: "Now playing" }).boundingBox(), await page.getByRole("region", { name: "Up next" }).boundingBox()];
+            if (!now || !next) return undefined;
+            const x = Math.min(now.x, next.x) - 12;
+            const y = Math.min(now.y, next.y) - 12;
+            return { x, y, width: Math.max(now.x + now.width, next.x + next.width) - x + 12, height: Math.max(now.y + now.height, next.y + next.height) - y + 12 };
+          },
+        },
+      ],
+    },
+    {
+      id: "share-pages",
+      title: "Sharing with other DJs: a Share button on the pool toolbar (the read-only pool link) and the review’s “Share the tracklist” card — new public pages /s/<token> (the pool, no brief) and /t/<token> (the played set 1001Tracklists-style: timestamps, covers, BPM, Camelot + key, the mix badge into each track, the SoundCloud/Mixcloud player loaded only on press), one column on a phone",
+      viewport: "desktop",
+      beforeOnce: "Phase 5: the pool toolbar has Sort and Transitions but no Share, and a played set has no page of its own — nothing to send another DJ",
+      rows: [
+        {
+          label: "The pool toolbar’s Share: the read-only link with copy, open, new link and turn off",
+          async steps(page) {
+            await poolToolbar(page);
+            const share = page.getByRole("button", { name: "Share", exact: true });
+            if (await share.isVisible().catch(() => false)) {
+              await share.click(QUICK);
+              const popover = page.getByRole("dialog", { name: "Read-only pool link" });
+              await popover.getByRole("button", { name: "Share the pool" }).click(QUICK);
+              await popover.getByTestId("share-pool-url").waitFor(QUICK);
+            }
+          },
+          clip: async (page) => {
+            const head = await page.getByRole("heading", { name: /Track pool/ }).boundingBox();
+            if (!head) return undefined;
+            return { x: head.x - 24, y: head.y - 24, width: 900, height: 360 };
+          },
+        },
+        {
+          label: "/s/<token>: the pool as a stranger sees it (no brief, no edit)",
+          steps: (page) => sharedPage(page, "Blue Light Friday", "pool"),
+        },
+        {
+          label: "/t/<token>: Sunset Terrace’s played set with its SoundCloud mix (player behind a play button)",
+          steps: (page) => sharedPage(page, "Sunset Terrace", "tracklist", "https://soundcloud.com/djkyn/sunset-terrace-live"),
+        },
+        {
+          label: "/t/<token> on a phone (390 × 844): one column",
+          async steps(page) {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await sharedPage(page, "Sunset Terrace", "tracklist");
+          },
+        },
+      ],
+    },
+    {
+      id: "settings-backup",
+      title: "Backup & restore: Settings joins the Tools (sidebar and the phone’s Tools sheet) with a Backup & restore card — download everything as one file, restore a file or a backup link (merge, or replace after a confirmation), and a rotatable backup link for another browser",
+      viewport: "desktop",
+      beforeOnce: "Phase 5: the sidebar’s Tools end at Taste — no Settings, no backup; a visitor’s gigs, sets, logs and taste lived in one browser’s id",
+      rows: [
+        {
+          label: "The sidebar’s Tools gain Settings",
+          async steps(page) {
+            await page.goto("/gigs");
+            await page.getByRole("heading", { level: 1, name: "Gigs" }).waitFor(QUICK).catch(() => undefined);
+          },
+          clip: async (page) => {
+            const tools = await page.locator("aside, nav").filter({ has: page.getByRole("link", { name: "Taste" }) }).first().boundingBox();
+            return tools ? { x: tools.x, y: tools.y + 400, width: tools.width, height: Math.min(500, tools.height - 400) } : undefined;
+          },
+        },
+        {
+          label: "/settings: Backup & restore with a backup link made",
+          async steps(page) {
+            await page.goto("/settings");
+            const make = page.getByRole("button", { name: /Make a backup link/ });
+            if (await make.isVisible({ timeout: 4000 }).catch(() => false)) await make.click(QUICK);
+            await page.waitForTimeout(500);
+          },
+        },
+      ],
+    },
+  ],
+};
+
 export const PHASES = {
   "phase-0": PHASE_0,
   "phase-1": PHASE_1,
@@ -1757,4 +1964,5 @@ export const PHASES = {
   "phase-5c": PHASE_5C,
   "phase-5c-dj": PHASE_5C_DJ,
   "phase-6a": PHASE_6A,
+  "phase-6b": PHASE_6B,
 };

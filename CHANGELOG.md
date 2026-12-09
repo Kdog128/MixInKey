@@ -6,13 +6,18 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 6 — Review
 
-Branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey#23; the PR opens after pass 6b). Pass 6a: the post-set review, pattern recognition and the gig's last two stages.
+Branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey#23). Pass 6a: the post-set review, pattern recognition and the gig's last two stages. Pass 6b: the graveyard, sharing a set or a pool, and backup & restore.
 
 #### Added
 
 - **Post-set review** (`/gigs/<id>/review`, or **Review the set** when a set ends in Perform mode): built from what actually happened at the decks — the set in numbers (length against the plan, tracks played of planned, off-plan picks, requests, crowd taps); **planned vs played** as two timelines on one clock, in the Energy Arc's colours, with a line from each planned track to where it was played (swaps cross, skipped tracks are hatched, off-plan picks and requests are marked); **every transition** with its mix badge and how it came about (as planned, swapped in, off-plan — with the mix the plan had — or a guest request); the **key journey** walked round the glowing Camelot wheel (it plays once; with reduced motion it stays still and you step through it); **BPM and energy, planned vs actual**, with when each peak landed; the **crowd's 🔥 ❄️ 🙌** per track and the transitions that got the biggest response; and the **requests** you took.
 - **Rate the set 1–5 and add notes** on the review. Saving moves the gig to Review.
 - **Review in the navigation** (sidebar and phone bar): `/review` lists your played gigs — waiting for a review or rated — and **what your sets say**: plain-English insight cards from every set you've played, like "You leave the plan most in the last 20 minutes.", "Your home keys are 8A and 9A." or "Your 5-star sets peak later.". MixInKey won't call a pattern on too little: nothing before two sets, and thin evidence is labelled an early read.
+- **Never play again / Always play:** a list menu on every track card — pool and bench rows, set rows, Perform mode's now playing and up next, the review's transitions — puts a track on one of your two standing lists. Digs and recommendations leave never-play tracks out; digs and the bench lean toward always-play tracks and their artists. The research log says which lists it used.
+- **The track graveyard** (`/review/graveyard`, from Review): your two lists, then every track you iced in Dig, skipped at the decks or left unplayed in a pool, as headstones in three plots. **Bring one back** — clear the ice, always play it, or add it to an upcoming gig's pool — or lay it to rest for good. The fog holds still with reduced motion.
+- **Share a played set** (1001Tracklists-style): "Share the tracklist" on the review makes a read-only link to `/t/<token>` — the night's tracks with timestamps, covers, BPM, key and the mix badge into each, plus your SoundCloud or Mixcloud recording behind a play button. New link or turn off any time.
+- **Share a pool:** a Share button on the gig page's pool toolbar makes a read-only link to `/s/<token>` (the tracks, without your brief).
+- **Backup & restore** (Tools → Settings): download everything as one file, restore it in another browser (merge, or replace after asking), or make a backup link you can pull from anywhere — and replace or turn off.
 - **Your sets teach your taste profile:** saving a review feeds what your sets show (go-to artists, home keys, your tempo ramp, when you leave the plan) into your taste profile, where research and the bench use it. The Taste page lists it under **From your sets**; **Reset** clears it with the rest.
 
 #### Changed
@@ -20,9 +25,14 @@ Branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey#23; the PR opens aft
 - **Ending a set moves its gig to played**, and the gig page's Stage card offers **Review the set**; a gig played without Perform mode can be **marked as played** by hand.
 - The review uploads anything your browser still has from the set first, and when the site's database isn't updated yet it's built from the log kept in your browser.
 
+#### Fixed
+
+- **Perform mode:** closing the side panel (Running order, Requests, Controller, Visuals) puts keyboard focus back on Perform mode, so Space and the arrows work straight away instead of pressing a status chip.
+
 #### For developers
 
-- No migrations: the rating and notes use Phase 1's `gigs.review_rating`, `review_notes`, `reviewed_at`; the taste feed is a new `sets` key in `taste_profiles.learned`.
+- One migration (6b): `supabase/migrations/20261209040000_review_share.sql` (`shared_tracklist(token)`, a read-only security definer function). The rating and notes use Phase 1's `gigs.review_rating`, `review_notes`, `reviewed_at`; the taste feed is a new `sets` key in `taste_profiles.learned`; the lists are `track_reactions` rows; backup needs no schema.
+- New in 6b: `lib/graveyard/` (+ README), `lib/review/share.ts` + `share-store.ts`, `lib/mix-embed.ts`, `lib/backup/` (+ README); routes `/api/graveyard`, `/api/graveyard/archive`, `/api/gigs/[id]/share`, `/api/share/[token]`, `/api/backup`, `/api/backup/import`, `/api/backup/token`, `/api/backup/pull/[token]`; pages `/review/graveyard`, `/t/[token]`, `/s/[token]`, `/settings`.
 - New: `lib/review/` (`log.ts`, `review.ts`, `patterns.ts`, `feed.ts`, `store.ts`, `patterns-store.ts`, `client.ts`), routes `GET/PUT /api/gigs/[id]/review` and `GET /api/review`, `components/review/`, `flushPerformLog` in `lib/perform/use-perform-log.ts`, `CamelotWheel`'s `legend` / `children` props and `camelotWheelPoint`. Mock mode seeds five past nights with perform logs, reactions and ratings.
 
 ### Phase 5 — Perform
