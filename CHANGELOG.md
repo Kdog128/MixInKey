@@ -195,6 +195,12 @@ Kdog128/MixInKey#12.
 - One shared track type and normalizer (`lib/track.ts`) behind favorites, the Set Planner and search; saved favorites and sets load exactly as before.
 - `pnpm test:e2e` starts the app in mock mode by itself; `pnpm typecheck` and `pnpm test:coverage` are new.
 
+### Live APIs centered on Compatibility — Kdog128/MixInKey#29
+
+#### Changed
+
+- On the Compatibility results, the Live APIs badges and stack line are centered, like the Live APIs strip on every other page.
+
 ### What's Next: quality bar, DJ sets and Beatport — Kdog128/MixInKey#9
 
 #### Added
