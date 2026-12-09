@@ -8,9 +8,12 @@
  * again. While the database can't take the log (`local`), entries stay in
  * this browser and the next visit tries again. One writer and one flush at
  * a time per tab; other tabs can flush the same outbox safely (the server
- * ignores repeats). `usePerformLog` reads its status for the UI.
+ * ignores repeats). `usePerformLog` reads its status for the UI;
+ * `flushPerformLog` uploads what's waiting right away (the post-set review
+ * calls it before reading the log, so a set just ended is all there).
  *
- * Key exports: `recordPerformLog`, `usePerformLog`, `PerformLogState`.
+ * Key exports: `recordPerformLog`, `flushPerformLog`, `usePerformLog`,
+ * `PerformLogState`.
  */
 import { useSyncExternalStore } from "react";
 import { enqueue, flushOutbox, pendingCount, readOutbox, writeOutbox, type LogStatus, type OutboxEntry, type OutboxStore, type Send } from "@/lib/perform/outbox";
@@ -76,6 +79,16 @@ export function recordPerformLog(sessionId: string, add: Partial<OutboxEntry>) {
   if (snapshot.status === "local") return publish("local");
   publish("saving");
   schedule();
+}
+
+/** Uploads what's waiting in the outbox now, until it's empty or can't go further; the outcome. */
+export async function flushPerformLog(): Promise<LogStatus> {
+  while (pendingCount(store.read()) > 0) {
+    const result = await flushOnce();
+    publish(result);
+    if (result !== "saving") return result;
+  }
+  return "saved";
 }
 
 const retry = () => snapshot.status !== "saved" && schedule(0);

@@ -1555,7 +1555,7 @@ async function playedSet(page) {
     await page.getByRole("button", { name: "Close the panel" }).click(QUICK);
   }
   await performAt(page, 6);
-  await page.keyboard.press("Space");
+  await mode.getByRole("button", { name: "Next", exact: true }).click(QUICK);
   if (token) for (const [i, counts] of [{ fire: 5, ice: 0, hands: 4 }, { fire: 4, ice: 0, hands: 2 }].entries()) await guestTaps(page, token, counts, `scene6-tap-a${i}`);
   await performAt(page, 10);
   await page.keyboard.press("o");
@@ -1564,12 +1564,12 @@ async function playedSet(page) {
   await offPlan.waitFor({ state: "hidden" });
   for (const minute of [12, 18, 24]) {
     await performAt(page, minute);
-    await page.keyboard.press("Space");
+    await mode.getByRole("button", { name: "Next", exact: true }).click(QUICK);
     if (token && minute === 18) await guestTaps(page, token, { fire: 1, ice: 4, hands: 0 }, "scene6-tap-cold");
   }
   await mode.getByRole("button", { name: "Skip it" }).click(QUICK);
   await performAt(page, 26);
-  await page.keyboard.press("Space");
+  await mode.getByRole("button", { name: "Next", exact: true }).click(QUICK);
   await performAt(page, 32);
   await mode.getByRole("button", { name: "End set" }).click(QUICK);
   await mode.getByRole("button", { name: "Tap again to end" }).click(QUICK);
@@ -1718,6 +1718,8 @@ const PHASE_6A = {
         const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
         const headers = { "x-client-id": clientId };
         const { gigs = [] } = await (await page.request.get("/api/gigs", { headers })).json();
+        const answers = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`q${i + 1}`, i % 2 ? "b" : "a"]));
+        await page.request.put("/api/taste", { headers, data: { answers } });
         const played = gigs.find((g) => g.status === "played");
         if (played) await page.request.put(`/api/gigs/${played.id}/review`, { headers, data: { rating: 4, notes: "" } });
         await page.reload();

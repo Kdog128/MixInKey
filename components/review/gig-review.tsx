@@ -15,6 +15,7 @@ import { TransitionList } from "@/components/review/transition-list";
 import { GigsApiError, isGigsUnavailable } from "@/lib/gigs/client";
 import { formatGigDate, type Gig } from "@/lib/gigs/model";
 import { formatDuration } from "@/lib/perform/timing";
+import { flushPerformLog } from "@/lib/perform/use-perform-log";
 import { totalTaps } from "@/lib/requests/reactions";
 import { fetchGigReview, localSetLog } from "@/lib/review/client";
 import { buildSetReview, type SetReview } from "@/lib/review/review";
@@ -33,14 +34,19 @@ type Load =
  * log — the set in numbers, planned vs played, every transition, the key
  * journey, BPM and energy planned vs actual, the crowd, the requests taken,
  * and the rating and notes. When the site can't store perform logs yet, the
- * review comes from the log this browser kept.
+ * review comes from the log this browser kept. Whatever this browser still
+ * has to upload goes up before the review is read.
  */
 export function GigReview({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
 
   useEffect(() => {
     let live = true;
-    fetchGigReview(id).then(
+    // A set just ended may still be on its way up from this browser's outbox: send it first.
+    flushPerformLog()
+      .catch(() => undefined)
+      .then(() => fetchGigReview(id))
+      .then(
       (view) => {
         if (!live) return;
         const local = view.log === "needs_migration" ? localSetLog(id) : null;

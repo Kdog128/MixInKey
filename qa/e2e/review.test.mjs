@@ -57,13 +57,21 @@ test("perform → end → played → review (timelines, transitions, key journey
     const tasteBefore = await (await api("/api/taste", clientId)).json();
     assert.equal(tasteBefore.learned.sets ?? null, null, "nothing learned from sets before the first review");
 
-    // Perform: start, open guest requests, a guest's request and taps (through the public API), accept it.
+    // Perform: start, an off-plan pick on the second track, then guest requests: a guest's request and taps (through the public API), accepted.
     await page.goto("/perform");
     await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
     await page.getByRole("button", { name: "Start Perform mode" }).click();
     const mode = page.getByRole("dialog", { name: "Perform mode: UKG Peak Hour" });
     await mode.getByRole("button", { name: "Start set" }).click();
     await page.locator("[data-testid=log-status][data-log=saved]").waitFor();
+    await at(6);
+    await page.keyboard.press("Space");
+    await at(9);
+    await page.keyboard.press("o");
+    const offPlan = page.getByRole("dialog", { name: "Off-plan: best for right now" });
+    await offPlan.getByRole("list", { name: "Off-plan picks" }).getByRole("listitem").first().getByRole("button", { name: "Play next" }).click();
+    await offPlan.waitFor({ state: "hidden" });
+
     await page.keyboard.press("r");
     const panel = page.getByRole("dialog", { name: "The set" });
     await panel.getByRole("button", { name: "Open requests" }).click();
@@ -76,17 +84,10 @@ test("perform → end → played → review (timelines, transitions, key journey
     await page.getByText("Say It Twice is in").waitFor();
     await panel.getByRole("button", { name: "Close the panel" }).click();
 
-    // Two planned tracks, an off-plan pick, skip one, play on, end.
-    await at(6);
-    await page.keyboard.press("Space");
-    await at(9);
-    await page.keyboard.press("o");
-    const offPlan = page.getByRole("dialog", { name: "Off-plan: best for right now" });
-    await offPlan.getByRole("list", { name: "Off-plan picks" }).getByRole("listitem").first().getByRole("button", { name: "Play next" }).click();
-    await offPlan.waitFor({ state: "hidden" });
+    // Play on (the buttons: closing the panel leaves keyboard focus outside Perform mode), end.
     for (const minute of [12, 18, 24]) {
       await at(minute);
-      await page.keyboard.press("Space");
+      await mode.getByRole("button", { name: "Next", exact: true }).click();
     }
     await at(30);
     await mode.getByRole("button", { name: "End set" }).click();
@@ -155,8 +156,12 @@ test("perform → end → played → review (timelines, transitions, key journey
     const taste = await (await api("/api/taste", clientId)).json();
     assert.ok(taste.learned.sets?.set_count >= 2, "learned.sets fed");
     assert.ok(taste.learned.sets.lines.length >= 1);
+    const answers = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`q${i + 1}`, i % 2 ? "b" : "a"]));
+    assert.equal((await api("/api/taste", clientId, { method: "PUT", body: JSON.stringify({ answers }) })).status, 200);
     await page.goto("/taste");
-    await page.getByText("From your sets").waitFor();
+    const fromSets = page.getByRole("list", { name: "What your sets say" }).getByRole("listitem");
+    await fromSets.first().waitFor();
+    assert.equal(await fromSets.count(), taste.learned.sets.lines.length);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
