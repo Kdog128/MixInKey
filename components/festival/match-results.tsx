@@ -65,7 +65,7 @@ export const MatchResults = forwardRef<HTMLHeadingElement, { result: MatchRespon
     <section aria-labelledby="festival-results-title" className="flex flex-col gap-4" data-testid="festival-results">
       <div className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="festival-results-title" ref={headingRef} tabIndex={-1} className="text-lg font-semibold tracking-tight text-foreground focus:outline-none">
+          <h2 id="festival-results-title" ref={headingRef} tabIndex={-1} className="scroll-mt-12 text-lg font-semibold tracking-tight text-foreground focus:outline-none">
             {title}
           </h2>
           <p className="text-xs text-muted-foreground">

@@ -147,8 +147,8 @@ Ezra Holm`;
 
   it("sorts the lineup into must-see, maybe and skip with reasons and confidence", () => {
     const { match } = festivalMatch(parseLineup(LINEUP).acts, djTaste(), lastfm, { lastfm: true });
-    expect(match.must_see.map((a) => a.name)).toEqual(["Dex Carrow", "Amani Sol b2b Unknown Newcomer", "Kayla Strand & Friends", "Shy Margate"]);
-    expect(match.maybe.map((a) => a.name)).toEqual(["Rina Okoro", "Nova Reyes"]);
+    expect(match.must_see.map((a) => a.name)).toEqual(["Dex Carrow", "Amani Sol b2b Unknown Newcomer", "Kayla Strand & Friends"]);
+    expect(match.maybe.map((a) => a.name)).toEqual(["Shy Margate", "Rina Okoro", "Nova Reyes"]); // resemblance alone is a maybe
     expect(match.skip.map((a) => a.name)).toEqual(["Felix Ambrose", "Gloria Starling", "Ezra Holm"]);
 
     const dex = find(match, "Dex Carrow");
@@ -163,7 +163,7 @@ Ezra Holm`;
 
     const shy = find(match, "Shy Margate");
     expect(shy.reasons[0]).toEqual({ text: "Similar to Dex Carrow (your #1 Spotify artist) and Kayla Strand (your #2 Spotify artist)", tone: "plus" });
-    expect(shy.confidence).toBe("medium");
+    expect(shy).toMatchObject({ tier: "maybe", score: 2.3, confidence: "medium" });
 
     expect(find(match, "Kayla Strand & Friends").reasons[0].text).toBe("Kayla Strand: Your #2 Spotify artist (last 6 months)");
     expect(find(match, "Amani Sol b2b Unknown Newcomer").reasons.map((r) => r.text)).toEqual([
@@ -173,7 +173,7 @@ Ezra Holm`;
       "Unknown Newcomer: No data on them yet: they're not in your history, and Last.fm doesn't know them.",
     ]);
 
-    expect(find(match, "Felix Ambrose")).toMatchObject({ tier: "skip", reasons: [{ text: "“Le Weekend” is on your never-play list", tone: "minus" }, { tone: "info" }] });
+    expect(find(match, "Felix Ambrose")).toMatchObject({ tier: "skip", reasons: [{ text: "“Le Weekend” is on your never-play list", tone: "minus" }] });
     expect(find(match, "Gloria Starling").reasons).toEqual([{ text: "Their sound is outside your lanes: disco house, nu disco", tone: "minus" }]);
     expect(find(match, "Ezra Holm").reasons).toEqual([{ text: "Their sound (tech house, minimal tech house) isn't in your taste profile", tone: "info" }]);
     expect(find(match, "Rina Okoro")).toMatchObject({ tier: "maybe", confidence: "low", reasons: [{ text: "Their sound fits your taste: uk garage", tone: "plus" }] });
