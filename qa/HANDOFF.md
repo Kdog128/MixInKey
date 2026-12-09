@@ -24,7 +24,15 @@ Merge order for this track: Kdog128/MixInKey#12 → #15 → #21 → #22 → … 
 
 ## Current phase and step
 
-**Phase 5 — Perform: pass 5a is done** on `murmur/phase-5-perform` (from `murmur/phase-4-prep`, pushed). Phase 4 is done (Kdog128/MixInKey#22, open). Nothing half-finished from 5a. **Next: pass 5b** (the live visualizer, crowd screen and dual view — brief Phase 5 items 2, 3 and 6), then 5c (items 4, 5, 7 and 9, CHANGELOG, the PR).
+**Phase 5 — Perform: pass 5a is done; pass 5b is in progress** on `murmur/phase-5-perform` (from `murmur/phase-4-prep`, pushed). Phase 4 is done (Kdog128/MixInKey#22, open). Then 5c (items 4, 5, 7 and 9, CHANGELOG, the PR).
+
+**5b progress (update with every push):**
+- [x] Step 1 — pure `lib/visualizer/` (`dsp.ts` FFT/bands/RMS/flux/`OnsetDetector`/`analyserModel`, `clock.ts` BPM clock + tap resync, `beat.ts` `BeatTracker` (onsets → PLL, clock fallback), `safety.ts` `FlashGuard` (≤ 3 flashes/s on measured luminance per region), `palette.ts` (energy curve → colours/intensity, artwork palette), `perf.ts` (`FrameGovernor`, `renderSize`), `settings.ts`) and `lib/crowd/protocol.ts` (CrowdState, messages, both sides' link reducers, `pollDelay`), all with Vitest (65 tests).
+- [ ] Step 2 — engine (`lib/visualizer/engine.ts`, browser), audio sources (mic + device picker / preview via `POST /api/deezer/preview` / clock), 4 presets in `components/visualizer/presets/` (wheel + minimal: canvas 2D; particles + tunnel: WebGL), `components/visualizer/` host + controls, Perform mode "Visuals" (background or monitor panel, a tab in the side panel), tap resync on `TapPad` (`onTempo`), mosaic paused while a visualizer runs.
+- [ ] Step 3 — crowd screen `/perform/crowd?link=<pick key>` over BroadcastChannel, DJ-side status chip + "Open crowd screen" (Perform mode and the launcher).
+- [ ] Step 4 — another device: `POST/DELETE /api/perform/crowd/token`, `PUT /api/perform/crowd` (DJ's snapshot into `perform_sessions.settings.crowd`), public `GET /api/perform/crowd/[token]`, `/crowd/[token]` page, Supabase Realtime nudge when configured.
+- [ ] Step 5 — e2e (`qa/e2e/crowd-screen.test.mjs`, `qa/e2e/visualizer.test.mjs`).
+- [ ] Step 6 — videos (4 presets × 3 sources), pairs, fps numbers, docs (report, coverage, this file).
 
 What 5a built (details in `qa/reports/phase-5.md` and `lib/perform/README.md`):
 - `lib/perform/`: `state.ts` (set state machine: running order = played → now playing → to come; next/back/swap/play_next/skip/go_to/off_plan/end, each emitting log events), `timing.ts` (elapsed/remaining, mix cue), `peak.ts` (venue / rehearsal clock, peak-hour moment), `intel.ts` (`setTimeline` for the colour-language arc + you-are-here, `setPeak`, `liveFatigue`), `off-plan.ts`, `model.ts` (event vocabulary `PERFORM_EVENT_TYPES`, Zod schemas, `controllerLogEvent`), `store.ts`, `outbox.ts`, `use-perform-log.ts` (one writer per tab), `use-perform-session.ts` (state + log + `useControllerSync`), `use-screen.ts` (wake lock, fullscreen).
