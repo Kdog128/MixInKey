@@ -8,12 +8,13 @@ Live at [mixinkey.vercel.app](https://mixinkey.vercel.app)
 
 - **Compatibility** — scores two tracks on Camelot key, BPM, and whatever metadata is available (popularity, duration, genres, release date). No score until both tracks have BPM and key. Results are a one-screen dashboard with collapsible sections that the browser remembers. On phones they are split into Overview, Details and Next tabs.
 - **Camelot wheel** — visual key relationship between the pair.
-- **Studio** — split tracks you own into stems in the browser, put one track's vocal on another's instrumental (tempo- and key-matched), make extended DJ edits, and export WAVs for Rekordbox. Nothing is uploaded. See `docs/STUDIO.md`.
+- **Studio** — split tracks you own into stems in the browser, put one track's vocal on another's instrumental (tempo- and key-matched), make extended DJ edits (with loop rolls and echo-outs), and export WAVs for Rekordbox. Nothing is uploaded. See `docs/STUDIO.md`.
 - **Live sync** — connect a DJ controller (DDJ-400 built in, anything else via learn mode) over Web MIDI; now playing and up next follow the decks. See `docs/CONTROLLERS.md`.
 - **Key shift** — when two keys clash, the smallest pitch shift (key lock on) that makes them mix, its pitch-fader cost with key lock off, and optional energy moves (+1, +2, +7, −1, −2). Shown on Compatibility and on clashing Set Planner transitions.
 - **Bridge paths** — when keys do not mix directly, search `tracks_cache` for intermediate tracks within a BPM window.
 - **What's Next** — tracks that mix out of Track 2: neighbours in your own Spotify playlists and in public playlists, then Last.fm similar tracks, then similar artists' top tracks, then the cache. Every pick is checked on Spotify for BPM and key, and an empty result says why. See `lib/recs/`.
 - **Set planner** — ordered setlist with mix labels between adjacent tracks, plus a recommended next track from the cache (Camelot, BPM, genre overlap, release-year proximity).
+- **RMX this set** — on the Set Planner: the moments where a key shift, an edit or a mashup would make the set better (clash rescues, energy lifts, radio edits to extend, long tracks to trim, mashup drops), ranked, with a prep checklist and one click into the Studio. See `docs/RMX_PROPOSAL.md`.
 
 ## Architecture
 

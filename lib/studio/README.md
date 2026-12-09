@@ -1,6 +1,6 @@
 # lib/studio — mashup and re-edit studio
 
-The `/studio` page (Phase 17): split two tracks into stems in the browser, lay track A's vocal on track B's instrumental (tempo- and key-matched), re-edit either track on its bar grid, and export WAVs for Rekordbox. Audio never leaves the browser. The AI assist sends only song structure (sections, bars, BPM, key) to `/api/studio/suggest`.
+The `/studio` page (Phase 17): split two tracks into stems in the browser, lay track A's vocal on track B's instrumental (tempo- and key-matched), re-edit either track on its bar grid, and export WAVs for Rekordbox. It also takes RMX tasks from the Set Planner (`lib/rmx`). Audio never leaves the browser. The AI assist sends only song structure (sections, bars, BPM, key) to `/api/studio/suggest`.
 
 | Module | What it does | Key exports |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ The `/studio` page (Phase 17): split two tracks into stems in the browser, lay t
 | `grid.ts` | Bar grid and downbeat estimation (pure). | `BeatGrid`, `barToSeconds`, `estimateDownbeat`, `shiftGrid`, `energyEnvelope` |
 | `structure.ts` | Sections from per-bar stem layers (pure). | `barProfiles`, `detectSections`, `Section` |
 | `mashup.ts` | Tempo match (straight, double or half time) and the vocal key shift (via `lib/key-shift.ts`); placement in samples (pure). | `tempoMatch`, `vocalKeyShift`, `placementSamples`, `Placement` |
-| `edits.ts` | Re-edits as an edit list (extend intro or outro, cut, drum-only intro), plus their arrangement and render (pure). | `arrange`, `renderArrangement`, `radioToExtended`, `EditOp` |
+| `edits.ts` | Re-edits as an edit list (extend intro or outro, cut, drum-only intro, quantized loop roll, echo-out ending), plus their arrangement and render (pure). | `arrange`, `renderArrangement`, `radioToExtended`, `rollIntoDrop`, `echoTail`, `EditOp` |
 | `stretch.ts` | Time-stretch and pitch-shift with formant compensation (Signalsmith Stretch, offline AudioWorklet). | `stretch` |
 | `mix.ts`, `render.ts` | Mixing, the peak limiter, the mashup and edit renders, the WAV download. | `renderMashup`, `renderEdit`, `downloadWav` |
 | `wav.ts`, `naming.ts` | 16/24-bit WAV with INFO tags; export names with BPM and key (pure, import-free). | `encodeWav`, `exportFileName` |

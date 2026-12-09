@@ -4,6 +4,16 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 18 — RMX this set
+
+- **RMX this set** on the Set Planner, under the track list: where a key shift, an edit or a mashup would make your set better, best first.
+  - **Clash rescue:** a clashing transition gets the smallest key shift that fixes it, or the incoming vocal over the outgoing instrumental in the Studio.
+  - **Energy lift:** after 4+ tracks at the same tempo and key, an energy move by key shift (e.g. a +2 jump), or a drum-only intro to punch in.
+  - **Extended edit** for radio edits (under 4½ minutes), **Trim** for tracks over 8 minutes, and up to 3 **Mashup drops** for neighbours in the same key and tempo.
+- **Prep checklist:** **Got it** or **Mark prepped**, dismiss and restore, and an "n to prep · n done" counter, remembered in this browser.
+- **Open in Studio:** the Studio opens with the task. It shows which of your files goes on which deck and warns if a file's BPM or key doesn't match the set. One button applies the edit. The link carries names, BPM and key only, never audio.
+- **Studio re-edits:** **Roll into the drop** (quantized 1-beat and ½-beat loop rolls before the drop) and an **echo-out ending** (a 2-bar echo tail on the vocal or the whole mix). Both are printed into the WAV.
+
 ### Phase 17 — Studio: mashups and re-edits in the browser
 
 - **New Studio page.** Pick two tracks you own. Everything runs in the browser; nothing is uploaded.

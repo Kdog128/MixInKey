@@ -1,6 +1,6 @@
 # RMX (Phase 18)
 
-**Status: decided — B, "RMX this set".** The owner chose B on 2026-12-09, with A's quantized loop rolls and echo-outs kept as an optional Studio tool on the re-edit path, and C dropped. It's built as Phase 18, after Phase 17 (the Studio). This doc becomes its design; the three readings below stay as the record of what was weighed.
+**Status: built in Phase 18 (B, "RMX this set"), design done.** The owner chose B on 2026-12-09, with A's quantized loop rolls and echo-outs kept as an optional Studio tool on the re-edit path, and C dropped. "Built" at the end says what shipped and what waits for other phases; the three readings stay as the record of what was weighed.
 
 You asked for an "RMX" feature connected to everything else. Here are three readings, judged against your real workflow: plan in MixInKey, practice on the DDJ-400 with Rekordbox, play the club from a USB stick on the XDJ-XZ.
 
@@ -43,3 +43,35 @@ Extend the Phase 5 QR request page so guests can ask for a "house edit of X" or 
 
 - **Kept from A:** quantized loop rolls and echo-outs, printed into an edit, as an optional Studio tool on the re-edit path (bar-length loop roll on a chosen bar; an echo-out tail on the vocal or the whole mix at a cut). They're print-to-WAV tools, not a live performance surface.
 - **Dropped:** C (guest remix requests), and the rest of A's live engine (beat repeat, stem mute/solo pads, live filter sweeps).
+
+## Built (Phase 18)
+
+What shipped, against the design above. Code: `lib/rmx/` (see its README), `components/rmx/rmx-panel.tsx`, `components/studio/rmx-task-banner.tsx`.
+
+- **RMX this set** is a panel on the Set Planner, under the track list. It ranks moments by impact, then no-prep fixes before Studio work, then set order. It shows the top 5, with **Show all**.
+- **Moments:**
+  - **Clash rescue:** a key shift from Phase 11 when one of ±3 semitones fixes it. Otherwise the incoming vocal goes over the outgoing instrumental in the Studio.
+  - **Energy lift:** after 4+ tracks in a row within 1 BPM, in the same or relative key, a Phase 11 energy move by key shift. Otherwise a 16-bar drum-only intro.
+  - **Extended edit:** a radio edit (under 4½ minutes) gets a radio → extended re-edit.
+  - **Trim:** a track over 8 minutes gets its breakdown cut to 8 bars.
+  - **Mashup drop:** the 3 neighbouring pairs in the same or relative key closest in tempo (within 3%).
+- **Prep:**
+  - Each moment can be marked **Got it** (no-prep fixes) or **Mark prepped**, and dismissed or restored. The counter reads "n to prep · n done".
+  - **Open in Studio** sends a task in the URL (names, BPM and key only, never audio). The Studio says which of your files goes on which deck and warns when a loaded file's BPM or key doesn't match the set. It applies the task's preset only when you press the button.
+- **Kept from A** (Studio → Re-edit, on any track):
+  - **Roll into the drop:** a 1-beat loop roll on the bar two before the drop, then a ½-beat roll on the bar before.
+  - **Echo-out ending:** ends the track after the bar before the outro, with a 2-bar echo tail on the vocal stem (or the whole mix without stems).
+  - Both are printed into the exported WAV and show in the arrangement strip.
+
+**Not built yet, and why:**
+
+| Design item | Now | Waits for |
+| --- | --- | --- |
+| `rmx_moments` table | Status lives in this browser (localStorage), keyed by a stable moment id. No migration in this phase. | Sets that belong to gigs (0–9 track, Phase 1) |
+| Mix window (short intro or outro) | The planner doesn't know a track's structure until the file is in the Studio, so radio edits stand in for it. | Per-track structure saved from the Studio |
+| Slot fit | A fixed 8-minute threshold. | Slot lengths on gigs (Phase 1) |
+| Mashup drop from saved ideas | Same-key neighbours in the set. | Phase 16 (saved mashup ideas) |
+| Ranking by whether you own the file | — | Phase 4 library match |
+| Chips on rows and the Energy Arc, the Prep checklist block, and the Perform up-next cue | The panel. Set Planner rows already carry Phase 11 key-shift chips. | Prep checklist (0–9 track), Perform mode (Phase 5) |
+| The Studio loading the files itself | You drop your own files; the Studio checks them against the set. | Phase 4 library match (local file handles) |
+

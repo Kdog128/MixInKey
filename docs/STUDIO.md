@@ -14,13 +14,17 @@ For your own DJ use, with files you own. **Everything audio runs in your browser
    - a 16-bar drum-only intro from the drums stem
    - radio → extended (drum intro plus a longer outro)
    - a long breakdown cut down to 8 bars
+   - roll into the drop: a quantized loop roll, 1 beat on the bar two before the drop, then ½ beat on the bar before
+   - an echo-out ending: the track ends after the bar before the outro, with a 2-bar echo tail on the vocal stem (or the whole mix without stems)
 
-   Each re-edit shows as an arrangement strip with the new length.
+   Each re-edit shows as an arrangement strip with the new length. Rolls are hatched and the echo tail fades out.
 4. **Ideas:** suggests where the vocal should land and which edits help, from the detected song structure.
    - With `ANTHROPIC_API_KEY` set, Claude writes the ideas. Otherwise, and always in mock mode, they're rule-based.
    - Only bars, sections, BPM and key are sent, never audio.
    - Suggestions change nothing until you press Apply.
 5. **Export:** a 24-bit stereo WAV, named like `Artist - Title (MixInKey Extended Edit) [124 BPM 8A].wav`, with title, artist and comment tags. Ready for Rekordbox.
+
+**RMX tasks:** **Open in Studio** on a Set Planner RMX moment opens this page with the task on top. The task says which of your files goes on which deck, and warns if a loaded file's BPM or key doesn't match the set. It applies its preset (radio → extended, drum-only intro, or a shorter breakdown) only when you press the button. The link carries names, BPM and key, never audio.
 
 BPM and key come from the existing Essentia analysis of a 60-second window in the middle of the track. Click the BPM · key readout to correct them; the grid, sections and key match follow.
 
