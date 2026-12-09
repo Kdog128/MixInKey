@@ -53,7 +53,7 @@ function PoolBody({ view }: { view: PoolShareView }) {
                 </p>
                 <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                   <span className="truncate">{[track.artist, ...track.genres].join(" · ")}</span>
-                  <TrackLinkOuts links={track.links} title={track.title} className="-my-1" />
+                  <TrackLinkOuts links={track.links} title={track.title} className="-my-0.5" />
                 </p>
               </div>
               <TrackFacts bpm={track.bpm} camelot={track.camelot} musicalKey={track.musical_key} className="col-start-3 md:col-start-4 md:row-start-1 md:justify-end" />

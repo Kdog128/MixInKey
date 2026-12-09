@@ -197,7 +197,7 @@ function SetlistTrackRow({
             <span className="truncate" title={track.artist}>
               {track.artist}
             </span>
-            <TrackLinkOuts links={feedback?.links.get(track.spotify_id) ?? {}} title={track.name} className="-my-0.5" />
+            <TrackLinkOuts links={feedback?.links.get(track.spotify_id) ?? {}} title={track.name} />
           </p>
           {audioAnalyzing && (
             <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">

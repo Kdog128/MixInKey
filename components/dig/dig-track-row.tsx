@@ -75,7 +75,7 @@ interface RowProps {
   dragging?: boolean;
 }
 
-/** The parts both rows share: play artwork, title + mix + wildcard, artist + reason, then confidence, features, year/genre, SoundCloud/Hypeddit, sources. */
+/** The parts both rows share: play artwork, title + mix + wildcard + SoundCloud/Hypeddit, artist + reason, then confidence, features, year/genre, sources. */
 function TrackBody({ track, why, aside, children }: { track: DigTrack; why: string | null; aside?: React.ReactNode; children?: React.ReactNode }) {
   const details = [track.year, track.genres[0]].filter(Boolean).join(" · ");
   return (
@@ -88,6 +88,7 @@ function TrackBody({ track, why, aside, children }: { track: DigTrack; why: stri
           <span className="hidden min-w-0 truncate text-xs font-medium text-[#93c5fd] @md:inline">{track.mix}</span>
         )}
         {track.is_wildcard && <WildcardBadge />}
+        <TrackLinkOuts links={trackLinks(track.sources)} title={track.title} />
         {aside}
       </p>
       <p className="truncate text-xs text-muted-foreground" title={why ?? undefined}>
@@ -99,7 +100,6 @@ function TrackBody({ track, why, aside, children }: { track: DigTrack; why: stri
         <Confidence track={track} className="-ml-1.5" />
         <AudioFeatureChips energy={track.energy} danceability={track.danceability} />
         {details && <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">{details}</span>}
-        <TrackLinkOuts links={trackLinks(track.sources)} title={track.title} />
         <SourceLinks track={track} />
       </div>
     </div>
