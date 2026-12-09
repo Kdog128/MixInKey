@@ -1,37 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  exchangeAuthorizationCode,
-  setUserTokens,
-  verifyOAuthState,
-} from "@/lib/spotify-session";
+import { requestOrigin, spotifyOAuthConfig } from "@/lib/spotify-oauth";
+import { completeLogin } from "@/lib/spotify-session";
 
+/**
+ * Spotify's redirect after consent. Lands back on the page that started
+ * sign-in with `?spotify=connected`, or `denied` / `state` / `not_allowlisted`
+ * / `failed` for the page to explain.
+ */
 export async function GET(request: NextRequest) {
-  const { searchParams } = request.nextUrl;
-  const code = searchParams.get("code");
-  const state = searchParams.get("state");
-  const error = searchParams.get("error");
-
-  const redirectBase = new URL("/", request.url);
-
-  if (error) {
-    console.warn("[spotify/oauth] Authorization denied:", error);
-    redirectBase.searchParams.set("spotify", "denied");
-    return NextResponse.redirect(redirectBase);
-  }
-
-  if (!code || !(await verifyOAuthState(state))) {
-    redirectBase.searchParams.set("spotify", "error");
-    return NextResponse.redirect(redirectBase);
-  }
-
-  try {
-    const tokens = await exchangeAuthorizationCode(code);
-    await setUserTokens(tokens);
-    redirectBase.searchParams.set("spotify", "connected");
-    return NextResponse.redirect(redirectBase);
-  } catch (err) {
-    console.error("[spotify/oauth] Callback failed:", err);
-    redirectBase.searchParams.set("spotify", "error");
-    return NextResponse.redirect(redirectBase);
-  }
+  const config = spotifyOAuthConfig();
+  const origin = requestOrigin(request);
+  if (!config.enabled || config.missing.length > 0) return NextResponse.redirect(new URL("/settings?spotify=failed", origin));
+  const outcome = await completeLogin(config, request.nextUrl.searchParams);
+  const target = new URL(outcome.returnTo, origin);
+  target.searchParams.set("spotify", outcome.ok ? "connected" : outcome.reason);
+  return NextResponse.redirect(target);
 }
