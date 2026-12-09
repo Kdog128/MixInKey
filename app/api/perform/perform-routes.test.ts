@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as listGigs } from "@/app/api/gigs/route";
+import { GET as getGig, PATCH as patchGig } from "@/app/api/gigs/[id]/route";
 import { GET as listSessions, POST as createSession } from "@/app/api/perform/sessions/route";
 import { GET as getSession, PATCH as patchSession } from "@/app/api/perform/sessions/[id]/route";
 import { POST as logEvents } from "@/app/api/perform/sessions/[id]/events/route";
@@ -121,11 +122,24 @@ describe("/api/perform (MOCK_APIS=1)", () => {
     await log(A, [{ id: eventId(1), type: "session_started", at: "2026-12-09T21:30:00Z" }]);
     const res = await patchSession(request(`/api/perform/sessions/${SESSION}`, { clientId: A, method: "PATCH", body: { status: "ended", ended_at: "2026-12-09T23:00:00.000Z" } }), params(SESSION));
     expect((await res.json()).session).toMatchObject({ status: "ended", ended_at: "2026-12-09T23:00:00.000Z" });
+    const gigNow = async () => (await (await getGig(request(`/api/gigs/${gigId}`, { clientId: A }), params(gigId))).json()).gig.status;
+    expect(await gigNow()).toBe("played");
 
     const { sessions } = await (await listSessions(request(`/api/perform/sessions?gig=${gigId}`, { clientId: A }))).json();
     expect(sessions).toEqual([expect.objectContaining({ id: SESSION, status: "ended", plan_length: 1, event_count: 1 })]);
     expect(sessions[0]).not.toHaveProperty("plan");
     expect((await listSessions(request("/api/perform/sessions?gig=x", { clientId: A }))).status).toBe(400);
+  });
+
+  it("moves the gig to played when its set ends, but never back from reviewed", async () => {
+    const { gigId } = await demo(A);
+    const status = async () => (await (await getGig(request(`/api/gigs/${gigId}`, { clientId: A }), params(gigId))).json()).gig.status;
+    await start(A, { gig_id: gigId });
+    await patchSession(request(`/api/perform/sessions/${SESSION}`, { clientId: A, method: "PATCH", body: { status: "paused" } }), params(SESSION));
+    expect(await status()).toBe("planned");
+    await patchGig(request(`/api/gigs/${gigId}`, { clientId: A, method: "PATCH", body: { status: "reviewed" } }), params(gigId));
+    await patchSession(request(`/api/perform/sessions/${SESSION}`, { clientId: A, method: "PATCH", body: { status: "ended" } }), params(SESSION));
+    expect(await status()).toBe("reviewed");
   });
 
   it("answers 503 needs_migration when the perform tables are missing", async () => {

@@ -3,8 +3,9 @@
  * and editing one, and small display helpers. Safe to import from client and
  * server code.
  *
- * Key exports: `Gig`, `GigSet`, `GIG_COLUMNS`, `createGigSchema`,
- * `updateGigSchema`, `CreateGigInput`, `UpdateGigInput`, `toGig`,
+ * Key exports: `Gig`, `GigSet`, `GigReview`, `GIG_COLUMNS`, `createGigSchema`,
+ * `updateGigSchema`, `reviewGigSchema`, `CreateGigInput`, `UpdateGigInput`,
+ * `ReviewGigInput`, `toGig`,
  * `splitGigsByDate`, `formatGigDate`, `formatGigTimes`, `localIsoDate`.
  */
 import { z } from "zod";
@@ -18,6 +19,13 @@ export interface GigSet {
   name: string;
   created_at: string;
   track_count: number;
+}
+
+/** The post-set review (Phase 6): the DJ's 1–5 rating and notes, on the gig row. */
+export interface GigReview {
+  rating: number | null;
+  notes: string;
+  reviewed_at: string | null;
 }
 
 export interface Gig {
@@ -39,6 +47,7 @@ export interface Gig {
   status: GigStatus;
   /** Prep checklist state: acknowledged transitions, owned tracks, last export (`lib/prep/model.ts`). */
   prep: GigPrep;
+  review: GigReview;
   created_at: string;
   updated_at: string;
   /** Linked saved sets, newest first. */
@@ -49,7 +58,7 @@ export interface Gig {
 
 /** Columns read from `gigs` (never `client_id`). */
 export const GIG_COLUMNS =
-  "id, name, brief, brief_settings, gig_date, start_time, end_time, peak_time, timezone, venue_notes, vibe_notes, status, prep, created_at, updated_at";
+  "id, name, brief, brief_settings, gig_date, start_time, end_time, peak_time, timezone, venue_notes, vibe_notes, status, prep, review_rating, review_notes, reviewed_at, created_at, updated_at";
 
 const time = z.iso.time().transform((value) => value.slice(0, 5)).nullable();
 
@@ -96,7 +105,16 @@ export const updateGigSchema = gigFields
   .strict()
   .refine((patch) => Object.keys(patch).length > 0, "Nothing to update");
 
+/** Saving the post-set review: a 1–5 rating and notes (`PUT /api/gigs/[id]/review`); the gig moves to reviewed. */
+export const reviewGigSchema = z
+  .object({
+    rating: z.number().int().min(1, "Rate the set 1 to 5").max(5, "Rate the set 1 to 5"),
+    notes: z.string().trim().max(4000, "Keep the notes under 4000 characters").default(""),
+  })
+  .strict();
+
 export type CreateGigInput = z.infer<typeof createGigSchema>;
+export type ReviewGigInput = z.infer<typeof reviewGigSchema>;
 export type UpdateGigInput = z.infer<typeof updateGigSchema>;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -120,6 +138,11 @@ export function toGig(row: Record<string, unknown>, sets: GigSet[] = []): Gig {
     vibe_notes: text(row.vibe_notes),
     status,
     prep: readPrep(row.prep),
+    review: {
+      rating: typeof row.review_rating === "number" && row.review_rating >= 1 && row.review_rating <= 5 ? row.review_rating : null,
+      notes: text(row.review_notes),
+      reviewed_at: typeof row.reviewed_at === "string" && row.reviewed_at ? row.reviewed_at : null,
+    },
     created_at: text(row.created_at),
     updated_at: text(row.updated_at),
     sets,

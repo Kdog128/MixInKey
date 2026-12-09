@@ -31,6 +31,9 @@ export interface CycleStage {
   match?: (path: string) => boolean;
 }
 
+/** A gig's post-set review page (`/gigs/<id>/review`) belongs to Review, not Dig. */
+const isGigReview = (path: string) => /^\/gigs\/[^/]+\/review(?:[/?#]|$)/.test(path);
+
 export const CYCLE_STAGES: readonly CycleStage[] = [
   {
     id: "dig",
@@ -39,7 +42,7 @@ export const CYCLE_STAGES: readonly CycleStage[] = [
     summary: "Brief the gig and dig its pool",
     icon: "shovel",
     href: "/gigs",
-    match: (path) => path === "/gigs" || path.startsWith("/gigs/"),
+    match: (path) => path === "/gigs" || (path.startsWith("/gigs/") && !isGigReview(path)),
   },
   {
     id: "plan",
@@ -74,7 +77,8 @@ export const CYCLE_STAGES: readonly CycleStage[] = [
     status: "reviewed",
     summary: "Look back at what happened",
     icon: "star",
-    href: null,
+    href: "/review",
+    match: (path) => path.startsWith("/review") || isGigReview(path),
   },
 ];
 
