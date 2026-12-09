@@ -17,7 +17,7 @@
  * paths by the token alone. Errors go through the caller's `fail` (each
  * feature has its own "needs the database update" message).
  *
- * Used by `lib/crowd/store.ts` and `lib/requests/store.ts`. Key exports:
+ * Used by `lib/crowd/store.ts`, `lib/requests/store.ts` and `lib/review/share-store.ts`. Key exports:
  * `liveShareToken`, `currentShareToken`, `revokeShareTokens`,
  * `resolveShareToken`, `isShareToken`, `ShareScope`, `ShareOwner`,
  * `ResolvedShareToken`, `DbFail`.
