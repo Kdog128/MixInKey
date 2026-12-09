@@ -17,7 +17,7 @@ import { z } from "zod";
 import { MAX_BACKUP_BYTES, parseBackup, type Backup } from "@/lib/backup/format";
 import { BackupError } from "@/lib/backup/store";
 import { withGigsDb } from "@/lib/gigs/http";
-import { RateLimiter } from "@/lib/requests/rate-limit";
+import { RateLimiter } from "@/lib/rate-limit";
 
 export const BACKUP_ENCODING_HEADER = "x-backup-encoding";
 
