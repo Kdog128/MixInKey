@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { TOASTS } from "@/lib/dig/copy";
-import { advanceRun, DIG_ROUTE_MAX_DURATION, isUuid, notFound, withDigDb } from "@/lib/dig/http";
+import { advanceRun, isUuid, notFound, withDigDb } from "@/lib/dig/http";
 import { reactToTrack } from "@/lib/dig/pool";
 import { runInBackground } from "@/lib/dig/schedule";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { readVisitorClientId } from "@/lib/visitor-id";
 
-export const maxDuration = DIG_ROUTE_MAX_DURATION;
+// Seconds this route may run, its `after()` work included (a static literal: Next reads it at build time).
+export const maxDuration = 60;
 
 interface RouteContext {
   params: Promise<{ id: string; trackId: string }>;

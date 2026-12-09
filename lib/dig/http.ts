@@ -7,8 +7,11 @@
  * one) with the status in `DIG_ERRORS`; a missing Dig table, column or
  * function is 503 `needs_migration`; no database is 503 `unconfigured`.
  *
+ * Routes that step a run declare `maxDuration = 60` (a literal; every
+ * Vercel plan allows it), which bounds the worker's ~40 s steps.
+ *
  * Key exports: `withDigDb`, `advanceRun`, `kickIfStalled`, `digForGigPage`,
- * `isUuid`, `notFound`, `DIG_ROUTE_MAX_DURATION`.
+ * `isUuid`, `notFound`.
  */
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -28,9 +31,6 @@ const uuid = z.uuid();
 export const isUuid = (id: string | undefined): id is string => uuid.safeParse(id).success;
 
 export const notFound = (what = "Gig") => NextResponse.json({ error: `${what} not found`, code: "not_found" }, { status: 404 });
-
-/** Seconds a Dig route may run (its `after()` work included); works on every Vercel plan. */
-export const DIG_ROUTE_MAX_DURATION = 60;
 
 export async function withDigDb(
   handler: (db: SupabaseClient & Db) => Promise<Response>,

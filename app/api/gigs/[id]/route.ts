@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DIG_ROUTE_MAX_DURATION, digForGigPage } from "@/lib/dig/http";
+import { digForGigPage } from "@/lib/dig/http";
 import { isGigId, parseJsonBody, withGigsDb } from "@/lib/gigs/http";
 import { updateGigSchema } from "@/lib/gigs/model";
 import { deleteGig, getGig, updateGig } from "@/lib/gigs/store";
 import { readVisitorClientId } from "@/lib/visitor-id";
 
-// Polling this route may resume a research run after the response (Dig).
-export const maxDuration = DIG_ROUTE_MAX_DURATION;
+// Polling this route may resume a Dig research run in `after()`; seconds it may run (a literal: Next reads it at build time).
+export const maxDuration = 60;
 
 interface RouteContext {
   params: Promise<{ id: string }>;
