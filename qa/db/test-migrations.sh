@@ -4,6 +4,13 @@
 #   pnpm test:db            (= bash qa/db/test-migrations.sh)
 #   KEEP_PGDATA=1 pnpm test:db   leave the cluster on disk for debugging
 #
+# Release check (qa/RELEASE_PLAN.md) — same run with overrides:
+#   MIGRATIONS_DIR=<dir>     apply <dir>/*.sql instead of supabase/migrations/
+#   BASELINE_SQL=<file>      the pre-existing schema; default qa/db/baseline-inferred.sql.
+#                            Point it at a real `supabase db dump --schema public`
+#                            of production to check against the live schema.
+#   EXTRA_ASSERTIONS="a.sql b.sql"  more assertion files, applied after assertions.sql
+#
 # 1. initdb a fresh cluster under /home/murmur/pgdata-phase1-<random>
 #    (PG_BIN, default /usr/lib/postgresql/15/bin), listening only on a unix
 #    socket inside that directory.
@@ -63,11 +70,11 @@ apply() { # file
 }
 
 apply "$DB_DIR/bootstrap.sql"
-apply "$DB_DIR/baseline-inferred.sql"
+apply "${BASELINE_SQL:-$DB_DIR/baseline-inferred.sql}"
 apply "$DB_DIR/snapshot.sql"
 
 shopt -s nullglob
-migrations=("$REPO"/supabase/migrations/*.sql)
+migrations=("${MIGRATIONS_DIR:-$REPO/supabase/migrations}"/*.sql)
 [ "${#migrations[@]}" -gt 0 ] || { echo "test-db: no migrations found" >&2; exit 1; }
 echo "Applying ${#migrations[@]} migration(s) in order:"
 for file in "${migrations[@]}"; do
@@ -77,6 +84,7 @@ done
 
 assert_status=0
 apply "$DB_DIR/assertions.sql" || assert_status=$?
+for extra in ${EXTRA_ASSERTIONS:-}; do apply "$extra" || assert_status=$?; done
 
 # ─── Concurrent claims (Phase 7b): two sessions at the same moment ──────────
 # A holder session claims inside an open transaction and keeps it open for a
