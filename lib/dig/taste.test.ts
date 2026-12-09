@@ -118,8 +118,8 @@ describe("taste → prompts and ranking", () => {
 describe("listening signals (Spotify top artists, Last.fm user.getTopArtists)", () => {
   const now = new Date("2026-12-09T12:00:00Z");
   const top = [
-    { name: "Amani Sol", genres: ["Afro House", "deep afro house"] },
-    { name: "Zuri Ndlovu", genres: ["afro house"] },
+    { name: "Amani Sol", genres: ["Afro House", "deep afro house", "electronic"] },
+    { name: "Zuri Ndlovu", genres: ["afro house", "Electronic", "dance"] },
     { name: "amani sol", genres: ["afro house"] },
     { name: "Gloria Vance", genres: ["disco", "nu-disco"] },
     { name: "Kofi Mensah", genres: ["afro house"] },
@@ -128,7 +128,7 @@ describe("listening signals (Spotify top artists, Last.fm user.getTopArtists)", 
   ];
   const lastfm = listeningSignals("lastfm", { artists: top, period: "12month", username: "djkyn" }, now);
 
-  it("keeps distinct top artists in order and weighs genres 0.5 per artist, at most 2", () => {
+  it("keeps distinct top artists in order and weighs genres 0.5 per artist, at most 2, without catch-all tags", () => {
     expect(lastfm).toEqual({
       label: "Last.fm · djkyn · last 12 months",
       username: "djkyn",

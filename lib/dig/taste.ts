@@ -138,6 +138,8 @@ export const MAX_LISTENING_ARTISTS = 12;
 export const MAX_LISTENING_GENRES = 12;
 export const MAX_LISTENING_GENRE = 2;
 const GENRE_PER_ARTIST = 0.5;
+/** Tags nearly every dance artist carries; they'd top every listening chart and steer nothing. */
+const GENERIC_GENRES = new Set(["electronic", "electronica", "dance", "seen live"]);
 
 const strings = (value: unknown, limit: number): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim() !== "").slice(0, limit) : [];
@@ -218,7 +220,9 @@ export function listeningSignals(
     return true;
   });
   const counts = new Map<string, number>();
-  for (const artist of distinct) for (const genre of new Set(artist.genres.map(foldText).filter(Boolean))) counts.set(genre, (counts.get(genre) ?? 0) + 1);
+  for (const artist of distinct) {
+    for (const genre of new Set(artist.genres.map(foldText))) if (genre && !GENERIC_GENRES.has(genre)) counts.set(genre, (counts.get(genre) ?? 0) + 1);
+  }
   const genres = [...counts]
     .map(([genre, n]) => [genre, Math.min(MAX_LISTENING_GENRE, n * GENRE_PER_ARTIST)] as const)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
