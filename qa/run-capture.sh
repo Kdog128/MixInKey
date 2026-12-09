@@ -6,8 +6,7 @@
 #                     [--strict] [--viewport=desktop|mobile|both] [--no-screenshots] [--only=scene-id,…]
 #
 # 1. Head = this checkout: `pnpm build`, then `next start` on :3100 (HEAD_PORT) with
-#    MOCK_APIS=1, MOCK_NOW=<the harness clock>, MOCK_SEED (default demo) and
-#    RATE_LIMIT_SCALE (default 20: one IP walks the whole app; see lib/rate-limit.ts).
+#    MOCK_APIS=1, MOCK_NOW=<the harness clock> and MOCK_SEED (default demo).
 #    MOCK_FAIL / MOCK_LATENCY / MOCK_LOG pass through from your environment.
 # 2. With --pairs, base = the git worktree at --base-dir (created from --base-ref
 #    if missing; deps installed if missing), built and started on :3200
