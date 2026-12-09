@@ -1,0 +1,320 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Dialog } from "@base-ui/react/dialog";
+import { ArrowLeftRight, Cable, ChevronLeft, ChevronRight, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
+import { DeckStrip } from "@/components/perform/deck-strip";
+import { IntelChips, CONTRAST_LABEL } from "@/components/perform-mode/intel-chips";
+import { OffPlanDialog, type OffPlanContrast } from "@/components/perform-mode/off-plan-dialog";
+import { SetArc } from "@/components/perform-mode/set-arc";
+import { SetPanel, type SetPanelTab } from "@/components/perform-mode/set-panel";
+import { StatusChips } from "@/components/perform-mode/status-chips";
+import { NowPlaying, UpNext } from "@/components/perform-mode/track-panels";
+import { toast } from "@/components/ui/toast";
+import { setTimeline } from "@/lib/perform/intel";
+import type { GigClockInput } from "@/lib/perform/peak";
+import { playingIndex, upNextIndex, type PerformAction } from "@/lib/perform/state";
+import { formatDuration, mixCue, setClock } from "@/lib/perform/timing";
+import type { PerformSessionApi } from "@/lib/perform/use-perform-session";
+import { useFullscreen, useWakeLock } from "@/lib/perform/use-screen";
+import type { PacingAlert } from "@/lib/plan/pacing";
+import { ACCENT_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { cn } from "@/lib/utils";
+
+/** Re-renders every `ms` while `active`, returning the time. */
+function useNow(active: boolean, ms = 1000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const id = window.setInterval(tick, ms);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, [active, ms]);
+  return now;
+}
+
+/** Big transport buttons; on phones the side ones stack their icon over a small label so four fit across. */
+const TRANSPORT = "h-16 rounded-xl px-1 md:gap-2 md:px-3 md:text-lg";
+const SIDE = "flex-col gap-0.5 text-xs md:flex-row";
+
+const SHORTCUTS: [string, string][] = [
+  ["Space / →", "Next"],
+  ["←", "Back"],
+  ["S", "Swap"],
+  ["O", "Off-plan"],
+  ["F", "Full screen"],
+];
+
+/** Keys typed into a field, or with a modifier, aren't shortcuts. */
+function isShortcut(event: KeyboardEvent): boolean {
+  if (event.metaKey || event.ctrlKey || event.altKey) return false;
+  const target = event.target as HTMLElement | null;
+  return !target?.closest("input, textarea, select, [contenteditable='true']");
+}
+
+/**
+ * Full-screen Perform mode: the DJ's dashboard for a dark booth, read from a
+ * metre away. Now playing (cover, title, artist, BPM with tap tempo,
+ * Camelot) with the track's progress and the mix cue; up next with its mix
+ * badge and key-shift advice; the set's elapsed/remaining time across the
+ * colour-language arc with "you are here"; live chips (peak-hour countdown,
+ * the set's own peak, fatigue); big Back / Swap / Next and Off-plan, with
+ * keyboard shortcuts; the controller's deck strip when one is connected. The
+ * screen is kept awake while it's open.
+ *
+ * A modal dialog over the `/perform` launcher, which owns the session
+ * (`usePerformSession`): exiting leaves the set running, and the launcher
+ * (or a reload) comes back to it.
+ */
+export function PerformMode({
+  open,
+  onExit,
+  title,
+  source,
+  session,
+  gigId,
+  gig,
+}: {
+  open: boolean;
+  onExit: () => void;
+  title: string;
+  source: string;
+  session: PerformSessionApi;
+  gigId: string | null;
+  gig: GigClockInput | null;
+}) {
+  const { state, act, controller, log, restart } = session;
+  const ended = state.endedAt != null;
+  const at = useNow(open && !ended);
+  const wake = useWakeLock(open && !ended);
+  const fullscreen = useFullscreen();
+  const [offPlan, setOffPlan] = useState<{ open: boolean; contrast: OffPlanContrast | null }>({ open: false, contrast: null });
+  const [panel, setPanel] = useState<{ open: boolean; tab: SetPanelTab }>({ open: false, tab: "order" });
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  const playing = playingIndex(state);
+  const next = upNextIndex(state);
+  const nowTrack = playing != null ? state.order[playing] : null;
+  const nextTrack = next != null ? state.order[next] : null;
+  const thenTrack = next != null ? (state.order[next + 1] ?? null) : null;
+  const clock = setClock(state, at);
+  const timeline = setTimeline(state, at);
+  const cue = nowTrack ? mixCue(nowTrack, nextTrack, clock.trackElapsedMs) : null;
+  const connected = controller.status === "ready" && controller.input != null;
+
+  const step = (action: PerformAction) => {
+    setConfirmEnd(false);
+    act(action);
+  };
+  const openOffPlan = (contrast: OffPlanContrast | null = null) => playing != null && setOffPlan({ open: true, contrast });
+
+  // Shortcuts: only for keys pressed in Perform mode itself, so the off-plan dialog, the side panel and tap tempo keep their own keys.
+  const keys = useRef({ step, openOffPlan, toggleFullscreen: fullscreen.toggle });
+  useEffect(() => {
+    keys.current = { step, openOffPlan, toggleFullscreen: fullscreen.toggle };
+  });
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as Node | null;
+      const inside = target === document.body || (target != null && popupRef.current?.contains(target));
+      if (!inside || !isShortcut(event)) return;
+      const run = (fn: () => void) => {
+        event.preventDefault();
+        // Holding a key down must not race through the set.
+        if (!event.repeat) fn();
+      };
+      switch (event.key) {
+        case " ":
+        case "ArrowRight":
+          return run(() => keys.current.step({ type: "next" }));
+        case "ArrowLeft":
+          return run(() => keys.current.step({ type: "back" }));
+        case "s":
+        case "S":
+          return run(() => keys.current.step({ type: "swap" }));
+        case "o":
+        case "O":
+          return run(() => keys.current.openOffPlan());
+        case "f":
+        case "F":
+          return run(() => keys.current.toggleFullscreen());
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const findContrast = (alert: PacingAlert) =>
+    alert.contrast && openOffPlan({ label: CONTRAST_LABEL[alert.kind] ?? "a contrast", reason: alert.title, filter: alert.contrast });
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next, details) => {
+        // Escape leaves full screen in the browser; it must never drop the DJ out of the set.
+        if (!next && details.reason === "escape-key") return;
+        if (!next) onExit();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Popup
+          ref={popupRef}
+          aria-label={`Perform mode: ${title}`}
+          className="app-texture fixed inset-0 z-[100] flex flex-col overflow-y-auto outline-none"
+          data-perform-mode
+        >
+          <div className="app-grain pointer-events-none fixed inset-0" aria-hidden="true" />
+          <div className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 pt-3 pb-4 md:gap-6 md:px-8 md:pt-5 md:pb-6">
+            <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-foreground/60 md:text-xs">Perform · {source}</p>
+                <Dialog.Title className="gradient-flow-text truncate text-lg font-bold tracking-tight md:text-2xl">{title}</Dialog.Title>
+              </div>
+              <div className="order-last w-full md:order-none md:w-auto">
+                <StatusChips wake={wake} log={log} started={playing != null} controller={controller} onController={() => setPanel({ open: true, tab: "controller" })} />
+              </div>
+              <div className="flex items-center gap-1.5 md:gap-2">
+                <HeaderButton label="Running order" onClick={() => setPanel({ open: true, tab: "order" })}>
+                  <ListMusic className="size-4" />
+                </HeaderButton>
+                <HeaderButton label="Controller" onClick={() => setPanel({ open: true, tab: "controller" })}>
+                  <Cable className="size-4" />
+                </HeaderButton>
+                {fullscreen.supported && (
+                  <HeaderButton label={fullscreen.active ? "Leave full screen" : "Full screen"} onClick={fullscreen.toggle}>
+                    {fullscreen.active ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+                  </HeaderButton>
+                )}
+                {playing != null && !ended && (
+                  <button
+                    type="button"
+                    onClick={() => (confirmEnd ? step({ type: "end" }) : setConfirmEnd(true))}
+                    onBlur={() => setConfirmEnd(false)}
+                    className={cn(SECONDARY_BUTTON_CLASS, "h-9 px-2.5 md:h-10 md:px-3", confirmEnd && "border-red-400/60 bg-red-500/15 text-red-200 hover:bg-red-500/25 hover:text-red-100")}
+                    style={confirmEnd ? undefined : cohesiveSurfaceStyle()}
+                  >
+                    <Square className="size-4" />
+                    {confirmEnd ? "Tap again to end" : <span className="sr-only sm:not-sr-only">End set</span>}
+                  </button>
+                )}
+                <button type="button" onClick={onExit} className={cn(SECONDARY_BUTTON_CLASS, "h-9 px-2.5 md:h-10 md:px-3")} style={cohesiveSurfaceStyle()}>
+                  <LogOut className="size-4" />
+                  <span className="sr-only sm:not-sr-only">Exit</span>
+                </button>
+              </div>
+            </header>
+
+            <SetArc timeline={timeline} clock={clock} playing={playing} count={state.order.length} />
+
+            {ended ? (
+              <SetDone elapsedMs={clock.elapsedMs} played={state.starts.length} offPlan={state.order.slice(0, state.starts.length).filter((t) => t.off_plan).length} skipped={state.skipped.length} onExit={onExit} onRestart={restart} />
+            ) : (
+              <>
+                <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-6">
+                  <NowPlaying track={nowTrack} elapsedMs={clock.trackElapsedMs} cue={cue} />
+                  <UpNext playing={nowTrack} track={nextTrack} then={thenTrack} onSkip={() => step({ type: "skip" })} />
+                </div>
+
+                {connected && (
+                  <section aria-label="Decks" className="rounded-xl border border-border p-3" style={cohesiveSurfaceStyle()}>
+                    <DeckStrip sync={controller.sync} trackTitle={(p) => `#${p + 1} ${state.order[p]?.name ?? "Unknown track"}`} />
+                  </section>
+                )}
+
+                <IntelChips state={state} at={at} gig={gig} onFindContrast={findContrast} />
+
+                <nav aria-label="Set controls" className="sticky bottom-0 -mx-4 flex flex-col gap-2 bg-gradient-to-t from-[#08070f] via-[#08070f]/95 to-transparent px-4 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:bg-none md:p-0">
+                  <div className="grid grid-cols-[1fr_1fr_1fr_1.6fr] gap-2 md:flex md:gap-3">
+                    <button type="button" onClick={() => step({ type: "back" })} disabled={playing == null || playing === 0} className={cn(SECONDARY_BUTTON_CLASS, TRANSPORT, SIDE, "md:w-36")} style={cohesiveSurfaceStyle()}>
+                      <ChevronLeft className="size-5" />
+                      Back
+                    </button>
+                    <button type="button" onClick={() => step({ type: "swap" })} disabled={next == null || next + 1 >= state.order.length} className={cn(SECONDARY_BUTTON_CLASS, TRANSPORT, SIDE, "md:w-36")} style={cohesiveSurfaceStyle()} title="Up next swaps with the track after it">
+                      <ArrowLeftRight className="size-5" />
+                      Swap
+                    </button>
+                    <button type="button" onClick={() => openOffPlan()} disabled={playing == null} className={cn(SECONDARY_BUTTON_CLASS, TRANSPORT, SIDE, "md:order-last md:ml-auto md:w-44")} style={cohesiveSurfaceStyle()}>
+                      <Sparkles className="size-5 text-[#c084fc]" />
+                      Off-plan
+                    </button>
+                    <button type="button" onClick={() => step({ type: "next" })} disabled={next == null} className={cn(ACCENT_BUTTON_CLASS, TRANSPORT, "gap-1 text-lg md:w-72")}>
+                      {playing == null ? <Play className="size-5" /> : null}
+                      {playing == null ? "Start set" : "Next"}
+                      {playing != null && <ChevronRight className="size-5" />}
+                    </button>
+                  </div>
+                  <p className="hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs text-foreground/60 md:flex" aria-label="Keyboard shortcuts">
+                    {SHORTCUTS.map(([key, action]) => (
+                      <span key={action} className="inline-flex items-center gap-1.5">
+                        <kbd className="rounded border border-white/20 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">{key}</kbd>
+                        {action}
+                      </span>
+                    ))}
+                  </p>
+                </nav>
+              </>
+            )}
+          </div>
+
+          <OffPlanDialog
+            open={offPlan.open}
+            onOpenChange={(value) => setOffPlan((current) => ({ ...current, open: value }))}
+            playing={nowTrack}
+            plannedNext={nextTrack}
+            order={state.order}
+            gigId={gigId}
+            contrast={offPlan.contrast}
+            onPick={(track) => {
+              if (act({ type: "off_plan", track })) toast({ title: `${track.name} is up next`, description: "Off-plan. The plan picks up after it." });
+            }}
+          />
+          <SetPanel
+            open={panel.open}
+            tab={panel.tab}
+            onOpenChange={(value) => setPanel((current) => ({ ...current, open: value }))}
+            onTabChange={(tab) => setPanel((current) => ({ ...current, tab }))}
+            state={state}
+            controller={controller}
+            onPlayNext={(position) => step({ type: "play_next", position })}
+          />
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} title={label} className={cn(SECONDARY_BUTTON_CLASS, "size-9 p-0 md:size-10")} style={cohesiveSurfaceStyle()}>
+      {children}
+    </button>
+  );
+}
+
+function SetDone({ elapsedMs, played, offPlan, skipped, onExit, onRestart }: { elapsedMs: number; played: number; offPlan: number; skipped: number; onExit: () => void; onRestart: () => void }) {
+  return (
+    <section aria-label="Set done" className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center">
+      <p className="gradient-flow-text text-4xl font-bold tracking-tight md:text-6xl">Set done</p>
+      <p className="text-lg text-foreground/80 md:text-2xl">
+        {formatDuration(elapsedMs)} · {played} {played === 1 ? "track" : "tracks"} played
+        {offPlan > 0 && ` · ${offPlan} off-plan`}
+        {skipped > 0 && ` · ${skipped} skipped`}
+      </p>
+      <p className="max-w-md text-sm text-foreground/60">The perform log has every step with its time, ready for the review.</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        <button type="button" onClick={onExit} className={cn(ACCENT_BUTTON_CLASS, "h-12 px-5 text-base")}>
+          Back to the launcher
+        </button>
+        <button type="button" onClick={onRestart} className={cn(SECONDARY_BUTTON_CLASS, "h-12 px-5 text-base")} style={cohesiveSurfaceStyle()}>
+          Perform it again
+        </button>
+      </div>
+    </section>
+  );
+}

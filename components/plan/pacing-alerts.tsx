@@ -59,15 +59,15 @@ export function usePacingThresholds(): [PacingThresholds, (next: PacingThreshold
   return [value, useCallback((next: PacingThresholds | null) => writeThresholds(next), [])];
 }
 
-/** The colour language for each alert: red for the peak, amber for tempo, purple for keys, blue for the clock; green when all's well. */
-const KIND: Record<PacingKind, { color: string; icon: typeof Flame; label: string }> = {
+/** The colour language for each alert: red for the peak, amber for tempo, purple for keys, blue for the clock; green when all's well. Perform mode's live chips use it too. */
+export const PACING_KINDS: Record<PacingKind, { color: string; icon: typeof Flame; label: string }> = {
   set: { color: PHASE_COLORS.peak, icon: Flame, label: "Set fatigue" },
   bpm: { color: TONE_COLORS.caution, icon: Gauge, label: "BPM fatigue" },
   key: { color: PHASE_COLORS.comedown, icon: KeyRound, label: "Key fatigue" },
   time: { color: PHASE_COLORS.building, icon: Clock, label: "Time" },
 };
 
-const colorOf = (alert: PacingAlert) => (alert.severity === "ok" ? TONE_COLORS.good : KIND[alert.kind].color);
+export const pacingColor = (alert: PacingAlert) => (alert.severity === "ok" ? TONE_COLORS.good : PACING_KINDS[alert.kind].color);
 
 /**
  * Fatigue and pacing alerts under the Energy Arc (`lib/plan/pacing.ts`):
@@ -107,7 +107,7 @@ export function PacingAlerts({
           </span>
         )}
         {alerts.map((alert) => {
-          const Icon = KIND[alert.kind].icon;
+          const Icon = PACING_KINDS[alert.kind].icon;
           const active = alert.id === openId;
           return (
             <button
@@ -116,16 +116,16 @@ export function PacingAlerts({
               aria-expanded={active}
               aria-controls="pacing-detail"
               onClick={() => setOpenId(active ? null : alert.id)}
-              title={`${KIND[alert.kind].label}: ${alert.title}`}
+              title={`${PACING_KINDS[alert.kind].label}: ${alert.title}`}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium text-foreground/90 transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
                 active ? "bg-white/10" : "bg-white/[0.03] hover:bg-white/[0.07]"
               )}
-              style={{ borderColor: `${colorOf(alert)}${active ? "aa" : "55"}` }}
+              style={{ borderColor: `${pacingColor(alert)}${active ? "aa" : "55"}` }}
               data-pacing={alert.kind}
             >
-              <Icon className="size-3.5" style={{ color: colorOf(alert) }} />
+              <Icon className="size-3.5" style={{ color: pacingColor(alert) }} />
               {alert.title}
             </button>
           );
@@ -135,9 +135,9 @@ export function PacingAlerts({
         </div>
       </div>
       {open && (
-        <div id="pacing-detail" className="rounded-xl border px-3 py-2.5" style={{ ...cohesiveSurfaceStyle(), borderColor: `${colorOf(open)}55` }}>
-          <p className="text-xs font-semibold" style={{ color: colorOf(open) }}>
-            {KIND[open.kind].label}
+        <div id="pacing-detail" className="rounded-xl border px-3 py-2.5" style={{ ...cohesiveSurfaceStyle(), borderColor: `${pacingColor(open)}55` }}>
+          <p className="text-xs font-semibold" style={{ color: pacingColor(open) }}>
+            {PACING_KINDS[open.kind].label}
           </p>
           <p className="mt-0.5 text-sm leading-relaxed text-foreground/90">{open.detail}</p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -153,7 +153,7 @@ export function PacingAlerts({
                   if (open.fix?.kind === "move" || open.fix?.kind === "reorder") setOpenId(null);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
-                style={{ borderColor: `${colorOf(open)}77`, color: colorOf(open) }}
+                style={{ borderColor: `${pacingColor(open)}77`, color: pacingColor(open) }}
               >
                 {open.fix.label}
               </button>

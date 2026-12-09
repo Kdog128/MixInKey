@@ -2,7 +2,7 @@
 
 import { Tooltip } from "@base-ui/react/tooltip";
 import { getKeyCompatStyle, type KeyCompatibility } from "@/lib/camelot";
-import { mixBadge, type MixBadge, type MixBadgeTone, type MixBadgeTrack } from "@/lib/mix-badges";
+import { MIX_BADGES, mixBadge, type MixBadge, type MixBadgeTone, type MixBadgeTrack } from "@/lib/mix-badges";
 import { cn } from "@/lib/utils";
 
 /** Coloured by how hard the blend is (Krate's badges rendered uncoloured: §13 quirk 1). */
@@ -39,7 +39,9 @@ function BadgeTooltip({ badge, children }: { badge: MixBadge; children: React.Re
  * The multi-factor mix badge (`lib/mix-badges.ts`) for mixing `from` into
  * `to`; nothing when either lacks a BPM or key. `inline` (the Dig pool,
  * between rows) spells out keys and tempo; `compact` (track lists) shows the
- * label, with the rest on hover.
+ * label, with the rest on hover; `large` (Perform mode's up next, read from
+ * a metre away) spells it all out at booth size, with the badge's one-line
+ * advice under it.
  */
 export function TransitionBadge({
   from,
@@ -49,11 +51,29 @@ export function TransitionBadge({
 }: {
   from: MixBadgeTrack;
   to: MixBadgeTrack;
-  variant?: "inline" | "compact";
+  variant?: "inline" | "compact" | "large";
   className?: string;
 }) {
   const badge = mixBadge(from, to);
   if (!badge) return null;
+
+  if (variant === "large") {
+    return (
+      <div className={cn("flex flex-col items-start gap-1.5", className)}>
+        <span
+          data-mix-badge={badge.kind}
+          className={cn("inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-base font-semibold md:text-lg", TONE[badge.tone])}
+        >
+          {badge.label}
+          <span aria-hidden="true" className="opacity-50">·</span>
+          <span className="font-mono text-sm text-foreground/85 md:text-base">
+            {keyLabel(from)} → {keyLabel(to)}, {signed(badge.bpmDelta)} BPM
+          </span>
+        </span>
+        <span className="text-sm text-foreground/70">{MIX_BADGES[badge.kind].description}</span>
+      </div>
+    );
+  }
 
   if (variant === "compact") {
     return (
