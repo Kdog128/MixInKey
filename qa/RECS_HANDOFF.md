@@ -11,7 +11,7 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 | 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** ([#6](https://github.com/Kdog128/MixInKey/pull/6)) |
 | 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | PR open ([#9](https://github.com/Kdog128/MixInKey/pull/9)); now also carries 2b and `main`'s dashboard redesign |
 | 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | **Merged into 2a** ([#11](https://github.com/Kdog128/MixInKey/pull/11)) |
-| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | Agent drafted locally (not pushed); paused on the owner's word |
+| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | PR open (AI picks, `/api/agent`, `/api/mcp`, `docs/MCP.md`) |
 | 4. Unified engine | `murmur/recs-4-unified-engine` | recs-3 | Not started |
 | 5+. Lab/golden set, reactions, library/history, vibe, label graph, variety, new this week | — | recs-4 | Not started (owner's list, in that order) |
 
@@ -40,6 +40,8 @@ in a no-key browser session stub `/api/tracks/metadata` and
   `pool: "tracks_cache"` (Set Planner) still returns `{ tracks }` only.
 - UI: `NextTrackSection` in `components/compatibility-card.tsx` (compact list in the dashboard's right column; `pairedWith` = Track 1, source badge, Tracklist/Beatport links, label) and `components/tracklist-import.tsx` (paste a set).
 - Quality bar: `grade()` in `lib/recs/next-track.ts` (`QUALITY_WEIGHTS`, `MIN_STYLE`, `MIN_QUALITY`) + `lib/recs/style.ts`. Request takes `paired_with` (Track 1) so neither track nor any mashup part comes back.
+- AI picks: `lib/recs/agent/` (tools, run, guardrails, mock Claude), route `app/api/recommendations/agent/route.ts` (`{ seeds[], paired_with?, context?, count, exclude?, cached_only? }` → `{ status, picks[], dropped[], tool_calls, tokens, model, paused_reason?, message?, cached? }`), UI `AiPicks` in `components/compatibility-card.tsx`.
+- MCP: `app/api/mcp/route.ts` + `lib/recs/mcp-server.ts`; setup and clients in `docs/MCP.md`.
 - Playlist co-occurrence: `lib/recs/playlists.ts` (+ `deezer-playlists.ts`, `scan-cache.ts`). Spotify access facts: `qa/SPOTIFY_ACCESS.md`.
 
 ## Migrations (files only — not applied anywhere)
@@ -58,7 +60,10 @@ in a no-key browser session stub `/api/tracks/metadata` and
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_MARKET` | search, track metadata | live |
 | `RAPIDAPI_KEY` | SoundNet BPM/key fallback | optional |
 | `SPOTIFY_RECS_BUDGET` | recs Spotify calls per 30 s per instance (default 60) | optional |
-| `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` | Claude web research (DJ sets, Beatport); later the agent | for research |
+| `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` | Claude web research (DJ sets, Beatport) and AI picks | for AI features |
+| `RECS_AGENT_ENABLED`, `RECS_AGENT_VISITOR_DAILY_CAP` (5), `RECS_AGENT_GLOBAL_DAILY_CAP` (100), `RECS_AGENT_MAX_TOOL_CALLS` (20), `RECS_AGENT_MAX_ITERATIONS` (10), `RECS_AGENT_TIMEOUT_MS` (45000), `RECS_AGENT_CACHE_TTL_HOURS` (24), `RECS_AGENT_EFFORT` (medium), `RECS_AGENT_WEB_SEARCH` (on) | AI picks limits | optional |
+| `MCP_TOKEN` | bearer token for `/api/mcp` (unset = MCP off) | for MCP |
+| `MCP_RATE_PER_MINUTE` (60), `MCP_DAILY_CAP` (1000) | MCP limits per token | optional |
 | `RECS_AI_PROVIDER`, `RECS_AI_MODEL` | force `anthropic`/`gateway`; model (default `claude-opus-5-5`, gateway `anthropic/claude-opus-5.5`) | optional |
 | `RECS_RESEARCH_ENABLED`, `RECS_RESEARCH_DAILY_CAP`, `RECS_RESEARCH_EFFORT`, `RECS_RESEARCH_TIMEOUT_MS`, `RECS_AI_FALLBACKS` | research switch, lookups/day (60), effort (low), timeout (50 s), refusal fallbacks (on, Anthropic API only) | optional |
 | `SPOTIFY_REDIRECT_URI` | OAuth; scope now includes `playlist-read-private` | for own playlists |
