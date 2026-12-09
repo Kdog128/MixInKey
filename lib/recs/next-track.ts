@@ -3,9 +3,13 @@
  *
  * Sources run as a fallback chain, each consulted only while fewer than
  * `count` verified picks are found:
- *   1. Last.fm track.getSimilar (on the original songs for DJ-mix segments and mashups)
- *   2. Last.fm artist.getSimilar → those artists' top tracks
- *   3. The `tracks_cache` pool
+ *   1. The signed-in DJ's own Spotify playlists (co-occurrence with the seed)
+ *   2. User-made public playlists (co-occurrence; Spotify if allowed, else Deezer)
+ *   3. Last.fm track.getSimilar (on the original songs for DJ-mix segments and mashups)
+ *   4. Last.fm artist.getSimilar → those artists' top tracks
+ *   5. The `tracks_cache` pool
+ * Within a step, picks rank by key/BPM fit plus the step's own signal strength
+ * (co-occurrence strength or Last.fm match).
  * A candidate is only returned once it exists on Spotify and has a known BPM
  * and Camelot key that mix from the seed. When nothing passes, `empty` says
  * why, so the UI never shows a bare "no suggestions".
@@ -20,11 +24,17 @@ import {
 import type { LastFmSimilarTrack } from "@/lib/lastfm";
 import { rankNextTracksFromCacheRows } from "@/lib/next-track-cache";
 import { detectMixSegment, type MixSegmentInfo } from "@/lib/recs/mix-segment";
+import {
+  playlistQueries,
+  rankCooccurrence,
+  type CooccurringTrack,
+  type ScannedPlaylist,
+} from "@/lib/recs/playlists";
 import { cleanTitle, primaryArtist, splitArtists, titleVariants, trackKey } from "@/lib/recs/normalize";
 import type { RecsProviders, TrackAnalysis } from "@/lib/recs/providers";
 import type { SpotifyTrackResult } from "@/lib/spotify-track";
 
-export type NextTrackSource = "lastfm_track" | "lastfm_artist" | "cache";
+export type NextTrackSource = "own_playlists" | "playlists" | "lastfm_track" | "lastfm_artist" | "cache";
 
 export interface NextTrackSeed {
   spotify_id: string;
@@ -69,6 +79,8 @@ export interface NextTrackOutcome {
     /** Original songs looked up instead of the segment, as "Title — Artist". */
     originals: string[];
   };
+  /** Things the DJ can do to get better results, e.g. reconnect Spotify. */
+  notes: string[];
 }
 
 export interface NextTrackOptions {
@@ -78,8 +90,15 @@ export interface NextTrackOptions {
   exclude?: Iterable<string>;
   /** Re-roll: more Last.fm breadth, looser BPM, and cache picks outside the seed's genres. */
   widen?: boolean;
+  /** Signed-in DJ's Spotify token, to use their own playlists. */
+  userToken?: string | null;
   now?: number;
 }
+
+/** How much a source's own signal (0–1) adds to a pick's key/BPM score (0–100). */
+const SIGNAL_WEIGHT = 40;
+/** Fewer public playlists than this from song searches → also search by artist + genre. */
+const MIN_SONG_PLAYLISTS = 3;
 
 /** Upper bound on Spotify searches one request may spend. */
 export const MAX_SEARCHES_PER_REQUEST = 30;
@@ -95,7 +114,10 @@ interface Candidate {
   name: string;
   artist: string;
   reason: string;
-  match?: number;
+  /** The source's own signal, 0–1 (co-occurrence strength, Last.fm match). */
+  weight?: number;
+  /** Already resolved on Spotify (Spotify playlists), so no search is needed. */
+  track?: SpotifyTrackResult;
 }
 
 interface Run {
@@ -137,7 +159,8 @@ function toPick(
   track: Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image" | "album">,
   analysis: TrackAnalysis,
   source: NextTrackSource,
-  reason: string
+  reason: string,
+  weight = 0
 ): (NextTrackPick & { score: number }) | null {
   if (!analysis.camelot || analysis.bpm == null) return null;
   const compatibility = getKeyCompatibility(run.seedKey, analysis.camelot);
@@ -158,7 +181,7 @@ function toPick(
     source,
     reason,
     ...(detectMixSegment(track).lowConfidence ? { low_confidence: true as const } : {}),
-    score: mixScore(compatibility.score, bpmScore),
+    score: mixScore(compatibility.score, bpmScore) + SIGNAL_WEIGHT * weight,
   };
 }
 
@@ -180,16 +203,16 @@ async function verify(run: Run, candidates: Candidate[], source: NextTrackSource
   const queue = candidates.filter((c) => !run.seenKeys.has(trackKey(c.name, c.artist)));
   const passing: Array<NextTrackPick & { score: number }> = [];
   const consider = (candidate: Candidate, track: SpotifyTrackResult, analysis: TrackAnalysis) => {
-    const pick = toPick(run, track, analysis, source, candidate.reason);
+    const pick = toPick(run, track, analysis, source, candidate.reason, candidate.weight);
     if (pick) passing.push(pick);
   };
 
   for (let i = 0; i < queue.length && passing.length < needed && run.searchesLeft > 0; ) {
     const chunk = queue.slice(i, i + Math.min(SEARCH_CHUNK, run.searchesLeft));
     i += chunk.length;
-    run.searchesLeft -= chunk.length;
+    run.searchesLeft -= chunk.filter((c) => !c.track).length;
 
-    const found = await Promise.all(chunk.map((c) => run.providers.searchTrack(c.name, c.artist)));
+    const found = await Promise.all(chunk.map((c) => c.track ?? run.providers.searchTrack(c.name, c.artist)));
     const resolved = chunk.flatMap((candidate, j) => {
       const track = found[j];
       return track && claim(run, track.id, track.name, track.artist) ? [{ candidate, track }] : [];
@@ -260,6 +283,64 @@ function interleave<T>(lists: T[][]): T[] {
   return out;
 }
 
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function playlistReason(track: CooccurringTrack, seedTitle: string, own: boolean, artist: string): string {
+  if (own) {
+    return track.playlists === 1
+      ? `Next to “${seedTitle}” in your playlist “${track.example}”`
+      : `Next to “${seedTitle}” in ${track.playlists} of your playlists`;
+  }
+  if (track.anchor === "artist") return `In ${plural(track.playlists, "public playlist")} alongside ${artist}`;
+  return track.after > 0
+    ? `Played right after “${seedTitle}” in ${plural(track.after, "public playlist")}`
+    : `Next to “${seedTitle}” in ${plural(track.playlists, "public playlist")}`;
+}
+
+async function fromPlaylists(
+  run: Run,
+  playlists: ScannedPlaylist[],
+  seeds: Array<{ title: string; artist: string; spotify_id?: string }>,
+  seedTitle: string,
+  source: "own_playlists" | "playlists",
+  anchorArtists: string[]
+): Promise<number> {
+  const unique = [...new Map(playlists.map((p) => [`${p.source}:${p.id}`, p])).values()];
+  const ranked = rankCooccurrence(unique, seeds, { anchorArtists });
+  run.similarFound += ranked.length;
+  const own = source === "own_playlists";
+  return verify(
+    run,
+    ranked.slice(0, 40).map((t) => ({
+      name: t.title,
+      artist: t.artist,
+      track: t.spotify,
+      weight: t.strength,
+      reason: playlistReason(t, seedTitle, own, primaryArtist(anchorArtists[0] ?? t.artist)),
+    })),
+    source
+  );
+}
+
+async function fromPublicPlaylists(
+  run: Run,
+  seeds: Array<{ title: string; artist: string; spotify_id?: string }>,
+  lookups: Array<{ title: string; artist: string }>,
+  artists: string[],
+  seedTitle: string
+): Promise<number> {
+  const queries = playlistQueries(lookups.map((l) => ({ title: cleanTitle(l.title, { dropRemix: true }), artist: l.artist })), null);
+  const playlists = (await Promise.all(queries.songs.map((q) => run.providers.publicPlaylists(q)))).flat();
+  if (playlists.length < MIN_SONG_PLAYLISTS && artists[0]) {
+    const genre = (await run.providers.artistGenres(artists[0]).catch(() => []))[0] ?? null;
+    const { artist: artistQuery } = playlistQueries(lookups, genre);
+    if (artistQuery) playlists.push(...(await run.providers.publicPlaylists(artistQuery)));
+  }
+  return fromPlaylists(run, playlists, seeds, seedTitle, "playlists", artists);
+}
+
 async function fromSimilarTracks(
   run: Run,
   lookups: Array<{ title: string; artist: string }>,
@@ -270,7 +351,7 @@ async function fromSimilarTracks(
   run.similarFound += similar.length;
   return verify(
     run,
-    similar.map((t) => ({ ...t, reason: `Last.fm listeners pair it with “${seedTitle}”` })),
+    similar.map((t) => ({ ...t, weight: t.match, reason: `Last.fm listeners pair it with “${seedTitle}”` })),
     "lastfm_track"
   );
 }
@@ -362,7 +443,7 @@ function emptyReason(
 
 export async function recommendNextTracks(
   seed: NextTrackSeed,
-  { providers, count = 3, exclude = [], widen = false, now = Date.now() }: NextTrackOptions
+  { providers, count = 3, exclude = [], widen = false, userToken = null, now = Date.now() }: NextTrackOptions
 ): Promise<NextTrackOutcome> {
   const seedKey = parseMusicalKeyString(seed.camelot);
   if (!seedKey) throw new Error(`Invalid Camelot key: ${seed.camelot}`);
@@ -388,6 +469,7 @@ export async function recommendNextTracks(
     similarFound: 0,
   };
   const used = new Set<NextTrackSource>();
+  const notes: string[] = [];
   const step = async (source: NextTrackSource, fn: () => Promise<number>) => {
     if (run.picks.length >= count) return;
     if ((await fn()) > 0) used.add(source);
@@ -402,9 +484,16 @@ export async function recommendNextTracks(
         : segment.originals.map((o) => ({ title: o.title, artist: o.remixer ?? primaryArtist(artist) }))
       : [{ title: name, artist }];
     const seedTitle = segment.lowConfidence ? lookups.map((l) => cleanTitle(l.title)).join(" / ") : cleanTitle(name);
-
-    await step("lastfm_track", () => fromSimilarTracks(run, lookups, seedTitle));
     const artists = segment.lowConfidence ? segment.artists : splitArtists(artist);
+    const seeds = [{ title: name, artist, spotify_id: seed.spotify_id }, ...lookups];
+
+    if (userToken) {
+      const own = await providers.ownPlaylists(userToken).catch(() => null);
+      if (own) await step("own_playlists", () => fromPlaylists(run, own, seeds, seedTitle, "own_playlists", []));
+      else notes.push("Reconnect Spotify so What’s Next can use your own playlists.");
+    }
+    await step("playlists", () => fromPublicPlaylists(run, seeds, lookups, artists, seedTitle));
+    await step("lastfm_track", () => fromSimilarTracks(run, lookups, seedTitle));
     await step("lastfm_artist", () => fromSimilarArtists(run, artists));
   }
   await step("cache", () => fromCachePool(run, seed));
@@ -419,5 +508,6 @@ export async function recommendNextTracks(
       low_confidence: segment.lowConfidence,
       originals: originals.map((o) => `${cleanTitle(o.title)} — ${primaryArtist(o.artist)}`),
     },
+    notes,
   };
 }
