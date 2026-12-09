@@ -8,11 +8,13 @@ import { CrowdControls, CrowdStatus } from "@/components/crowd/crowd-controls";
 import { RemoteCrowdControls } from "@/components/crowd/remote-crowd";
 import { useCrowdLink } from "@/components/crowd/use-crowd-link";
 import { useRemoteCrowd } from "@/components/crowd/use-remote-crowd";
+import { useGuestRequests } from "@/components/requests/use-guest-requests";
 import { LiveSyncPanel } from "@/components/perform/live-sync-panel";
 import { PerformMode } from "@/components/perform-mode/perform-mode";
 import { TapTempo } from "@/components/tap-tempo";
 import { usePerformVisuals } from "@/components/visualizer/use-perform-visuals";
 import { formatGigTimes, type Gig } from "@/lib/gigs/model";
+import { snapshotTrack } from "@/lib/perform/model";
 import { playingIndex, upNextIndex, type PerformTrack } from "@/lib/perform/state";
 import { usePerformSession } from "@/lib/perform/use-perform-session";
 import { enterFullscreen } from "@/lib/perform/use-screen";
@@ -55,7 +57,9 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute:
  * URL (`mode=perform`) so the phone's back gesture returns here and a reload
  * goes back in. The set's visuals (`usePerformVisuals`) and its crowd screen
  * link (`useCrowdLink`, "Open crowd screen" here and in Perform mode) live
- * here too, so a crowd screen stays paired while the DJ is on the launcher.
+ * here too, so a crowd screen stays paired while the DJ is on the launcher,
+ * and so do guest requests (`useGuestRequests`: the request page's link,
+ * what guests see playing, the queue and the crowd's taps).
  * Chill mode on the same set is its own session (`ChillLauncher`).
  * The launcher remounts this per set.
  */
@@ -74,14 +78,20 @@ export function PerformSession({
   const session = usePerformSession({ key: pickKey, tracks, gigId: set.gigId, setlistId: set.setlistId });
   const { state, controller } = session;
   const visuals = usePerformVisuals(state);
-  const crowd = useCrowdLink({ link: pickKey, state, clock: visuals.clock, visuals: visuals.choice, showTrack: visuals.choice.showTrack });
   const [open, setOpen] = useState(startMode === "perform");
   const pushed = useRef(false);
   const playing = playingIndex(state);
   const next = upNextIndex(state);
   const live = playing != null && state.endedAt == null;
-  // The link to another device needs the session on the server: the set started and its log saved.
+  // Links to other devices (crowd screens, guests' phones) need the session on the server: the set started and its log saved.
   const onServer = playing != null && session.log.status === "saved" && session.log.pending === 0;
+  const nowTrack = live ? state.order[playing] : null;
+  const requests = useGuestRequests({
+    sessionId: session.sessionId,
+    ready: onServer,
+    now: nowTrack ? { position: playing!, track: snapshotTrack(nowTrack), show: visuals.choice.showTrack } : null,
+  });
+  const crowd = useCrowdLink({ link: pickKey, state, clock: visuals.clock, visuals: visuals.choice, showTrack: visuals.choice.showTrack, requestUrl: requests.url });
   const remote = useRemoteCrowd({ sessionId: session.sessionId, ready: onServer, snapshot: crowd.snapshot, changeKey: crowd.changeKey });
   const times = set.gig ? formatGigTimes(set.gig) : null;
 
@@ -192,6 +202,8 @@ export function PerformSession({
           />
         }
         crowdScreens={{ local: crowd.screens, remote: remote.screens }}
+        requests={requests}
+        requestsReady={onServer}
       />
     </>
   );

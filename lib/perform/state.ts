@@ -33,7 +33,7 @@
  * left, anything after `end`) returns the same state and no events.
  *
  * Used by `lib/perform/use-perform-session.ts`. Key exports: `perform`,
- * `initialPerformState`, `toPerformTrack`, `playingIndex`, `upNextIndex`,
+ * `initialPerformState`, `toPerformTrack`, `requestStep`, `playingIndex`, `upNextIndex`,
  * `PerformState`, `PerformTrack`, `PerformAction`, `StepContext`.
  */
 import { snapshotTrack, type PerformEventType, type PerformLogEvent, type PerformSource } from "@/lib/perform/model";
@@ -90,6 +90,15 @@ export const toPerformTrack = (track: SetlistTrack, key: string, off_plan: Perfo
   key,
   off_plan,
 });
+
+/** The `request` step for an accepted guest request: in at its best slot (`fit` from `scoreRequest`), logged with its score. */
+export function requestStep(
+  request: { id: string; guest_name: string | null; track: Omit<SetlistTrack, "position"> },
+  fit: { score: number; slot: { position: number } }
+): Extract<PerformAction, { type: "request" }> {
+  const track = { ...toPerformTrack({ ...request.track, position: 0 }, `request:${request.id}`), request: { id: request.id, guest: request.guest_name } };
+  return { type: "request", track, position: fit.slot.position, score: fit.score };
+}
 
 export function initialPerformState(tracks: readonly SetlistTrack[]): PerformState {
   return { order: tracks.map((track, i) => toPerformTrack(track, `plan-${i}`)), starts: [], skipped: [], endedAt: null };

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeftRight, AudioWaveform, Cable, ChevronLeft, ChevronRight, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
+import { ArrowLeftRight, AudioWaveform, Cable, ChevronLeft, ChevronRight, Inbox, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
 import { DeckStrip } from "@/components/perform/deck-strip";
 import { IntelChips, CONTRAST_LABEL } from "@/components/perform-mode/intel-chips";
 import { OffPlanDialog, type OffPlanContrast } from "@/components/perform-mode/off-plan-dialog";
@@ -10,6 +10,9 @@ import { SetArc } from "@/components/perform-mode/set-arc";
 import { SetPanel, type SetPanelTab } from "@/components/perform-mode/set-panel";
 import { StatusChips } from "@/components/perform-mode/status-chips";
 import { NowPlaying, UpNext } from "@/components/perform-mode/track-panels";
+import { ReactionMeter } from "@/components/requests/reaction-meter";
+import { RequestQueue } from "@/components/requests/request-queue";
+import type { GuestRequests } from "@/components/requests/use-guest-requests";
 import { toast } from "@/components/ui/toast";
 import { useAudioSource } from "@/components/visualizer/use-audio-source";
 import type { PerformVisuals } from "@/components/visualizer/use-perform-visuals";
@@ -18,7 +21,7 @@ import { VisualsPanel } from "@/components/visualizer/visuals-panel";
 import { AUDIO_SOURCE_LABELS, PRESETS } from "@/lib/visualizer/settings";
 import { setTimeline } from "@/lib/perform/intel";
 import type { GigClockInput } from "@/lib/perform/peak";
-import { playingIndex, upNextIndex, type PerformAction } from "@/lib/perform/state";
+import { playingIndex, requestStep, upNextIndex, type PerformAction } from "@/lib/perform/state";
 import { formatDuration, mixCue, setClock } from "@/lib/perform/timing";
 import type { PerformSessionApi } from "@/lib/perform/use-perform-session";
 import { useFullscreen, useWakeLock } from "@/lib/perform/use-screen";
@@ -52,6 +55,7 @@ const SHORTCUTS: [string, string][] = [
   ["←", "Back"],
   ["S", "Swap"],
   ["O", "Off-plan"],
+  ["R", "Requests"],
   ["V", "Visuals"],
   ["F", "Full screen"],
 ];
@@ -73,7 +77,10 @@ function isShortcut(event: globalThis.KeyboardEvent): boolean {
  * keyboard shortcuts; the controller's deck strip when one is connected; the
  * live visualizer as a panel or behind everything (`visuals`, the DJ's
  * choice in the side panel's Visuals tab, which also holds the crowd screen
- * controls, `crowd`). The screen is kept awake while it's open.
+ * controls, `crowd`); guest requests (`requests`: the side panel's Requests
+ * tab scores each one against now playing and the rest of the set, and
+ * Accept slots it in at its best position) with the crowd's live 🔥/❄️/🙌
+ * meter while requests are open. The screen is kept awake while it's open.
  *
  * A modal dialog over the `/perform` launcher, which owns the session
  * (`usePerformSession`): exiting leaves the set running, and the launcher
@@ -90,6 +97,8 @@ export function PerformMode({
   visuals,
   crowd,
   crowdScreens,
+  requests,
+  requestsReady,
 }: {
   open: boolean;
   onExit: () => void;
@@ -103,6 +112,10 @@ export function PerformMode({
   crowd: ReactNode;
   /** Crowd screens connected on this device (a preview plays there, not here) and through the link to other devices. */
   crowdScreens: { local: number; remote: number };
+  /** Guest requests and crowd reactions for this session. */
+  requests: GuestRequests;
+  /** The session is on the server, so requests can open. */
+  requestsReady: boolean;
 }) {
   const { state, act, controller, log, restart } = session;
   const ended = state.endedAt != null;
@@ -160,6 +173,9 @@ export function PerformMode({
       case "o":
       case "O":
         return run(() => openOffPlan());
+      case "r":
+      case "R":
+        return run(() => setPanel({ open: true, tab: "requests" }));
       case "v":
       case "V":
         return run(() => setPanel({ open: true, tab: "visuals" }));
@@ -218,6 +234,9 @@ export function PerformMode({
                 <HeaderButton label="Running order" onClick={() => setPanel({ open: true, tab: "order" })}>
                   <ListMusic className="size-4" />
                 </HeaderButton>
+                <HeaderButton label={requests.pending.length > 0 ? `Requests (${requests.pending.length} waiting)` : "Requests"} onClick={() => setPanel({ open: true, tab: "requests" })} count={requests.pending.length}>
+                  <Inbox className="size-4" />
+                </HeaderButton>
                 <HeaderButton label="Controller" onClick={() => setPanel({ open: true, tab: "controller" })}>
                   <Cable className="size-4" />
                 </HeaderButton>
@@ -258,6 +277,7 @@ export function PerformMode({
                   <NowPlaying track={nowTrack} elapsedMs={clock.trackElapsedMs} cue={cue} onTaps={visuals.onTaps} />
                   <div className="flex min-w-0 flex-col gap-4">
                     <UpNext playing={nowTrack} track={nextTrack} then={thenTrack} onSkip={() => step({ type: "skip" })} />
+                    {requests.url && playing != null && <ReactionMeter counts={requests.reactions} />}
                     {/* The phases 10–18 track's deck strip, as is, under up next: the transport stays on screen. */}
                     {connected && (
                       <section aria-label="Decks" className="rounded-xl border border-border p-2.5" style={cohesiveSurfaceStyle()}>
@@ -342,6 +362,20 @@ export function PerformMode({
             state={state}
             controller={controller}
             onPlayNext={(position) => step({ type: "play_next", position })}
+            requests={
+              <RequestQueue
+                requests={requests}
+                ready={requestsReady}
+                order={state.order}
+                from={state.starts.length}
+                onAccept={(request, fit) => {
+                  if (!act(requestStep(request, fit))) return;
+                  refreshNow();
+                  const { wait } = fit.slot;
+                  toast({ title: `${request.track.name} is in`, description: wait === 0 ? "Up next." : `In ${wait} ${wait === 1 ? "track" : "tracks"}, where it mixes best.` });
+                }}
+              />
+            }
             visuals={
               <VisualsPanel
                 choice={choice}
@@ -359,10 +393,15 @@ export function PerformMode({
   );
 }
 
-function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+function HeaderButton({ label, onClick, count = 0, children }: { label: string; onClick: () => void; count?: number; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className={cn(SECONDARY_BUTTON_CLASS, "size-9 p-0 md:size-10")} style={cohesiveSurfaceStyle()}>
+    <button type="button" onClick={onClick} aria-label={label} title={label} className={cn(SECONDARY_BUTTON_CLASS, "relative size-9 p-0 md:size-10")} style={cohesiveSurfaceStyle()}>
       {children}
+      {count > 0 && (
+        <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-[#a855f7] px-1 text-center font-mono text-[11px] font-bold leading-5 text-white shadow-[0_0_12px_rgba(168,85,247,0.6)]" aria-hidden="true">
+          {count}
+        </span>
+      )}
     </button>
   );
 }

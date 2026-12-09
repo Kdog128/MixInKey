@@ -7,7 +7,7 @@ import { ChillNowPlaying, StartMusic } from "@/components/chill-mode/chill-now-p
 import { ChillQueue } from "@/components/chill-mode/chill-queue";
 import { useChillCandidates } from "@/components/chill-mode/use-chill-candidates";
 import { useChillPlayback } from "@/components/chill-mode/use-chill-playback";
-import { RequestQr } from "@/components/chill-mode/request-qr";
+import { RequestQr } from "@/components/requests/request-qr";
 import { Chip, LOG, Short } from "@/components/perform-mode/status-chips";
 import { usePerformVisuals } from "@/components/visualizer/use-perform-visuals";
 import { Visualizer } from "@/components/visualizer/visualizer";
@@ -187,7 +187,7 @@ export function ChillMode({
                     {nowTrack && (
                       <ChillNowPlaying track={nowTrack} previous={previous} engine={playback.engine} status={playback.status} onToggle={playback.toggle} onSkip={skip} canSkip={queued.length > 0} />
                     )}
-                    {requestUrl && <RequestQr url={requestUrl} />}
+                    {requestUrl && <RequestQr url={requestUrl} className="w-full md:w-auto" />}
                   </div>
                   {playback.note && <p className="text-xs text-foreground/60">{playback.note}</p>}
                 </>

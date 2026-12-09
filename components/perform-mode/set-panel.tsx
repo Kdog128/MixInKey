@@ -12,7 +12,7 @@ import type { PerformState } from "@/lib/perform/state";
 import { COHESIVE_CARD_CLASS, COHESIVE_INNER_CARD_CLASS, EYEBROW_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-export type SetPanelTab = "order" | "controller" | "visuals";
+export type SetPanelTab = "order" | "requests" | "controller" | "visuals";
 
 const TAB_CLASS = cn(
   "flex-1 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors",
@@ -24,8 +24,8 @@ const TAB_CLASS = cn(
  * Perform mode's side panel: the running order (played, playing, up next
  * and the rest, each later track with "Play next"; what was skipped), the
  * controller — the phases 10–18 track's Live sync panel, rendered as is on
- * the session's controller — and `visuals` (the visualizer and crowd screen
- * controls).
+ * the session's controller — `requests` (guest requests, scored) and
+ * `visuals` (the visualizer and crowd screen controls).
  */
 export function SetPanel({
   open,
@@ -35,6 +35,7 @@ export function SetPanel({
   state,
   controller,
   onPlayNext,
+  requests,
   visuals,
 }: {
   open: boolean;
@@ -44,6 +45,7 @@ export function SetPanel({
   state: PerformState;
   controller: ControllerSync;
   onPlayNext: (position: number) => void;
+  requests: ReactNode;
   visuals: ReactNode;
 }) {
   return (
@@ -65,6 +67,9 @@ export function SetPanel({
               <Tabs.Tab value="order" className={TAB_CLASS}>
                 Running order
               </Tabs.Tab>
+              <Tabs.Tab value="requests" className={TAB_CLASS}>
+                Requests
+              </Tabs.Tab>
               <Tabs.Tab value="controller" className={TAB_CLASS}>
                 Controller
               </Tabs.Tab>
@@ -75,6 +80,7 @@ export function SetPanel({
             <Tabs.Panel value="order">
               <RunningOrder state={state} onPlayNext={onPlayNext} />
             </Tabs.Panel>
+            <Tabs.Panel value="requests">{requests}</Tabs.Panel>
             {/* Kept mounted so learn mode and the session log survive switching tabs. */}
             <Tabs.Panel value="controller" keepMounted>
               <LiveSyncPanel controller={controller} tracks={state.order} />

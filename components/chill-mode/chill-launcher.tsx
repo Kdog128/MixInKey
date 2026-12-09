@@ -3,10 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Sofa } from "lucide-react";
 import { ChillMode } from "@/components/chill-mode/chill-mode";
+import { ReactionMeter } from "@/components/requests/reaction-meter";
+import { RequestQueue } from "@/components/requests/request-queue";
+import { useGuestRequests } from "@/components/requests/use-guest-requests";
 import { useChillSession } from "@/lib/chill/use-chill-session";
 import { enterFullscreen } from "@/lib/perform/use-screen";
 import { parsePerformMode, type LaunchMode } from "@/lib/perform-pick";
-import { playingIndex } from "@/lib/perform/state";
+import { snapshotTrack } from "@/lib/perform/model";
+import { playingIndex, requestStep } from "@/lib/perform/state";
 import type { SetlistTrack } from "@/lib/setlist";
 import { resumeAudio } from "@/lib/visualizer/audio";
 import { SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -20,7 +24,10 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute:
  * starts at once) or "Resume Chill mode" while its session runs. Owns the
  * Chill session (`useChillSession`, separate from the set's Perform session)
  * and keeps `mode=chill` in the URL, so the phone's back gesture returns to
- * the launcher and a reload goes back in.
+ * the launcher and a reload goes back in. Guest requests ride the Chill
+ * session (`useGuestRequests`, now playing always shown to guests — nobody
+ * is hiding track IDs at a house party): accepted ones join the queue at
+ * their best slot, and the crowd's taps show on a meter in the side panel.
  */
 export function ChillLauncher({
   set,
@@ -39,6 +46,13 @@ export function ChillLauncher({
   const pushed = useRef(false);
   const playing = playingIndex(state);
   const live = playing != null && state.endedAt == null;
+  // Guests' phones reach the session through the server: it must be saved there first.
+  const onServer = playing != null && session.log.status === "saved" && session.log.pending === 0;
+  const requests = useGuestRequests({
+    sessionId: session.sessionId,
+    ready: onServer,
+    now: live ? { position: playing, track: snapshotTrack(state.order[playing]), show: true } : null,
+  });
 
   useEffect(() => {
     const onPop = () => setOpen(parsePerformMode(Object.fromEntries(new URLSearchParams(window.location.search))) === "chill");
@@ -80,7 +94,21 @@ export function ChillLauncher({
             : "No mixing: the set’s previews play, the visuals fill the screen, compatible tracks keep it rolling."}
         </p>
       </div>
-      <ChillMode open={open} onExit={exit} title={set.title} source={set.source} session={session} gigId={set.gigId} />
+      <ChillMode
+        open={open}
+        onExit={exit}
+        title={set.title}
+        source={set.source}
+        session={session}
+        gigId={set.gigId}
+        requestUrl={requests.url}
+        requests={
+          <div className="flex flex-col gap-3">
+            {requests.url && live && <ReactionMeter counts={requests.reactions} />}
+            <RequestQueue requests={requests} ready={onServer} order={state.order} from={state.starts.length} onAccept={(request, fit) => act(requestStep(request, fit))} />
+          </div>
+        }
+      />
     </>
   );
 }

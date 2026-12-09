@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { acceptRequestStep, chillTrack, fitsNow, playedIds, queuedCount, refill, ROLLING_AHEAD } from "@/lib/chill/queue";
+import { chillTrack, fitsNow, playedIds, queuedCount, refill, ROLLING_AHEAD } from "@/lib/chill/queue";
 import { mixBadge } from "@/lib/mix-badges";
-import { initialPerformState, perform, type PerformState } from "@/lib/perform/state";
+import { initialPerformState, perform, requestStep, type PerformState } from "@/lib/perform/state";
+import { scoreRequest } from "@/lib/requests/score";
 import type { FitCandidate } from "@/lib/plan/fits";
 import type { SetlistTrack } from "@/lib/setlist";
 
@@ -104,6 +105,8 @@ describe("chill queue", () => {
 });
 
 describe("chill queue: guest requests", () => {
+  // What Chill mode does on Accept: the request queue's score, then the shared request step.
+  const accept = (state: PerformState, r: ReturnType<typeof request>) => requestStep(r, scoreRequest(state.order, state.starts.length, r.track));
   const request = (name: string, bpm: number, camelot: string) => ({
     id: `req-${name}`,
     guest_name: "Sam",
@@ -113,7 +116,7 @@ describe("chill queue: guest requests", () => {
   it("slots an accepted request at its best place in the queue and logs request_accepted with its score", () => {
     // Playing 8A; queued: 8A, then a jump to 11A, then 11A. An 11A request blends best next to its own key.
     const state = playing([row("a", 124, "8A"), row("b", 124, "8A"), row("c", 126, "11A"), row("d", 126, "11A")]);
-    const step = acceptRequestStep(state, request("r", 126, "11A"));
+    const step = accept(state, request("r", 126, "11A"));
     expect(step).toMatchObject({ type: "request", position: 2, track: { key: "request:req-r", request: { id: "req-r", guest: "Sam" }, spotify_id: "id-r" } });
     expect(step.score).toBeGreaterThan(0);
     const { state: next, events } = perform(state, step, ctx());
@@ -123,6 +126,6 @@ describe("chill queue: guest requests", () => {
 
   it("puts a request that blends with now playing up next", () => {
     const state = playing([row("a", 124, "8A"), row("b", 130, "3B")]);
-    expect(acceptRequestStep(state, request("r", 124, "8A")).position).toBe(1);
+    expect(accept(state, request("r", 124, "8A")).position).toBe(1);
   });
 });

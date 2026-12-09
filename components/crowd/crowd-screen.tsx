@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, Volume2 } from "lucide-react";
+import { RequestQr } from "@/components/requests/request-qr";
 import { useAudioSource } from "@/components/visualizer/use-audio-source";
 import { Visualizer, type VisualizerScene } from "@/components/visualizer/visualizer";
 import { crowdChannelName, crowdLink, HEARTBEAT_MS, INITIAL_CROWD_LINK, parseCrowdMessage, type CrowdLink, type CrowdLinkStatus, type CrowdState } from "@/lib/crowd/protocol";
@@ -96,10 +97,11 @@ const toggleFullscreen = () => {
  * microphone, its own preview playback, or the BPM clock the DJ screen sends
  * — the clock keeps the beat whatever happens to the link); now playing only
  * when the DJ shows it; the set's colour-language arc along the bottom; the
- * request QR (5c, `qr`) in its corner; and the pairing status (prominent
+ * request page's QR (`state.requestUrl`, while the DJ has requests open) in
+ * its corner; and the pairing status (prominent
  * until connected, then out of the way). F or a double-click: full screen.
  */
-export function CrowdView({ link, qr, waitingText, statusText }: { link: CrowdLink; qr?: ReactNode; waitingText?: string; statusText?: string }) {
+export function CrowdView({ link, waitingText, statusText }: { link: CrowdLink; waitingText?: string; statusText?: string }) {
   const state: CrowdState | null = link.state;
   const visuals = state?.visuals ?? DEFAULT_VISUALIZER;
   const audio = useAudioSource({ source: visuals.source, deviceId: null, preview: state?.preview ?? null, audible: true });
@@ -179,7 +181,7 @@ export function CrowdView({ link, qr, waitingText, statusText }: { link: CrowdLi
           </div>
         )}
 
-        {qr && <div className="absolute bottom-8 right-4 md:bottom-10 md:right-8">{qr}</div>}
+        {state?.requestUrl && <RequestQr url={state.requestUrl} className="absolute right-4 top-16 scale-75 origin-top-right md:bottom-10 md:right-8 md:top-auto md:scale-100" />}
 
         {state && state.arc.length > 0 && (
           <div className="absolute inset-x-0 bottom-0 h-1.5" aria-label="The set so far" data-testid="crowd-arc">
