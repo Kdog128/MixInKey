@@ -3,7 +3,7 @@
 import { Download, Loader2, Pause, Play, Scissors, X } from "lucide-react";
 import { useState } from "react";
 import { STUDIO_BUTTON_CLASS } from "@/components/studio/mashup-editor";
-import { arrange, arrangedBars, describeEdit, radioToExtended, type EditOp } from "@/lib/studio/edits";
+import { arrange, arrangedBars, describeEdit, radioToExtended, rollIntoDrop, type EditOp } from "@/lib/studio/edits";
 import { barSeconds } from "@/lib/studio/grid";
 import { exportFileName } from "@/lib/studio/naming";
 import { downloadWav, renderEdit } from "@/lib/studio/render";
@@ -24,7 +24,7 @@ export interface EditDeck {
 const DRUMS_COLOR = "#f59e0b";
 const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-/** Re-edit one deck: extend intro/outro, drum-only intro, radio → extended, cut a breakdown. */
+/** Re-edit one deck: extend intro/outro, drum-only intro, radio → extended, cut a breakdown, roll into the drop, echo out. */
 export function ReEditPanel({
   decks,
   ops,
@@ -47,11 +47,15 @@ export function ReEditPanel({
   const hasStems = Boolean(track.stems);
   const firstDrums = analysis.sections.find((s) => s.drums)?.start ?? 0;
   const breakdown = analysis.sections.find((s) => s.label === "breakdown" && s.bars > 8);
+  const drop = analysis.sections.find((s) => s.label === "drop" && s.start >= 2);
+  const outro = analysis.sections.find((s) => s.label === "outro");
+  const echoBar = Math.max(0, (outro?.start ?? analysis.bars) - 1);
+  const echoVocal = hasStems && Boolean(analysis.sections.find((s) => echoBar >= s.start && echoBar < s.start + s.bars)?.vocals);
   const add = (op: EditOp) => onOpsChange(deck.key, [...list, op]);
   const playKey = `edit:${deck.key}`;
 
   const render = () =>
-    renderEdit(segments, track.audio, track.stems?.drums ?? null, analysis.grid, track.audio.sampleRate);
+    renderEdit(segments, track.audio, track.stems, analysis.grid, track.audio.sampleRate);
 
   async function handlePreview() {
     if (preview.playing === playKey) return preview.stop();
@@ -142,6 +146,26 @@ export function ReEditPanel({
             Breakdown → 8 bars
           </button>
         )}
+        {drop && (
+          <button
+            type="button"
+            className={STUDIO_BUTTON_CLASS}
+            style={cohesiveSurfaceStyle()}
+            title={`Quantized loop roll on bars ${drop.start - 1}–${drop.start}: 1-beat then ½-beat slices`}
+            onClick={() => onOpsChange(deck.key, [...list, ...rollIntoDrop(drop.start)])}
+          >
+            Roll into the drop
+          </button>
+        )}
+        <button
+          type="button"
+          className={STUDIO_BUTTON_CLASS}
+          style={cohesiveSurfaceStyle()}
+          title={`End after bar ${echoBar + 1} with a 2-bar echo tail`}
+          onClick={() => add({ kind: "echo-out", bar: echoBar, source: echoVocal ? "vocals" : "mix" })}
+        >
+          {echoVocal ? "Vocal echo-out" : "Echo-out"} ending
+        </button>
       </div>
       {!hasStems && <p className="-mt-2 text-[11px] text-muted-foreground">Drum-only intros need this track&apos;s stems.</p>}
 
@@ -165,14 +189,33 @@ export function ReEditPanel({
 
       <div className="flex flex-col gap-1.5">
         <div className="flex h-6 overflow-hidden rounded-md border border-border" aria-label="Arrangement">
-          {segments.map((s, i) => (
-            <span
-              key={i}
-              title={`${s.source === "drums" ? "Drums" : "Track"} bars ${s.from + 1}–${s.from + s.bars}`}
-              className="h-full border-r border-black/40 last:border-r-0"
-              style={{ width: `${(s.bars / total) * 100}%`, backgroundColor: `${s.source === "drums" ? DRUMS_COLOR : deck.color}${i % 2 ? "66" : "99"}` }}
-            />
-          ))}
+          {segments.flatMap((s, i) => {
+            const color = `${s.source === "drums" ? DRUMS_COLOR : deck.color}${i % 2 ? "66" : "99"}`;
+            const blocks = [
+              <span
+                key={i}
+                title={`${s.source === "drums" ? "Drums" : "Track"} bars ${s.from + 1}–${s.from + s.bars}${s.roll ? " (loop roll)" : ""}`}
+                className="h-full border-r border-black/40 last:border-r-0"
+                style={{
+                  width: `${(s.bars / total) * 100}%`,
+                  background: s.roll
+                    ? `repeating-linear-gradient(135deg, ${color} 0 4px, transparent 4px 7px)`
+                    : color,
+                }}
+              />,
+            ];
+            if (s.echo) {
+              blocks.push(
+                <span
+                  key={`${i}-echo`}
+                  title={`Echo tail, ${s.echo.bars} bars`}
+                  className="h-full"
+                  style={{ width: `${(s.echo.bars / total) * 100}%`, background: `linear-gradient(90deg, ${color}, transparent)` }}
+                />
+              );
+            }
+            return blocks;
+          })}
         </div>
         <p className="font-mono text-[11px] text-muted-foreground">
           {analysis.bars} → {total} bars · {formatTime(analysis.bars * bar)} → {formatTime(total * bar)}

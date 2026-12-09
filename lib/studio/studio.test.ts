@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { parseMusicalKeyString } from "@/lib/camelot";
-import { arrange, arrangedBars, describeEdit, radioToExtended, renderArrangement } from "@/lib/studio/edits";
+import {
+  ECHO_TAIL_BARS,
+  arrange,
+  arrangedBars,
+  describeEdit,
+  echoTail,
+  radioToExtended,
+  renderArrangement,
+  rollIntoDrop,
+} from "@/lib/studio/edits";
 import { STUDIO_FIXTURES, renderFixture } from "@/lib/studio/fixtures";
 import {
   barCount,
@@ -186,6 +195,77 @@ describe("edits", () => {
     expect(out.left[0]).toBe(4000 * 0.5);
     expect(out.left[2000 + 1000]).toBe(1);
     expect(out.left[1999]).toBeCloseTo(5999 * 0.5);
+  });
+});
+
+describe("loop rolls and echo-outs", () => {
+  it("rolls single bars into the drop, wherever they sit after other edits", () => {
+    const segments = arrange(32, [{ kind: "extend-intro", bars: 8 }, ...rollIntoDrop(16)]);
+    expect(segments).toEqual([
+      { source: "mix", from: 0, bars: 8 },
+      { source: "mix", from: 0, bars: 14 },
+      { source: "mix", from: 14, bars: 1, roll: 1 },
+      { source: "mix", from: 15, bars: 1, roll: 0.5 },
+      { source: "mix", from: 16, bars: 16 },
+    ]);
+    expect(arrangedBars(segments)).toBe(40);
+    expect(rollIntoDrop(16).map(describeEdit)).toEqual(["Loop roll on bar 15 (1 beat)", "Loop roll on bar 16 (½ beat)"]);
+  });
+
+  it("skips a roll on a bar that was cut", () => {
+    expect(arrange(32, [{ kind: "cut", from: 8, to: 16 }, { kind: "loop-roll", bar: 10, beats: 1 }])).toEqual([
+      { source: "mix", from: 0, bars: 8 },
+      { source: "mix", from: 16, bars: 16 },
+    ]);
+  });
+
+  it("ends the edit on an echo-out with a two-bar tail", () => {
+    const segments = arrange(32, [{ kind: "extend-outro", bars: 16 }, { kind: "echo-out", bar: 23, source: "vocals" }]);
+    expect(segments).toEqual([
+      { source: "mix", from: 0, bars: 23 },
+      { source: "mix", from: 23, bars: 1, echo: { source: "vocals", bars: ECHO_TAIL_BARS } },
+    ]);
+    expect(arrangedBars(segments)).toBe(26);
+    expect(describeEdit({ kind: "echo-out", bar: 23, source: "mix" })).toBe("Echo-out after bar 24");
+  });
+
+  it("prints a roll as the first slice repeated across the bar", () => {
+    const rate = 1000; // 120 BPM → 500-sample beats, 2000-sample bars
+    const ramp = Float32Array.from({ length: 8000 }, (_, i) => (i % 2000) / 2000);
+    const out = renderArrangement(
+      [{ source: "mix", from: 1, bars: 1, roll: 0.5 }],
+      { mix: { left: ramp, right: ramp }, drums: null },
+      { bpm: 120, offset: 0 },
+      rate,
+      1
+    );
+    expect(out.left).toHaveLength(2000);
+    for (const i of [100, 350, 600]) expect(out.left[i]).toBeCloseTo(out.left[i + 250], 6);
+    expect(out.left[100]).toBeCloseTo(100 / 2000, 6);
+  });
+
+  it("prints an echo tail that repeats on the dotted-eighth and fades", () => {
+    const dry = { left: new Float32Array(400), right: new Float32Array(400) };
+    dry.left[0] = dry.right[0] = 1;
+    const tail = echoTail(dry, 4000, 300);
+    const peaks = [];
+    for (let start = 0; start + 300 <= 4000; start += 300) {
+      let p = 0;
+      for (let i = start; i < start + 300; i++) p = Math.max(p, Math.abs(tail.left[i]));
+      peaks.push(p);
+    }
+    expect(tail.left).toHaveLength(4000);
+    expect(peaks[1]).toBeGreaterThan(0);
+    for (let i = 2; i < peaks.length; i++) expect(peaks[i]).toBeLessThan(peaks[i - 1]);
+    const out = renderArrangement(
+      [{ source: "mix", from: 0, bars: 1, echo: { source: "vocals", bars: 2 } }],
+      { mix: { left: new Float32Array(4000), right: new Float32Array(4000) }, drums: null, vocals: dry },
+      { bpm: 120, offset: 0 },
+      1000,
+      1
+    );
+    expect(out.left).toHaveLength(2000 + 2 * 2000);
+    expect(Math.max(...out.left.slice(2000).map(Math.abs))).toBeGreaterThan(0);
   });
 });
 

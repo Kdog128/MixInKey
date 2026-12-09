@@ -45,11 +45,12 @@ export async function renderMashup(m: MashupRender): Promise<StereoChannels> {
 export function renderEdit(
   segments: Segment[],
   audio: StereoChannels,
-  drums: StereoChannels | null,
+  stems: Stems | null,
   grid: BeatGrid,
   sampleRate: number
 ): StereoChannels {
-  return limitPeak(renderArrangement(segments, { mix: audio, drums }, grid, sampleRate));
+  const sources = { mix: audio, drums: stems?.drums ?? null, vocals: stems?.vocals ?? null };
+  return limitPeak(renderArrangement(segments, sources, grid, sampleRate));
 }
 
 /** Saves a 24-bit stereo WAV through the browser's download. */
