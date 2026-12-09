@@ -129,6 +129,15 @@ Frame times per preset, each alone in a **1920 × 1080** crowd screen on the BPM
 | Bass tunnel | 1440×810 | 57.6 | 17.36 | 16.8 | 1 | 0.03 | 11.01 | 1 | 0/1095 |
 | Minimal (strobe-safe) | 1920×1080 | 60 | 16.67 | 16.8 | 0 | 0.02 | 3.32 | 1 | 0/1195 |
 
+| Check | Before (5a) | After (5b) |
+| --- | --- | --- |
+| Vitest | 1158 passed + 2 todo | 1233 passed + 2 todo (+75: DSP, clock, beat tracker, limiter, palette, governor, crowd protocol, QR, crowd routes) |
+| e2e (mock mode) | 53 | 59 (+2 `qa/e2e/crowd-screen.test.mjs`, +4 `qa/e2e/visualizer.test.mjs`) |
+| `pnpm test:db` | 189 | 189 (no SQL changes) |
+| `pnpm lint` | 0 errors, 19 warnings | 0 errors, 19 warnings |
+| `tsc` | 3 (compatibility-card) | 3 (compatibility-card) |
+| Dependencies | — | + `uqr` 0.1.3 (MIT, 0 deps) |
+
 Photosensitivity limiter (`lib/visualizer/safety.test.ts`): 13 adversaries (black/white every frame, random black/white, random levels, flicker just over the threshold, square waves at 2.9–30 Hz, beat pulses with 16th-note strobes) × 3 seeds × 30 s at jittered 30–144 fps — an independent flash counter never sees more than **3 flashes in any 1 s window**; a 128 BPM beat pulse (about 2 flashes a second) and slow fades pass untouched (0 frames dimmed). The presets themselves stay under the flash threshold (0 flashes in the 12 videos, 0 frames dimmed in the 1080p runs): the limiter is the guarantee for anything louder.
 
 Beat tracking on synthetic audio (`lib/visualizer/beat.test.ts`, through `analyserModel`, the spec's analyser smoothing and dB mapping): kicks at 124 BPM with off-beat hats and noise — every kick found within one analyser frame and nothing else; a 120 BPM clock locks to them in tempo (124 ± 0.5) and phase (beats within 60 ms of the kicks); when the kicks stop the beat carries on from the clock without dropping one; room noise alone gives no onsets. End to end, the fake microphone (Chromium playing the 122 BPM mock groove) flips the beat source from the clock (track listed at 130) to the audio at ~122 within 10–13 s (`qa/e2e/visualizer.test.mjs`).

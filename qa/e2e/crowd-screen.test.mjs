@@ -29,7 +29,9 @@ async function open(key, visuals = {}) {
   await installFakeWakeLock(context);
   // The Camelot ring on the BPM clock: no audio needed.
   // Only the first page sets it: later pages (a popup, a reload) must not undo the DJ's changes.
-  await context.addInitScript((v) => localStorage.getItem("mixinkey:perform-visuals") ?? localStorage.setItem("mixinkey:perform-visuals", JSON.stringify(v)), { placement: "panel", preset: "wheel", source: "clock", safe: true, showTrack: false, ...visuals });
+  await context.addInitScript((v) => {
+    if (!localStorage.getItem("mixinkey:perform-visuals")) localStorage.setItem("mixinkey:perform-visuals", JSON.stringify(v));
+  }, { placement: "panel", preset: "wheel", source: "clock", safe: true, showTrack: false, ...visuals });
   const errors = [];
   context.on("page", (p) => p.on("pageerror", (err) => errors.push(err.message)));
   page.on("pageerror", (err) => errors.push(err.message));

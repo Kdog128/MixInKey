@@ -38,7 +38,9 @@ async function performWith(key, visuals) {
   await installFakeWakeLock(context);
   await context.grantPermissions(["microphone"], { origin: new URL(BASE_URL).origin });
   // Only the first page sets it: later pages (a popup, a reload) must not undo the DJ's changes.
-  await context.addInitScript((v) => localStorage.getItem("mixinkey:perform-visuals") ?? localStorage.setItem("mixinkey:perform-visuals", JSON.stringify(v)), { placement: "panel", preset: "wheel", source: "clock", safe: true, showTrack: false, ...visuals });
+  await context.addInitScript((v) => {
+    if (!localStorage.getItem("mixinkey:perform-visuals")) localStorage.setItem("mixinkey:perform-visuals", JSON.stringify(v));
+  }, { placement: "panel", preset: "wheel", source: "clock", safe: true, showTrack: false, ...visuals });
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto("/perform");
@@ -49,8 +51,6 @@ async function performWith(key, visuals) {
   await page.getByRole("button", { name: "Next", exact: true }).click(); // Pirate Radio Sunday, 130 BPM, 5A
   return { context, page, errors };
 }
-
-const viz = (page) => page.locator("[data-testid=visualizer-panel] [data-visualizer]");
 
 /** The visualizer's stats once they match `want` (attribute → value or predicate). */
 async function stats(page, want, timeout = 20000) {

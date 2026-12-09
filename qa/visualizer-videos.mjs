@@ -24,7 +24,7 @@
  * real-GPU numbers differ.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { mockClipWav } from "../lib/mock/audio.ts";
@@ -63,7 +63,7 @@ async function crowdScreen(browser, { preset, source, viewport, record }) {
   await context.addInitScript(
     ({ clientId, visuals }) => {
       localStorage.setItem("dj-companion-client-id", clientId);
-      localStorage.getItem("mixinkey:perform-visuals") ?? localStorage.setItem("mixinkey:perform-visuals", JSON.stringify(visuals));
+      if (!localStorage.getItem("mixinkey:perform-visuals")) localStorage.setItem("mixinkey:perform-visuals", JSON.stringify(visuals));
       document.addEventListener("DOMContentLoaded", () => {
         const style = document.createElement("style");
         style.textContent = "nextjs-portal { display: none; }";

@@ -55,9 +55,13 @@ function maxFlashes(series, rate) {
   let hi = lo;
   series.forEach((l, i) => {
     const t = i / rate;
-    if (dir !== "up" && l - lo >= DELTA) [dir, hi] = ["up", l], changes.push(t);
-    else if (dir !== "down" && hi - l >= DELTA) [dir, lo] = ["down", l], changes.push(t);
-    else if (dir === "up") hi = Math.max(hi, l);
+    if (dir !== "up" && l - lo >= DELTA) {
+      [dir, hi] = ["up", l];
+      changes.push(t);
+    } else if (dir !== "down" && hi - l >= DELTA) {
+      [dir, lo] = ["down", l];
+      changes.push(t);
+    } else if (dir === "up") hi = Math.max(hi, l);
     else if (dir === "down") lo = Math.min(lo, l);
     else [lo, hi] = [Math.min(lo, l), Math.max(hi, l)];
   });
