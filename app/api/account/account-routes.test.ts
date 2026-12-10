@@ -8,6 +8,8 @@ import { GET as verify } from "@/app/api/mock/account/verify/route";
 import { GET as listGigs, POST as createGig } from "@/app/api/gigs/route";
 import { GET as listFavorites } from "@/app/api/favorites/route";
 import { GET as readFeed } from "@/app/api/gig-feed/route";
+import { POST as makeBackupLink } from "@/app/api/backup/token/route";
+import { GET as pullBackup } from "@/app/api/backup/pull/[token]/route";
 import { GET as listIdeas } from "@/app/api/mashup-ideas/route";
 import { GET as listVenues, POST as createVenue } from "@/app/api/venues/route";
 import { readdirSync, readFileSync } from "node:fs";
@@ -332,6 +334,20 @@ describe("claimed visitor ids are bound to their account (Phase 8)", () => {
     jar.clear();
     expect(await gigsAs(PHONE)).toEqual(DENIED);
     expect(await gigsAs(LAPTOP)).toEqual(DENIED);
+  });
+
+  it("a merge turns the device's backup link off instead of moving it onto the account", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    device(PHONE);
+    const { token } = await (await makeBackupLink(req("/api/backup/token", { method: "POST", body: JSON.stringify({}) }))).json();
+    const pull = () => pullBackup(req(`/api/backup/pull/${token}`), { params: Promise.resolve({ token }) });
+    expect((await pull()).status).toBe(200);
+    await signIn("dj@example.com");
+    const merged = await claimAs("merge");
+    expect(merged.body).toMatchObject({ status: "merged", kept: { share_tokens: 1 } });
+    const res = await pull(); // it would now export the whole account
+    expect(res.status).toBe(404);
   });
 
   it("tells Settings when this browser's id is locked (claimed, not signed in as its account)", async () => {

@@ -7,7 +7,8 @@
  * gets 'taken', a second device gets 'needs_merge' until it merges, and a
  * merge re-keys `client_id` on every per-visitor table while the account's
  * favorites and taste profile win over the device's duplicates (kept, not
- * deleted).
+ * deleted). The device's backup link is turned off and stays behind
+ * (20261209150000).
  *
  * Postgres serialises claims with advisory locks; here each call runs to the
  * end synchronously on one thread, which gives the same guarantee: two
@@ -24,11 +25,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 /** Tables moved by rewriting client_id (favorites and taste_profiles have their own rules; setlist_tracks follow their set). */
 const MOVED_TABLES = [
   "gigs", "setlists", "comparison_history", "gig_pool_tracks", "gig_bench_tracks", "track_reactions",
-  "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs", "festival_lookups",
+  "perform_sessions", "perform_events", "guest_requests", "research_runs", "festival_lookups",
 ] as const satisfies readonly TableName[];
 
 /** Tables with their own merge rules (20261209080000): one feed per visitor; seeded residencies dedupe by seed_key. */
-const SPECIAL_TABLES = new Set<string>(["favorites", "taste_profiles", "gig_feeds", "venues", ...MOVED_TABLES]);
+const SPECIAL_TABLES = new Set<string>(["favorites", "taste_profiles", "gig_feeds", "venues", "share_tokens", ...MOVED_TABLES]);
 
 /** Every per-visitor table, as `client_data_counts` finds them: each one with a client_id column. */
 const COUNTED_TABLES = (Object.keys(MOCK_TABLES) as TableName[]).filter(
@@ -136,6 +137,12 @@ export const CLAIM_RPC: Record<string, (args: Row) => unknown> = {
     }
 
     moved.setlist_tracks = counts(tables, p_client_id).setlist_tracks;
+    // The device's backup link (visitor-wide) is turned off and stays behind; its gig and session links move (20261209150000).
+    const isBackupLink = (t: Row) => t.client_id === p_client_id && t.scope === "backup";
+    tables.share_tokens = tables.share_tokens.map((t) => (isBackupLink(t) ? { ...t, revoked_at: t.revoked_at ?? stamp } : t));
+    kept.share_tokens = tables.share_tokens.filter(isBackupLink).length;
+    moved.share_tokens = tables.share_tokens.filter((t) => t.client_id === p_client_id && !isBackupLink(t)).length;
+    tables.share_tokens = tables.share_tokens.map((t) => (t.client_id === p_client_id && !isBackupLink(t) ? rekey(t) : t));
     for (const table of MOVED_TABLES) {
       moved[table] = tables[table].filter((row) => row.client_id === p_client_id).length;
       tables[table] = tables[table].map((row) => (row.client_id === p_client_id ? rekey(row) : row));
