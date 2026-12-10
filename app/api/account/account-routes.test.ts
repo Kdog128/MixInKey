@@ -281,8 +281,8 @@ describe("claimed visitor ids are bound to their account (Phase 8)", () => {
         const path = join(dir, entry.name);
         return entry.isDirectory() ? routes(path) : entry.name === "route.ts" ? [path] : [];
       });
-    // The account routes read the raw id on purpose (the claim itself); the recs agent's two routes use it only as a rate-limit key.
-    const allowed = new Set(["app/api/recommendations/agent/route.ts", "app/api/recommendations/tracklists/route.ts"]);
+    // The account routes read the raw id on purpose (the claim itself); these routes use it only as a rate-limit key and read no visitor data.
+    const allowed = new Set(["app/api/recommendations/agent/route.ts", "app/api/recommendations/tracklists/route.ts", "app/api/studio/suggest/route.ts"]);
     const raw = routes("app/api").filter((path) => !path.startsWith(join("app", "api", "account")) && !allowed.has(path) && readFileSync(path, "utf8").includes("readVisitorClientId("));
     expect(raw).toEqual([]);
   });
