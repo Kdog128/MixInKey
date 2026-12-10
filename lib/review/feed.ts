@@ -21,10 +21,10 @@
  * - Nothing below `MIN_SETS` played sets: `setSignals` returns null.
  *
  * Used by the review routes (on save) and the Taste page. Key exports:
- * `setSignals`, `applySetSignals`, `SetSignals`,
+ * `setSignals`, `SetSignals`,
  * `SET_ARTIST_LIMIT`, `MAX_SET_ARTISTS`, `MAX_PLAY_WEIGHT`, `MAX_SET_LINES`.
  */
-import { splitArtistNames, type LearnedSignals } from "@/lib/dig/taste";
+import { splitArtistNames } from "@/lib/dig/taste";
 import { foldText } from "@/lib/dig/text";
 import { favouriteMove, GO_TO_MIN_SETS, homeKeys, MIN_SETS, MOVE_WORDS, STRONG_SETS, type Insight, type SetPatterns } from "@/lib/review/patterns";
 
@@ -88,6 +88,3 @@ export function setSignals(patterns: SetPatterns, now: Date = new Date()): SetSi
 }
 
 /** Learned signals with the set feed replaced (null clears it). */
-export function applySetSignals(learned: LearnedSignals, signals: SetSignals | null): LearnedSignals {
-  return { ...learned, sets: signals };
-}

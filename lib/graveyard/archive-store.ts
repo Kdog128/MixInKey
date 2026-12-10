@@ -20,8 +20,8 @@
  */
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { importToPool } from "@/lib/dig/pool";
-import { fail, getTaste, saveTaste, type Db } from "@/lib/dig/store";
-import { learnFromReaction } from "@/lib/dig/taste";
+import { fail, getTaste, patchLearned, type Db } from "@/lib/dig/store";
+import { emptyLearned, learnFromReaction } from "@/lib/dig/taste";
 import { buildArchive, type GraveTrack, type GraveyardArchive } from "@/lib/graveyard/archive";
 import { loadGraveyard } from "@/lib/graveyard/store";
 import { listGigs } from "@/lib/gigs/store";
@@ -105,7 +105,19 @@ export async function loadArchive(db: ArchiveDb, clientId: string): Promise<Grav
   });
 }
 
-/** Deletes the track's Dig 🧊s and undoes what they taught the taste profile; answers how many it thawed. */
+const reactedTrack = (row: Row) => ({
+  artist: String(row.artist),
+  title: String(row.title),
+  genres: Array.isArray((row.track as Row | null)?.genres) ? ((row.track as Row).genres as string[]) : [],
+});
+
+/**
+ * Deletes the track's Dig 🧊s and undoes what they taught the taste profile;
+ * answers how many it thawed. Scores are capped at ±5 as reactions add up,
+ * so ten 🧊s can't be undone one by one (that would swing −5 to +5): the
+ * artists and styles they touched are worked out again from the 🔥/🧊 that
+ * remain since the last Reset, in order, and only those entries are written.
+ */
 export async function thawTrack(db: Db, clientId: string, spotifyId: string): Promise<number> {
   const { data, error } = await db
     .from("track_reactions")
@@ -117,15 +129,25 @@ export async function thawTrack(db: Db, clientId: string, spotifyId: string): Pr
     .select("title, artist, track");
   if (error) fail(error, "thaw the track");
   const thawed = (data ?? []) as Row[];
-  if (thawed.length > 0) {
-    const taste = await getTaste(db, clientId);
-    let learned = taste.learned;
-    for (const row of thawed) {
-      const genres = Array.isArray((row.track as Row | null)?.genres) ? ((row.track as Row).genres as string[]) : [];
-      learned = learnFromReaction(learned, { artist: String(row.artist), title: String(row.title), genres }, "ice", { undo: true });
-    }
-    await saveTaste(db, clientId, { learned });
-  }
+  if (thawed.length === 0) return 0;
+
+  const touched = thawed.reduce((acc, row) => learnFromReaction(acc, reactedTrack(row), "ice"), emptyLearned());
+  const { learned } = await getTaste(db, clientId);
+  let query = db
+    .from("track_reactions")
+    .select("title, artist, track, reaction")
+    .eq("client_id", clientId)
+    .eq("context", "dig")
+    .in("reaction", ["fire", "ice"]);
+  if (learned.reset_at) query = query.gt("created_at", learned.reset_at);
+  const { data: remaining, error: readError } = await query.order("created_at", { ascending: true });
+  if (readError) fail(readError, "thaw the track");
+  const replayed = ((remaining ?? []) as Row[]).reduce(
+    (acc, row) => learnFromReaction(acc, reactedTrack(row), row.reaction === "fire" ? "fire" : "ice"),
+    emptyLearned()
+  );
+  const scores = (kind: "artists" | "styles") => Object.fromEntries(Object.keys(touched[kind]).map((key) => [key, replayed[kind][key] ?? 0]));
+  await patchLearned(db, clientId, { scores: { artists: scores("artists"), styles: scores("styles") } });
   return thawed.length;
 }
 

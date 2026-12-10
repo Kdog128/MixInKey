@@ -7,7 +7,6 @@ import { learnFromReaction, emptyLearned } from "@/lib/dig/taste";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { installMockMode } from "@/lib/mock/install";
-import { applySetSignals } from "@/lib/review/feed";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const db = createMockSupabaseClient() as unknown as Db;
@@ -30,7 +29,7 @@ afterEach(() => resetMockDb());
 
 describe("the taste profile's set feed through /api/taste", () => {
   it("shows what the played sets taught, and Reset clears it with the other learned signals", async () => {
-    const learned = applySetSignals(learnFromReaction(emptyLearned(), { artist: "Amani Sol", title: "Umoya", genres: ["afro house"] }, "fire"), sets);
+    const learned = { ...learnFromReaction(emptyLearned(), { artist: "Amani Sol", title: "Umoya", genres: ["afro house"] }, "fire"), sets };
     await saveTaste(db, A, { learned });
 
     const shown = await (await GET(request("GET", "/api/taste"))).json();
@@ -38,7 +37,7 @@ describe("the taste profile's set feed through /api/taste", () => {
     expect(shown.view.sets).toEqual({ set_count: 3, lines: sets.lines, artists: [{ name: "dex carrow", score: 2 }], updated_at: sets.updated_at });
 
     const cleared = await (await reset(request("POST", "/api/taste/reset"))).json();
-    expect(cleared.learned).toEqual(emptyLearned());
+    expect(cleared.learned).toEqual({ ...emptyLearned(), reset_at: expect.any(String) });
     expect(cleared.view.sets).toBeNull();
     expect((await getTaste(db, A)).learned.sets).toBeNull();
   });

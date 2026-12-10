@@ -31,8 +31,9 @@
  *   `claim_research_run` (returns the claimed row in an array, like a
  *   `setof` function), `heartbeat_research_run` (boolean), and the share
  *   reads `shared_gig` / `shared_tracklist` (JSON or null), the accounts
- *   claim functions from `claim.ts`, and the backup's all-or-nothing
- *   `restore_backup_replace` from `restore.ts` (async). Unknown
+ *   claim functions from `claim.ts`, the backup's all-or-nothing
+ *   `restore_backup_replace` from `restore.ts` (async), and the taste
+ *   profile's partial `update_taste_learned` from `taste.ts`. Unknown
  *   functions answer PGRST202, like PostgREST before a migration is applied.
  *
  * Per-visitor tables trigger the lazy demo seed for every client_id the query
@@ -55,6 +56,7 @@ import {
 } from "@/lib/mock/db/schema";
 import { CLAIM_RPC, RpcError } from "@/lib/mock/db/claim";
 import { restoreBackupReplace } from "@/lib/mock/db/restore";
+import { updateTasteLearned } from "@/lib/mock/db/taste";
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
 
 interface MockResult {
@@ -873,6 +875,7 @@ const RPC: Record<string, RpcFunction> = {
   },
   ...CLAIM_RPC,
   restore_backup_replace: (args: Row) => restoreBackupReplace(client as unknown as SupabaseClient, args),
+  update_taste_learned: updateTasteLearned,
 };
 
 function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {

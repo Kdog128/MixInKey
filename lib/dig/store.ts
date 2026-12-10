@@ -14,7 +14,8 @@
  * Key exports: `Db`, `DigError`, `fail`, `loadGig`, `loadDigView`, `digSummaries`,
  * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
  * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
- * `saveTaste`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
+ * `saveTaste`, `patchLearned`, `LearnedPatch`, `getExportSettings`,
+ * `saveExportSettings`, `RUN_COLUMNS`,
  * `TRACK_SELECT`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -216,6 +217,35 @@ export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answe
   const { error } = await db.from("taste_profiles").upsert({ client_id: clientId, ...patch }, { onConflict: "client_id" });
   if (error) fail(error, "save taste");
   return getTaste(db, clientId);
+}
+
+/** What `patchLearned` changes: top-level keys of `learned` to replace, and artist / style scores to set (0 removes). */
+export interface LearnedPatch {
+  set?: Partial<Pick<LearnedSignals, "sets" | "listening" | "reset_at">>;
+  scores?: Partial<Record<"artists" | "styles", Record<string, number>>>;
+}
+
+/**
+ * Changes only the given parts of the visitor's learned signals, against the
+ * value in the database, in one update (`update_taste_learned`,
+ * 20261209100000), so concurrent writers — a Reset, a review, a reaction —
+ * don't put back what another just changed. Before that migration it falls
+ * back to read, change and save (the old behaviour).
+ */
+export async function patchLearned(db: Db, clientId: string, patch: LearnedPatch): Promise<void> {
+  const { error } = await db.rpc("update_taste_learned", { p_client_id: clientId, p_set: patch.set ?? {}, p_scores: patch.scores ?? {} });
+  if (!error) return;
+  if (!isMissingSchemaError(error)) fail(error, "save taste");
+  warnMissingSchemaOnce("dig", error);
+  const { learned } = await getTaste(db, clientId);
+  const next: LearnedSignals = { ...learned, ...patch.set, artists: { ...learned.artists }, styles: { ...learned.styles } };
+  for (const kind of ["artists", "styles"] as const) {
+    for (const [name, score] of Object.entries(patch.scores?.[kind] ?? {})) {
+      if (score === 0) delete next[kind][name];
+      else next[kind][name] = score;
+    }
+  }
+  await saveTaste(db, clientId, { learned: next });
 }
 
 /** The visitor's export settings (`taste_profiles.export_settings`, Phase 4), as stored: unread fields are the caller's to default. */

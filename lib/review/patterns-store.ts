@@ -20,10 +20,10 @@
  * `reviewOverview`, `feedTaste`, `playedSets`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DigError, getTaste, saveTaste } from "@/lib/dig/store";
+import { DigError, patchLearned } from "@/lib/dig/store";
 import { listGigs, GigStoreError } from "@/lib/gigs/store";
 import type { ReviewedGig, ReviewOverview } from "@/lib/review/client";
-import { applySetSignals, setSignals } from "@/lib/review/feed";
+import { setSignals } from "@/lib/review/feed";
 import { setPatterns, type ReviewedSet } from "@/lib/review/patterns";
 import { summarizeSet } from "@/lib/review/review";
 import { gigDigTracks, gigLogs, type GigLog } from "@/lib/review/store";
@@ -71,8 +71,8 @@ export async function feedTaste(db: Db, clientId: string, now = new Date()): Pro
   const { sets } = await playedSets(db, clientId);
   const signals = setSignals(setPatterns(sets), now);
   try {
-    const taste = await getTaste(db, clientId);
-    await saveTaste(db, clientId, { learned: applySetSignals(taste.learned, signals) });
+    // Only learned.sets, against the stored value: a Reset or a reaction at the same moment isn't undone.
+    await patchLearned(db, clientId, { set: { sets: signals } });
   } catch (err) {
     if (err instanceof DigError && err.code === "needs_migration") return false;
     throw err;

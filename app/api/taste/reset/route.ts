@@ -11,6 +11,7 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   return withDigDb(async (db) =>
-    NextResponse.json({ ...tasteBody(await saveTaste(db, clientId, { learned: emptyLearned() })), toast: TOASTS.learnedReset() })
+    // reset_at: reactions before now no longer count when a thaw works scores out again.
+    NextResponse.json({ ...tasteBody(await saveTaste(db, clientId, { learned: { ...emptyLearned(), reset_at: new Date().toISOString() } })), toast: TOASTS.learnedReset() })
   );
 }

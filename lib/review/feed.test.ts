@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyLearned, learnFromReaction, learnedView, readLearned, tasteFingerprint, tasteFragments, tasteWeights } from "@/lib/dig/taste";
 import { rankContext, scoreTrack } from "@/lib/dig/rank";
 import type { TrackSnapshot } from "@/lib/perform/model";
-import { applySetSignals, MAX_PLAY_WEIGHT, MAX_SET_ARTISTS, SET_ARTIST_LIMIT, setSignals } from "@/lib/review/feed";
+import { MAX_PLAY_WEIGHT, MAX_SET_ARTISTS, SET_ARTIST_LIMIT, setSignals } from "@/lib/review/feed";
 import { readSetLog, type LogEvent } from "@/lib/review/log";
 import { setPatterns, type ReviewedSet } from "@/lib/review/patterns";
 
@@ -79,7 +79,7 @@ describe("setSignals", () => {
 
 describe("the taste profile's set feed", () => {
   const signals = setSignals(setPatterns(["a", "b", "c"].map((g) => set(g, { cold: true }))), NOW)!;
-  const learned = applySetSignals(learnFromReaction(emptyLearned(), { artist: "Dex Carrow", title: "Pager", genres: ["uk garage"] }, "fire"), signals);
+  const learned = { ...learnFromReaction(emptyLearned(), { artist: "Dex Carrow", title: "Pager", genres: ["uk garage"] }, "fire"), sets: signals };
 
   it("adds the sets' artist weights to ranking", () => {
     const weights = tasteWeights({}, learned);
@@ -92,7 +92,7 @@ describe("the taste profile's set feed", () => {
 
   it("adds one research prompt line and changes the fingerprint", () => {
     expect(tasteFragments({}, learned).at(-1)).toBe(`From their played sets (3): ${signals.lines.join("; ")}`);
-    expect(tasteFingerprint({}, learned)).not.toBe(tasteFingerprint({}, applySetSignals(learned, null)));
+    expect(tasteFingerprint({}, learned)).not.toBe(tasteFingerprint({}, { ...learned, sets: null }));
     // Without a feed the fingerprint is what it was before Phase 6 (brief cache keys stay valid).
     expect(tasteFingerprint({}, emptyLearned())).toBe(JSON.stringify(["----------", [], []]));
   });

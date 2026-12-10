@@ -90,6 +90,8 @@ export interface LearnedSignals {
   sets: SetSignals | null;
   /** Top artists and genres from the DJ's listening history, per connected source. */
   listening: Partial<Record<ListeningSource, ListeningSignals>>;
+  /** When Reset last cleared the signals (ISO): reactions before it no longer count (`lib/graveyard/archive-store.ts` replays the rest). */
+  reset_at?: string;
 }
 
 export const emptyLearned = (): LearnedSignals => ({ artists: {}, styles: {}, notes: [], sets: null, listening: {} });
@@ -175,6 +177,7 @@ export function readLearned(value: unknown): LearnedSignals {
     notes: Array.isArray(raw.notes) ? raw.notes.filter((n): n is string => typeof n === "string").slice(0, MAX_NOTES) : [],
     sets: readSets(raw.sets),
     listening: readListening(raw.listening),
+    ...(typeof raw.reset_at === "string" && raw.reset_at ? { reset_at: raw.reset_at } : {}),
   };
 }
 

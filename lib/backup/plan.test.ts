@@ -174,6 +174,8 @@ describe("mergeTaste", () => {
     const file = { answers: {}, learned: { artists: { "dex carrow": 2 }, styles: {}, notes: [], sets: null, listening: {} } };
     expect(mergeTaste(mine, file).learned).toEqual(mine.learned);
     expect(mergeTaste({ answers: {}, learned: { artists: {}, styles: {}, notes: [], sets: null, listening: {} } }, file).learned).toEqual(file.learned);
+    // A Reset's timestamp isn't a signal: a just-reset profile takes the backup's.
+    expect(mergeTaste({ answers: {}, learned: { artists: {}, styles: {}, notes: [], sets: null, listening: {}, reset_at: "2026-12-10T00:00:00Z" } }, file).learned).toEqual(file.learned);
   });
 });
 
