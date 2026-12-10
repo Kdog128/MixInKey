@@ -114,10 +114,10 @@ function parseSeed(raw: unknown): NextTrackSeed | null {
   };
 }
 
-/** The Set Planner's set so far: ids, plus names so other releases of those songs stay out too. */
+/** The Set Planner's whole set so far: ids, plus names so other releases of those songs stay out too. */
 function parseSetSoFar(raw: unknown): Array<{ spotify_id: string; name?: string; artist?: string }> {
   if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 200).flatMap((item) => {
+  return raw.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
     const track = item as Record<string, unknown>;
     const spotifyId = optionalText(track.spotify_id);
