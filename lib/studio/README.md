@@ -5,8 +5,9 @@ The `/studio` page (Phase 17): split two tracks into stems in the browser, lay t
 | Module | What it does | Key exports |
 | --- | --- | --- |
 | `separation.ts` | Demucs-style overlap-add over the model's fixed 7.8 s segments (pure). | `segmentOffsets`, `segmentWeight`, `overlapAdd`, `addWeight`, `normalizeOverlap`, `STEM_NAMES` |
-| `separator.worker.ts` / `separator.ts` / `separator-protocol.ts` | The HTDemucs ONNX model in a module worker (onnxruntime-web: WebGPU on a real GPU, else multi-threaded WASM). The model is pinned, checked against its SHA-256 and kept in Cache Storage. | `separateStems`, `STEM_MODEL`, `Stems` |
-| `stems-cache.ts` | Stems in IndexedDB by file hash (16-bit, last 3 tracks). | `fileHash`, `loadStems`, `saveStems` |
+| `separator.worker.ts` / `separator.ts` / `separator-protocol.ts` | The HTDemucs ONNX model in a module worker (onnxruntime-web: WebGPU on a real GPU, else multi-threaded WASM). | `separateStems`, `STEM_MODEL`, `Stems` |
+| `model-download.ts` | The model's bytes for the worker: pinned, checked against its SHA-256 and kept in Cache Storage when there's room (a full or missing cache doesn't stop separation). | `modelBytes` |
+| `stems-cache.ts` | Stems in IndexedDB by file hash (16-bit, last 3 tracks; eviction reads keys only, in the write's transaction). | `fileHash`, `loadStems`, `saveStems` |
 | `audio.ts` | Decode a picked file to 44.1 kHz stereo; mix; `AudioBuffer`s. | `decodeAudioFile`, `mixStereo`, `toAudioBuffer` |
 | `grid.ts` | Bar grid and downbeat estimation (pure). | `BeatGrid`, `barToSeconds`, `estimateDownbeat`, `shiftGrid`, `energyEnvelope` |
 | `structure.ts` | Sections from per-bar stem layers (pure). | `barProfiles`, `detectSections`, `Section` |
@@ -18,5 +19,6 @@ The `/studio` page (Phase 17): split two tracks into stems in the browser, lay t
 | `assist.ts` | Assist input and output schemas, validation, rule-based ideas (pure). | `AssistInputSchema`, `validateSuggestions`, `ruleBasedSuggestions` |
 | `fixtures.ts` | Synthesized test songs with a known BPM, key and arrangement (import-free). | `renderFixture`, `STUDIO_FIXTURES` |
 | `use-studio-track.ts`, `use-track-analysis.ts`, `use-preview.ts` | Page hooks: a deck, its grid and sections, the preview voice. | `useStudioTrack`, `useTrackAnalysis`, `usePreview` |
+| `load-gate.ts` | Which of a deck's overlapping file loads may still write: the latest, and none after a clear (pure). | `loadGate` |
 
 Tests: `separation.test.ts`, `studio.test.ts` and `assist.test.ts` (Vitest), plus `qa/e2e/studio.test.mjs`, which runs the real model in Chromium. User-facing notes (licences, measured times, limits) are in `docs/STUDIO.md`.
