@@ -29,6 +29,8 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 
 61 PRs into `main` fix 176 findings: all 3 Criticals, 14 Highs, 57 Mediums and 102 Lows. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the one narrower follow-up still open above, answered on the PR. All are marked ready to merge once their latest review is clean. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
 
+**Merged so far (Dec 10, 22:52–22:58 UTC):** 26 of the 61, Kdog128/MixInKey#62, #63, #70–#89, #91, #92, #94 and #95. Each production deploy after them succeeded; one was cancelled because a newer merge superseded it. #128, #142 and #149 then conflicted with `main` on README tables only. I merged `main` into each, and their tests and end-to-end flows pass. The other 35, including the migration PRs #144, #145 and #147, are open and mergeable.
+
 | PR | Fixes | What |
 | --- | --- | --- |
 | Kdog128/MixInKey#63 | studio-own-1, studio-1-5 (**Critical**) | Studio AI assist (Claude Opus) caps were per server instance and keyed on any header string. They now use the shared `recs_ai_take_run` counter. |
@@ -99,7 +101,7 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 
 | File | PR | What | Until it's applied |
 | --- | --- | --- | --- |
-| `supabase/migrations/20261210000000_dig_renumber.sql` | Kdog128/MixInKey#91 | `dig_renumber()`: sets a gig's pool or bench positions (and the bench's rank) in one `UPDATE`, service role only, add-only | Reorders use position-only updates, one per row: no reverted locks or resurrected tracks, but two reorders at once can interleave |
+| `supabase/migrations/20261210000000_dig_renumber.sql` | Kdog128/MixInKey#91 (**merged**: apply it now) | `dig_renumber()`: sets a gig's pool or bench positions (and the bench's rank) in one `UPDATE`, service role only, add-only | Reorders use position-only updates, one per row: no reverted locks or resurrected tracks, but two reorders at once can interleave |
 | **`supabase/migrations/20261210040000_data_api_grants.sql`** | Kdog128/MixInKey#145 | Explicit Data API grants for the 18 tables the Dec 9 migrations create; `research_runs` read-only for visitors | **If the Dec 9 migrations are on the project, the app gets 42501 on those tables now** (check with the read-only query in #145) |
 | **`supabase/migrations/20261210050000_research_runs_outlive_gig.sql`** | Kdog128/MixInKey#147 | `research_runs.gig_id` nullable, `on delete set null` | Deleting a gig still refunds its research, so the Dig caps don't bind |
 | `supabase/migrations/20261210030000_perform_sessions_setlist_owner.sql` | Kdog128/MixInKey#144 | Replaces the `perform_sessions_visitor` RLS policy with one that also checks the saved set is the caller's; no data changes, safe to re-run | Nothing visible: the app's server routes use the service role; anon-key callers can still link a session to another visitor's set id |
