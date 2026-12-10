@@ -4,6 +4,15 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Layout pass (release)
+
+#### Fixed
+
+- **History on phones:** track titles use the row's width and wrap to a second line instead of being cut to 11–14 letters. The keys, score and time sit under the titles.
+- **Gig page on phones:** the research status ("Pool ready" and its counts) gets the full row with its buttons below it, instead of wrapping down a narrow column over six lines.
+- **Compatibility on phones:** the pinned header above the results shows the two tracks one above the other, so both titles show in full.
+- **No text directly on the artwork wall:** the gig's meta line and brief now sit on a card above the research status, and Studio's "Runs on this device" note sits on its own surface. Their contrast no longer depends on the cover behind them.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added

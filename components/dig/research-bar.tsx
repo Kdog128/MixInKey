@@ -96,7 +96,8 @@ export function ResearchBar({
   return (
     <section aria-label="Research" className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3 py-4 md:py-4")} style={cohesiveCardStyle()}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        {/* Full row on phones so the status and counts aren't squeezed beside the buttons, which wrap below. */}
+        <div className="flex min-w-0 grow basis-full items-center gap-2.5 sm:basis-0">
           {tone === "busy" ? (
             <Loader2 className="size-4 flex-shrink-0 animate-spin text-[#c084fc]" aria-hidden="true" />
           ) : tone === "refilling" ? (

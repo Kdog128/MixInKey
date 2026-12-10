@@ -1360,7 +1360,8 @@ export function CompatibilityCard({
           className="sticky top-2 z-40 flex flex-col gap-2 rounded-xl border border-border p-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-md"
           style={{ ...cohesiveSurfaceStyle(), backgroundColor: "rgba(9, 9, 11, 0.85)" }}
         >
-          <div className="flex min-w-0 items-center gap-2 @3xl:gap-3">
+          {/* Narrow (phones): the two tracks stack, so neither title is cut to a few letters. */}
+          <div className="flex min-w-0 flex-col gap-1.5 @md:flex-row @md:items-center @md:gap-2 @3xl:gap-3">
             <TrackChip
               slot={1}
               name={trackAName}
