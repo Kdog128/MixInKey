@@ -8,7 +8,7 @@ import { isGigsUnavailable } from "@/lib/gigs/client";
 import type { Gig, UpdateGigInput } from "@/lib/gigs/model";
 import { FIELD_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
-import { briefFromVenue, briefWithVenue, startsFromVenue } from "@/lib/venues/brief";
+import { briefWithVenue, startsFromVenue, venueBriefSentences } from "@/lib/venues/brief";
 import { fetchGigVenue, setGigVenue } from "@/lib/venues/client";
 import type { GigVenue } from "@/lib/venues/model";
 
@@ -41,10 +41,10 @@ export function GigVenueCard({ gig, onChange }: { gig: Gig; onChange: (patch: Up
   }
 
   const data = state.kind === "ready" ? state.data : null;
-  const brief = data?.venue && data.profile ? briefFromVenue(data.venue, data.profile) : null;
-  const briefHasIt = brief != null && startsFromVenue(gig.brief, brief);
+  const opening = data?.venue && data.profile ? venueBriefSentences(data.venue, data.profile) : null;
+  const briefHasIt = opening != null && startsFromVenue(gig.brief, opening);
   // Within the brief's 4,000 characters (a long venue profile is cut at a sentence); null when the brief is full.
-  const withVenue = brief != null ? briefWithVenue(gig.brief, brief) : null;
+  const withVenue = opening != null ? briefWithVenue(gig.brief, opening) : null;
 
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-venue-title">

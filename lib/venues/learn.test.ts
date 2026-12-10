@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { briefFromVenue, briefWithVenue, orderForVenue, startsFromVenue } from "@/lib/venues/brief";
+import { briefFromVenue, briefWithVenue, orderForVenue, startsFromVenue, venueBriefSentences } from "@/lib/venues/brief";
 import { learnVenueProfile, type GigLog } from "@/lib/venues/learn";
 import { effectiveProfile, toVenue } from "@/lib/venues/model";
 
@@ -153,16 +153,16 @@ describe("briefFromVenue", () => {
 });
 
 describe("briefWithVenue", () => {
-  const opening = "The Blue Light, San Francisco. Crowd: Friday regulars. Works here: UK garage.";
+  const opening = ["The Blue Light, San Francisco.", "Crowd: Friday regulars.", "Works here: UK garage."];
 
   it("puts the venue's opening in front of the DJ's brief", () => {
-    expect(briefWithVenue("", opening)).toBe(opening);
-    expect(briefWithVenue("  Rooftop vibes  ", opening)).toBe(`${opening}\n\nRooftop vibes`);
+    expect(briefWithVenue("", opening)).toBe(opening.join(" "));
+    expect(briefWithVenue("  Rooftop vibes  ", opening)).toBe(`${opening.join(" ")}\n\nRooftop vibes`);
   });
 
   it("stays within the brief's 4,000 characters, cutting the opening at a sentence, never the DJ's text", () => {
-    const long = `The Blue Light, San Francisco. Crowd: ${"regulars who love garage, ".repeat(70)}end. Avoid: ${"hard techno, ".repeat(70)}end.`;
-    expect(long.length).toBeGreaterThan(2000);
+    const long = ["The Blue Light, San Francisco.", `Crowd: ${"regulars who love garage, ".repeat(70)}end.`, `Avoid: ${"hard techno, ".repeat(70)}end.`];
+    expect(long.join(" ").length).toBeGreaterThan(2000);
     const own = "x".repeat(2500);
     const out = briefWithVenue(own, long)!;
     expect(out.length).toBeLessThanOrEqual(4000);
@@ -171,6 +171,15 @@ describe("briefWithVenue", () => {
     expect(out.split("\n\n")[0].endsWith(".")).toBe(true);
     expect(startsFromVenue(out, long)).toBe(true);
     expect(briefWithVenue("y".repeat(3990), long)).toBeNull();
+  });
+
+  it("tells venues apart by their whole room sentence, abbreviations and all", () => {
+    const stLouis = toVenue({ id: "v3", name: "St. Louis Hall", city: "St. Louis" });
+    const stPaul = toVenue({ id: "v4", name: "St. Paul Club", city: "St. Paul" });
+    const empty = effectiveProfile({}, learnVenueProfile([]));
+    const added = briefWithVenue("", venueBriefSentences(stLouis, empty))!;
+    expect(startsFromVenue(added, venueBriefSentences(stLouis, empty))).toBe(true);
+    expect(startsFromVenue(added, venueBriefSentences(stPaul, empty))).toBe(false);
   });
 });
 
