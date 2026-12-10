@@ -330,10 +330,13 @@ export const CACHE_PAGE_SIZE = 1000;
  */
 let skipMergedDuplicates = true;
 
-function noteMissingCanonicalIdColumn(message: string | undefined): boolean {
-  if (!skipMergedDuplicates || !/canonical_id/i.test(message ?? "")) return false;
-  console.warn("[tracks-cache] canonical_id column missing; merged duplicates stay in the pool");
-  skipMergedDuplicates = false;
+/** True when this request's `canonical_id` filter failed for a missing column, so it should retry without it. */
+function noteMissingCanonicalIdColumn(message: string | undefined, filtered: boolean): boolean {
+  if (!filtered || !/canonical_id/i.test(message ?? "")) return false;
+  if (skipMergedDuplicates) {
+    console.warn("[tracks-cache] canonical_id column missing; merged duplicates stay in the pool");
+    skipMergedDuplicates = false;
+  }
   return true;
 }
 
@@ -350,11 +353,13 @@ export async function getCachedTracksWithBpmAndKey(): Promise<TracksCacheRow[]> 
         .select(tracksCacheSelect)
         .not("bpm", "is", null)
         .or("musical_key.not.is.null,camelot_label.not.is.null");
-      if (skipMergedDuplicates) query = query.is("canonical_id", null);
+      // Per request: a concurrent read may switch the shared flag off while this one is in flight.
+      const filtered = skipMergedDuplicates;
+      if (filtered) query = query.is("canonical_id", null);
       const { data, error } = await query.order("spotify_id").range(from, from + CACHE_PAGE_SIZE - 1);
 
       if (error) {
-        if (noteMissingReleaseDateColumn(error.message) || noteMissingCanonicalIdColumn(error.message)) {
+        if (noteMissingReleaseDateColumn(error.message) || noteMissingCanonicalIdColumn(error.message, filtered)) {
           return getCachedTracksWithBpmAndKey();
         }
         console.warn("[tracks-cache] BPM/key catalog read failed:", error.message);

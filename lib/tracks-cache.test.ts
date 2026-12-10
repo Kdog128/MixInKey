@@ -10,17 +10,19 @@ const { ranges, filters, db } = vi.hoisted(() => ({
 vi.mock("@/lib/supabase", () => ({
   createSupabaseServerClient: () => ({
     from: () => {
+      const applied: string[] = [];
       const query = {
         select: () => query,
         not: () => query,
         or: () => query,
         is: (column: string) => {
+          applied.push(column);
           filters.push(column);
           return query;
         },
         order: () => query,
         range: async (from: number, to: number) => {
-          if (!db.hasCanonicalId && filters.includes("canonical_id")) {
+          if (!db.hasCanonicalId && applied.includes("canonical_id")) {
             filters.length = 0;
             return { data: null, error: { message: "column tracks_cache.canonical_id does not exist" } };
           }
@@ -66,5 +68,15 @@ describe("getCachedTracksWithBpmAndKey", () => {
     expect(await getCachedTracksWithBpmAndKey()).toHaveLength(10);
     expect(await getCachedTracksWithBpmAndKey()).toHaveLength(10);
     expect(filters).toEqual([]);
+  });
+
+  it("concurrent reads before the migration all retry without the filter", async () => {
+    // Fresh module state: every read starts with the filter on, before any of them learns the column is missing.
+    vi.resetModules();
+    const { getCachedTracksWithBpmAndKey: read } = await import("@/lib/tracks-cache");
+    db.total = 7;
+    db.hasCanonicalId = false;
+    const results = await Promise.all([read(), read(), read()]);
+    expect(results.map((rows) => rows.length)).toEqual([7, 7, 7]);
   });
 });

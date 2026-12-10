@@ -56,7 +56,7 @@ Re-checks: on the first live round every existing production row is re-analysed 
 | SoundNet (paid) calls per UTC day | 1000 | `CACHE_BUILDER_SOUNDNET_DAILY` |
 | AI / web research USD per UTC day | 5 | `CACHE_BUILDER_AI_USD_DAILY` (or `--budget`) |
 | Estimated cost per research run | $0.10 | `CACHE_BUILDER_RESEARCH_COST_USD` |
-| Requests per second | Spotify 1, MusicBrainz 1, AcousticBrainz 1, Last.fm 4, ReccoBeats 4, Deezer 8 | `CACHE_BUILDER_RATE_<SOURCE>` |
+| Requests per second | Spotify 1, MusicBrainz 1, AcousticBrainz 1, GetSongBPM 2, SoundNet 2, Last.fm 4, ReccoBeats 4, Deezer 8 | `CACHE_BUILDER_RATE_<SOURCE>` |
 | Essentia workers | 6 | `CACHE_BUILDER_ESSENTIA_WORKERS` |
 | Essentia key profile | `shaath` | `CACHE_BUILDER_ESSENTIA_PROFILE` |
 | Catalogue pages per artist (50 tracks each) | 6 | `CACHE_BUILDER_CATALOG_PAGES` |

@@ -6,6 +6,7 @@
  * Resumable: state is saved after every artist and a round picks up where it
  * stopped.
  */
+import { createLimiter } from "@/lib/recs/limiter";
 import { cleanTitle, foldText, primaryArtist } from "@/lib/recs/normalize";
 import { RecordingIndex, titleKey } from "./dedupe";
 import { ESSENTIA_PROFILE } from "./essentia";
@@ -80,11 +81,13 @@ function readings(votes: Vote[]): SourceReadings {
   return Object.fromEntries(votes.map((v) => [v.source, { bpm: v.bpm ?? null, camelot: v.camelot ?? null }]));
 }
 
-interface Run {
+export interface Run {
   state: BuilderState;
   opts: BuildOptions;
   record: RoundRecord;
   known: RecordingIndex<string>;
+  /** Artists taken this run (in flight or failed): still in the frontier, so an interrupted round resumes them. */
+  claimed: Set<string>;
 }
 
 function reject(run: Run, reason: RejectReason, track?: { spotifyId: string; title: string; artist: string }) {
@@ -96,26 +99,25 @@ function reject(run: Run, reason: RejectReason, track?: { spotifyId: string; tit
 }
 
 /** Tie-breakers in pipeline order, only while the result is still low confidence: AcousticBrainz (pre-2022), GetSongBPM, SoundNet (paid, capped). Adds their votes to `votes`. */
-async function tieBreak(run: Run, track: CatalogTrack, votes: Vote[], lane: LaneName, year: number, tried: Set<VoteSource>): Promise<Consensus> {
+export async function tieBreak(run: Run, track: CatalogTrack, votes: Vote[], lane: LaneName, year: number, tried: Set<VoteSource>): Promise<Consensus> {
   const artist = track.artists.join(", ");
-  const tieBreakers: Array<[VoteSource, () => Promise<Vote | null>]> = [
-    ["musicbrainz", async () => (track.isrc && year && year <= ACOUSTICBRAINZ_LAST_YEAR ? acousticBrainzVote(track.isrc) : null)],
-    ["getsongbpm", () => getSongBpmVote(track.title, artist)],
+  // [source, can it run now (SoundNet: takes one call from today's cap), lookup]
+  const tieBreakers: Array<[VoteSource, () => boolean, () => Promise<Vote | null>]> = [
+    ["musicbrainz", () => Boolean(track.isrc && year && year <= ACOUSTICBRAINZ_LAST_YEAR), () => acousticBrainzVote(track.isrc!)],
+    ["getsongbpm", has.getsongbpm, () => getSongBpmVote(track.title, artist)],
     [
       "soundnet",
-      async () =>
-        !run.opts.dryRun && has.soundnet() && takeSoundNet(run.state, run.opts.caps, `${track.title} — ${artist}`)
-          ? soundNetVote(track.spotifyId)
-          : null,
+      () => !run.opts.dryRun && has.soundnet() && takeSoundNet(run.state, run.opts.caps, `${track.title} — ${artist}`),
+      () => soundNetVote(track.spotifyId),
     ],
   ];
   let c = consensus(votes, lane);
-  for (const [source, lookup] of tieBreakers) {
+  for (const [source, available, lookup] of tieBreakers) {
     if (c.confidence === "high") break;
-    if (tried.has(source)) continue;
+    // Only a lookup that ran counts as tried: a missing key, dry-run or today's cap can change later.
+    if (tried.has(source) || !available()) continue;
+    tried.add(source);
     const vote = await lookup().catch(() => null);
-    // Only a lookup that ran counts as tried (SoundNet skipped for the cap or dry-run can run later).
-    if (vote || source !== "soundnet" || (!run.opts.dryRun && has.soundnet())) tried.add(source);
     if (vote) {
       votes.push(vote);
       c = consensus(votes, lane);
@@ -244,13 +246,17 @@ async function processArtist(run: Run, seed: SeedArtist): Promise<void> {
   const key = foldText(seed.name);
   const done = (lane: LaneName, added: number) => {
     run.state.artistsDone[key] = { lane, added, at: new Date().toISOString() };
+    run.state.frontier = run.state.frontier.filter((s) => foldText(s.name) !== key);
   };
   const artist = await findArtist(seed.name);
   if (!artist) return done(seed.lane, 0);
   const tags = (run.state.artistGenres[key] ??= await artistGenres(seed.name));
   const lane = laneFor(tags, seed.lane);
-  // Tagged for a lane this run doesn't build (--genres): leave it for a run that does.
-  if (!run.opts.lanes.includes(lane)) return enqueue(run, { ...seed, lane });
+  // Tagged for a lane this run doesn't build (--genres): leave it in the frontier, under that lane, for a run that does.
+  if (!run.opts.lanes.includes(lane)) {
+    for (const s of run.state.frontier) if (foldText(s.name) === key) s.lane = lane;
+    return;
+  }
   const added = await stageArtistTracks(run, seed, lane, tags, await artistCatalog(artist.id, MAX_CATALOG_PAGES));
   done(lane, added);
   run.record.added += added;
@@ -302,12 +308,12 @@ function seedFromSnapshot(run: Run): void {
   }
 }
 
-function nextArtist(run: Run, lane: LaneName): SeedArtist | null {
-  const candidates = run.state.frontier
-    .filter((s) => s.lane === lane && !run.state.artistsDone[foldText(s.name)])
-    .sort((a, b) => b.priority - a.priority);
-  const pick = candidates[0] ?? null;
-  if (pick) run.state.frontier = run.state.frontier.filter((s) => s !== pick);
+export function nextArtist(run: Run, lane: LaneName): SeedArtist | null {
+  const pick =
+    run.state.frontier
+      .filter((s) => s.lane === lane && !run.state.artistsDone[foldText(s.name)] && !run.claimed.has(foldText(s.name)))
+      .sort((a, b) => b.priority - a.priority)[0] ?? null;
+  if (pick) run.claimed.add(foldText(pick.name));
   return pick;
 }
 
@@ -380,8 +386,10 @@ async function recheckLow(run: Run): Promise<void> {
   if (rows.length === 0) return;
   run.opts.log(`Re-checking ${rows.length} low-confidence rows`);
   let raised = 0;
+  // Bounded: once keys are set this can be over a thousand rows, each with a paced tie-breaker lookup.
+  const limit = createLimiter(6);
   await Promise.all(
-    rows.map(async (row) => {
+    rows.map((row) => limit(async () => {
       const votes: Vote[] = Object.entries(row.sources ?? {})
         .filter(([source]) => source !== "essentia" || row.essentia_profile === ESSENTIA_PROFILE)
         .map(([source, reading]) => ({ source: source as VoteSource, ...reading }));
@@ -402,7 +410,7 @@ async function recheckLow(run: Run): Promise<void> {
       const changed = row.bpm !== c.bpm || row.camelot_label !== c.camelot.label || row.confidence !== c.confidence;
       Object.assign(row, { bpm: c.bpm, musical_key: c.camelot.musicalKey, camelot_label: c.camelot.label, source: appSource(c), confidence: c.confidence });
       if (changed) row.written = false;
-    })
+    }))
   );
   run.record.raised = (run.record.raised ?? 0) + raised;
   run.opts.log(`  ${raised} of ${rows.length} now high confidence`);
@@ -425,7 +433,7 @@ export async function runRound(state: BuilderState, opts: BuildOptions): Promise
     record = { round: state.round, startedAt: new Date().toISOString(), finishedAt: null, dryRun: opts.dryRun, added: 0, rechecked: 0, byLane: {}, pulled: {}, rejected: {}, calls: {} };
     state.rounds.push(record);
   }
-  const run: Run = { state, opts, record, known: knownRecordings(state) };
+  const run: Run = { state, opts, record, known: knownRecordings(state), claimed: new Set() };
   opts.log(`Round ${record.round}: target ${opts.roundSize} tracks (${record.added} already added), lanes ${opts.lanes.join(", ")}`);
 
   await recheckSnapshot(run);

@@ -23,10 +23,14 @@ export interface Audit {
   rejected: Record<string, number>;
 }
 
-/** The cache as it would be once staged rows are written (staged re-checks replace their production row). */
+/**
+ * The cache as it would be once staged rows are written: production as last read, with unwritten staged
+ * rows on top (a re-check replaces its production row). Written rows come from production, which may
+ * have merged them since.
+ */
 export function cacheAfterRound(state: BuilderState): CacheRow[] {
   const rows = new Map((state.snapshot?.rows ?? []).map((row) => [row.spotify_id, row as CacheRow]));
-  for (const staged of Object.values(state.staged)) rows.set(staged.spotify_id, staged);
+  for (const staged of Object.values(state.staged)) if (!staged.written) rows.set(staged.spotify_id, staged);
   return [...rows.values()];
 }
 

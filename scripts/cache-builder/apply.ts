@@ -9,10 +9,10 @@ import { primaryArtist } from "@/lib/recs/normalize";
 import { findSetsWithSong } from "@/lib/recs/set-store";
 import { researchDjSets } from "@/lib/recs/web-research";
 import { insertTracks, patchTrack, readCache, hasQualityColumns } from "./db";
-import { duplicateGroups, planMerge, RecordingIndex } from "./dedupe";
+import { duplicateGroups, planMerge, RecordingIndex, rowScore } from "./dedupe";
 import { LANES } from "./lanes";
 import { QUALITY_COLUMNS, type CacheRow } from "./schema";
-import { takeAiBudget, type BuilderState, type Caps } from "./state";
+import { takeAiBudget, type BuilderState, type Caps, type StagedTrack } from "./state";
 
 /** Estimated cost of one DJ-set research run (a short Claude run with 2 searches, 3 page reads). */
 const RESEARCH_COST_USD = Number(process.env.CACHE_BUILDER_RESEARCH_COST_USD) || 0.1;
@@ -26,7 +26,14 @@ export async function applyStaged(db: SupabaseClient, state: BuilderState, log: 
   const liveById = new Map(live.map((row) => [row.spotify_id, row]));
 
   const pending = Object.values(state.staged).filter((t) => !t.written);
-  const fresh = pending.filter((t) => !t.recheck && !liveById.has(t.spotify_id) && !index.find({ title: t.title!, artist: t.artist!, isrc: t.isrc }));
+  const match = (t: StagedTrack) => liveById.get(index.find({ title: t.title!, artist: t.artist!, isrc: t.isrc }) ?? "");
+  // A new recording, or a better copy of one production already has (e.g. a Spotify row with BPM/key for an
+  // iTunes fallback without): insert it, and the merge below keeps it and points the other row at it.
+  const fresh = pending.filter((t) => {
+    if (t.recheck || liveById.has(t.spotify_id)) return false;
+    const existing = match(t);
+    return !existing || rowScore(t) > rowScore(existing);
+  });
   const inserted = new Set(await insertTracks(db, fresh, withQuality));
   log(`  inserted ${inserted.size} new tracks`);
 
@@ -36,11 +43,12 @@ export async function applyStaged(db: SupabaseClient, state: BuilderState, log: 
       track.written = true;
       continue;
     }
-    const row = liveById.get(track.spotify_id) ?? liveById.get(index.find({ title: track.title!, artist: track.artist!, isrc: track.isrc }) ?? "");
+    const row = liveById.get(track.spotify_id) ?? match(track);
     if (!row) continue;
     const patch: Partial<CacheRow> = {};
-    // BPM/key only change on a high-confidence reading that disagrees (e.g. a half-time reading).
-    if (row.spotify_id === track.spotify_id && track.confidence === "high" && (row.bpm !== track.bpm || row.camelot_label !== track.camelot_label)) {
+    // BPM/key only change on a high-confidence reading that disagrees (e.g. a half-time reading), on this
+    // track's own row or the better copy of the same recording that production already has.
+    if (track.confidence === "high" && (row.bpm !== track.bpm || row.camelot_label !== track.camelot_label)) {
       Object.assign(patch, { bpm: track.bpm, musical_key: track.musical_key, camelot_label: track.camelot_label, source: track.source });
       log(`  fixed ${row.title} — ${row.artist}: ${row.bpm} ${row.camelot_label} → ${track.bpm} ${track.camelot_label}`);
     }

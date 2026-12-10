@@ -336,6 +336,7 @@ export async function spotifyPlaylistArtists(query: string): Promise<string[]> {
 /** GetSongBPM reading (free with a key). */
 export async function getSongBpmVote(title: string, artist: string): Promise<Vote | null> {
   if (!has.getsongbpm()) return null;
+  await pace("getsongbpm");
   const { analysis } = await fetchGetSongBpmData({ title, artist }, { lookup: "combined" }).catch(() => ({ analysis: null }));
   return analysis?.bpm || analysis?.camelot ? { source: "getsongbpm", bpm: analysis.bpm, camelot: analysis.camelot?.label ?? null } : null;
 }
@@ -343,6 +344,7 @@ export async function getSongBpmVote(title: string, artist: string): Promise<Vot
 /** SoundNet reading (paid: the caller checks the daily cap first). */
 export async function soundNetVote(spotifyId: string): Promise<Vote | null> {
   if (!has.soundnet()) return null;
+  await pace("soundnet");
   const analysis = await fetchSoundNetAnalysis(spotifyId).catch(() => null);
   return analysis?.bpm || analysis?.camelot ? { source: "soundnet", bpm: analysis.bpm, camelot: analysis.camelot?.label ?? null } : null;
 }

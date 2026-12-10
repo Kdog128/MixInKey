@@ -5,7 +5,7 @@
  */
 import { fetchWithBackoff, sleep } from "@/lib/recs/limiter";
 
-export type Source = "reccobeats" | "deezer" | "musicbrainz" | "acousticbrainz" | "lastfm" | "spotify";
+export type Source = "reccobeats" | "deezer" | "musicbrainz" | "acousticbrainz" | "lastfm" | "spotify" | "getsongbpm" | "soundnet";
 
 const DEFAULT_RATES: Record<Source, number> = {
   reccobeats: 4,
@@ -14,6 +14,8 @@ const DEFAULT_RATES: Record<Source, number> = {
   acousticbrainz: 1,
   lastfm: 4,
   spotify: 1,
+  getsongbpm: 2,
+  soundnet: 2,
 };
 
 export const MUSICBRAINZ_USER_AGENT =
