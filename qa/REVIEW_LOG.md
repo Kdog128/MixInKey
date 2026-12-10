@@ -1,0 +1,11 @@
+# Code review log — Dec 8–9 merges
+
+Timestamped (UTC) record of the correctness review of the code that merged to `main` between `7b8a93d` and `525930c` without one. Triage lives in `qa/CODE_REVIEW.md`; the summary in `qa/CODE_REVIEW_REPORT.md`; how to resume in `qa/REVIEW_HANDOFF.md`.
+
+- 2026-12-10T00:20Z Started. `main` = `525930c` (Kdog128/MixInKey#30 merged at 00:08Z, after `22c7562`). `7b8a93d..main`: 675 files, +99k/−3k lines. Of that, 47,368 changed lines are production code; the rest is `qa/` (23.5k), lockfiles (9.4k), tests (15k), mock fixtures (5.6k), docs, CHANGELOG and a committed `tsconfig.tsbuildinfo`.
+- 2026-12-10T00:20Z Judgment call — scope: Macroscope reviews production code only. Out of scope for every area: `*.test.ts(x)`, `lib/mock/**` except the `env.ts`/`install.ts` gate, `lib/recs/mock/**`, `lib/studio/fixtures.ts`, `*.fixture.ts`, `qa/`, `docs/`, `*.md`, `scripts/`, lockfiles, `tsconfig.tsbuildinfo`, `eslint`/`vitest` configs. Reason: Macroscope bills per KB of diff ($0.05/KB in Balanced mode); tests and fixtures were ~45% more bytes for little customer-facing risk.
+- 2026-12-10T00:20Z Judgment call — areas are vertical (a domain's routes, stores, logic and UI together) so a route and the store it calls land in the same PR; "API routes and DB access" holds what's shared: the gigs core, share tokens, Supabase client, every migration, platform config. Mapping script: every in-scope file maps to exactly one part (checked: 47,368 lines across 22 parts, none over ~3,000).
+- 2026-12-10T00:22Z Created `review/base` at `7b8a93d` and the label `review-only (do not merge)` (GitHub rejects commas in label names).
+- 2026-12-10T00:25Z Opened Kdog128/MixInKey#36 (MIDI) as a draft first to see how Macroscope behaves now the limit is raised: it **reviewed automatically**, drafts included (Balanced mode; check run reports the billed KB and $). Judgment call: no `@macroscope-app review this PR` comment on PRs it already reviews on its own, because a manual trigger on the same head bills a second review. The comment is only for PRs it skips.
+- 2026-12-10T00:30Z Opened the other 21 review PRs (Kdog128/MixInKey#38–#59, skipping #37 and #50 which belong to other agents). All drafts, all labelled, titles start "Review-only, do not merge".
+- 2026-12-10T00:31Z Kdog128/MixInKey#36 (MIDI) done: 5 comments, 48.91 KB billed, $2.45.
