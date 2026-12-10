@@ -138,19 +138,15 @@ export async function gigReactions(db: Db, clientId: string, gigId: string): Pro
 
 /** The latest dig/redig run and the latest refill run of a gig. */
 export async function latestRuns(db: Db, clientId: string, gigId: string): Promise<{ research: Row | null; refill: Row | null }> {
-  const { data, error } = await db
-    .from("research_runs")
-    .select(RUN_COLUMNS)
-    .eq("gig_id", gigId)
-    .eq("client_id", clientId)
-    .order("created_at", { ascending: false })
-    .limit(20);
-  if (error) fail(error, "load runs");
-  const rows = (data ?? []) as Row[];
-  return {
-    research: rows.find((row) => row.kind !== "refill") ?? null,
-    refill: rows.find((row) => row.kind === "refill") ?? null,
+  // Two lookups, not one window over both kinds: a busy bench queues many refills, and they mustn't push the dig out of view.
+  const latest = async (refills: boolean) => {
+    const query = db.from("research_runs").select(RUN_COLUMNS).eq("gig_id", gigId).eq("client_id", clientId);
+    const { data, error } = await (refills ? query.eq("kind", "refill") : query.neq("kind", "refill")).order("created_at", { ascending: false }).limit(1);
+    if (error) fail(error, "load runs");
+    return ((data ?? []) as Row[])[0] ?? null;
   };
+  const [research, refill] = await Promise.all([latest(false), latest(true)]);
+  return { research, refill };
 }
 
 export async function getRun(db: Db, clientId: string, runId: string): Promise<Row> {

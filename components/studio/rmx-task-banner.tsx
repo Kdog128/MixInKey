@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Wand2, X } from "lucide-react";
-import type { StudioTask, TaskTrack } from "@/lib/rmx/moments";
+import { taskTrackMismatch, type StudioTask, type TaskTrack } from "@/lib/rmx/moments";
 import type { StudioTrack } from "@/lib/studio/use-studio-track";
 import { cn } from "@/lib/utils";
 
@@ -13,17 +13,9 @@ export interface TaskAction {
   onApply: () => void;
 }
 
-/** "Same track?" check: BPM within 2% and the same key, when both are known. */
+/** "Same track?" check, on whatever BPM and key the deck has (analysed or corrected by hand). */
 function mismatch(expected: TaskTrack, loaded: StudioTrack | null): string | null {
-  if (!loaded || loaded.analysis !== "done") return null;
-  const notes: string[] = [];
-  if (expected.key && loaded.camelot && expected.key !== loaded.camelot.label) {
-    notes.push(`reads ${loaded.camelot.label}, the set has ${expected.key}`);
-  }
-  if (expected.bpm && loaded.bpm && Math.abs(expected.bpm - loaded.bpm) / expected.bpm > 0.02) {
-    notes.push(`reads ${loaded.bpm} BPM, the set has ${expected.bpm}`);
-  }
-  return notes.length ? `${notes.join("; ")}. Check it's the right file, or correct the BPM and key.` : null;
+  return loaded ? taskTrackMismatch(expected, { bpm: loaded.bpm, key: loaded.camelot?.label ?? null }) : null;
 }
 
 /**

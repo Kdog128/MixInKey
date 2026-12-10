@@ -14,6 +14,23 @@ Kdog128/MixInKey#109
 - **Plainer words.** The coloured "Live APIs" badges and the tech-stack line ("Next.js · Supabase…") are replaced by one line saying where data comes from. Saving a set says "Set saved" rather than "Saved to Supabase ✓".
 - Set Planner BPMs are brighter, so they pass WCAG AA over the row artwork (`qa/contrast.mjs`: 3.8:1 → 7.4:1).
 
+### Ranking fixes from the code review
+
+Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/MixInKey#52 and #53).
+
+#### Fixed
+
+- A track played after an unreleased "ID" in a set is no longer described as played right after the seed: ID rows keep their place in pasted and fetched tracklists.
+- A collaboration credited in a different artist order in another set, or a song's original and remix on one Beatport chart, now counts once, so its reason no longer shows a split score or a phantom extra chart.
+- A UK garage seed no longer matches garage rock, and a similar artist is credited at its strongest match.
+- Mashups with an unbracketed "feat." in the first title ("Song feat. X / Other Song") are recognised. A slash inside a credit ("(A/B Remix)") is no longer taken for one.
+- A remix is no longer given the original mix's Beatport release (title, BPM, key, link), or the other way round.
+- "Song - Artist-X Remix" is recognised as a remix of "Song", and so are credits with words after the remix word ("(X Remix Edit)", "[X Remix Extended]"). What's Next no longer suggests Track 2's own remix under such a credit.
+- A track whose ReccoBeats data has only its BPM or only its key gets the other half from SoundNet, instead of being dropped.
+- Own-playlist picks no longer lose playlists for half an hour after one failed to load.
+- A 1001Tracklists row with an apostrophe in a double-quoted title ("Don't Stop") is no longer cut short.
+- **Bridge Tracks** through the cache keeps to the pair's style: among equally short paths it takes the one whose tracks share the two tracks' genres or artists, then the smoothest key moves. An amapiano pair no longer bridges through whichever house tracks were cached first, so the same few tracks stop turning up in most bridges.
+
 ### AI picks and MCP review fixes (release)
 
 Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog128/MixInKey#102 and #65 (via #120) didn't cover. Those already fixed the deadline, the up-front key check, the refusal reason, the MCP header check and the re-ask `exclude`.

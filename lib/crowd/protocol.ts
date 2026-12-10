@@ -27,7 +27,7 @@
  *
  * Key exports: `CrowdState`, `CrowdTrack`, `CrowdMessage`, `crowdState`,
  * `crowdChannelName`, `parseCrowdMessage`, `CrowdLink`, `crowdLink`,
- * `INITIAL_CROWD_LINK`, `DjLink`, `djLink`, `connectedScreens`,
+ * `INITIAL_CROWD_LINK`, `SERVER_DJ`, `DjLink`, `djLink`, `connectedScreens`,
  * `pollDelay`, `HEARTBEAT_MS`, `LOST_MS`, `REMOTE_HEARTBEAT_MS`,
  * `REMOTE_LOST_MS`.
  */
@@ -179,6 +179,15 @@ export interface CrowdLink {
 
 export const INITIAL_CROWD_LINK: CrowdLink = { status: "waiting", dj: null, seenAt: null, state: null };
 
+/**
+ * The DJ id a crowd screen on another device gives the state it fetches
+ * through the server. The server keeps only the DJ screen's latest snapshot,
+ * stamped with when it was published, so those states are ordered by that
+ * time (the event's `at`), not by `rev`: a reloaded Perform mode starts `rev`
+ * again at 0, and a slow poll that lands after a newer one is older.
+ */
+export const SERVER_DJ = "server";
+
 export type LinkEvent = { type: "message"; message: CrowdMessage; at: number } | { type: "tick"; at: number; lostMs?: number };
 
 export function crowdLink(link: CrowdLink, event: LinkEvent): CrowdLink {
@@ -189,11 +198,16 @@ export function crowdLink(link: CrowdLink, event: LinkEvent): CrowdLink {
   const { message, at } = event;
   if (message.from !== "dj") return link;
   if (message.type === "bye") return message.id === link.dj ? { ...link, status: "closed" } : link;
-  const fresh = message.type === "state" && (message.id !== link.dj || !link.state || message.state.rev >= link.state.rev);
+  const fresh =
+    message.type === "state" &&
+    (message.id === SERVER_DJ
+      ? !link.state || link.seenAt == null || at >= link.seenAt
+      : message.id !== link.dj || !link.state || message.state.rev >= link.state.rev);
   return {
     status: "connected",
     dj: message.id,
-    seenAt: at,
+    // A late answer about an older moment mustn't make the link look older either.
+    seenAt: message.id === SERVER_DJ && link.seenAt != null ? Math.max(link.seenAt, at) : at,
     state: fresh ? message.state : link.state,
   };
 }

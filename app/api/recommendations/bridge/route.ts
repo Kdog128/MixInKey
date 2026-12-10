@@ -188,6 +188,7 @@ function nodeFromRow(row: TracksCacheRow, camelot: CamelotKey): BridgeGraphNode 
     image: row.artwork_url?.trim() || null,
     bpm: row.bpm,
     camelot,
+    genres: row.genres ?? [],
   };
 }
 
@@ -231,12 +232,14 @@ function buildGraphNodes(
     name: start.name !== "Track 1" ? start.name : existingStart?.name || start.name,
     artist: start.artist || existingStart?.artist || "",
     image: start.image || existingStart?.image || null,
+    genres: existingStart?.genres ?? [],
   });
   byId.set(end.id, {
     ...end,
     name: end.name !== "Track 2" ? end.name : (existingEnd?.name || end.name),
     artist: end.artist || existingEnd?.artist || "",
     image: end.image || existingEnd?.image || null,
+    genres: existingEnd?.genres ?? [],
   });
 
   return [...byId.values()];

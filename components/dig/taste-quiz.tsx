@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
+import { advancer } from "@/lib/dig/advance";
 import type { QuizAnswers, QuizQuestion } from "@/lib/dig/taste";
 import { EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,9 @@ export function TasteQuiz({
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // One advance at a time, dropped if the quiz goes away (Cancel retake): a late save would replace the profile.
+  const [advance] = useState(() => advancer(ADVANCE_MS));
+  useEffect(() => () => advance.cancel(), [advance]);
   const question = quiz[step];
   const picked = question ? answers[question.id] : undefined;
 
@@ -44,13 +48,13 @@ export function TasteQuiz({
   }
 
   function choose(option: "a" | "b") {
-    if (!question || saving) return;
+    if (!question || saving || advance.pending) return;
     const next = { ...answers, [question.id]: option };
     setAnswers(next);
-    window.setTimeout(() => {
+    advance.schedule(() => {
       if (step < quiz.length - 1) setStep(step + 1);
       else void save(next);
-    }, ADVANCE_MS);
+    });
   }
 
   if (!question) return null;
@@ -106,7 +110,10 @@ export function TasteQuiz({
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
+            onClick={() => {
+              advance.cancel();
+              setStep((s) => Math.max(0, s - 1));
+            }}
             disabled={step === 0 || saving}
             className={cn(SECONDARY_BUTTON_CLASS, "px-3 py-1.5 text-xs")}
             style={cohesiveSurfaceStyle()}

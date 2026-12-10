@@ -8,6 +8,7 @@ import {
   coolToWarm,
   energyLevels,
   lineColors,
+  nodeRing,
 } from "@/lib/arc-colors";
 import { mixBadge, type MixBadgeTone } from "@/lib/mix-badges";
 
@@ -95,5 +96,18 @@ describe("node rings", () => {
   it("uses four distinct ring colours", () => {
     const tones = Object.keys(TONE_COLORS) as MixBadgeTone[];
     expect(new Set(tones.map((t) => TONE_COLORS[t])).size).toBe(4);
+  });
+});
+
+describe("nodeRing", () => {
+  // A colour CSS accepts: #rgb/#rgba/#rrggbb/#rrggbbaa, or rgba(...). "rgba(...)66" is none of them.
+  const valid = (c: string) => /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) || /^rgba?\([^)]*\)$/.test(c);
+
+  it("gives every node a valid ring and glow, the last node (no transition) included", () => {
+    for (const tone of ["good", "ok", "caution", "hard", null] as const) {
+      const { ring, glow } = nodeRing(tone);
+      expect(valid(ring), `${tone} ring ${ring}`).toBe(true);
+      expect(valid(glow), `${tone} glow ${glow}`).toBe(true);
+    }
   });
 });

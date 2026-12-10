@@ -65,7 +65,11 @@ export async function currentShareToken(db: Db, clientId: string, owner: ShareOw
   return ((data ?? []) as { token: string; revoked_at: string | null; expires_at: string | null }[]).find((row) => isLive(row, now))?.token ?? null;
 }
 
-/** The live token (minted when there is none), or a fresh one with the old ones revoked when `rotate`. The caller checks ownership. */
+/**
+ * The live token (minted when there is none), or a fresh one with the old ones
+ * revoked when `rotate`; rotations that overlap all end on the newest token.
+ * The caller checks ownership.
+ */
 export async function liveShareToken(
   db: Db,
   clientId: string,
@@ -82,7 +86,35 @@ export async function liveShareToken(
   const token = newToken();
   const { error } = await db.from("share_tokens").insert({ token, client_id: clientId, scope, ...Object.fromEntries([ownerColumn(owner)]) });
   if (error) fail(error, "mint token");
-  return token;
+  return rotate ? newestWins(db, clientId, owner, scope, fail, now) : token;
+}
+
+/**
+ * After a rotation: a rotation running alongside could have minted its token
+ * after this one's revoke. Keeps the newest live token (ties go to the higher
+ * token, so every caller picks the same one), revokes the rest, returns it.
+ */
+async function newestWins(db: Db, clientId: string, owner: ShareOwner, scope: ShareScope, fail: DbFail, now: Date): Promise<string> {
+  const [column, id] = ownerColumn(owner);
+  const { data, error } = await db
+    .from("share_tokens")
+    .select("token, revoked_at, expires_at")
+    .eq("client_id", clientId)
+    .eq(column, id)
+    .eq("scope", scope)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false })
+    .order("token", { ascending: false });
+  if (error) fail(error, "load tokens");
+  const [winner, ...rest] = ((data ?? []) as { token: string; revoked_at: string | null; expires_at: string | null }[]).filter((row) => isLive(row, now)).map((row) => row.token);
+  // None live: a Stop sharing (or a rotation alongside) revoked this one's token. Minting again could undo
+  // the stop, which can't be told apart from here, so the rotation fails and sharing stays as the other left it.
+  if (!winner) fail({ message: "The new link was revoked as it was made" }, "rotate token");
+  if (rest.length > 0) {
+    const { error: revokeError } = await db.from("share_tokens").update({ revoked_at: now.toISOString() }).in("token", rest).is("revoked_at", null);
+    if (revokeError) fail(revokeError, "revoke tokens");
+  }
+  return winner;
 }
 
 /** A live token of one of `scopes`, or null for an unknown, revoked, expired or other-scope token. */

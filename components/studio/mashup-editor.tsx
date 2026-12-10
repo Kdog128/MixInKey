@@ -7,7 +7,7 @@ import { getKeyCompatibility, getKeyCompatStyle } from "@/lib/camelot";
 import { formatSemitones, shiftKey } from "@/lib/key-shift";
 import { mixStereo } from "@/lib/studio/audio";
 import { barToSeconds } from "@/lib/studio/grid";
-import { tempoMatch, vocalKeyShift, type Placement } from "@/lib/studio/mashup";
+import { tempoMatch, vocalKeyShift, vocalRegion, type Placement } from "@/lib/studio/mashup";
 import { exportFileName } from "@/lib/studio/naming";
 import { downloadWav, renderMashup } from "@/lib/studio/render";
 import type { Section } from "@/lib/studio/structure";
@@ -70,7 +70,8 @@ export function MashupEditor({
   const [vocalDb, setVocalDb] = useState(0);
   const [loop, setLoop] = useState<{ from: number; to: number } | null>(null);
   const [busy, setBusy] = useState<"preview" | "export" | null>(null);
-  const lane = useRef<HTMLDivElement>(null);
+  // The vocal lane's track: the clip is positioned in it, so dragging is measured against it too (not the whole lane with its label).
+  const vocalTrack = useRef<HTMLDivElement>(null);
 
   const instrumental = useMemo(() => {
     const { drums, bass, other } = b.stems!;
@@ -83,7 +84,8 @@ export function MashupEditor({
   }, [analysisA.grid, placement.vocalStart, placement.bars, sampleRate]);
 
   const bars = Math.max(1, analysisB.bars);
-  const region = loop ?? { from: placement.landing, to: Math.min(bars, placement.landing + placement.bars) };
+  const landed = vocalRegion(placement, tempo.mode, analysisB.grid, bars);
+  const region = loop ?? landed;
   const pct = (bar: number) => `${(Math.max(0, Math.min(bars, bar)) / bars) * 100}%`;
   const set = (patch: Partial<Placement>) => onPlacementChange({ ...placement, ...patch });
   const clampLanding = (bar: number) => Math.max(0, Math.min(bars - 1, Math.round(bar)));
@@ -129,7 +131,7 @@ export function MashupEditor({
   }
 
   function startDrag(event: React.PointerEvent<HTMLDivElement>) {
-    const el = lane.current;
+    const el = vocalTrack.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const grab = (event.clientX - rect.left) / rect.width * bars - placement.landing;
@@ -240,7 +242,7 @@ export function MashupEditor({
             </span>
           ))}
         </div>
-        <div ref={lane} className="relative flex flex-col gap-1.5 rounded-lg border border-border bg-black/30 p-1.5">
+        <div className="relative flex flex-col gap-1.5 rounded-lg border border-border bg-black/30 p-1.5">
           <div
             className="pointer-events-none absolute inset-y-0 rounded-md bg-white/[0.06] ring-1 ring-white/10"
             style={{ left: pct(region.from), width: pct(region.to - region.from) }}
@@ -252,7 +254,7 @@ export function MashupEditor({
           </div>
           <div className="flex items-center gap-2">
             <span className="w-14 flex-shrink-0 text-[10px] font-semibold uppercase tracking-widest text-[#a855f7]">A vocal</span>
-            <div className="relative h-10 flex-1">
+            <div ref={vocalTrack} className="relative h-10 flex-1">
               <div
                 role="slider"
                 tabIndex={0}
@@ -269,7 +271,7 @@ export function MashupEditor({
                   }
                 }}
                 className="absolute inset-y-0 cursor-grab touch-none overflow-hidden rounded-md border border-[#a855f7]/60 bg-[#a855f7]/15 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/60"
-                style={{ left: pct(placement.landing), width: pct(Math.min(placement.bars, bars - placement.landing)) }}
+                style={{ left: pct(placement.landing), width: pct(landed.to - landed.from) }}
               >
                 <Waveform audio={a.stems!.vocals} start={vocalSlice.from} end={vocalSlice.to} color="#c084fc" className="h-10" />
               </div>

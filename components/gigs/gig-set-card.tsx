@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Link2, ListMusic, Loader2, Unlink } from "lucide-react";
 import type { Gig, GigSet, UpdateGigInput } from "@/lib/gigs/model";
-import { performHref } from "@/lib/perform-pick";
+import { performHref, type PerformPick } from "@/lib/perform-pick";
 import { visitorFetch } from "@/lib/visitor-id";
 import {
   ACCENT_BUTTON_CLASS,
@@ -49,8 +49,15 @@ export function GigSetCard({ gig, onChange }: { gig: Gig; onChange: (patch: Upda
 
       {gig.sets.length > 0 ? (
         <ul className="flex flex-col gap-2">
-          {gig.sets.map((set) => (
-            <LinkedSet key={set.id} gigId={gig.id} set={set} busy={busy} onUnlink={() => run({ unlink_set_id: set.id })} />
+          {gig.sets.map((set, i) => (
+            <LinkedSet
+              key={set.id}
+              // Perform opens a gig's first set; any other row opens its own.
+              pick={i === 0 ? { kind: "gig", id: gig.id } : { kind: "set", id: set.id }}
+              set={set}
+              busy={busy}
+              onUnlink={() => run({ unlink_set_id: set.id })}
+            />
           ))}
         </ul>
       ) : (
@@ -61,7 +68,7 @@ export function GigSetCard({ gig, onChange }: { gig: Gig; onChange: (patch: Upda
   );
 }
 
-function LinkedSet({ gigId, set, busy, onUnlink }: { gigId: string; set: GigSet; busy: boolean; onUnlink: () => void }) {
+function LinkedSet({ pick, set, busy, onUnlink }: { pick: PerformPick; set: GigSet; busy: boolean; onUnlink: () => void }) {
   return (
     <li
       className={cn(COHESIVE_INNER_CARD_CLASS, "flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center")}
@@ -78,7 +85,7 @@ function LinkedSet({ gigId, set, busy, onUnlink }: { gigId: string; set: GigSet;
           <Unlink className="size-4" />
           Unlink
         </button>
-        <Link href={performHref({ kind: "gig", id: gigId })} className={ACCENT_BUTTON_CLASS}>
+        <Link href={performHref(pick)} className={ACCENT_BUTTON_CLASS}>
           Perform this set
           <ArrowRight className="size-4" />
         </Link>
@@ -94,21 +101,49 @@ interface SavedSet {
 }
 
 function LinkSetForm({ busy, onLink }: { busy: boolean; onLink: (id: string) => void }) {
-  const [sets, setSets] = useState<SavedSet[] | null>(null);
+  /** null while loading; "failed" when the list couldn't be read, which isn't the same as having none. */
+  const [sets, setSets] = useState<SavedSet[] | "failed" | null>(null);
   const [selected, setSelected] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let live = true;
     visitorFetch("/api/setlists")
-      .then((res) => (res.ok ? res.json() : { setlists: [] }))
-      .then((data: { setlists?: SavedSet[] }) => {
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<{ setlists?: SavedSet[] }>;
+      })
+      .then((data) => {
+        if (!live) return;
         setSets(data.setlists ?? []);
         setSelected(data.setlists?.[0]?.id ?? "");
       })
-      .catch(() => setSets([]));
-  }, []);
+      .catch(() => live && setSets("failed"));
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
 
   if (sets == null) {
     return <Loader2 className="mx-auto my-3 size-5 animate-spin text-muted-foreground" aria-label="Loading saved sets" />;
+  }
+
+  if (sets === "failed") {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
+        <span className="text-red-400">Couldn&apos;t load your saved sets.</span>
+        <button
+          type="button"
+          onClick={() => {
+            setSets(null);
+            setAttempt((n) => n + 1);
+          }}
+          className="font-medium text-[#c084fc] hover:underline"
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
 
   if (sets.length === 0) {

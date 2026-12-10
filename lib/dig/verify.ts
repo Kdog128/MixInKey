@@ -44,6 +44,8 @@ const CONCURRENCY = 4;
 const PIPELINE_TIMEOUT_MS = 12_000;
 const PREVIEW_TIMEOUT_MS = 6_000;
 const SPOTIFY_TIMEOUT_MS = 8_000;
+/** ReccoBeats' batch lookup has no timeout of its own; past this, verification carries on without its features. */
+const RECCOBEATS_TIMEOUT_MS = 8_000;
 
 export type VerifyOutcome =
   | { ok: true; candidate: Candidate; row: DigTrackRow; confidence: Confidence; log: string; warnings: string[] }
@@ -98,7 +100,8 @@ const quote = (text: string) => `"${text.replace(/"/g, "")}"`;
 
 /** The candidate's Spotify record, or null. Throws when Spotify itself fails. */
 async function resolveOnSpotify(candidate: Candidate): Promise<SpotifyTrackResult | null> {
-  const token = await getSpotifyToken();
+  const token = await withTimeout(getSpotifyToken(), SPOTIFY_TIMEOUT_MS);
+  if (token === "timeout") throw new Error("Spotify sign-in timed out");
   const signal = AbortSignal.timeout(SPOTIFY_TIMEOUT_MS);
   if (candidate.spotify_id) {
     const known = await spotifyTrack(candidate.spotify_id, token, signal);
@@ -265,7 +268,9 @@ export async function verifyCandidates(
   });
 
   const ids = resolved.flatMap((r) => (r && !(r instanceof Error) ? [r.id] : []));
-  const recco = ids.length > 0 ? await fetchReccoBeatsBySpotifyIds(ids).catch(() => new Map<string, ReccoBeatsTrackData>()) : new Map();
+  // Bounded, so a hung ReccoBeats can't hold the step past its deadline (and the run's lease).
+  const found = ids.length > 0 ? await withTimeout(fetchReccoBeatsBySpotifyIds(ids).catch(() => new Map<string, ReccoBeatsTrackData>()), RECCOBEATS_TIMEOUT_MS) : null;
+  const recco = found && found !== "timeout" ? found : new Map<string, ReccoBeatsTrackData>();
 
   await pool(candidates, CONCURRENCY, async (candidate, index) => {
     const spotify = resolved[index];
@@ -291,7 +296,7 @@ export async function verifyCandidates(
  */
 export async function recommendationRow(pick: Recommendation): Promise<DigTrackRow> {
   const [recco, preview] = await Promise.all([
-    fetchReccoBeatsBySpotifyIds([pick.spotify_id]).then((map) => map.get(pick.spotify_id)).catch(() => undefined),
+    withTimeout(fetchReccoBeatsBySpotifyIds([pick.spotify_id]).then((map) => map.get(pick.spotify_id)).catch(() => undefined), RECCOBEATS_TIMEOUT_MS).then((r) => (r === "timeout" ? undefined : r)),
     withTimeout(findDeezerPreview({ title: pick.title, artist: pick.artist }).catch(() => null), PREVIEW_TIMEOUT_MS),
   ]);
   const deezer = preview === "timeout" ? null : preview;

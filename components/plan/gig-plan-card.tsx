@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Dices, Wand2 } from "lucide-react";
 import { ArcShapePicker, CurveEditor } from "@/components/plan/arc-shape-picker";
@@ -12,15 +12,14 @@ import { readBriefSettings } from "@/lib/dig/brief";
 import type { Gig } from "@/lib/gigs/model";
 import { ARC_SHAPES, DEFAULT_CUSTOM_CURVE, autoBuild, shapeForVibe, type ArcShape } from "@/lib/plan/auto-build";
 import { planTrackFromPool } from "@/lib/plan/client";
+import { committedLength, LENGTH_LIMITS, type LengthUnit } from "@/lib/plan/length";
 import { isRoughTransition } from "@/lib/plan/transition";
 import { buildSetlistTrack, formatSetDuration, getSetlistTracks, setSetlistGig, setSetlistTracks } from "@/lib/setlist";
 import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-type LengthUnit = "minutes" | "tracks";
 
 const PRESETS: Record<LengthUnit, number[]> = { minutes: [60, 90, 120], tracks: [10, 15, 20] };
-const LIMITS: Record<LengthUnit, { min: number; max: number }> = { minutes: { min: 10, max: 360 }, tracks: { min: 2, max: 50 } };
 
 const minutesLabel = (ms: number) => {
   const total = Math.round(ms / 60_000);
@@ -41,20 +40,31 @@ export function GigPlanCard({ gig, pool, onImported }: { gig: Gig; pool: readonl
   const seeded = Boolean(vibe && Object.keys(vibe).length > 0);
   const [unit, setUnit] = useState<LengthUnit>("minutes");
   const [amount, setAmount] = useState<Record<LengthUnit, number>>({ minutes: 90, tracks: 15 });
+  // What's typed in the length field, kept as text until the DJ is done (then clamped).
+  const [draft, setDraft] = useState<string | null>(null);
   const [shape, setShape] = useState<ArcShape>(() => shapeForVibe(vibe));
   const [curve, setCurve] = useState<number[]>([...DEFAULT_CUSTOM_CURVE]);
   const [seed, setSeed] = useState(1);
   const [built, setBuilt] = useState(false);
 
+  // Dragging a curve point re-runs the search: deferred, so the drag stays smooth and the set catches up.
+  const settledCurve = useDeferredValue(curve);
   const result = useMemo(() => {
     if (!built) return null;
     const length = unit === "minutes" ? { minutes: amount.minutes } : { tracks: amount.tracks };
-    return autoBuild(pool.map(planTrackFromPool), { shape, curve, length, seed });
-  }, [built, pool, shape, curve, unit, amount, seed]);
+    return autoBuild(pool.map(planTrackFromPool), { shape, curve: settledCurve, length, seed });
+  }, [built, pool, shape, settledCurve, unit, amount, seed]);
   const smooth = result ? result.tracks.slice(1).filter((t, i) => !isRoughTransition(result.tracks[i], t)).length : 0;
   const working = built ? getSetlistTracks().length : 0;
   const shapeInfo = ARC_SHAPES.find((s) => s.id === shape)!;
   const title = seeded ? "Build a starting set" : "Build a set from this pool";
+
+  function commitDraft() {
+    if (draft == null) return;
+    const n = committedLength(draft, unit);
+    if (n != null) setAmount((a) => ({ ...a, [unit]: n }));
+    setDraft(null);
+  }
 
   function open() {
     if (!result) return;
@@ -94,7 +104,10 @@ export function GigPlanCard({ gig, pool, onImported }: { gig: Gig; pool: readonl
                     type="button"
                     role="radio"
                     aria-checked={unit === u}
-                    onClick={() => setUnit(u)}
+                    onClick={() => {
+                      setUnit(u);
+                      setDraft(null);
+                    }}
                     className={cn(
                       "rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
                       unit === u ? "bg-[#a855f7]/25 text-[#e9d5ff]" : "text-muted-foreground hover:text-foreground"
@@ -109,18 +122,24 @@ export function GigPlanCard({ gig, pool, onImported }: { gig: Gig; pool: readonl
                 <input
                   type="number"
                   inputMode="numeric"
-                  min={LIMITS[unit].min}
-                  max={LIMITS[unit].max}
-                  value={amount[unit]}
-                  onChange={(e) => {
-                    const n = Math.round(Number(e.target.value));
-                    if (Number.isFinite(n)) setAmount((a) => ({ ...a, [unit]: Math.max(LIMITS[unit].min, Math.min(LIMITS[unit].max, n)) }));
-                  }}
+                  min={LENGTH_LIMITS[unit].min}
+                  max={LENGTH_LIMITS[unit].max}
+                  value={draft ?? amount[unit]}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={commitDraft}
+                  onKeyDown={(e) => e.key === "Enter" && commitDraft()}
                   className={cn(FIELD_CLASS, "w-20 py-1.5 text-center tabular-nums")}
                 />
               </label>
               {PRESETS[unit].map((n) => (
-                <Chip key={n} pressed={amount[unit] === n} onClick={() => setAmount((a) => ({ ...a, [unit]: n }))}>
+                <Chip
+                  key={n}
+                  pressed={draft == null && amount[unit] === n}
+                  onClick={() => {
+                    setAmount((a) => ({ ...a, [unit]: n }));
+                    setDraft(null);
+                  }}
+                >
                   {unit === "minutes" ? minutesLabel(n * 60_000) : `${n} tracks`}
                 </Chip>
               ))}

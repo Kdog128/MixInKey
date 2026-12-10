@@ -13,6 +13,7 @@ import { usePerformVisuals } from "@/components/visualizer/use-perform-visuals";
 import { Visualizer } from "@/components/visualizer/visualizer";
 import { chillTrack } from "@/lib/chill/queue";
 import type { ChillSession } from "@/lib/chill/use-chill-session";
+import { isShortcut, useTabFocus } from "@/lib/perform/shortcuts";
 import { playingIndex, type PerformTrack } from "@/lib/perform/state";
 import { useFullscreen, useWakeLock } from "@/lib/perform/use-screen";
 import { ACCENT_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from "@/lib/ui-surfaces";
@@ -22,12 +23,6 @@ const GLASS = "rounded-2xl border border-white/10 bg-black/45 backdrop-blur-md";
 const HEADER_BUTTON = cn(SECONDARY_BUTTON_CLASS, "h-9 border-white/15 bg-black/35 px-2.5 backdrop-blur-md md:h-10 md:px-3");
 
 const playable = (track: PerformTrack) => ({ id: track.spotify_id || track.key, title: track.name, artist: track.artist, duration_ms: track.duration_ms || null });
-
-/** Keys typed into a field, or with a modifier, aren't shortcuts. */
-function isShortcut(event: globalThis.KeyboardEvent): boolean {
-  if (event.metaKey || event.ctrlKey || event.altKey) return false;
-  return !(event.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true']");
-}
 
 /**
  * Chill mode, for house parties and pre-games where nobody is mixing: the
@@ -76,6 +71,7 @@ export function ChillMode({
   const visuals = usePerformVisuals(state);
   const wake = useWakeLock(active);
   const fullscreen = useFullscreen();
+  const tabFocus = useTabFocus();
   const [rolling, setRolling] = useState(true);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const playback = useChillPlayback({
@@ -90,7 +86,7 @@ export function ChillMode({
   const skip = () => act({ type: "next" });
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.target as Node) || !isShortcut(event.nativeEvent)) return;
+    if (!event.currentTarget.contains(event.target as Node) || !isShortcut(event.nativeEvent, tabFocus.tabbed)) return;
     const run = (fn: () => void) => {
       event.preventDefault();
       if (!event.repeat) fn();
