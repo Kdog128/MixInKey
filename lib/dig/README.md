@@ -29,6 +29,7 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `text.ts` | both | Text folding for dedupe and signals | `foldText` |
 | `client.ts` | browser | The Dig API from the UI (`visitorFetch`); failures throw `DigApiError` with `code`, `paused` and the route's `toast` | `fetchGigDig`, `startResearch`, `reactToTrack`, `lockTrack`, `promoteTrack`, `reorderPool`, `sortPool`, `fetchDigStatus`, `fetchTaste`, `saveTaste`, `resetTaste` |
 | `view.ts` | both | What the UI derives from the API shapes: status line, counters, skeleton rows, gig meta line, reaction copy, confidence/preview labels, optimistic reorder | `REACTIONS`, `researchStatus`, `countsLine`, `checkedCount`, `skeletonRows`, `gigMetaLine`, `moveItem` |
+| `view-order.ts` | browser | Which `DigView` the gig page keeps when polls and mutations overlap: the newest | `viewOrder` |
 
 Outside this folder: `lib/recs-client.ts` (the recommendation-engine adapter), `lib/mix-badges.ts` (multi-factor transition badges), `lib/popularity.ts` (the popularity slider's filter for search and Recommendations), the Perplexity mock (`lib/mock/providers/perplexity.ts`) and the demo pool seed (`lib/mock/db/seed-dig.ts`).
 

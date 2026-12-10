@@ -16,6 +16,7 @@ import {
 import { POLL_MS, type DigView, type Reaction } from "@/lib/dig/model";
 import { sortPool, type PoolSort } from "@/lib/dig/sort";
 import { moveItem, poolIds } from "@/lib/dig/view";
+import { viewOrder } from "@/lib/dig/view-order";
 import { GigsApiError } from "@/lib/gigs/client";
 import type { Gig } from "@/lib/gigs/model";
 
@@ -38,8 +39,9 @@ const failureToast = (err: unknown, fallback: (message: string) => Toast): Toast
  * resumes a run whose worker died). Polls that fail keep the last data, set
  * `stale` ("Your gig is safe…") and keep retrying.
  * Mutations swap in the `DigView` they return, show the API's toast, and
- * highlight a replacement for 2.2 s; polls already in flight when a
- * mutation starts are dropped so they can't undo it.
+ * highlight a replacement for 2.2 s. When polls and mutations overlap, the
+ * newest view wins (`viewOrder`): a slow earlier mutation or a poll that
+ * left before a mutation landed can't undo it.
  */
 export function useGigDig(id: string) {
   const [gig, setGig] = useState<Gig | null>(null);
@@ -50,15 +52,15 @@ export function useGigDig(id: string) {
   const [busy, setBusy] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const seq = useRef(0);
+  const [order] = useState(viewOrder);
   const loaded = useRef(false);
   const watchedRefills = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
-    const mine = seq.current;
+    const current = order.poll();
     try {
       const res = await fetchGigDig(id);
-      if (mine !== seq.current) return;
+      if (!current()) return;
       loaded.current = true;
       setGig(res.gig);
       setDig(res.dig);
@@ -73,7 +75,7 @@ export function useGigDig(id: string) {
     } finally {
       setTick((t) => t + 1);
     }
-  }, [id]);
+  }, [id, order]);
 
   // First load at once, then every POLL_MS while there's something to watch.
   const polling = Boolean(dig?.poll) || stale;
@@ -100,12 +102,14 @@ export function useGigDig(id: string) {
   /** Runs a mutation for `key` (a row id, or "pool"/"research"), applies its DigView and toast. */
   const mutate = useCallback(
     async <T extends { dig: DigView; toast?: Toast | null }>(key: string, run: () => Promise<T>, onError: (message: string) => Toast) => {
-      seq.current++;
+      const current = order.mutation();
       setBusy(key);
       try {
         const res = await run();
-        setDig(res.dig);
-        if (res.dig.refill?.active) watchedRefills.current.add(res.dig.refill.id);
+        if (current()) {
+          setDig(res.dig);
+          if (res.dig.refill?.active) watchedRefills.current.add(res.dig.refill.id);
+        }
         if (res.toast) toast(res.toast);
         return res;
       } catch (err) {
@@ -116,7 +120,7 @@ export function useGigDig(id: string) {
         setBusy(null);
       }
     },
-    [refresh]
+    [refresh, order]
   );
 
   const react = async (trackId: string, reaction: Reaction | null) => {
