@@ -10,7 +10,7 @@ import { RmxTaskBanner, type TaskAction } from "@/components/studio/rmx-task-ban
 import { TrackSlot } from "@/components/studio/track-slot";
 import { ruleBasedSuggestions, type AssistInput, type AssistSuggestion, type AssistTrack } from "@/lib/studio/assist";
 import { parseStudioTask } from "@/lib/rmx/moments";
-import { editsFor, radioToExtended, withEdits, type DeckEdits, type EditOp } from "@/lib/studio/edits";
+import { editBlockedReason, editsFor, radioToExtended, withEdits, type DeckEdits, type EditOp } from "@/lib/studio/edits";
 import type { Placement } from "@/lib/studio/mashup";
 import { usePreview } from "@/lib/studio/use-preview";
 import { useStudioTrack, type StudioTrack } from "@/lib/studio/use-studio-track";
@@ -143,7 +143,13 @@ export default function StudioPage() {
           <TrackSlot deck={deckB} label="Track B" role="the instrumental" color={COLORS.b} preview={preview} analysis={analysisB} />
         </div>
 
-        {assistInput && <AssistPanel input={assistInput} onApply={apply} />}
+        {assistInput && (
+          <AssistPanel
+            input={assistInput}
+            onApply={apply}
+            blockedReason={(s) => (s.kind === "edit" ? editBlockedReason(s.edit, s.track, Boolean((s.track === "a" ? a : b)?.stems)) : null)}
+          />
+        )}
 
         {mashupReady ? (
           <MashupEditor

@@ -14,9 +14,12 @@ import { cn } from "@/lib/utils";
 export function AssistPanel({
   input,
   onApply,
+  blockedReason = () => null,
 }: {
   input: AssistInput;
   onApply: (suggestion: AssistSuggestion) => void;
+  /** Why a suggestion can't be applied yet (e.g. its deck has no stems), or null. */
+  blockedReason?: (suggestion: AssistSuggestion) => string | null;
 }) {
   const [state, setState] = useState<{ loading: boolean; response: AssistResponse | null; error: string | null }>({
     loading: false,
@@ -77,15 +80,18 @@ export function AssistPanel({
             <p className="text-xs text-muted-foreground">No ideas for this pair.</p>
           ) : (
             <ul className="flex flex-col gap-2">
-              {response.suggestions.map((s, i) => (
+              {response.suggestions.map((s, i) => {
+                const blocked = applied.has(i) ? null : blockedReason(s);
+                return (
                 <li key={i} className="flex items-start gap-3 rounded-lg border border-border px-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-foreground">{s.title}</p>
                     <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{s.reason}</p>
+                    {blocked && <p className="mt-1 text-[11px] leading-snug text-amber-300/90">{blocked}</p>}
                   </div>
                   <button
                     type="button"
-                    disabled={applied.has(i)}
+                    disabled={applied.has(i) || blocked != null}
                     onClick={() => {
                       onApply(s);
                       setApplied((prev) => new Set(prev).add(i));
@@ -101,7 +107,8 @@ export function AssistPanel({
                     {applied.has(i) ? "Applied" : "Apply"}
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </>

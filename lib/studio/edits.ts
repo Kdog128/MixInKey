@@ -231,3 +231,14 @@ export function renderArrangement(
   }
   return { left, right };
 }
+
+/** Re-edits that play a separated stem (a drum-only intro): without the stems they'd render the full mix instead. */
+export const editNeedsStems = (op: EditOp): boolean => op.kind === "drum-intro";
+
+/**
+ * Why a re-edit can't be applied to a deck yet, or null when it can: a
+ * stem-dependent edit needs that deck's stems split first.
+ */
+export function editBlockedReason(op: EditOp, deck: Deck, hasStems: boolean): string | null {
+  return editNeedsStems(op) && !hasStems ? `Split Track ${deck.toUpperCase()}'s stems first.` : null;
+}
