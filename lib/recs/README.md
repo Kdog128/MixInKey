@@ -39,7 +39,8 @@ ranked by `blendScore` (`next-track.ts`):
 A pick needs style ≥ `MIN_STYLE` (0.4) and score ≥ `MIN_QUALITY` (0.55). After
 the bar, `SOURCE_LIFT` ranks the DJ's own playlists (+0.1) and DJ sets (+0.05)
 first, then the DJ's 🔥/🧊 (`personal.ts`, below) lift picks they lean towards
-and drop songs they 🧊'd. Cached AI picks join the blend for free; a fresh agent run only happens
+and drop songs they 🧊'd, AI picks included (their style tags are read with
+`styleTags`, as grading reads them). Cached AI picks join the blend for free; a fresh agent run only happens
 when `sources` includes `"agent"`. All weights are constants in
 `next-track.ts` with unit tests in `engine.test.ts`.
 
