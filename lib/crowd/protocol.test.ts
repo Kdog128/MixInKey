@@ -7,6 +7,7 @@ import {
   crowdState,
   djLink,
   INITIAL_CROWD_LINK,
+  SERVER_DJ,
   LOST_MS,
   parseCrowdMessage,
   parseCrowdState,
@@ -154,6 +155,17 @@ describe("the crowd screen's link", () => {
     link = run([{ type: "message", message: msg({ type: "state", id: "dj-2", state: S(0) }), at: LOST_MS + 900 }], link);
     expect(link).toMatchObject({ status: "connected", dj: "dj-2" });
     expect(link.state?.rev).toBe(0);
+  });
+
+  it("on another device, takes what the server serves even when the DJ reloaded and its rev started again", () => {
+    const viaServer = (state: CrowdState, at: number) => ({ type: "message" as const, message: msg({ type: "state", id: SERVER_DJ, state }), at });
+    let link = run([viaServer(S(480), 0)]);
+    // The DJ reloads Perform mode: its counter restarts, and the server now holds only the new screen's snapshots.
+    link = run([viaServer(S(1), 10_000)], link);
+    expect(link.state?.rev).toBe(1);
+    link = run([viaServer(S(2), 20_000)], link);
+    expect(link).toMatchObject({ status: "connected", dj: SERVER_DJ });
+    expect(link.state?.rev).toBe(2);
   });
 });
 

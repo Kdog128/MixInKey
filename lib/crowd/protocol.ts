@@ -27,7 +27,7 @@
  *
  * Key exports: `CrowdState`, `CrowdTrack`, `CrowdMessage`, `crowdState`,
  * `crowdChannelName`, `parseCrowdMessage`, `CrowdLink`, `crowdLink`,
- * `INITIAL_CROWD_LINK`, `DjLink`, `djLink`, `connectedScreens`,
+ * `INITIAL_CROWD_LINK`, `SERVER_DJ`, `DjLink`, `djLink`, `connectedScreens`,
  * `pollDelay`, `HEARTBEAT_MS`, `LOST_MS`, `REMOTE_HEARTBEAT_MS`,
  * `REMOTE_LOST_MS`.
  */
@@ -179,6 +179,14 @@ export interface CrowdLink {
 
 export const INITIAL_CROWD_LINK: CrowdLink = { status: "waiting", dj: null, seenAt: null, state: null };
 
+/**
+ * The DJ id a crowd screen on another device gives the state it fetches
+ * through the server. The server keeps only the DJ screen's latest snapshot,
+ * so what it serves is never older than what the screen already has, even
+ * when its rev went back to 0 because the DJ reloaded Perform mode.
+ */
+export const SERVER_DJ = "server";
+
 export type LinkEvent = { type: "message"; message: CrowdMessage; at: number } | { type: "tick"; at: number; lostMs?: number };
 
 export function crowdLink(link: CrowdLink, event: LinkEvent): CrowdLink {
@@ -189,7 +197,7 @@ export function crowdLink(link: CrowdLink, event: LinkEvent): CrowdLink {
   const { message, at } = event;
   if (message.from !== "dj") return link;
   if (message.type === "bye") return message.id === link.dj ? { ...link, status: "closed" } : link;
-  const fresh = message.type === "state" && (message.id !== link.dj || !link.state || message.state.rev >= link.state.rev);
+  const fresh = message.type === "state" && (message.id !== link.dj || message.id === SERVER_DJ || !link.state || message.state.rev >= link.state.rev);
   return {
     status: "connected",
     dj: message.id,
