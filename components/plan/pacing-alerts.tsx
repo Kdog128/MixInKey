@@ -1,63 +1,16 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { Activity, Clock, Flame, Gauge, KeyRound, Minus, Plus, SlidersHorizontal } from "lucide-react";
 import { PHASE_COLORS, TONE_COLORS } from "@/lib/arc-colors";
-import { DEFAULT_THRESHOLDS, THRESHOLD_LIMITS, pacingAlerts, parseThresholds, type GigTiming, type PacingAlert, type PacingKind, type PacingThresholds } from "@/lib/plan/pacing";
+import { THRESHOLD_LIMITS, pacingAlerts, parseThresholds, type GigTiming, type PacingAlert, type PacingKind, type PacingThresholds } from "@/lib/plan/pacing";
+import { usePacingThresholds } from "@/lib/plan/pacing-thresholds";
 import type { SetlistTrack } from "@/lib/setlist";
 import { COHESIVE_SURFACE_CLASS, EYEBROW_CLASS, SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-/** Per-visitor thresholds (this browser), shared live by every reader. */
-export const PACING_THRESHOLDS_KEY = "mixinkey:pacing-thresholds";
-
-const listeners = new Set<() => void>();
-let cache: { raw: string | null; value: PacingThresholds } = { raw: null, value: DEFAULT_THRESHOLDS };
-
-function readThresholds(): PacingThresholds {
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(PACING_THRESHOLDS_KEY);
-  } catch {
-    // Storage blocked: defaults.
-  }
-  if (raw !== cache.raw) {
-    let parsed: unknown = null;
-    try {
-      parsed = raw ? JSON.parse(raw) : null;
-    } catch {
-      parsed = null;
-    }
-    cache = { raw, value: parseThresholds(parsed) };
-  }
-  return cache.value;
-}
-
-function writeThresholds(value: PacingThresholds | null) {
-  try {
-    if (value) localStorage.setItem(PACING_THRESHOLDS_KEY, JSON.stringify(value));
-    else localStorage.removeItem(PACING_THRESHOLDS_KEY);
-  } catch {
-    // Storage blocked: the change lasts until reload.
-    cache = { raw: cache.raw, value: value ?? DEFAULT_THRESHOLDS };
-  }
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
-}
-
-export function usePacingThresholds(): [PacingThresholds, (next: PacingThresholds | null) => void] {
-  const value = useSyncExternalStore(subscribe, readThresholds, () => DEFAULT_THRESHOLDS);
-  return [value, useCallback((next: PacingThresholds | null) => writeThresholds(next), [])];
-}
+export { PACING_THRESHOLDS_KEY, usePacingThresholds } from "@/lib/plan/pacing-thresholds";
 
 /** The colour language for each alert: red for the peak, amber for tempo, purple for keys, blue for the clock; green when all's well. Perform mode's live chips use it too. */
 export const PACING_KINDS: Record<PacingKind, { color: string; icon: typeof Flame; label: string }> = {
