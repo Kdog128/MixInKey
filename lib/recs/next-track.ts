@@ -736,7 +736,8 @@ function fromCharts(run: Run, neighbours: ChartNeighbour[]): Candidate[] {
 }
 
 /** Same recording: same song and the same remix (or none), whatever the edit ("Extended Mix", "Radio Edit"). */
-const sameRecording = (a: string, b: string) => foldText(cleanTitle(a)) === foldText(cleanTitle(b));
+/** Same recording: the same song and remix (or none), whatever the edit ("Extended Mix"). */
+export const sameRecording = (a: string, b: string) => foldText(cleanTitle(a)) === foldText(cleanTitle(b));
 
 /**
  * `pick` as its canonical Beatport release: title with mix, label, link, and
