@@ -3,6 +3,7 @@ import {
   autoTitle,
   canResearch,
   briefSettingsSchema,
+  cancelsBriefSubmit,
   EXAMPLE_BRIEFS,
   GENRE_CHIPS,
   popularityLabel,
@@ -99,5 +100,21 @@ describe("canResearch", () => {
     expect(canResearch("  ok  ", {})).toBe(false);
     expect(canResearch("", { wanted: [{ title: "Umoya", artist: "Amani Sol" }] })).toBe(true);
     expect(canResearch("", { wanted: [] })).toBe(false);
+  });
+});
+
+describe("cancelsBriefSubmit", () => {
+  it("cancels Enter in the brief's track search, so it never submits the brief and starts paid research", () => {
+    expect(cancelsBriefSubmit({ key: "Enter", inTextField: true })).toBe(true);
+    expect(cancelsBriefSubmit({ key: "Enter", isComposing: false, inTextField: true })).toBe(true);
+  });
+
+  it("leaves Enter on a result or the Clear button alone, so it still activates that button", () => {
+    expect(cancelsBriefSubmit({ key: "Enter", inTextField: false })).toBe(false);
+  });
+
+  it("leaves other keys and an input method's composing Enter alone", () => {
+    for (const key of ["ArrowDown", "ArrowUp", "Escape", "a", " ", "Tab"]) expect(cancelsBriefSubmit({ key, inTextField: true })).toBe(false);
+    expect(cancelsBriefSubmit({ key: "Enter", isComposing: true, inTextField: true })).toBe(false);
   });
 });

@@ -8,7 +8,8 @@ import { getSpotifyToken } from "@/lib/spotify-auth";
 import { fetchTracksAudioAnalysis } from "@/lib/audio-analysis";
 import type { AudioAnalysis, AudioAnalysisSource } from "@/lib/audio-analysis";
 import type { CamelotKey } from "@/lib/camelot";
-import { needsEssentiaFallback, getCachedTracksAnalysis } from "@/lib/tracks-cache";
+import { mapSpotifyTrack, type SpotifyApiTrack } from "@/lib/spotify-track";
+import { needsEssentiaFallback, getCachedTracksAnalysis, upsertTrackCacheMetadata } from "@/lib/tracks-cache";
 import { createSupabaseServerClient } from "@/lib/supabase";
 
 /**
@@ -325,7 +326,13 @@ async function resolveSpotifyFeatures(
         const tracksRes = await providerFetch("spotify", `https://api.spotify.com/v1/tracks/${encodeURIComponent(id)}`, { headers, cache: "no-store" });
 
         if (tracksRes.ok) {
-          return (await tracksRes.json()) as SpotifyTrackObject;
+          const track = (await tracksRes.json()) as SpotifyTrackObject & SpotifyApiTrack;
+          // Spotify's own title, artists and cover correct whatever a request left in the shared cache.
+          if (track.name && Array.isArray(track.artists) && track.album) {
+            const { id, name, artist, image, release_date } = mapSpotifyTrack(track);
+            void upsertTrackCacheMetadata({ spotify_id: id, title: name, artist, artwork_url: image, release_date, verified: true });
+          }
+          return track;
         }
 
         const body = await tracksRes.text().catch(() => "");

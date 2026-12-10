@@ -290,6 +290,70 @@ test("a connected controller advances Perform mode, and its deck events are logg
   }
 });
 
+test("after a Swap, the track already loaded on a deck is the one that plays when that deck goes live", async () => {
+  const { context, page, clientId } = await open("controller-swap", { midi: true });
+  try {
+    const mode = await startPerformMode(page);
+    await mode.getByRole("button", { name: "Controller" }).first().click();
+    const panel = page.getByRole("dialog", { name: "The set" });
+    await panel.getByRole("button", { name: "Connect controller" }).click();
+    await panel.getByText("DDJ-400 mapping").waitFor();
+    await panel.getByRole("button", { name: "Close the panel" }).click();
+
+    await playMidi(page, [...ddj400.crossfader(64), ...ddj400.fader(1, 127), ...ddj400.fader(2, 0)]);
+    await playMidi(page, [...ddj400.load(1), ...ddj400.load(2), ...ddj400.play(1)]);
+    await expectTracks(page, SET[0], SET[1]);
+    // Swap brings track 3 up next; track 2 is still the one on deck 2.
+    await page.keyboard.press("s");
+    await expectTracks(page, SET[0], SET[2]);
+
+    await playMidi(page, [...ddj400.play(2), ...ddj400.fader(2, 127)]);
+    await playMidi(page, ddj400.fader(1, 0));
+    await page.waitForFunction((t) => document.querySelector("[data-testid=now-playing-title]")?.textContent === t, SET[1]);
+    await logSaved(page);
+    const { events } = await readSession(await sessionId(page), clientId);
+    assert.deepEqual(events.filter((e) => e.type === "track_started").map((e) => e.track?.name), [SET[0], SET[1]]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("Perform it again starts the controller from track 1 too", async () => {
+  const { context, page, clientId } = await open("controller-restart", { midi: true });
+  try {
+    const mode = await startPerformMode(page);
+    await mode.getByRole("button", { name: "Controller" }).first().click();
+    const panel = page.getByRole("dialog", { name: "The set" });
+    await panel.getByRole("button", { name: "Connect controller" }).click();
+    await panel.getByText("DDJ-400 mapping").waitFor();
+    await panel.getByRole("button", { name: "Close the panel" }).click();
+
+    // Blend from deck 1 to deck 2, stop deck 1, then end the set and start it again.
+    await playMidi(page, [...ddj400.crossfader(64), ...ddj400.fader(1, 127), ...ddj400.fader(2, 0)]);
+    await playMidi(page, [...ddj400.load(1), ...ddj400.load(2), ...ddj400.play(1)]);
+    await playMidi(page, [...ddj400.play(2), ...ddj400.fader(2, 127)]);
+    await playMidi(page, [...ddj400.fader(1, 0), ...ddj400.play(1)]);
+    await expectTracks(page, SET[1], SET[2]);
+    const first = await sessionId(page);
+    await mode.getByRole("button", { name: "End set" }).click();
+    await mode.getByRole("button", { name: "Tap again to end" }).click();
+    await mode.getByRole("button", { name: "Perform it again" }).click();
+    await mode.getByRole("region", { name: "Set done" }).waitFor({ state: "detached" });
+
+    // The next LOAD is track 1 again, not the one after the old set's deck 2 (which skipped the first two tracks).
+    await playMidi(page, [...ddj400.load(1), ...ddj400.fader(1, 127), ...ddj400.play(1)]);
+    await playMidi(page, ddj400.fader(2, 0));
+    await expectTracks(page, SET[0], SET[1]);
+    await logSaved(page);
+    const id = await sessionId(page);
+    assert.ok(id && id !== first, "a new session");
+    const { events } = await readSession(id, clientId);
+    assert.deepEqual(events.filter((e) => e.type === "skipped" || e.type === "track_started").map((e) => [e.type, e.position]), [["track_started", 0]]);
+  } finally {
+    await context.close();
+  }
+});
+
 test("phone: Perform mode fits the screen and the transport stays in reach", async () => {
   const { context, page } = await open("phone", { viewport: "mobile" });
   try {

@@ -7,6 +7,11 @@ import { createSupabaseServerClient } from "@/lib/supabase";
 /** How many recent cache rows to mix in. */
 const CACHE_ROWS = 120;
 
+/**
+ * Recent cache rows a provider vouched for (`source` set): every visitor sees
+ * these as placeholder text, and a row with no source holds only what a
+ * request said about a track id nobody could find.
+ */
 async function recentCacheRows(): Promise<{ title: string | null; artist: string | null }[]> {
   const db = createSupabaseServerClient();
   if (!db) return [];
@@ -16,6 +21,7 @@ async function recentCacheRows(): Promise<{ title: string | null; artist: string
       .select("title, artist")
       .not("title", "is", null)
       .not("artist", "is", null)
+      .not("source", "is", null)
       .order("cached_at", { ascending: false })
       .limit(CACHE_ROWS);
     if (error) {
