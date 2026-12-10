@@ -1,3 +1,12 @@
+/**
+ * Ranks `tracks_cache` rows as next tracks for a seed: compatible Camelot key,
+ * then BPM, with genre overlap and release-year proximity as tiebreakers.
+ * Used by the recommendation engine's last fallback (`lib/recs/next-track.ts`)
+ * and by Recommendations from favorites (`/api/recommendations/from-favorites`).
+ *
+ * Key exports: `rankNextTracksFromCacheRows`, `FAVORITE_RECS_PER_SEED`,
+ * `CacheNextTrackInput`, `CacheNextTrackResult`.
+ */
 import {
   getBpmCompatibility,
   getKeyCompatibility,
@@ -5,12 +14,8 @@ import {
   type CamelotKey,
   type KeyCompatibility,
 } from "@/lib/camelot";
-import {
-  getCachedTracksWithBpmAndKey,
-  type TracksCacheRow,
-} from "@/lib/tracks-cache";
+import type { TracksCacheRow } from "@/lib/tracks-cache";
 
-export const CACHE_POOL_LIMIT = 12;
 export const FAVORITE_RECS_PER_SEED = 3;
 
 export interface CacheNextTrackInput {
@@ -88,7 +93,8 @@ export function rankNextTracksFromCacheRows(
   track2Key: CamelotKey,
   rows: TracksCacheRow[],
   excludeIds: Set<string>,
-  limit: number
+  limit: number,
+  { relaxGenres = false }: { relaxGenres?: boolean } = {}
 ): CacheNextTrackResult[] {
   const reference = rows.find((row) => row.spotify_id === track2.spotify_id);
   const referenceGenres = normalizeGenres(reference?.genres);
@@ -116,7 +122,7 @@ export function rankNextTracksFromCacheRows(
       referenceHasGenres,
       candidateGenres.length > 0
     );
-    if (genreAdj === "exclude") continue;
+    if (genreAdj === "exclude" && !relaxGenres) continue;
 
     const bpmScore = getBpmCompatibility(track2.bpm, row.bpm);
     passing.push({
@@ -129,7 +135,7 @@ export function rankNextTracksFromCacheRows(
       compatibility,
       sortScore:
         mixScore(compatibility.score, bpmScore) +
-        genreAdj -
+        (genreAdj === "exclude" ? -20 : genreAdj) -
         yearPenalty(referenceYear, parseReleaseYear(row.release_date)),
     });
   }
@@ -138,14 +144,4 @@ export function rankNextTracksFromCacheRows(
     .sort((a, b) => b.sortScore - a.sortScore)
     .slice(0, limit)
     .map(({ sortScore: _sortScore, ...track }) => track);
-}
-
-export async function findNextTracksFromCache(
-  track2: CacheNextTrackInput,
-  track2Key: CamelotKey,
-  excludeIds: Set<string>,
-  limit = CACHE_POOL_LIMIT
-): Promise<CacheNextTrackResult[]> {
-  const rows = await getCachedTracksWithBpmAndKey();
-  return rankNextTracksFromCacheRows(track2, track2Key, rows, excludeIds, limit);
 }

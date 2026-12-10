@@ -1,80 +1,27 @@
 // -- CREATE TABLE next_track_cache (cache_key text PRIMARY KEY, result jsonb NOT NULL, created_at timestamptz DEFAULT now());
 
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
+import { parseMusicalKeyString } from "@/lib/camelot";
+import { isMockMode } from "@/lib/recs/mock/providers";
 import {
-  getKeyCompatibility,
-  parseMusicalKeyString,
-  type CamelotKey,
-  type KeyCompatibility,
-} from "@/lib/camelot";
-import { fetchLastFmSimilarTracks } from "@/lib/lastfm";
-import {
-  CACHE_POOL_LIMIT,
-  findNextTracksFromCache,
-} from "@/lib/next-track-cache";
-import { fetchReccoBeatsBySpotifyIds } from "@/lib/reccobeats";
-import { getSpotifyToken } from "@/lib/spotify-auth";
-import { fetchSoundNetAnalysis } from "@/lib/soundnet";
-import { mapSpotifyTrack, type SpotifyApiTrack } from "@/lib/spotify-track";
+  recommendNextTracks,
+  type NextTrackOutcome,
+  type NextTrackSeed,
+  type PairedTrack,
+} from "@/lib/recs/next-track";
+import { getProviders } from "@/lib/recs/providers";
+import { getUserAccessToken } from "@/lib/spotify-session";
 import { createSupabaseServerClient } from "@/lib/supabase";
-import { resolveTrackMetadataByIds } from "@/lib/track-metadata";
-import {
-  getCachedTrackAnalysis,
-  getCachedTracksAnalysis,
-} from "@/lib/tracks-cache";
 
-interface Track2Input {
-  spotify_id: string;
-  camelot: string;
-  bpm: number;
-  name: string;
-  artist: string;
-}
-
-interface NextTrackResult {
-  spotify_id: string;
-  name: string;
-  artist: string;
-  image: string | null;
-  bpm: number | null;
-  camelot: string;
-  compatibility: KeyCompatibility;
-}
-
-interface NextTrackResponse {
-  tracks: NextTrackResult[];
-}
+export const maxDuration = 60;
 
 interface NextTrackCacheRow {
   cache_key: string;
-  result: NextTrackResponse;
+  result: Partial<NextTrackOutcome>;
   created_at: string;
 }
 
-interface ScoredCandidate extends NextTrackResult {
-  sortScore: number;
-}
-
-interface SpotifyCandidate {
-  spotify_id: string;
-  name: string;
-  artist: string;
-  image: string | null;
-}
-
-const CANDIDATE_LOOKUP_TIMEOUT_MS = 6000;
-const MAX_PARALLEL_ANALYSIS = 3;
-const LASTFM_SIMILAR_LIMIT = 50;
 const NEXT_TRACK_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
-interface CandidateAnalysis {
-  bpm: number | null;
-  camelot: CamelotKey | null;
-}
-
-function hasKeyData(analysis: CandidateAnalysis): boolean {
-  return analysis.camelot != null || analysis.bpm != null;
-}
 
 function isCacheFresh(createdAt: string): boolean {
   const createdMs = Date.parse(createdAt);
@@ -82,7 +29,7 @@ function isCacheFresh(createdAt: string): boolean {
   return Date.now() - createdMs < NEXT_TRACK_CACHE_TTL_MS;
 }
 
-async function getFreshNextTrackCache(cacheKey: string): Promise<NextTrackResponse | null> {
+async function getFreshNextTrackCache(cacheKey: string): Promise<Partial<NextTrackOutcome> | null> {
   const supabase = createSupabaseServerClient();
   if (!supabase) return null;
 
@@ -112,14 +59,14 @@ async function getFreshNextTrackCache(cacheKey: string): Promise<NextTrackRespon
     }
 
     console.log("[next-track] Cache hit:", cacheKey);
-    return { tracks: result.tracks };
+    return result;
   } catch (err) {
     console.warn("[next-track] Cache read error:", err);
     return null;
   }
 }
 
-async function saveNextTrackCache(cacheKey: string, result: NextTrackResponse): Promise<void> {
+async function saveNextTrackCache(cacheKey: string, result: NextTrackOutcome): Promise<void> {
   const supabase = createSupabaseServerClient();
   if (!supabase) return;
 
@@ -144,199 +91,42 @@ async function saveNextTrackCache(cacheKey: string, result: NextTrackResponse): 
   }
 }
 
-function parseTrack2Input(raw: unknown): Track2Input | null {
+const optionalText = (value: unknown) => (typeof value === "string" ? value.trim() : undefined);
+
+function parseSeed(raw: unknown): NextTrackSeed | null {
   if (!raw || typeof raw !== "object") return null;
   const track = raw as Record<string, unknown>;
-  const spotifyId = typeof track.spotify_id === "string" ? track.spotify_id.trim() : "";
-  const camelot = typeof track.camelot === "string" ? track.camelot.trim() : "";
+  const spotifyId = optionalText(track.spotify_id) ?? "";
+  const camelot = optionalText(track.camelot) ?? "";
   const bpm = typeof track.bpm === "number" && Number.isFinite(track.bpm) ? track.bpm : null;
-  const name = typeof track.name === "string" ? track.name.trim() : "";
-  const artist = typeof track.artist === "string" ? track.artist.trim() : "";
 
   if (!spotifyId || !camelot || bpm == null) {
     console.warn("[next-track] Invalid track2 input");
     return null;
   }
 
-  return { spotify_id: spotifyId, camelot, bpm, name, artist };
-}
-
-async function lookupCandidateFromExternal(spotifyId: string): Promise<CandidateAnalysis> {
-  const reccoMap = await fetchReccoBeatsBySpotifyIds([spotifyId]);
-  const recco = reccoMap.get(spotifyId)?.analysis;
-  if (recco && hasKeyData(recco)) {
-    return { bpm: recco.bpm, camelot: recco.camelot };
-  }
-
-  const soundnet = await fetchSoundNetAnalysis(spotifyId);
-  if (hasKeyData(soundnet)) {
-    return { bpm: soundnet.bpm, camelot: soundnet.camelot };
-  }
-
-  return { bpm: null, camelot: null };
-}
-
-async function resolveCandidateAnalysis(spotifyId: string): Promise<CandidateAnalysis> {
-  const cached = await getCachedTrackAnalysis(spotifyId);
-  if (cached && hasKeyData(cached)) {
-    return { bpm: cached.bpm, camelot: cached.camelot };
-  }
-
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  const timed = Promise.race([
-    lookupCandidateFromExternal(spotifyId),
-    new Promise<CandidateAnalysis>((resolve) => {
-      timeoutId = setTimeout(
-        () => resolve({ bpm: null, camelot: null }),
-        CANDIDATE_LOOKUP_TIMEOUT_MS
-      );
-    }),
-  ]);
-
-  try {
-    return await timed;
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId);
-  }
-}
-
-async function searchSpotifyTrack(
-  name: string,
-  artist: string,
-  headers: Record<string, string>
-): Promise<SpotifyApiTrack | null> {
-  const market = process.env.SPOTIFY_MARKET ?? "US";
-  const q = `track:${name} artist:${artist}`;
-  const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=1&market=${encodeURIComponent(market)}`;
-
-  const res = await fetch(url, { headers, cache: "no-store" });
-  if (!res.ok) return null;
-
-  const data = (await res.json()) as { tracks?: { items?: SpotifyApiTrack[] } };
-  return data.tracks?.items?.[0] ?? null;
-}
-
-async function resolveSimilarToSpotify(
-  similar: Array<{ name: string; artist: string }>,
-  excludeId: string,
-  headers: Record<string, string>
-): Promise<SpotifyCandidate[]> {
-  const candidates: SpotifyCandidate[] = [];
-  const seenIds = new Set<string>([excludeId]);
-
-  await Promise.all(
-    similar.map(async (item) => {
-      const match = await searchSpotifyTrack(item.name, item.artist, headers);
-      if (!match?.id || seenIds.has(match.id)) return;
-
-      seenIds.add(match.id);
-      const mapped = mapSpotifyTrack(match);
-      candidates.push({
-        spotify_id: mapped.id,
-        name: mapped.name,
-        artist: mapped.artist,
-        image: mapped.image,
-      });
-    })
-  );
-
-  return candidates;
-}
-
-function toNextTrackResult(
-  candidate: SpotifyCandidate,
-  analysis: CandidateAnalysis,
-  track2Key: CamelotKey
-): ScoredCandidate | null {
-  if (!analysis.camelot) return null;
-
-  const compatibility = getKeyCompatibility(analysis.camelot, track2Key);
-  if (compatibility.type === "incompatible") return null;
-
   return {
-    spotify_id: candidate.spotify_id,
-    name: candidate.name,
-    artist: candidate.artist,
-    image: candidate.image,
-    bpm: analysis.bpm,
-    camelot: analysis.camelot.label,
-    compatibility,
-    sortScore: compatibility.score,
+    spotify_id: spotifyId,
+    camelot,
+    bpm,
+    name: optionalText(track.name),
+    artist: optionalText(track.artist),
+    album: optionalText(track.album) || undefined,
+    release_date: optionalText(track.release_date) || undefined,
   };
 }
 
-async function findNextTracks(
-  track2: Track2Input,
-  track2Key: CamelotKey,
-  headers: Record<string, string>
-): Promise<NextTrackResult[]> {
-  const metadataById = await resolveTrackMetadataByIds([track2.spotify_id]);
-  const track2Meta = metadataById.get(track2.spotify_id);
-  const track2Name = track2.name || track2Meta?.name || "";
-  const track2Artist = track2.artist || track2Meta?.artist || "";
-
-  if (!track2Name || !track2Artist) {
-    console.warn("[next-track] Missing track2 name/artist for Last.fm lookup");
-    return [];
-  }
-
-  const similar = await fetchLastFmSimilarTracks(
-    track2Name,
-    track2Artist,
-    LASTFM_SIMILAR_LIMIT
-  );
-  if (similar.length === 0) return [];
-
-  const spotifyCandidates = await resolveSimilarToSpotify(
-    similar,
-    track2.spotify_id,
-    headers
-  );
-  if (spotifyCandidates.length === 0) return [];
-
-  const cacheMap = await getCachedTracksAnalysis(
-    spotifyCandidates.map((candidate) => candidate.spotify_id)
-  );
-
-  const passing: ScoredCandidate[] = [];
-  const needsAnalysis: SpotifyCandidate[] = [];
-
-  for (const candidate of spotifyCandidates) {
-    const cached = cacheMap.get(candidate.spotify_id);
-    if (cached?.camelot) {
-      const result = toNextTrackResult(
-        candidate,
-        { bpm: cached.bpm, camelot: cached.camelot },
-        track2Key
-      );
-      if (result) passing.push(result);
-      continue;
-    }
-
-    needsAnalysis.push(candidate);
-  }
-
-  for (let i = 0; i < needsAnalysis.length; i += MAX_PARALLEL_ANALYSIS) {
-    if (passing.length >= 3) break;
-
-    const batch = needsAnalysis.slice(i, i + MAX_PARALLEL_ANALYSIS);
-    const analyzed = await Promise.all(
-      batch.map(async (candidate) => ({
-        candidate,
-        analysis: await resolveCandidateAnalysis(candidate.spotify_id),
-      }))
-    );
-
-    for (const { candidate, analysis } of analyzed) {
-      const result = toNextTrackResult(candidate, analysis, track2Key);
-      if (result) passing.push(result);
-    }
-  }
-
-  return passing
-    .sort((a, b) => b.sortScore - a.sortScore)
-    .slice(0, 3)
-    .map(({ sortScore: _sortScore, ...track }) => track);
+function parsePaired(raw: unknown): PairedTrack | null {
+  if (!raw || typeof raw !== "object") return null;
+  const track = raw as Record<string, unknown>;
+  const spotifyId = optionalText(track.spotify_id);
+  if (!spotifyId) return null;
+  return {
+    spotify_id: spotifyId,
+    name: optionalText(track.name),
+    artist: optionalText(track.artist),
+    album: optionalText(track.album) || null,
+  };
 }
 
 function parseExcludeIds(raw: unknown): string[] {
@@ -351,64 +141,56 @@ function parseExcludeIds(raw: unknown): string[] {
   ];
 }
 
-function parseLimit(raw: unknown): number {
-  if (typeof raw !== "number" || !Number.isFinite(raw)) return CACHE_POOL_LIMIT;
-  return Math.min(CACHE_POOL_LIMIT, Math.max(1, Math.floor(raw)));
-}
-
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
       track2?: unknown;
-      pool?: unknown;
       exclude_spotify_ids?: unknown;
-      limit?: unknown;
+      widen?: unknown;
+      paired_with?: unknown;
     };
-    const track2 = parseTrack2Input(body.track2);
+    const seed = parseSeed(body.track2);
 
-    if (!track2) {
+    if (!seed) {
       return NextResponse.json({ error: "Invalid track2 payload" }, { status: 400 });
     }
 
-    const useCachePool = body.pool === "tracks_cache";
-    const excludeIds = new Set(parseExcludeIds(body.exclude_spotify_ids));
-    const cacheKey = track2.spotify_id;
-    const bustCache = request.nextUrl.searchParams.get("bust") === "1";
-
-    if (!useCachePool && !bustCache) {
-      const cachedResult = await getFreshNextTrackCache(cacheKey);
-      if (cachedResult) {
-        return NextResponse.json(cachedResult);
-      }
-    }
-
-    const track2Key = parseMusicalKeyString(track2.camelot);
-    if (!track2Key) {
+    if (!parseMusicalKeyString(seed.camelot)) {
       return NextResponse.json({ error: "Invalid Camelot key" }, { status: 400 });
     }
 
-    if (useCachePool) {
-      const tracks = await findNextTracksFromCache(
-        track2,
-        track2Key,
-        excludeIds,
-        parseLimit(body.limit)
-      );
-      return NextResponse.json({ tracks });
+    const excludeIds = parseExcludeIds(body.exclude_spotify_ids);
+    const widen = body.widen === true;
+    const userToken = await getUserAccessToken().catch(() => null);
+    // A signed-in DJ's own playlists make results personal: don't serve or store them via the shared cache.
+    const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken;
+    const pairedWith = parsePaired(body.paired_with);
+    const cacheKey = `next:v4:${seed.spotify_id}:${pairedWith?.spotify_id ?? ""}`;
+
+    if (cacheable && request.nextUrl.searchParams.get("bust") !== "1") {
+      const cached = await getFreshNextTrackCache(cacheKey);
+      if (cached) return NextResponse.json(cached);
     }
 
-    const token = await getSpotifyToken();
-    const headers = { Authorization: `Bearer ${token}` };
+    const outcome = await recommendNextTracks(seed, {
+      providers: getProviders(),
+      pairedWith,
+      exclude: excludeIds,
+      widen,
+      userToken,
+      // DJ-set and Beatport research runs after the response; results show up next time.
+      defer: (task) => after(task),
+    });
+    console.log("[next-track] Outcome:", {
+      seed: seed.spotify_id,
+      picks: outcome.tracks.length,
+      sources: outcome.sources_used,
+      empty: outcome.empty?.code ?? null,
+      lowConfidenceSeed: outcome.seed.low_confidence,
+    });
 
-    const tracks = await findNextTracks(track2, track2Key, headers);
-
-    if (tracks.length === 0) {
-      return NextResponse.json({ tracks: [] });
-    }
-
-    const response: NextTrackResponse = { tracks };
-    await saveNextTrackCache(cacheKey, response);
-    return NextResponse.json(response);
+    if (cacheable && outcome.tracks.length > 0) await saveNextTrackCache(cacheKey, outcome);
+    return NextResponse.json(outcome);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Internal error";
     console.error("[next-track] Unhandled error:", err);
