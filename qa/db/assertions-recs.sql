@@ -46,12 +46,15 @@ select qa.ok(
 
 select qa.ok(
   'recs structure: recs_record_reaction runs for the server only',
-  has_function_privilege('service_role', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
-  and not has_function_privilege('anon', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
-  and not has_function_privilege('authenticated', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
+  has_function_privilege('service_role', 'public.recs_record_reaction(text, text, uuid, text, text[], uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
+  and not has_function_privilege('anon', 'public.recs_record_reaction(text, text, uuid, text, text[], uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
+  and not has_function_privilege('authenticated', 'public.recs_record_reaction(text, text, uuid, text, text[], uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
 );
 
 -- ─── 2. The server (service_role) reads and writes ──────────────────────────
+
+-- A gig for Dig's reactions (created as postgres: the server's routes check ownership themselves).
+insert into public.gigs (id, client_id, name) values ('00000000-0000-4000-8000-0000000000aa', 'qa-client', 'QA gig');
 
 set role service_role;
 
@@ -89,8 +92,8 @@ select qa.scalar_is(
 );
 select qa.scalar_is(
   'recs server: saves a 🔥 and its learning together',
-  $$select public.recs_record_reaction('qa-client', 'qa-track', '{}',
-      '{"reaction": "fire", "track_key": "t::a", "title": "T", "artist": "A", "track": {"applied": {"artists": {"a": 1}, "styles": {}}}}',
+  $$select public.recs_record_reaction('qa-client', 'recs', null, 'qa-track', '{fire,ice}', '{}',
+      '{"reaction": "fire", "track_key": "t::a", "title": "T", "artist": "A", "track": {"genres": ["house"]}}',
       '{"artists": {"a": 1}, "styles": {}, "notes": []}', '{"artists": {"a": 2}, "styles": {}}', null)::text$$,
   'true'
 );
@@ -100,22 +103,22 @@ select qa.scalar_is(
   '2'
 );
 select qa.scalar_is(
-  'recs server: the row (with what it taught) and the taste are both saved',
-  $$select count(*) || ' ' || min(r.track->'applied'->'artists'->>'a') || ' ' || min(t.learned->'artists'->>'a')
+  'recs server: the row (with its snapshot) and the taste are both saved',
+  $$select count(*) || ' ' || min(r.track->'genres'->>0) || ' ' || min(t.learned->'artists'->>'a')
       from public.track_reactions r join public.taste_profiles t using (client_id)
      where r.client_id = 'qa-client' and r.context = 'recs' and r.spotify_id = 'qa-track'$$,
-  '1 1 1'
+  '1 house 1'
 );
 select qa.scalar_is(
   'recs server: a 🔥 worked out from a stale read (a double tap) saves nothing',
-  $$select public.recs_record_reaction('qa-client', 'qa-track', '{}',
+  $$select public.recs_record_reaction('qa-client', 'recs', null, 'qa-track', '{fire,ice}', '{}',
       '{"reaction": "fire", "track_key": "t::a", "title": "T", "artist": "A", "track": {}}',
       '{"artists": {"a": 2}, "styles": {}, "notes": []}', null, null)::text$$,
   'false'
 );
 select qa.scalar_is(
   'recs server: a take-back from a stale taste saves nothing',
-  $$select public.recs_record_reaction('qa-client', 'qa-track',
+  $$select public.recs_record_reaction('qa-client', 'recs', null, 'qa-track', '{fire,ice}',
       (select array_agg(id) from public.track_reactions where client_id = 'qa-client'),
       null, '{"artists": {}, "styles": {}, "notes": []}', null, '2000-01-01T00:00:00Z')::text$$,
   'false'
@@ -128,7 +131,7 @@ select qa.scalar_is(
 );
 select qa.scalar_is(
   'recs server: a take-back from a current read removes the row and its learning',
-  $$select public.recs_record_reaction('qa-client', 'qa-track',
+  $$select public.recs_record_reaction('qa-client', 'recs', null, 'qa-track', '{fire,ice}',
       (select array_agg(id) from public.track_reactions where client_id = 'qa-client'),
       null, '{"artists": {}, "styles": {}, "notes": []}', '{"artists": {}, "styles": {}}',
       (select updated_at from public.taste_profiles where client_id = 'qa-client'))::text$$,
@@ -139,6 +142,24 @@ select qa.scalar_is(
   $$select (select count(*) from public.track_reactions where client_id = 'qa-client') || ' '
     || (select learned->>'artists' from public.taste_profiles where client_id = 'qa-client')$$,
   '0 {}'
+);
+select qa.scalar_is(
+  'recs server: saves a Dig 👍 in its gig, apart from What''s Next''s reactions',
+  $$select public.recs_record_reaction('qa-client', 'dig', '00000000-0000-4000-8000-0000000000aa', 'qa-track', '{fire,keep}', '{}',
+      '{"reaction": "keep", "track_key": "t::a", "title": "T", "artist": "A", "track": {}}', null, null, null)::text$$,
+  'true'
+);
+select qa.scalar_is(
+  'recs server: …as a dig row in that gig',
+  $$select string_agg(context || ':' || reaction || ':' || coalesce(gig_id::text, '-'), ',')
+      from public.track_reactions where client_id = 'qa-client'$$,
+  'dig:keep:00000000-0000-4000-8000-0000000000aa'
+);
+select qa.scalar_is(
+  'recs server: a Dig 🔥 worked out before that 👍 saves nothing',
+  $$select public.recs_record_reaction('qa-client', 'dig', '00000000-0000-4000-8000-0000000000aa', 'qa-track', '{fire,keep}', '{}',
+      '{"reaction": "fire", "track_key": "t::a", "title": "T", "artist": "A", "track": {}}', null, null, null)::text$$,
+  'false'
 );
 
 reset role;
@@ -164,7 +185,7 @@ select qa.row_count('recs anon: deleting ratings changes 0 rows', $$delete from 
 select qa.denied('recs anon: can''t take an AI run', $$select public.recs_ai_take_run('qa-scope', 100)$$);
 select qa.denied(
   'recs anon: can''t save a reaction through the server''s function',
-  $$select public.recs_record_reaction('qa-client', 'x', '{}', null, null, null, null)$$
+  $$select public.recs_record_reaction('qa-client', 'recs', null, 'x', '{fire,ice}', '{}', null, null, null, null)$$
 );
 
 reset role;
@@ -203,4 +224,5 @@ delete from public.recs_golden_ratings where seed_id = 'qa-seed';
 delete from public.recs_golden_runs where engine = 'qa';
 delete from public.recs_ai_usage where scope = 'qa-scope';
 delete from public.track_reactions where client_id = 'qa-client';
+delete from public.gigs where client_id = 'qa-client';
 delete from public.taste_profiles where client_id = 'qa-client';

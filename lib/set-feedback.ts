@@ -13,9 +13,12 @@
  * brings in a replacement and steers research away from it. Either way the
  * track stays in the set. Other sets have only this local record, which later
  * Plan features read to weigh suggestions (🔥 artists up, 🧊 tracks out).
+ * When each reaction was made is kept alongside (`mixinkey:set-feedback-at`),
+ * so What's Next can let a newer reaction from another device win.
  *
- * Key exports: `SetReaction`, `SET_FEEDBACK_KEY`, `parseSetFeedback`,
- * `readSetFeedback`, `writeSetFeedback`, `useSetFeedback`.
+ * Key exports: `SetReaction`, `SET_FEEDBACK_KEY`, `SET_FEEDBACK_AT_KEY`,
+ * `parseSetFeedback`, `readSetFeedback`, `readSetFeedbackTimes`,
+ * `writeSetFeedback`, `useSetFeedback`.
  */
 import { useSyncExternalStore } from "react";
 
@@ -23,6 +26,8 @@ export type SetReaction = "fire" | "ice";
 export type SetFeedback = Readonly<Record<string, SetReaction>>;
 
 export const SET_FEEDBACK_KEY = "mixinkey:set-feedback";
+/** Spotify id → when its reaction was made (ISO). Reactions from before this was kept have none. */
+export const SET_FEEDBACK_AT_KEY = "mixinkey:set-feedback-at";
 
 const EMPTY: SetFeedback = Object.freeze({});
 const listeners = new Set<() => void>();
@@ -54,13 +59,31 @@ export function readSetFeedback(): SetFeedback {
   return cache.value;
 }
 
-/** Sets (or with null, clears) one track's reaction. */
+/** When each reaction was made, where it's known: Spotify id → ISO time. */
+export function readSetFeedbackTimes(): Readonly<Record<string, string>> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SET_FEEDBACK_AT_KEY) ?? "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  } catch {
+    return {};
+  }
+}
+
+/** Sets (or with null, clears) one track's reaction, noting when. */
 export function writeSetFeedback(spotifyId: string, reaction: SetReaction | null): SetFeedback {
   const next: Record<string, SetReaction> = { ...readSetFeedback() };
-  if (reaction) next[spotifyId] = reaction;
-  else delete next[spotifyId];
+  const times: Record<string, string> = { ...readSetFeedbackTimes() };
+  if (reaction) {
+    next[spotifyId] = reaction;
+    times[spotifyId] = new Date().toISOString();
+  } else {
+    delete next[spotifyId];
+    delete times[spotifyId];
+  }
   try {
     localStorage.setItem(SET_FEEDBACK_KEY, JSON.stringify(next));
+    localStorage.setItem(SET_FEEDBACK_AT_KEY, JSON.stringify(times));
   } catch {
     // Storage blocked: the reaction still reached the gig's API, if any.
   }
