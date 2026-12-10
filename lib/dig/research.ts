@@ -259,6 +259,15 @@ export async function stepRun(
   if (current.status !== "queued" && current.status !== "running") return "done";
   const row = await claimRun(db, runId, worker, LEASE_SECONDS);
   if (!row) return "busy";
+  if (row.gig_id == null) {
+    // Its gig was deleted (the run outlives it so the spend caps count it), perhaps after deleteGig cancelled the
+    // gig's runs but before this one was queued: nothing to research for, so stop before any paid search.
+    await db
+      .from("research_runs")
+      .update({ status: "cancelled", finished_at: new Date().toISOString(), lease_owner: null, lease_expires_at: null, stage: "Gig deleted" })
+      .eq("id", runId);
+    return "done";
+  }
   const job = new Job(db, row, worker);
   const deadline = Date.now() + budgetMs;
   try {
