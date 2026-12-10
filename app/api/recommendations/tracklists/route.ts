@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { int } from "@/lib/recs/ai/config";
 import { hashKey, takeDailyRun } from "@/lib/recs/ai/usage";
 import { saveSets } from "@/lib/recs/set-store";
-import { extractTracklist, isTracklistHost, parseTracklistText, type DjSet } from "@/lib/recs/sets";
+import { extractTracklist, isTracklistHost, isUnknownTrack, parseTracklistText, type DjSet } from "@/lib/recs/sets";
 import { readVisitorClientId } from "@/lib/visitor-id";
 
 /**
@@ -65,6 +65,9 @@ async function takePaste(request: NextRequest): Promise<boolean> {
 
 const tooMany = () => NextResponse.json({ error: "That's enough tracklists for today. Try again tomorrow." }, { status: 429 });
 
+/** "ID - ID" rows keep their places in the set, but only known tracks count. */
+const known = (tracks: DjSet["tracks"]) => tracks.filter((t) => !isUnknownTrack(t)).length;
+
 const tooShort = (found: number) =>
   NextResponse.json({ error: `Found ${found} tracks; a tracklist needs at least ${MIN_TRACKS} “Artist - Title” lines.` }, { status: 422 });
 
@@ -81,7 +84,7 @@ export async function POST(request: NextRequest) {
     // Text is stored under its own digest, whatever link came with it.
     const digest = createHash("sha256").update(pasted).digest("hex").slice(0, 16);
     parsed = { url: `pasted:${digest}`, title: "", dj: null, date: null, tracks: parseTracklistText(pasted) };
-    if (parsed.tracks.length < MIN_TRACKS) return tooShort(parsed.tracks.length);
+    if (known(parsed.tracks) < MIN_TRACKS) return tooShort(known(parsed.tracks));
     if (!(await takePaste(request))) return tooMany();
   } else {
     let url: URL;
@@ -106,14 +109,14 @@ export async function POST(request: NextRequest) {
         { status: 422 }
       );
     }
-    if (parsed.tracks.length < MIN_TRACKS) return tooShort(parsed.tracks.length);
+    if (known(parsed.tracks) < MIN_TRACKS) return tooShort(known(parsed.tracks));
   }
 
   const title = text(body.title, 200) || parsed.title || "Pasted tracklist";
   const set: DjSet = { ...parsed, title, dj: text(body.dj, 120) || parsed.dj, notability: 0.5, origin: "pasted" };
   await saveSets([set]);
   return NextResponse.json({
-    set: { url: set.url, title: set.title, date: set.date, tracks: set.tracks.length },
-    message: `Added ${set.tracks.length} tracks from “${set.title}”.`,
+    set: { url: set.url, title: set.title, date: set.date, tracks: known(set.tracks) },
+    message: `Added ${known(set.tracks)} tracks from “${set.title}”.`,
   });
 }
