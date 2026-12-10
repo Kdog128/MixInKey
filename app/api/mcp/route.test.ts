@@ -100,6 +100,13 @@ describe("MCP server at /api/mcp", () => {
     expect(payload.results.map((r: { compatible: boolean }) => r.compatible)).toEqual([true, false]);
   });
 
+  it("refuses a token sent with extra fields, so the limits and the auth check see the same token", async () => {
+    vi.stubEnv("MCP_RATE_PER_MINUTE", "1");
+    expect((await rpc("tools/list")).status).toBe(200);
+    expect((await rpc("tools/list", {}, `${token} extra`)).status).toBe(401);
+    expect((await rpc("tools/list")).status).toBe(429);
+  });
+
   it("rate-limits each token per minute", async () => {
     vi.stubEnv("MCP_RATE_PER_MINUTE", "2");
     await rpc("tools/list");
