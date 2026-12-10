@@ -654,6 +654,25 @@ describe("DJ sets and Beatport (production pair)", () => {
     expect(outcome.tracks).toContainEqual(expect.objectContaining({ name: "Static Bloom", source: "label_graph", reason: "By Kilo Harbor, who remixed it" }));
   });
 
+  it("label & remixer graph: ignores a Beatport release that's another mix of the seed", async () => {
+    const artistTopTracks = vi.fn(async () => []);
+    const labelTracks = vi.fn(async () => []);
+    const otherMix = { url: "u", title: "DON'T BELIEVE IT", mix: "Kilo Harbor Remix", artists: ["John Summit", "Absolutely"], label: "Remix Label", bpm: 126, key: "A Minor", release_date: null };
+    const p = providers({
+      ...noPlaylists,
+      similarTracks: vi.fn(async () => []),
+      similarArtists: vi.fn(async () => []),
+      artistTopTracks,
+      labelTracks,
+      beatportReleases: vi.fn(async () => new Map([["don't believe it::john summit", otherMix]])),
+    });
+    await run(seedOf(TRACK_2, { name: "DON'T BELIEVE IT (Mara Vey Remix)" }), p, { pairedWith: PAIR });
+    // The seed's own remixer, from its title; not the other mix's remixer or label.
+    expect(artistTopTracks).toHaveBeenCalledWith("Mara Vey", 10);
+    expect(artistTopTracks).not.toHaveBeenCalledWith("Kilo Harbor", 10);
+    expect(labelTracks).not.toHaveBeenCalled();
+  });
+
   it("label & remixer graph: reads the remixer from a dash credit, but not from a version name", async () => {
     const artistTopTracks = vi.fn(async () => []);
     const p = providers({ ...noPlaylists, similarTracks: vi.fn(async () => []), similarArtists: vi.fn(async () => []), artistTopTracks });
