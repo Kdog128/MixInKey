@@ -82,5 +82,5 @@ export function liveFatigue(state: PerformState, at: number, thresholds: PacingT
     duration_ms: Math.max(1, (i < playing ? state.starts[i + 1] : now) - state.starts[i]),
   }));
   const peakFrom = peakThreshold(state.order.map((t) => t.bpm));
-  return pacingAlerts(played, { thresholds, peakFrom }).filter((alert) => alert.kind !== "time" && alert.to === playing);
+  return pacingAlerts(played, { thresholds, peakFrom, trailing: true }).filter((alert) => alert.kind !== "time" && alert.to === playing);
 }

@@ -157,9 +157,11 @@ function wheelSpan(numbers: number[]): number {
 /**
  * Maximal runs [from, to] of consecutive tracks whose readings all pass
  * `fits(readings)`, longer than `minutes`, without overlap. A null reading
- * breaks a run.
+ * breaks a run. With `trailing`, also the longest qualifying run that ends at
+ * the last track, even where it overlaps an earlier run (Perform mode asks
+ * "is what's playing now part of a long run?").
  */
-function longRuns<R>(tracks: readonly PacingTrack[], read: (t: PacingTrack) => R | null, fits: (readings: R[]) => boolean, minutes: number) {
+function longRuns<R>(tracks: readonly PacingTrack[], read: (t: PacingTrack) => R | null, fits: (readings: R[]) => boolean, minutes: number, trailing = false) {
   const runs: { from: number; to: number; minutes: number }[] = [];
   let from = 0;
   while (from < tracks.length) {
@@ -182,6 +184,19 @@ function longRuns<R>(tracks: readonly PacingTrack[], read: (t: PacingTrack) => R
     } else {
       from += 1;
     }
+  }
+  const last = tracks.length - 1;
+  if (trailing && last >= 0 && read(tracks[last]) != null && !runs.some((run) => run.to === last)) {
+    let start = last;
+    const readings = [read(tracks[last]) as R];
+    while (start > 0) {
+      const previous = read(tracks[start - 1]);
+      if (previous == null || !fits([previous, ...readings])) break;
+      readings.unshift(previous);
+      start -= 1;
+    }
+    const length = tracks.slice(start, last + 1).reduce((sum, t) => sum + trackMinutes(t), 0);
+    if (length > minutes + 1e-9) runs.push({ from: start, to: last, minutes: length });
   }
   return runs;
 }
@@ -224,11 +239,14 @@ export function pacingAlerts(
     thresholds = DEFAULT_THRESHOLDS,
     gig = null,
     peakFrom: peakOverride,
+    trailing = false,
   }: {
     thresholds?: PacingThresholds;
     gig?: GigTiming | null;
     /** The tempo from which a track counts as peak, when `tracks` is only part of the set (Perform mode's played tracks); defaults to `peakThreshold` of `tracks`. */
     peakFrom?: number | null;
+    /** Also report the long run that ends at the last track where it overlaps an earlier one (Perform mode's live fatigue). */
+    trailing?: boolean;
   } = {}
 ): PacingAlert[] {
   const alerts: PacingAlert[] = [];
@@ -238,7 +256,7 @@ export function pacingAlerts(
   if (peakFrom != null) {
     const isPeak = (t: PacingTrack) => (t.bpm != null && t.bpm >= peakFrom ? true : null);
     const breather = (t: MixBadgeTrack) => t.bpm != null && t.bpm < peakFrom - 1;
-    for (const run of longRuns(tracks, isPeak, () => true, thresholds.peakMinutes)) {
+    for (const run of longRuns(tracks, isPeak, () => true, thresholds.peakMinutes, trailing)) {
       alerts.push({
         id: `set-${run.from}`,
         kind: "set",
@@ -254,7 +272,7 @@ export function pacingAlerts(
   }
 
   const window = thresholds.bpmWindow * 2;
-  for (const run of longRuns(tracks, (t) => t.bpm ?? null, (b) => Math.max(...b) - Math.min(...b) <= window, thresholds.bpmMinutes)) {
+  for (const run of longRuns(tracks, (t) => t.bpm ?? null, (b) => Math.max(...b) - Math.min(...b) <= window, thresholds.bpmMinutes, trailing)) {
     const slice = bpms.slice(run.from, run.to + 1) as number[];
     const [lo, hi] = [Math.min(...slice), Math.max(...slice)];
     const tempoChange = (t: MixBadgeTrack) => t.bpm != null && (t.bpm < lo - thresholds.bpmWindow || t.bpm > hi + thresholds.bpmWindow);
@@ -271,7 +289,7 @@ export function pacingAlerts(
     });
   }
 
-  for (const run of longRuns(tracks, keyNumber, (keys) => wheelSpan(keys) <= thresholds.keySpan, thresholds.keyMinutes)) {
+  for (const run of longRuns(tracks, keyNumber, (keys) => wheelSpan(keys) <= thresholds.keySpan, thresholds.keyMinutes, trailing)) {
     const keys = tracks.slice(run.from, run.to + 1).map(keyNumber) as number[];
     const area = [...new Set(keys)].sort((a, b) => a - b).join("/");
     const keyChange = (t: MixBadgeTrack) => {

@@ -13,7 +13,7 @@
  * id (fine in a set; the pool import skips it, since pool tracks need a
  * Spotify id).
  *
- * Key exports: `searchQuery`, `pickMatch`, `enrichTrack`, `REKORDBOX_ID_PREFIX`,
+ * Key exports: `searchQuery`, `pickMatch`, `enrichTrack`, `unmatchedId`, `REKORDBOX_ID_PREFIX`,
  * `PipelineFeatures`.
  */
 import { parseMusicalKeyString } from "@/lib/camelot";
@@ -44,19 +44,42 @@ export function searchQuery(track: RekordboxTrack): string {
   return [track.artist.split(/,|&| feat\.? | ft\.? /i)[0].trim(), track.name.replace(VERSION, "").trim()].filter(Boolean).join(" ");
 }
 
-/** The first result whose title (without version credits) matches and which shares an artist word; null when none does. */
+/**
+ * The result whose title (without version credits) matches and which shares
+ * an artist word; null when none does. An exact title anywhere in the results
+ * beats a prefix match ("One" is not "One More Time" when "One" is there too).
+ */
 export function pickMatch(track: RekordboxTrack, results: readonly TrackResult[]): TrackResult | null {
   const title = baseTitle(track.name);
   const artists = artistWords(track.artist);
   if (!title) return null;
+  const byArtist = results.filter((result) => artists.size === 0 || [...artistWords(result.artist)].some((w) => artists.has(w)));
   return (
-    results.find((result) => {
+    byArtist.find((result) => baseTitle(result.name) === title) ??
+    byArtist.find((result) => {
       const candidate = baseTitle(result.name);
-      const titleOk = candidate === title || candidate.startsWith(`${title} `) || title.startsWith(`${candidate} `);
-      const shared = [...artistWords(result.artist)].some((w) => artists.has(w));
-      return titleOk && (artists.size === 0 || shared);
-    }) ?? null
+      return candidate.startsWith(`${title} `) || title.startsWith(`${candidate} `);
+    }) ??
+    null
   );
+}
+
+/** FNV-1a, 32-bit, base 36: a short, stable, browser-safe fingerprint (no crypto needed for an id). */
+function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * The id of a track no search matched. TrackIDs restart at 1 in every
+ * Rekordbox collection, so the id comes from the file (its Location), else
+ * the artist, title and length: the same file keeps its id across imports,
+ * and two collections' "TrackID 1"s stay apart.
+ */
+export function unmatchedId(track: RekordboxTrack): string {
+  const identity = track.location || [track.artist, track.name, track.durationSeconds ?? ""].join("\u0000");
+  return `${REKORDBOX_ID_PREFIX}${fingerprint(identity)}`;
 }
 
 export function enrichTrack(track: RekordboxTrack, match: TrackResult | null, features: PipelineFeatures | null): Track {
@@ -71,7 +94,7 @@ export function enrichTrack(track: RekordboxTrack, match: TrackResult | null, fe
   return {
     ...emptyTrack(),
     // A search result's id is the app's track id (an iTunes id when Spotify search fell back, as everywhere else).
-    spotify_id: match ? match.id : `${REKORDBOX_ID_PREFIX}${track.trackId}`,
+    spotify_id: match ? match.id : unmatchedId(track),
     title: track.name || match?.name || "",
     artist: track.artist || match?.artist || "",
     artist_id: match?.artist_id ?? null,

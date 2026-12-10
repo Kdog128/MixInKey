@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enrichTrack, pickMatch, searchQuery } from "@/lib/rekordbox/enrich";
+import { enrichTrack, pickMatch, searchQuery, unmatchedId } from "@/lib/rekordbox/enrich";
 import { locationPath, parseRekordboxXml, RekordboxError } from "@/lib/rekordbox/parse";
 import { decodeEntities, scanXml, XmlError } from "@/lib/rekordbox/xml";
 import type { TrackResult } from "@/lib/track";
@@ -112,6 +112,23 @@ describe("parseRekordboxXml", () => {
     ]);
   });
 
+  it("an empty playlist or folder doesn't knock later playlists out of their folder", () => {
+    const xml = `<DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="1"><TRACK TrackID="1" Name="A" Artist="X"/></COLLECTION><PLAYLISTS>
+      <NODE Type="0" Name="ROOT">
+        <NODE Type="0" Name="Gigs">
+          <NODE Type="1" Name="Empty" KeyType="0" Entries="0"/>
+          <NODE Type="0" Name="Empty folder"/>
+          <NODE Type="1" Name="Friday" KeyType="0" Entries="1"><TRACK Key="1"/></NODE>
+        </NODE>
+        <NODE Type="1" Name="Top" KeyType="0" Entries="1"><TRACK Key="1"/></NODE>
+      </NODE></PLAYLISTS></DJ_PLAYLISTS>`;
+    expect(parseRekordboxXml(xml).playlists.map((p) => [p.path.join(" / "), p.name])).toEqual([
+      ["Gigs", "Empty"],
+      ["Gigs", "Friday"],
+      ["", "Top"],
+    ]);
+  });
+
   it("accepts a byte-order mark and an export with no playlists", () => {
     const bare = parseRekordboxXml(`\uFEFF<DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="0"></COLLECTION></DJ_PLAYLISTS>`);
     expect(bare).toEqual({ product: null, tracks: [], playlists: [] });
@@ -199,6 +216,22 @@ describe("enrich", () => {
   });
 
   it("an unmatched track keeps Rekordbox's data under a rekordbox: id", () => {
-    expect(enrichTrack(nightBus, null, null)).toMatchObject({ spotify_id: "rekordbox:12", title: "Night <Bus>", bpm: 131.5, camelot: "8A", artwork_url: null, duration_ms: 288000 });
+    expect(enrichTrack(nightBus, null, null)).toMatchObject({ spotify_id: unmatchedId(nightBus), title: "Night <Bus>", bpm: 131.5, camelot: "8A", artwork_url: null, duration_ms: 288000 });
+    expect(unmatchedId(nightBus)).toMatch(/^rekordbox:[0-9a-z]+$/);
+  });
+
+  it("unmatched ids follow the file, not the collection's TrackID", () => {
+    const other = { ...nightBus, name: "Different Song", location: "file://localhost/Users/dj/Other/Different.mp3" };
+    // Same TrackID (12) in another collection, different file: different ids.
+    expect(unmatchedId(other)).not.toBe(unmatchedId(nightBus));
+    // The same file re-imported with a new TrackID: the same id, so the append import still spots it.
+    expect(unmatchedId({ ...nightBus, trackId: "907" })).toBe(unmatchedId(nightBus));
+  });
+
+  it("prefers an exact title anywhere in the results over a prefix match", () => {
+    const one = { ...umoya, name: "One", artist: "Amani Sol" };
+    const results = [result({ id: "longer", name: "One More Time" }), result({ id: "exact", name: "One" })];
+    expect(pickMatch(one, results)?.id).toBe("exact");
+    expect(pickMatch(one, [result({ id: "longer", name: "One More Time" })])?.id).toBe("longer");
   });
 });

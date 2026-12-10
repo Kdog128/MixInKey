@@ -80,6 +80,17 @@ describe("BPM fatigue", () => {
     expect(kinds(broken)).not.toContain("bpm");
   });
 
+  it("live (trailing): a long run that ends at the last track is reported even where it overlaps an earlier one", () => {
+    // 120–124 for 30+ min, then 124–128 for 30+ min ending now: the second run overlaps the first at the 124s.
+    const played = [120, 122, 124, 124, 124, 124, 126, 128, 128, 126, 128].map((bpm, i) => t(`p${i}`, bpm, "8A"));
+    const window = { ...DEFAULT_THRESHOLDS, keyMinutes: 999, setMinutes: 999 };
+    const last = played.length - 1;
+    expect(pacingAlerts(played, { thresholds: window }).some((a) => a.kind === "bpm" && a.to === last)).toBe(false);
+    const live = pacingAlerts(played, { thresholds: window, trailing: true }).filter((a) => a.kind === "bpm" && a.to === last);
+    expect(live).toHaveLength(1);
+    expect(live[0].from).toBeLessThan(last - 3);
+  });
+
   it("a wider window catches more", () => {
     expect(kinds(SET.slice(0, 4).concat(SET.slice(9)), { thresholds: { ...DEFAULT_THRESHOLDS, bpmWindow: 2, bpmMinutes: 20 } })).toContain("bpm");
   });
