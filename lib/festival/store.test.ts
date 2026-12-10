@@ -46,6 +46,25 @@ describe("before the migrations", () => {
   });
 });
 
+describe("lookupFestival's reservation", () => {
+  it("stops before the paid search when the spend can't be recorded", async () => {
+    const search = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", search);
+    const broken = { code: "XX000", message: "disk full", details: null, hint: null };
+    const db = fakeDb(() => false) as unknown as { from: (table: string) => Record<string, unknown> };
+    const from = db.from;
+    db.from = (table: string) => {
+      const chain = from(table);
+      if (table !== "festival_lookups") return chain;
+      const failing: Record<string, unknown> = { ...chain };
+      failing.insert = () => ({ select: () => ({ single: () => Promise.resolve({ data: null, error: broken }) }) });
+      return failing;
+    };
+    await expect(lookupFestival(db as unknown as Db, A, { url: "https://f.org/", key: "f.org" })).rejects.toThrow(/reservation: disk full/);
+    expect(search).not.toHaveBeenCalled();
+  });
+});
+
 describe("artistFacts", () => {
   it("looks up billed artists first, then & sides, at most MAX_LOOKUPS, a few at a time, cached", async () => {
     vi.stubEnv("LASTFM_API_KEY", "k");

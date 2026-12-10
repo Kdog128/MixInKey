@@ -13,11 +13,14 @@
  * - `lookupFestival` reads a festival page's lineup: a succeeded lookup of
  *   the same page (`checkFestivalUrl`'s key, any visitor) from the last
  *   `DIG_CACHE_TTL_HOURS` is reused for free; otherwise the Dig caps must
- *   allow it (`digStatus`; lookups count against them, `lib/dig/caps.ts`),
- *   one Perplexity search runs, and the ledger row (`festival_lookups`)
- *   records the spend — failures included, except a missing key. Without
- *   the ledger table it refuses (`needs_migration`): uncounted research
- *   would bypass the caps.
+ *   allow it (`digStatus`; lookups count against them, `lib/dig/caps.ts`).
+ *   The spend is reserved before the search — a ledger row
+ *   (`festival_lookups`, `searches: 1`) — and the caps re-checked with it
+ *   counted, so concurrent lookups can't overspend; a reservation that can't
+ *   be written stops the lookup. The row then records the outcome
+ *   (failures included). It's removed when nothing went out: no key, or an
+ *   open circuit refused the call locally. Without the ledger table it
+ *   refuses (`needs_migration`): uncounted research would bypass the caps.
  * - `researchStatus` is the page's up-front read of the same rules.
  *
  * Used by `app/api/festival/**`. Key exports: `loadFestivalTaste`,
@@ -26,7 +29,7 @@
  */
 import { createHash } from "node:crypto";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
-import { digLimits, digStatus } from "@/lib/dig/caps";
+import { digLimits, digStatus, researchUsage } from "@/lib/dig/caps";
 import { PerplexityError, searchPerplexity } from "@/lib/dig/perplexity";
 import { DigError, getTaste, type Db } from "@/lib/dig/store";
 import { emptyLearned } from "@/lib/dig/taste";
@@ -164,8 +167,25 @@ async function cachedPage(db: Db, hash: string, now: number): Promise<FestivalPa
   return null;
 }
 
-async function record(db: Db, row: { client_id: string; url: string; url_hash: string; status: "succeeded" | "failed"; festival?: unknown; error_code?: string }) {
-  const { error } = await db.from("festival_lookups").insert({ ...row, searches: 1 });
+/** Marks the spend before the search: a ledger row counted against the caps (`searches: 1`), or a thrown error. */
+async function reserve(db: Db, row: { client_id: string; url: string; url_hash: string }): Promise<string> {
+  const { data, error } = await db
+    .from("festival_lookups")
+    .insert({ ...row, status: "failed", error_code: "in_progress", searches: 1 })
+    .select("id")
+    .single();
+  if (error) ledgerFail(error, "festival lookup reservation");
+  return (data as { id: string }).id;
+}
+
+async function release(db: Db, id: string) {
+  const { error } = await db.from("festival_lookups").delete().eq("id", id);
+  if (error) console.error("[festival] release of an unused reservation failed:", error.message);
+}
+
+/** The reservation's outcome. It already counts against the caps, so a failed update only loses detail. */
+async function settle(db: Db, id: string, outcome: { status: "succeeded" | "failed"; festival?: unknown; error_code?: string | null }) {
+  const { error } = await db.from("festival_lookups").update({ error_code: null, ...outcome }).eq("id", id);
   if (error) console.error("[festival] record lookup failed:", error.message);
 }
 
@@ -204,22 +224,37 @@ export async function lookupFestival(db: Db, clientId: string, page: { url: stri
   const paused = pausedBy(status.code);
   if (paused) throw new FestivalError(paused);
 
-  const row = { client_id: clientId, url: page.url, url_hash: hash };
+  // Reserve first, then check: two lookups racing for the last allowance both
+  // reserve, and at least one sees itself over the cap and backs out, so the
+  // caps can't be overspent (at worst both back out).
+  const id = await reserve(db, { client_id: clientId, url: page.url, url_hash: hash });
+  const usage = await researchUsage(db, clientId, now);
+  const over = usage.global > usage.limits.global ? "cap_global" : usage.visitor > usage.limits.perVisitor ? "cap_visitor" : null;
+  if (over) {
+    await release(db, id);
+    throw new FestivalError(over);
+  }
+
   let found: FestivalPage;
   try {
     const answer = await searchPerplexity(festivalSearch(page.url));
     found = readFestivalAnswer(answer.data, answer.citations);
   } catch (err) {
-    if (!(err instanceof PerplexityError)) throw err;
+    if (!(err instanceof PerplexityError)) {
+      await settle(db, id, { status: "failed", error_code: "error" });
+      throw err;
+    }
     const code = PERPLEXITY_CODES[err.code];
-    if (code !== "no_key") await record(db, { ...row, status: "failed", error_code: code });
+    // Nothing went out (no key, or an open circuit refused it locally): nothing spent.
+    if (!err.sent || code === "no_key") await release(db, id);
+    else await settle(db, id, { status: "failed", error_code: code });
     throw new FestivalError(code);
   }
   if (found.acts.length === 0) {
-    await record(db, { ...row, status: "failed", error_code: "not_found", festival: stored(found) });
+    await settle(db, id, { status: "failed", error_code: "not_found", festival: stored(found) });
     throw new FestivalError("not_found", found.notes ? `${FESTIVAL_ERRORS.not_found.message} (${found.notes})` : undefined);
   }
-  await record(db, { ...row, status: "succeeded", festival: stored(found) });
+  await settle(db, id, { status: "succeeded", festival: stored(found) });
   return { page: found, cached: false };
 }
 

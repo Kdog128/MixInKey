@@ -12,6 +12,7 @@ import { resetMockDb } from "@/lib/mock/db/store";
 import { MOCK_FESTIVAL_EXAMPLE } from "@/lib/mock/festival";
 import { installMockMode } from "@/lib/mock/install";
 import { resetRouteLimits } from "@/lib/rate-limit";
+import { coolDown, resetCooldowns } from "@/lib/http/backoff";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -148,6 +149,26 @@ describe("POST /api/festival/match — a festival page", () => {
     expect((await ok({ lineup: "Kayla Strand" })).match.must_see).toHaveLength(1); // pasting always works
     const status = await (await setup(new NextRequest("http://localhost/api/festival", { headers: { "x-client-id": A } }))).json();
     expect(status.research).toMatchObject({ paused: true, code: "cap_visitor" });
+  });
+
+  it("two lookups racing for the last allowance can't both spend", async () => {
+    vi.stubEnv("DIG_DAILY_CAP_PER_VISITOR", "1");
+    const results = await Promise.all([match({ url: "https://one.example.org/lineup" }), match({ url: "https://two.example.org/lineup" })]);
+    expect(results.filter((res) => res.status === 200).length).toBeLessThanOrEqual(1);
+    expect(results.some((res) => res.status === 429)).toBe(true);
+    expect((await ledger()).filter((row) => Number(row.searches) > 0).length).toBeLessThanOrEqual(1);
+    expect((await ledger()).some((row) => row.error_code === "in_progress")).toBe(false);
+  });
+
+  it("a lookup refused locally by Perplexity's open circuit costs nothing", async () => {
+    coolDown("perplexity", 60_000);
+    try {
+      const res = await match({ url: "https://circuit.example.org/lineup" });
+      expect(await res.json()).toMatchObject({ code: "rate_limited" });
+      expect(await ledger()).toEqual([]);
+    } finally {
+      resetCooldowns();
+    }
   });
 
   it("refuses bad and login-walled addresses before spending anything", async () => {

@@ -24,7 +24,7 @@
  * is web research output, not anyone's gig), so the many visitors who try
  * the same example brief cost one search. Re-digs always research afresh.
  *
- * Key exports: `digLimits`, `digStatus`, `checkCaps`, `briefHash`,
+ * Key exports: `digLimits`, `digStatus`, `researchUsage`, `checkCaps`, `briefHash`,
  * `findCachedRun`, `DigStatus`, `utcDayStart`.
  */
 import { createHash } from "node:crypto";
@@ -71,6 +71,14 @@ async function spentToday(db: Db, clientId: string | null, since: string): Promi
     warnMissingSchemaOnce("festival", lookups.error);
   }
   return (runs.count ?? 0) + (lookups.error ? 0 : (lookups.count ?? 0));
+}
+
+/** Research that spent today (since midnight UTC), for the visitor and the whole site, against the limits. */
+export async function researchUsage(db: Db, clientId: string, now = Date.now()) {
+  const limits = digLimits();
+  const since = utcDayStart(now).toISOString();
+  const [visitor, global] = await Promise.all([spentToday(db, clientId, since), spentToday(db, null, since)]);
+  return { visitor, global, limits };
 }
 
 export interface DigStatus {

@@ -28,7 +28,7 @@
  * `searchPerplexity`, `PerplexityError`, `perplexityModel`,
  * `hasPerplexityKey`, `perplexityApi`, `DEFAULT_PERPLEXITY_MODEL`.
  */
-import { providerFetch } from "@/lib/http/backoff";
+import { isCircuitResponse, providerFetch } from "@/lib/http/backoff";
 
 export const DEFAULT_PERPLEXITY_MODEL = "sonar-pro";
 const BASE_URL = "https://api.perplexity.ai";
@@ -40,7 +40,9 @@ export class PerplexityError extends Error {
   constructor(
     readonly code: PerplexityErrorCode,
     message: string,
-    readonly status?: number
+    readonly status?: number,
+    /** Whether a request went out to Perplexity (false: no key, or refused locally by an open circuit). */
+    readonly sent = true
   ) {
     super(message);
     this.name = "PerplexityError";
@@ -160,7 +162,7 @@ function parseJson(text: string): unknown {
 /** One structured search. Throws `PerplexityError`. */
 export async function searchPerplexity(search: PerplexitySearch): Promise<PerplexityAnswer> {
   const key = process.env.PERPLEXITY_API_KEY?.trim();
-  if (!key) throw new PerplexityError("no_key", "PERPLEXITY_API_KEY is not set");
+  if (!key) throw new PerplexityError("no_key", "PERPLEXITY_API_KEY is not set", undefined, false);
   const model = perplexityModel();
   const api = perplexityApi(model);
   const url = `${BASE_URL}${api === "chat" ? "/chat/completions" : "/v1/agent"}`;
@@ -199,6 +201,7 @@ export async function searchPerplexity(search: PerplexitySearch): Promise<Perple
 
   const status = response.status;
   await response.body?.cancel().catch(() => undefined);
+  if (isCircuitResponse(response)) throw new PerplexityError("rate_limited", "Perplexity is cooling down after a 429", status, false);
   console.warn("[perplexity] Request failed:", { model, api, status });
   if (status === 401 || status === 403) throw new PerplexityError("no_key", "Perplexity rejected the API key", status);
   throw status === 429
