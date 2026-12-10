@@ -33,7 +33,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 #### Fixed
 
-- The label & remixer graph works on Spotify's Personal tier: its searches asked for 20 tracks where 10 is the limit, so they all failed and the graph found nothing on Spotify. It also recognises remixes credited after a dash ("Witch Doctor - Hot Since 82 Remix"), and no longer takes "(Radio Edit)" for a remix by "Radio".
+- The label & remixer graph works on Spotify's Personal tier: its searches asked for 20 tracks where 10 is the limit, so they all failed and the graph found nothing on Spotify. It also recognises remixes credited after a dash ("Witch Doctor - Hot Since 82 Remix"), and no longer takes "(Radio Edit)" for a remix by "Radio". When Track 2 is one remix and Beatport only knows another, the graph no longer uses the other remix's remixer and label.
 
 ### Vibe chips on What's Next (recs part 8)
 
