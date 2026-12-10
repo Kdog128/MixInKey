@@ -111,6 +111,9 @@ function camelotOf(track: MixBadgeTrack): CamelotKey | null {
   return (label ? parseMusicalKeyString(label) : null) ?? (track.musical_key ? parseMusicalKeyString(track.musical_key) : null);
 }
 
+/** The track's Camelot label as the badge reads it (Camelot, else a musical key like "A minor"), or null. */
+export const keyLabelOf = (track: MixBadgeTrack): string | null => camelotOf(track)?.label ?? null;
+
 /** How `from`'s key sits with `to`'s on the wheel (needs only the keys), for colouring a Camelot badge; null when either key is unknown. */
 export function keyCompatBetween(from: MixBadgeTrack, to: MixBadgeTrack): KeyCompatibility | null {
   const [a, b] = [camelotOf(from), camelotOf(to)];

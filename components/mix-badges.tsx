@@ -2,7 +2,7 @@
 
 import { Tooltip } from "@base-ui/react/tooltip";
 import { getKeyCompatStyle, type KeyCompatibility } from "@/lib/camelot";
-import { MIX_BADGES, mixBadge, type MixBadge, type MixBadgeTone, type MixBadgeTrack } from "@/lib/mix-badges";
+import { keyLabelOf, MIX_BADGES, mixBadge, type MixBadge, type MixBadgeTone, type MixBadgeTrack } from "@/lib/mix-badges";
 import { cn } from "@/lib/utils";
 
 /** Coloured by how hard the blend is (Krate's badges rendered uncoloured: §13 quirk 1). */
@@ -14,11 +14,6 @@ const TONE: Record<MixBadgeTone, string> = {
 };
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(Math.round(n))}`;
-
-function keyLabel(track: MixBadgeTrack): string | null {
-  const key = track.camelot ?? track.camelot_label ?? null;
-  return typeof key === "object" && key ? key.label : key;
-}
 
 function BadgeTooltip({ badge, children }: { badge: MixBadge; children: React.ReactElement }) {
   return (
@@ -67,7 +62,7 @@ export function TransitionBadge({
           {badge.label}
           <span aria-hidden="true" className="opacity-50">·</span>
           <span className="font-mono text-sm text-foreground/85 md:text-base">
-            {keyLabel(from)} → {keyLabel(to)}, {signed(badge.bpmDelta)} BPM
+            {keyLabelOf(from)} → {keyLabelOf(to)}, {signed(badge.bpmDelta)} BPM
           </span>
         </span>
       </div>
@@ -99,7 +94,7 @@ export function TransitionBadge({
         className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide", TONE[badge.tone])}
       >
         <span className="text-foreground/80">
-          {keyLabel(from)} → {keyLabel(to)}
+          {keyLabelOf(from)} → {keyLabelOf(to)}
         </span>
         <span aria-hidden="true">·</span>
         {signed(badge.bpmDelta)} BPM
