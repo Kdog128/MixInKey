@@ -93,6 +93,36 @@ describe("linkQueue", () => {
     expect([...server]).toEqual(["new-token"]);
   });
 
+  it("Close tapped while a new link is still being made ends with the link off, on the server and on screen", async () => {
+    const queue = linkQueue();
+    const server = new Set(["old-token"]);
+    let screen: string | null = "old-token";
+    let answerPost!: () => void;
+    const postAnswered = new Promise<void>((resolve) => (answerPost = resolve));
+
+    // New link: the server's answer is slow.
+    const open = queue(async () => {
+      await postAnswered;
+      server.clear();
+      server.add("new-token");
+      screen = "new-token";
+    });
+    // Close, tapped before that answer.
+    const close = queue(() =>
+      turnOffShareLink(
+        async () => {
+          server.clear();
+          return new Response("{}");
+        },
+        { onRevoked: () => (screen = null), onFailed: () => undefined }
+      )
+    );
+    answerPost();
+    await Promise.all([open, close]);
+    expect(server.size).toBe(0);
+    expect(screen).toBeNull();
+  });
+
   it("keeps going after a change that throws", async () => {
     const queue = linkQueue();
     await expect(queue(async () => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
