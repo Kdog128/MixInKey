@@ -54,11 +54,19 @@ function tablesAreMissing(message: string): boolean {
   return false;
 }
 
-/** A write that failed for any reason but missing tables is an error the caller must see, not a silent success. */
+/**
+ * A read or write that failed for any reason but missing tables: an error the
+ * caller must see. Memory only stands in for tables that don't exist yet; it
+ * never holds what the tables hold, so it can't answer for a failed read.
+ */
 export class GoldenStoreError extends Error {}
 
 function checkWrite(error: { message: string } | null, what: string): void {
   if (error && !tablesAreMissing(error.message)) throw new GoldenStoreError(`Couldn't save the ${what}.`);
+}
+
+function checkRead(error: { message: string }, what: string): void {
+  if (!tablesAreMissing(error.message)) throw new GoldenStoreError(`Couldn't load the ${what}.`);
 }
 
 function seedMemory(): void {
@@ -88,6 +96,7 @@ export async function listSeeds(): Promise<GoldenSeed[]> {
   return GOLDEN_SEEDS;
 }
 
+/** Every 👍/👎. Throws `GoldenStoreError` if the database can't be read (scoring without them would save a wrong score). */
 export async function listRatings(): Promise<GoldenRating[]> {
   seedMemory();
   const supabase = db();
@@ -96,7 +105,7 @@ export async function listRatings(): Promise<GoldenRating[]> {
       .from("recs_golden_ratings")
       .select("seed_id, pick_key, pick_spotify_id, pick_name, pick_artist, rating");
     if (!error) return (data ?? []) as GoldenRating[];
-    tablesAreMissing(error.message);
+    checkRead(error, "ratings");
   }
   return [...memory.ratings.values()];
 }
@@ -135,6 +144,7 @@ export async function saveRun(engine: string, score: GoldenScore): Promise<Golde
   return run;
 }
 
+/** The latest scores, newest first. Throws `GoldenStoreError` if the database can't be read. */
 export async function listRuns(limit = 10): Promise<GoldenRun[]> {
   const supabase = db();
   if (supabase) {
@@ -144,7 +154,7 @@ export async function listRuns(limit = 10): Promise<GoldenRun[]> {
       .order("ran_at", { ascending: false })
       .limit(limit);
     if (!error) return (data ?? []) as GoldenRun[];
-    tablesAreMissing(error.message);
+    checkRead(error, "scores");
   }
   return memory.runs.slice(0, limit);
 }

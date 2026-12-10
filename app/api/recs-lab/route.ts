@@ -26,11 +26,23 @@ function denied(request: NextRequest): NextResponse | null {
   return given && timingSafeEqual(sha(given), sha(expected)) ? null : NextResponse.json({ error: "Lab key needed." }, { status: 401 });
 }
 
-export async function GET(request: NextRequest) {
-  const refused = denied(request);
-  if (refused) return refused;
-  const [seeds, ratings, runs] = await Promise.all([listSeeds(), listRatings(), listRuns()]);
-  return NextResponse.json({ seeds, ratings, runs, engine: engineVersion() });
+/** The database couldn't read or save something: say so (502), so the lab never shows or scores stand-in data. */
+async function storeErrors(handle: () => Promise<NextResponse>): Promise<NextResponse> {
+  try {
+    return await handle();
+  } catch (err) {
+    if (err instanceof GoldenStoreError) return NextResponse.json({ error: err.message }, { status: 502 });
+    throw err;
+  }
+}
+
+export function GET(request: NextRequest) {
+  return storeErrors(async () => {
+    const refused = denied(request);
+    if (refused) return refused;
+    const [seeds, ratings, runs] = await Promise.all([listSeeds(), listRatings(), listRuns()]);
+    return NextResponse.json({ seeds, ratings, runs, engine: engineVersion() });
+  });
 }
 
 const text = z.string().trim().min(1).max(300);
@@ -45,14 +57,8 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("score") }),
 ]);
 
-export async function POST(request: NextRequest) {
-  try {
-    return await act(request);
-  } catch (err) {
-    // A rating or score the database refused: say so, so the lab doesn't show it as saved.
-    if (err instanceof GoldenStoreError) return NextResponse.json({ error: err.message }, { status: 502 });
-    throw err;
-  }
+export function POST(request: NextRequest) {
+  return storeErrors(() => act(request));
 }
 
 async function act(request: NextRequest) {
