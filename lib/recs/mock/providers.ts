@@ -165,6 +165,14 @@ export const mockProviders: RecsProviders = {
   async cachePool() {
     return FIXTURE_TRACKS.filter((track) => track.cached && track.bpm != null).map(toCacheRow);
   },
+  async labelTracks(label) {
+    const released = BEATPORT_RELEASES.filter((r) => r.label === label).map((r) => trackKey(r.title, r.artists.join(", ")));
+    return FIXTURE_TRACKS.filter((t) => released.includes(trackKey(t.name, t.artists.join(", ")))).map((t) => mapSpotifyTrack(toSpotifyApiTrack(t)));
+  },
+  async remixesBy(artist) {
+    const credit = new RegExp(`[([]\\s*${artist.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+(?:remix|edit)`, "i");
+    return FIXTURE_TRACKS.filter((t) => credit.test(t.name)).map((t) => mapSpotifyTrack(toSpotifyApiTrack(t)));
+  },
   async energies(spotifyIds) {
     return new Map(spotifyIds.flatMap((id) => { const e = byId.get(id)?.energy; return e != null ? [[id, e] as const] : []; }));
   },

@@ -79,7 +79,8 @@ export type NextTrackSource =
   | "lastfm_track"
   | "lastfm_artist"
   | "cache"
-  | "agent";
+  | "agent"
+  | "label_graph";
 
 export interface NextTrackSeed {
   spotify_id: string;
@@ -203,6 +204,8 @@ const STYLE_FLOOR: Partial<Record<NextTrackSource, number>> = {
   beatport_chart: 0.7,
   own_playlists: 0.7,
   lastfm_track: 0.6,
+  // A shared label or remix credit says something about the sound, if less than a shared set.
+  label_graph: 0.5,
 };
 /** Extra source signal for sharing a Beatport chart with the seed. */
 const CHART_BOOST = 0.25;
@@ -226,6 +229,7 @@ export const SOURCE_PRIORITY: NextTrackSource[] = [
   "own_playlists",
   "playlists",
   "lastfm_track",
+  "label_graph",
   "agent",
   "lastfm_artist",
   "cache",
@@ -622,6 +626,23 @@ function interleave<T>(lists: T[][]): T[] {
   return out;
 }
 
+/** Candidates per verification round: evidence-led sources go twice as deep, so adding sources can't starve them. */
+const VERIFY_SHARE: Partial<Record<NextTrackSource, number>> = { sets: 2, own_playlists: 2 };
+
+/** Round-robin across source lists for verification, `VERIFY_SHARE` (default 1) from each per round. */
+function byRound(lists: Candidate[][]): Candidate[] {
+  const out: Candidate[] = [];
+  const at = lists.map(() => 0);
+  while (lists.some((list, i) => at[i] < list.length)) {
+    lists.forEach((list, i) => {
+      const share = list.length > 0 ? (VERIFY_SHARE[list[0].source] ?? 1) : 1;
+      out.push(...list.slice(at[i], at[i] + share));
+      at[i] += share;
+    });
+  }
+  return out;
+}
+
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
@@ -652,6 +673,31 @@ function fromSets(run: Run, sets: DjSet[], seeds: SetTrack[], now: number): Cand
     reason: setReason(n),
     ...linkTo(n.sets.find((set) => /^https?:\/\//.test(set.url))?.url),
   }));
+}
+
+/** The remixer named in a title ("Witch Doctor (Hot Since 82 Remix)" → "Hot Since 82"), or null. */
+const remixerIn = (title: string) => title.match(/[([]\s*([^)\]]+?)\s+(?:remix|rework|re-?edit|edit)\s*[)\]]/i)?.[1]?.trim() ?? null;
+
+/**
+ * The label & remixer graph around the seed: remixes its artists made for
+ * others, the remixer's own tracks when the seed is a remix, and other
+ * tracks on its label (from its Beatport release).
+ */
+async function fromLabelGraph(run: Run, title: string, artist: string, release: BeatportRelease | null): Promise<Candidate[]> {
+  const artists = splitArtists(artist).slice(0, 2);
+  const remixer = (release?.mix && /\b(?:remix|edit|rework)\b/i.test(release.mix) ? release.mix.replace(/\s+(?:remix|edit|rework)$/i, "") : null) ?? remixerIn(title);
+  const [remixes, byRemixer, onLabel] = await Promise.all([
+    Promise.all(artists.map((a) => run.providers.remixesBy(a).catch(() => []))),
+    remixer ? run.providers.artistTopTracks(remixer, 10).catch(() => []) : [],
+    release?.label ? run.providers.labelTracks(release.label).catch(() => []) : [],
+  ]);
+  const candidates: Candidate[] = [
+    ...interleave(remixes.map((list, i) => list.map((t): Candidate => ({ source: "label_graph", name: t.name, artist: t.artist, track: t, weight: 0.5, reason: `A ${artists[i]} remix` })))),
+    ...byRemixer.map((t): Candidate => ({ source: "label_graph", name: t.name, artist: t.artist, weight: 0.4, reason: `By ${remixer}, who remixed it` })),
+    ...onLabel.map((t): Candidate => ({ source: "label_graph", name: t.name, artist: t.artist, track: t, weight: 0.4, reason: `Also on ${release!.label}` })),
+  ];
+  run.similarFound += candidates.length;
+  return candidates.slice(0, 30);
 }
 
 function fromCharts(run: Run, neighbours: ChartNeighbour[]): Candidate[] {
@@ -1024,6 +1070,10 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
       own,
       ask("playlists", () => fromPublicPlaylists(run, seeds, lookups, artists, seedTitle)),
       ask("lastfm_track", () => fromSimilarTracks(run, lookups, seedTitle)),
+      ask("label_graph", async () => {
+        const releases = await providers.beatportReleases([{ title: name, artist }], { defer }).catch(() => new Map<string, BeatportRelease>());
+        return fromLabelGraph(run, name, artist, releases.get(trackKey(name, artist)) ?? null);
+      }),
       ask("lastfm_artist", () => fromSimilarArtists(run, artists)),
       ask("cache", () => fromCachePool(run, seed)),
     ]);
@@ -1036,7 +1086,7 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
   }
 
   await seedEnergy;
-  await verify(run, interleave(mergeCandidates(lists)));
+  await verify(run, byRound(mergeCandidates(lists)));
   run.picks = run.passing
     .sort((a, b) => b.quality - a.quality)
     .slice(0, count)

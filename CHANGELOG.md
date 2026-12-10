@@ -4,6 +4,12 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Label & remixer graph in What's Next (recs part 9)
+
+#### Added
+
+- What's Next also looks at who made Track 2 and where it came out. It finds remixes its artists made for others ("A John Summit remix"), other tracks on its label ("Also on Defected"), and, when Track 2 is a remix, the remixer's own tracks ("By Hot Since 82, who remixed it"). These picks carry a **Label & remixers** badge and meet the same style, key and BPM bar as the rest.
+
 ### Vibe chips on What's Next (recs part 8)
 
 #### Added

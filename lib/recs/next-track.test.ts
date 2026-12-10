@@ -34,12 +34,14 @@ function withResearch(overrides: Partial<RecsProviders> = {}): RecsProviders {
   return { ...base, ...overrides };
 }
 
-/** Same, but DJ sets and Beatport know nothing, so the later steps are exercised. */
+/** Same, but DJ sets, Beatport and the label & remixer graph know nothing, so the later steps are exercised. */
 function providers(overrides: Partial<RecsProviders> = {}): RecsProviders {
   return withResearch({
     djSets: vi.fn(async () => []),
     beatportCharts: vi.fn(async () => null),
     beatportReleases: vi.fn(async () => new Map()),
+    labelTracks: vi.fn(async () => []),
+    remixesBy: vi.fn(async () => []),
     ...overrides,
   });
 }
@@ -440,7 +442,7 @@ describe("DJ sets and Beatport (production pair)", () => {
     const seed = seedOf(TRACK_2);
     const outcome = await run(seed, withResearch(), { pairedWith: PAIR });
 
-    expect(outcome.sources_used).toEqual(["sets"]);
+    expect(outcome.sources_used[0]).toBe("sets");
     expect(outcome.tracks[0]).toMatchObject({
       name: "Static Bloom (Extended Mix)",
       source: "sets",
@@ -502,6 +504,25 @@ describe("DJ sets and Beatport (production pair)", () => {
       const key = parseMusicalKeyString(t.camelot)!;
       expect(keysClash(from, key) || keysClash(key, to)).toBe(false);
     }
+  });
+
+  it("label & remixer graph: remixes by the seed's artists and tracks on its label", async () => {
+    const outcome = await run(seedOf(TRACK_2), withResearch(), { pairedWith: PAIR, count: 10 });
+    expect(outcome.tracks).toContainEqual(
+      expect.objectContaining({ name: "Inside Out (John Summit Remix)", source: "label_graph", reason: "A John Summit remix" })
+    );
+    // DON'T BELIEVE IT is on Fixture Records (its Beatport release), and so is Night Drive.
+    expect(outcome.tracks).toContainEqual(
+      expect.objectContaining({ name: "Night Drive (Original Mix)", source: "label_graph", reason: "Also on Fixture Records" })
+    );
+  });
+
+  it("label & remixer graph: the remixer's own tracks when the seed is a remix", async () => {
+    const artistTopTracks = vi.fn(async (artist: string) => (artist === "Kilo Harbor" ? [{ name: "Static Bloom", artist: "Kilo Harbor" }] : []));
+    const p = providers({ ...noPlaylists, similarTracks: vi.fn(async () => []), similarArtists: vi.fn(async () => []), artistTopTracks });
+    const outcome = await run(seedOf(TRACK_2, { name: "DON'T BELIEVE IT (Kilo Harbor Remix)" }), p, { pairedWith: PAIR });
+    expect(artistTopTracks).toHaveBeenCalledWith("Kilo Harbor", 10);
+    expect(outcome.tracks).toContainEqual(expect.objectContaining({ name: "Static Bloom", source: "label_graph", reason: "By Kilo Harbor, who remixed it" }));
   });
 
   it("passes the defer hook to research-backed providers", async () => {

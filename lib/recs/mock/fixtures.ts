@@ -130,6 +130,9 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
   track("sin-retorno", "Sin Retorno", ["Rey De Reyes"], 126, "8A", { genres: ["latin", "reggaeton"] }),
   // Cache-only tracks (the "Your cache" pool).
   track("concrete-bloom", "Concrete Bloom", ["Mara Vey"], 125, "8A", { cached: true, hue: 280, energy: 0.66 }),
+  // The label & remixer graph: a John Summit remix, and a label mate on DON'T BELIEVE IT's label.
+  track("inside-out-js-remix", "Inside Out (John Summit Remix)", ["Mara Vey", "John Summit"], 126, "8A", { hue: 310, energy: 0.8 }),
+  track("night-drive", "Night Drive", ["Oto Ferro"], 125, "9A", { hue: 190, energy: 0.76 }),
   track("paper-satellites", "Paper Satellites", ["Duskline"], 124, "9B", {
     cached: true,
     genres: ["deep house"],
@@ -372,4 +375,5 @@ export const BEATPORT_RELEASES = [
   release("late-checkout", "Late Checkout", "Original Mix", ["Kilo Harbor"], "Harbor Sound", 127, "A Minor"),
   release("pressure-point", "Pressure Point", "Extended Mix", ["Oto Ferro"], "Ferro Tone", 128, "G Major"),
   release("hold-the-floor", "Hold The Floor", "Extended Mix", ["Duskline"], "Dusk Audio", 124, "D Minor"),
+  release("night-drive", "Night Drive", "Original Mix", ["Oto Ferro"], "Fixture Records", 125, "E Minor"),
 ];

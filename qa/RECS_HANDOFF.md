@@ -16,8 +16,9 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 | 5. Recs lab + golden set | `murmur/recs-5-lab` | `main` | PR open ([#66](https://github.com/Kdog128/MixInKey/pull/66); contains #65, so its diff shrinks to part 5 once #65 merges) |
 | 6. 🔥/🧊 personal ranking | `murmur/recs-6-reactions` | `main` | PR open ([#97](https://github.com/Kdog128/MixInKey/pull/97); contains part 5) |
 | 7. Library + set history | `murmur/recs-7-library-history` | `main` | PR open ([#101](https://github.com/Kdog128/MixInKey/pull/101); contains part 6) |
-| 8. Vibe chips | `murmur/recs-8-vibe` | `main` | PR open (contains part 7); energy from ReccoBeats, not Essentia (see Known issues) |
-| 9+. Label graph, variety, new this week | — | `main` | Not started (owner's list, in that order) |
+| 8. Vibe chips | `murmur/recs-8-vibe` | `main` | PR open ([#106](https://github.com/Kdog128/MixInKey/pull/106); contains part 7); energy from ReccoBeats, not Essentia (see Known issues) |
+| 9. Label & remixer graph | `murmur/recs-9-label-graph` | `main` | PR open (contains part 8) |
+| 10+. Variety, new this week | — | `main` | Not started (owner's list, in that order) |
 
 Every part targets `main`; no stacked bases. A part that needs the previous
 one branches from it but still opens its PR against `main`, so merging any
@@ -85,6 +86,8 @@ in a no-key browser session stub `/api/tracks/metadata` and
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` | `tracks_cache`, `next_track_cache` | live |
 
 ## Known issues / next steps
+
+- The label edge relies on Spotify search's `label:"…"` filter, which works but isn't in Spotify's documented filter list. If it stops working, the label edge returns nothing and the remix edges still work. The seed's label comes from its Beatport release (research-backed), so the edge is empty until that research has run once.
 
 - **Vibe energy isn't from Essentia.** The owner asked for vibe matching from Essentia, but Essentia here only extracts BPM and key, in the browser, from 30 s previews (`lib/essentia-client.ts`), and `tracks_cache` has no energy column. The vibe uses ReccoBeats' audio-feature energy (`providers.energies`), the same source as the mashup finder. Essentia energy needs: an energy/danceability descriptor in the analysis worker, a nullable `energy` column on `tracks_cache` (migration), `/api/tracks/essentia` saving it, and `energies` preferring it. Even then it would only cover tracks someone analysed in a browser, so ReccoBeats stays the fallback.
 

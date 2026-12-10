@@ -110,11 +110,12 @@ describe("getRecommendations", () => {
     const run = (energy: "up" | "down") =>
       getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR, energy } }, options);
     const [up, down] = await Promise.all([run("up"), run("down")]);
-    // Seed energy 0.78: Static Bloom 0.84 and Pressure Point 0.90 lift it; Late Checkout 0.74 and Hold The Floor 0.62 bring it down.
-    expect(up.tracks.slice(0, 2).map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Pressure Point (Extended Mix)"]);
-    expect(up.tracks[1].reason).toMatch(/^Lifts the energy · /);
+    // Seed energy 0.78. Build: Static Bloom 0.84, the John Summit remix 0.80, Pressure Point 0.90.
+    // Cool down: Late Checkout 0.74 and Hold The Floor 0.62 lead.
+    expect(up.tracks.map((t) => t.name)).toContain("Pressure Point (Extended Mix)");
+    for (const t of up.tracks) expect(t.reason).toMatch(/^Lifts the energy · /);
     expect(down.tracks.slice(0, 2).map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)"]);
-    expect(down.tracks[0].reason).toMatch(/^Brings the energy down · /);
+    for (const t of down.tracks.slice(0, 2)) expect(t.reason).toMatch(/^Brings the energy down · /);
   });
 
   it("sources: only the listed sources run", async () => {

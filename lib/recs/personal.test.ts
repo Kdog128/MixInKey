@@ -109,11 +109,11 @@ describe("What's Next with reactions (production pair)", () => {
 
   it("🔥 lifts the song, saying so; 🧊 takes a song out", async () => {
     const before = await next();
-    expect(before.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)"]);
+    expect(before.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Inside Out (John Summit Remix)", "Late Checkout (Original Mix)"]);
 
     const after = await next(signals({ songs: { "hold the floor::duskline": "fire" }, ids: { "mock-late-checkout": "ice" }, artists: { duskline: 1 } }));
     // Static Bloom, played right after the seed in 3 sets, still leads: taste reorders, it doesn't override evidence.
-    expect(after.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Hold The Floor (Extended Mix)", "Concrete Bloom"]);
+    expect(after.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Hold The Floor (Extended Mix)", "Inside Out (John Summit Remix)"]);
     expect(after.tracks[1].reason).toMatch(/· You 🔥'd this$/);
     expect(after.tracks.map((t) => t.spotify_id)).not.toContain("mock-late-checkout");
     expect(after.tracks).toHaveLength(3);
@@ -121,9 +121,9 @@ describe("What's Next with reactions (production pair)", () => {
 
   it("pushes a track played in a recent set below fresh picks", async () => {
     const after = await next(signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }));
-    expect(after.tracks.map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)", "Pressure Point (Extended Mix)"]);
+    expect(after.tracks.map((t) => t.name)).toEqual(["Inside Out (John Summit Remix)", "Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)"]);
     const longer = await getRecommendations(
-      { mode: "next", seeds: [seed], context: { pairedWith, personal: signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }) }, count: 6 },
+      { mode: "next", seeds: [seed], context: { pairedWith, personal: signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }) }, count: 10 },
       { providers: mockProviders }
     );
     expect(longer.tracks.find((t) => t.name.startsWith("Static Bloom"))?.reason).toMatch(/· In your set on 5 Dec$/);

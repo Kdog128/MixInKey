@@ -20,6 +20,7 @@ const SOURCE_BADGES: Record<NextTrackSource, string> = {
   lastfm_artist: "Last.fm",
   cache: "Your cache",
   agent: "AI pick",
+  label_graph: "Label & remixers",
 };
 
 const LINK_CLASS =

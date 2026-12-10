@@ -34,9 +34,9 @@ import {
   setsResearched,
   type BeatportFindings,
 } from "@/lib/recs/web-research";
-import { searchSpotifyTrack, spotifyCoolingDown } from "@/lib/recs/spotify";
+import { searchSpotifyTrack, spotifyCoolingDown, spotifyGet } from "@/lib/recs/spotify";
 import { fetchSoundNetAnalysis } from "@/lib/soundnet";
-import type { SpotifyTrackResult } from "@/lib/spotify-track";
+import { mapSpotifyTrack, type SpotifyApiTrack, type SpotifyTrackResult } from "@/lib/spotify-track";
 import { resolveTrackMetadataByIds } from "@/lib/track-metadata";
 import {
   getCachedTrackRowsByIds,
@@ -86,6 +86,10 @@ export interface RecsProviders {
   lookupAnalysis(spotifyId: string): Promise<TrackAnalysis>;
   /** Every cached track with BPM and key (the "Your cache" pool). */
   cachePool(): Promise<TracksCacheRow[]>;
+  /** Tracks released on a label (Spotify search `label:"…"`), for the label & remixer graph. */
+  labelTracks(label: string): Promise<SpotifyTrackResult[]>;
+  /** Remixes and edits credited to an artist ("Song (Artist Remix)"), for the label & remixer graph. */
+  remixesBy(artist: string): Promise<SpotifyTrackResult[]>;
   /** Energy, 0–1, from audio features (ReccoBeats), by Spotify id; unknown ids are missing. */
   energies(spotifyIds: string[]): Promise<Map<string, number>>;
   /** True while Spotify is rate-limiting us and searches are being skipped. */
@@ -95,6 +99,19 @@ export interface RecsProviders {
 const EXTERNAL_LOOKUP_TIMEOUT_MS = 6000;
 
 /** Run slow research later if we can, otherwise in the background of this request. */
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Up to 20 Spotify tracks for a search, or none. */
+async function spotifyTracks(q: string): Promise<SpotifyTrackResult[]> {
+  const res = await spotifyGet<{ tracks?: { items?: SpotifyApiTrack[] } }>("/search", {
+    q,
+    type: "track",
+    limit: "20",
+    market: process.env.SPOTIFY_MARKET ?? "US",
+  });
+  return res.ok ? (res.data.tracks?.items ?? []).filter((item) => item?.id).map(mapSpotifyTrack) : [];
+}
+
 function schedule(defer: Defer | undefined, task: () => Promise<unknown>): void {
   const run = () => task().catch((err) => console.warn("[recs] Background research failed:", err));
   if (defer) defer(run);
@@ -175,6 +192,13 @@ export const liveProviders: RecsProviders = {
     }
   },
   cachePool: getCachedTracksWithBpmAndKey,
+  async labelTracks(label) {
+    return spotifyTracks(`label:"${label.replaceAll('"', "")}"`);
+  },
+  async remixesBy(artist) {
+    const credit = new RegExp(`[([]\\s*${escapeRegExp(artist)}\\s+(?:remix|edit|rework|re-?edit)\\s*[)\\]]`, "i");
+    return (await spotifyTracks(`"${artist.replaceAll('"', "")}" remix`)).filter((track) => credit.test(track.name));
+  },
   async energies(spotifyIds) {
     // ReccoBeats takes at most 40 ids per request.
     const ids = [...new Set(spotifyIds)];
