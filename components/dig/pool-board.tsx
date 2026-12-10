@@ -8,7 +8,7 @@ import { PoolToolbar } from "@/components/dig/pool-toolbar";
 import { TransitionBadge } from "@/components/mix-badges";
 import type { BenchTrack, DigView, PoolTrack, Reaction } from "@/lib/dig/model";
 import type { PoolSort } from "@/lib/dig/sort";
-import { DIGGING_COPY, skeletonRows } from "@/lib/dig/view";
+import { DIGGING_COPY, dropIndex, skeletonRows } from "@/lib/dig/view";
 import { EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -151,21 +151,30 @@ function Bench({
  * pill on phones. Drops from the bench promote into that slot.
  */
 /** `share`: extra toolbar controls (the gig page's Share button). */
-export function PoolBoard({ dig, actions, share }: { dig: DigView; actions: PoolActions; share?: React.ReactNode }) {
+export function PoolBoard({ dig: live, actions, share }: { dig: DigView; actions: PoolActions; share?: React.ReactNode }) {
+  // While a track is dragged the board keeps showing the dig as it was when the drag started: the drag library doesn't
+  // re-measure mid-drag, so rows streaming in from a dig or refill would make the drop land in the wrong slot.
+  const [held, setHeld] = useState<DigView | null>(null);
+  const dig = held ?? live;
   const [sortBy, setSortBy] = useState<PoolSort>("current");
   const [transitions, setTransitions] = useState(dig.pool_ordered);
   const [benchOpen, setBenchOpen] = useState(false);
   const closeBench = useCallback(() => setBenchOpen(false), []);
   const skeletons = skeletonRows(dig.run, dig.pool.length);
 
+  /** The drop, made on the board as shown, applied to the pool as it is now. */
   function onDragEnd(result: DropResult) {
+    setHeld(null);
     const { source, destination, draggableId } = result;
     if (!destination || destination.droppableId !== "pool") return;
     if (source.droppableId === "pool") {
+      const track = dig.pool[source.index];
+      const from = track ? live.pool.findIndex((t) => t.id === track.id) : -1;
+      if (from < 0) return;
       setSortBy("current");
-      actions.move(source.index, destination.index);
+      actions.move(from, dropIndex(dig.pool, live.pool, destination.index, track.id));
     } else if (draggableId.startsWith(BENCH_PREFIX)) {
-      actions.promote(draggableId.slice(BENCH_PREFIX.length), destination.index);
+      actions.promote(draggableId.slice(BENCH_PREFIX.length), dropIndex(dig.pool, live.pool, destination.index));
     }
   }
 
@@ -183,7 +192,7 @@ export function PoolBoard({ dig, actions, share }: { dig: DigView; actions: Pool
   );
 
   return (
-    <DragDropContext onDragEnd={onDragEnd}>
+    <DragDropContext onDragStart={() => setHeld(live)} onDragEnd={onDragEnd}>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="pool-title" className={cn(PAGE_SECTION_CARD_CLASS, "flex min-w-0 flex-col gap-3 px-3 sm:px-5")} style={cohesiveCardStyle()}>
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-0">

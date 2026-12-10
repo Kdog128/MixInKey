@@ -5,6 +5,7 @@ import {
   checkedCount,
   confidenceTooltip,
   countsLine,
+  dropIndex,
   gigMetaLine,
   moveItem,
   previewLine,
@@ -125,5 +126,22 @@ describe("moveItem", () => {
     expect(moveItem(list, 0, 2)).toEqual(["b", "c", "a", "d"]);
     expect(moveItem(list, 3, 0)).toEqual(["d", "a", "b", "c"]);
     expect(list).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("dropIndex", () => {
+  const ids = (...list: string[]) => list.map((id) => ({ id }));
+  it("lands a drop made on the board as shown right after the same track in the pool as it is now", () => {
+    const shown = ids("a", "b", "c", "d");
+    // "a" dropped between "c" and "d" (moveItem to 2): it follows "c".
+    expect(dropIndex(shown, shown, 2, "a")).toBe(2);
+    // Meanwhile a refill put "x" first and "b" was iced: it still follows "c".
+    const live = ids("x", "a", "c", "d");
+    expect(dropIndex(shown, live, 2, "a")).toBe(2); // live without "a": x, c, d → after "c"
+    // A bench track dropped at the top stays at the top.
+    expect(dropIndex(shown, live, 0)).toBe(0);
+    // A bench track dropped after "b", which is gone: the same index.
+    expect(dropIndex(shown, live, 2)).toBe(2);
+    expect(dropIndex(shown, ids("a"), 3)).toBe(1);
   });
 });
