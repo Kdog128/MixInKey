@@ -74,14 +74,15 @@ export function ResearchBar({
   dig,
   status,
   stale,
-  hasBrief,
+  ready,
   busy,
   onResearch,
 }: {
   dig: DigView;
   status: DigStatus | null;
   stale: boolean;
-  hasBrief: boolean;
+  /** Research can run: a brief of a few words, or tracks the gig already wants (`canResearch`). */
+  ready: boolean;
   busy: boolean;
   onResearch: () => void;
 }) {
@@ -126,7 +127,7 @@ export function ResearchBar({
           </button>
           {!active &&
             (firstDig ? (
-              <button type="button" onClick={onResearch} disabled={busy || !hasBrief} className={cn(ACCENT_BUTTON_CLASS, "min-h-10 px-3.5 py-1.5")}>
+              <button type="button" onClick={onResearch} disabled={busy || !ready} className={cn(ACCENT_BUTTON_CLASS, "min-h-10 px-3.5 py-1.5")}>
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
                 {busy ? "Starting research…" : "Build the 50"}
               </button>
@@ -134,7 +135,7 @@ export function ResearchBar({
               <button
                 type="button"
                 onClick={onResearch}
-                disabled={busy || paused || !hasBrief}
+                disabled={busy || paused || !ready}
                 className={cn(SECONDARY_BUTTON_CLASS, "min-h-10 px-3 py-1.5 text-xs")}
                 style={cohesiveSurfaceStyle()}
               >
@@ -164,7 +165,7 @@ export function ResearchBar({
           Couldn&apos;t reach the server for a moment. Your gig is safe; research keeps running on the server.
         </p>
       )}
-      {!hasBrief && firstDig && <p className="text-xs text-muted-foreground">Add a brief under Details below, then build the 50.</p>}
+      {!ready && firstDig && <p className="text-xs text-muted-foreground">Describe the night in a few words under Details below, then build the 50.</p>}
       {run?.cached && !active && <p className="text-xs text-muted-foreground">Reused research from an identical brief dug in the last two days, so no new web searches were spent.</p>}
       {!active && status && <ResearchPaused status={status} />}
       {logOpen && <ResearchLog run={run} id={logId} />}

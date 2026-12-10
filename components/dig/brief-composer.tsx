@@ -10,12 +10,11 @@ import { useDigStatus } from "@/components/dig/use-dig-status";
 import { useStartDig } from "@/components/dig/use-start-dig";
 import { WantedTracks, type WantedPick } from "@/components/dig/wanted-tracks";
 import { PopularitySlider } from "@/components/popularity-slider";
-import { EXAMPLE_BRIEFS, autoTitle, settingsSummary, type BriefSettings } from "@/lib/dig/brief";
+import { EXAMPLE_BRIEFS, MIN_BRIEF, autoTitle, settingsSummary, type BriefSettings } from "@/lib/dig/brief";
 import { fetchTaste } from "@/lib/dig/client";
 import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-const MIN_BRIEF = 5;
 const PLACEHOLDER = "Describe the gig in plain English: the room, the crowd, the vibe, tracks you already know you want…";
 
 /** Settings minus what has its own control above the fold (popularity, wanted tracks). */

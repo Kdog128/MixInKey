@@ -35,7 +35,7 @@
  * (and, re-exported, `queueRefill`, `LEASE_SECONDS`, `MOCK_POOL_FILL_MS`).
  */
 import { rankBench } from "@/lib/dig/bench";
-import { readBriefSettings, type BriefSettings } from "@/lib/dig/brief";
+import { canResearch, readBriefSettings, type BriefSettings } from "@/lib/dig/brief";
 import { briefHash, checkCaps, findCachedRun } from "@/lib/dig/caps";
 import { candidateKey, dedupeCandidates, type Candidate } from "@/lib/dig/candidates";
 import type { DigErrorCode } from "@/lib/dig/copy";
@@ -82,7 +82,7 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
 
   const settings = readBriefSettings(gig.brief_settings);
   const brief = String(gig.brief ?? "").trim();
-  if (brief.length < 5 && !settings.wanted?.length) throw new DigError("no_brief");
+  if (!canResearch(brief, settings)) throw new DigError("no_brief");
 
   const [taste, pool, reactions, graveyard] = await Promise.all([
     getTaste(db, clientId),
