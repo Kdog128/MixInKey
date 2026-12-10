@@ -6,7 +6,7 @@ import { TOASTS } from "@/lib/dig/copy";
 import { DigApiError, fetchGigDig, reactToTrack } from "@/lib/dig/client";
 import type { BenchTrack, PoolTrack } from "@/lib/dig/model";
 import type { GigTiming } from "@/lib/plan/pacing";
-import { useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
+import { holdSetFeedback, useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
 import { getSetlistGig, setSetlistGig, type SetlistGig, type SetlistTrack } from "@/lib/setlist";
 
 const LOCAL_TOASTS: Record<SetReaction, { title: string; description: string }> = {
@@ -89,6 +89,8 @@ export function usePlannerFeedback(): PlannerFeedback {
 
   const react = async (track: SetlistTrack, reaction: SetReaction | null) => {
     const previous = reactionOf(track);
+    // If the gig refuses it, this device's record goes back as it was, old time included: not a new reaction.
+    const undo = holdSetFeedback(track.spotify_id);
     writeSetFeedback(track.spotify_id, reaction);
     const poolTrack = pool.get(track.spotify_id);
     // 🧊 already took the track out of the gig's pool, so taking it back is local only.
@@ -104,7 +106,7 @@ export function usePlannerFeedback(): PlannerFeedback {
       setBench(res.dig.bench);
       if (res.toast) toast(res.toast);
     } catch (err) {
-      writeSetFeedback(track.spotify_id, previous);
+      undo();
       toast(err instanceof DigApiError && err.toast ? err.toast : TOASTS.reactionFailed(err instanceof Error ? err.message : "Something went wrong"));
     } finally {
       setBusyId(null);
