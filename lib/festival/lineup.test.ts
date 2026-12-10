@@ -85,6 +85,12 @@ TBA`);
       ["Rina Okoro", "15/07/2026", "Garden"],
       ["Amani Sol", "15/07/2026", "Garden"],
     ]);
+    expect(parseLineup("Main Stage\nDex Carrow\n13.07. — Garden: Rina Okoro, Amani Sol\nNova Reyes").acts.map((a) => [a.name, a.day, a.stage])).toEqual([
+      ["Dex Carrow", null, "Main Stage"],
+      ["Rina Okoro", "13.07.", "Garden"],
+      ["Amani Sol", "13.07.", "Garden"],
+      ["Nova Reyes", "13.07.", "Garden"],
+    ]);
     expect(parseLineup("Garden\nDex Carrow\n13.07.\nKayla Strand").acts.map((a) => [a.name, a.day, a.stage])).toEqual([
       ["Dex Carrow", null, "Garden"],
       ["Kayla Strand", "13.07.", null],

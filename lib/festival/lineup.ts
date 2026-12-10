@@ -189,19 +189,24 @@ export function parseLineup(text: string): Lineup {
   let stage: string | null = null;
 
   for (const rawLine of text.slice(0, MAX_LINEUP_CHARS).split(/\r?\n/)) {
+    const typed = clean(rawLine);
     const bare = clean(rawLine.replace(BULLET_RE, ""));
     // A date line, or a date with a stage, checked before set times are stripped ("12.07." reads like 12:07),
     // and as typed before the bullet (a leading "13.07." is a date, not item 13).
-    const dated = datedLine(clean(rawLine)) ?? datedLine(bare);
+    const dated = datedLine(typed) ?? datedLine(bare);
     if (dated) {
       [day, stage] = [dated.day, dated.stage];
       continue;
     }
-    let line = clean(stripTimes(bare));
+    // The same for a dated header before a colon ("13.07. — Garden: A, B"): its acts follow on the line.
+    const datedColon = /^([^:]{1,40}):\s*(.+)$/.exec(typed);
+    const datedWhere = datedColon ? datedLine(datedColon[1]) : null;
+    if (datedColon && datedWhere) [day, stage] = [datedWhere.day, datedWhere.stage];
+    let line = clean(stripTimes(datedColon && datedWhere ? datedColon[2] : bare));
     if (!line) continue;
     // "Main Stage: A, B" / "Friday: A, B" — a header before the colon.
-    const colon = /^([^:]{1,40}):\s*(.+)$/.exec(line);
-    const where = header(colon ? colon[1] : line);
+    const colon = datedWhere ? null : /^([^:]{1,40}):\s*(.+)$/.exec(line);
+    const where = datedWhere ? null : header(colon ? colon[1] : line);
     if (where) {
       // A new day starts over on stages; a stage line keeps the day.
       if (where.day) [day, stage] = [where.day, where.stage];
