@@ -326,11 +326,16 @@ interface Judge {
   genres: (pick: { spotify_id: string; artist: string }) => Promise<string[]>;
 }
 
+/**
+ * `alternatives` (What's Next): each pick must mix from the seed. `path` (Bridge): each hop must mix
+ * from the one before it.
+ */
 async function scorePicks(
   seed: PanelSeed,
   judge: Judge,
   picks: Array<{ spotify_id: string; name: string; artist: string; bpm: number; camelot: string; source?: string }>,
-  from: PanelTrack
+  from: PanelTrack,
+  mode: "alternatives" | "path"
 ): Promise<ScoredPick[]> {
   const { profile } = judge;
   const blocked = [seed.track, ...(seed.paired ? [seed.paired] : [])].flatMap((t) => [
@@ -351,7 +356,7 @@ async function scorePicks(
     const a = parseMusicalKeyString(previous.camelot);
     const b = parseMusicalKeyString(pick.camelot);
     if (!a || !b || getKeyCompatibility(a, b).type === "incompatible" || bpmGap(previous.bpm, pick.bpm) > MAX_MIX_GAP) failed.push("key/BPM");
-    previous = { bpm: pick.bpm, camelot: pick.camelot };
+    if (mode === "path") previous = { bpm: pick.bpm, camelot: pick.camelot };
     scored.push({ name: pick.name, artist: pick.artist, bpm: pick.bpm, camelot: pick.camelot, source: pick.source, failed });
   }
   return scored;
@@ -378,13 +383,17 @@ export async function runPanel(
     const similar = (await Promise.all(credits.map(async (a) => (await providers.similarArtists(a, 15)).map((s) => ({ ...s, seed: a }))))).flat();
     const judge: Judge = {
       profile: { title: seed.track.name, artists: credits, genres: seed.track.genres, similar },
-      genres: async (pick) => byId.get(pick.spotify_id)?.genres ?? (await providers.artistGenres(primaryArtist(pick.artist))),
+      // Like the engine: empty cached tags fall back to the artist's.
+      genres: async (pick) => {
+        const cached = byId.get(pick.spotify_id)?.genres;
+        return cached?.length ? cached : providers.artistGenres(primaryArtist(pick.artist));
+      },
     };
     const outcome = await recommendNextTracks(
       { spotify_id: seed.track.spotify_id, camelot: seed.track.camelot, bpm: seed.track.bpm, name: seed.track.name, artist: seed.track.artist },
       { providers, pairedWith: seed.paired ? { spotify_id: seed.paired.spotify_id, name: seed.paired.name, artist: seed.paired.artist } : null, now: Date.parse("2026-12-10") }
     );
-    const whatsNext = await scorePicks(seed, judge, outcome.tracks, seed.track);
+    const whatsNext = await scorePicks(seed, judge, outcome.tracks, seed.track, "alternatives");
 
     const start = seed.paired ?? seed.track;
     const end = tracks.get(seed.bridgeTo)!;
@@ -398,7 +407,8 @@ export async function runPanel(
       seed,
       judge,
       inner.map((n) => ({ spotify_id: n.id, name: n.name, artist: n.artist, bpm: n.bpm, camelot: n.camelot.label })),
-      start
+      start,
+      "path"
     );
     const bridgeScore = !path?.complete ? 0 : hops.length === 0 ? 1 : points(hops) / (RULES * hops.length);
     const score = 0.6 * (points(whatsNext) / (RULES * WHATS_NEXT_SLOTS)) + 0.4 * bridgeScore;

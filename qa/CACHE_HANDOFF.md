@@ -5,7 +5,7 @@ For whoever picks this up (Codex, OpenCode or another agent). Read `docs/CACHE_B
 ## Where things stand (2026-12-10)
 
 - **Goal:** about 10,000 high-confidence, DJ-relevant tracks in `tracks_cache` (60 % house / tech house / UKG / Afro house, 25 % neighbours, 15 % crowd-pleasers), and better recommendations because of them.
-- **Done:** the builder (`scripts/cache-builder/`, Kdog128/MixInKey#116 on branch `murmur/cache-builder`, not to be merged by the builder agent), the quality-columns migration (Kdog128/MixInKey#112), and the GetSongBPM key-logging fix (Kdog128/MixInKey#64). Five dry-run rounds have **staged 1,969 tracks** (34.5 % high confidence, 0 duplicates). The panel went 39.8 → 84.4, and rounds 3–5 were flat, so growth stopped per the stop rule (`qa/CACHE_ROUNDS.md`, round 5 notes).
+- **Done:** the builder (`scripts/cache-builder/`, Kdog128/MixInKey#116 on branch `murmur/cache-builder`, not to be merged by the builder agent), the quality-columns migration (Kdog128/MixInKey#112), and the GetSongBPM key-logging fix (Kdog128/MixInKey#64). Five dry-run rounds have **staged 1,969 tracks** (33.9 % high confidence under the strict rule, 0 duplicates). The panel went 40.2 → 85.0 (re-scored after review fixes), and rounds 3–5 were flat, so growth stopped per the stop rule (`qa/CACHE_ROUNDS.md`, round 5 notes and the re-score section).
 - **Nothing has been written to production.** Every required env var except `ANTHROPIC_API_KEY` was missing, so every round was `--dry-run`, with no paid calls.
 
 ## Blockers (in order)

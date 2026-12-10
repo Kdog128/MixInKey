@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { laneFor, ownRecord } from "./build";
-import { LANE_NAMES, laneQuotas } from "./lanes";
+import { isLaneName, LANE_NAMES, laneQuotas } from "./lanes";
 
 describe("laneQuotas", () => {
   it("splits a round 60/25/15 across core, neighbour and crowd lanes", () => {
@@ -18,6 +18,14 @@ describe("laneQuotas", () => {
 
   it("gives a --genres selection the whole round", () => {
     expect(laneQuotas(300, ["uk garage", "afro house"])).toMatchObject({ "uk garage": 150, "afro house": 150, house: 0, crowd: 0 });
+  });
+});
+
+describe("isLaneName", () => {
+  it("accepts lanes and nothing inherited", () => {
+    expect(isLaneName("uk garage")).toBe(true);
+    expect(isLaneName("constructor")).toBe(false);
+    expect(isLaneName("toString")).toBe(false);
   });
 });
 

@@ -383,7 +383,7 @@ async function recheckSnapshot(run: Run): Promise<void> {
  * with a different key profile, or a tie-breaker that wasn't available when
  * the row was analysed (AcousticBrainz, GetSongBPM once keyed, SoundNet live).
  */
-async function recheckLow(run: Run): Promise<void> {
+export async function recheckLow(run: Run): Promise<void> {
   const rows = Object.values(run.state.staged).filter(
     (t) =>
       t.confidence === "low" &&
@@ -398,19 +398,23 @@ async function recheckLow(run: Run): Promise<void> {
   const limit = createLimiter(6);
   await Promise.all(
     rows.map((row) => limit(async () => {
-      const votes: Vote[] = Object.entries(row.sources ?? {})
-        .filter(([source]) => source !== "essentia" || row.essentia_profile === ESSENTIA_PROFILE)
-        .map(([source, reading]) => ({ source: source as VoteSource, ...reading }));
-      if (row.essentia_profile !== ESSENTIA_PROFILE && row.preview_url) {
+      let votes: Vote[] = Object.entries(row.sources ?? {}).map(([source, reading]) => ({ source: source as VoteSource, ...reading }));
+      // A new key profile replaces the Essentia vote only if the new analysis succeeds; otherwise the old
+      // vote and profile stay, and the next round tries again.
+      let profile = row.essentia_profile;
+      if (profile !== ESSENTIA_PROFILE && row.preview_url) {
         const essentia = await run.opts.analyze(row.preview_url).catch(() => null);
-        if (essentia) votes.push({ source: "essentia", bpm: essentia.bpm, camelot: essentia.camelot });
+        if (essentia) {
+          votes = [...votes.filter((v) => v.source !== "essentia"), { source: "essentia", bpm: essentia.bpm, camelot: essentia.camelot }];
+          profile = ESSENTIA_PROFILE;
+        }
       }
       // Rows from before `tried` was recorded: treat the sources that answered as tried.
       const tried = new Set<VoteSource>(row.tried ?? (Object.keys(row.sources ?? {}) as VoteSource[]));
       const track = { spotifyId: row.spotify_id, title: row.title!, artists: [row.artist!], isrc: row.isrc ?? null, durationMs: row.duration_ms ?? null, popularity: row.popularity ?? 0 };
       const c = await tieBreak(run, track, votes, row.lane, Number(row.release_date?.slice(0, 4)), tried);
       row.tried = [...tried];
-      row.essentia_profile = ESSENTIA_PROFILE;
+      row.essentia_profile = profile;
       row.sources = readings(votes);
       row.checked_at = new Date().toISOString();
       // New readings and check time are worth writing even when BPM/key stay the same.

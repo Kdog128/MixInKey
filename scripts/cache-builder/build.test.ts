@@ -9,7 +9,7 @@ vi.mock("./sources", () => ({
   soundNetVote: vi.fn(async () => ({ source: "soundnet", bpm: 124, camelot: "4B" })),
 }));
 
-import { nextArtist, tieBreak, type Run } from "./build";
+import { nextArtist, recheckLow, tieBreak, type Run } from "./build";
 import { RecordingIndex } from "./dedupe";
 import type { Vote, VoteSource } from "./quality";
 import { emptyState } from "./state";
@@ -87,5 +87,23 @@ describe("nextArtist", () => {
     expect(nextArtist(r, "house")?.name).toBe("HUGEL");
     expect(nextArtist(r, "house")).toBeNull();
     expect(r.state.frontier.map((s) => s.name)).toEqual(["Bomel", "HUGEL"]);
+  });
+});
+
+describe("recheckLow", () => {
+  it("keeps the old Essentia vote and profile when the new profile's analysis fails, so it retries", async () => {
+    const r = run();
+    r.opts.analyze = async () => null;
+    r.state.staged.x = {
+      spotify_id: "x", artist: "Bomel", title: "Celebrate", bpm: 125, musical_key: null, camelot_label: "11A", source: "reccobeats",
+      popularity: 10, genres: ["house"], artwork_url: null, release_date: "2025-01-01", cached_at: null, lookup_attempted_at: null,
+      essentia_attempted_at: null, confidence: "low", sources: { reccobeats: { bpm: 125, camelot: "11A" }, essentia: { bpm: 125.1, camelot: "12A" } },
+      tried: ["reccobeats", "deezer", "essentia"], lane: "house", via: "test", round: 1, written: true, preview_url: "https://example.test/p.mp3",
+      essentia_profile: "bgate",
+    };
+    await recheckLow(r);
+    const row = r.state.staged.x;
+    expect(row.sources?.essentia).toEqual({ bpm: 125.1, camelot: "12A" });
+    expect(row.essentia_profile).toBe("bgate");
   });
 });

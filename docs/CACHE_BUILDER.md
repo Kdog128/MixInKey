@@ -47,7 +47,7 @@ Re-checks: on the first live round every existing production row is re-analysed 
 - **Canonical version:** original or extended mix first, then the plain title, then edits (`versionRank`). A radio edit is kept only when it's the only version.
 - **No duplicates:** same ISRC, or same title with versions and feat. credits stripped plus a shared credited artist (remixes stay distinct). A merge keeps the best row (BPM/key, a Spotify id, high confidence, genres, artwork, canonical version), fills its gaps from the others, and sets `canonical_id` on them. **Rows are never deleted.** The cache pool (`getCachedTracksWithBpmAndKey`) skips rows with `canonical_id`.
 - **BPM sense:** each reading is folded ×2/÷2 into the lane's range (house 115–135, tech house 118–134, UKG 126–142, Afro house 114–130, amapiano 105–120, disco 108–130…), else kept if it's a club tempo (100–150), else rejected (`bpm_out_of_range`). Crowd-pleasers keep their own tempo.
-- **Confidence:** **high** when at least two distinct sources (Essentia counts as one) agree on BPM ±1 and on the exact Camelot key; otherwise **low**, using the highest-priority reading (ReccoBeats > SoundNet > GetSongBPM > MusicBrainz > Essentia > Deezer).
+- **Confidence:** **high** when at least two distinct sources (Essentia counts as one) each give the agreed BPM (±1) *and* the agreed Camelot key — separate BPM and key majorities from different sources don't count; otherwise **low**, using the highest-priority reading (ReccoBeats > SoundNet > GetSongBPM > MusicBrainz > Essentia > Deezer).
 
 ## Budget, caps and rates (all from env)
 

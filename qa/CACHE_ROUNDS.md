@@ -364,3 +364,17 @@ Best: DON'T BELIEVE IT — John Summit, Absolutely (100). Worst: Say Something �
 - **Why high confidence is stuck near 35 %:** ReccoBeats and Essentia agree on BPM for 94 % of tracks but on the exact Camelot key for only 38 % (27 % tech house and UK garage, 10 % bass house). 64 % are within one step or relative. A third key opinion is needed: **GetSongBPM (free with a key)** and **SoundNet (1,000/day)** are already wired in as tie-breakers but can't run without `GETSONGBPM_API_KEY` / `RAPIDAPI_KEY`. AcousticBrainz covers only pre-2022 tracks, and raised 16 of 175 rows when re-checked. At 35 %, 10,000 high-confidence tracks would take about 29,000 staged; with a third source most disputed keys resolve one way or the other.
 - **Next steps, in order:** (1) set the env vars (see `qa/CACHE_HANDOFF.md`) and apply Kdog128/MixInKey#112; (2) run `pnpm cache:build apply` to write the 1,969 staged rows, then rounds live, where GetSongBPM/SoundNet re-check the 1,290 low rows (SoundNet at 1,000/day); (3) once the recs agent unblocks the cache step, re-run the panel: expect about 94 on this cache.
 
+## Re-scored after review fixes (2026-12-10)
+
+Code review on Kdog128/MixInKey#116 found two scoring problems and a looser confidence rule than the brief asks for. All three are fixed, and every round has been re-scored on its own staged rows (round ≤ N):
+
+- What's Next picks are alternatives, not a sequence. Each is now checked against the seed for key/BPM; before, each was checked against the previous pick. Bridge hops are still checked hop to hop.
+- A pick whose cached row has empty genre tags now falls back to its artist's tags, as the engine does.
+- **High confidence now needs the same two sources to agree on both BPM and key.** Before, a BPM majority and a key majority from different sources were enough. 11 staged rows dropped to low: **668 of 1,969 (33.9 %)** high, was 679 (34.5 %).
+
+| Round | 0 | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Panel (re-scored) | 40.2 | 80.5 | 85.0 | 85.0 | 85.0 | 85.0 |
+
+The conclusion holds. Rounds 3–5 are flat (now exactly), for the reasons in the round 5 notes: the What's Next cache step is starved by the search budget, and Bridge is genre-blind.
+

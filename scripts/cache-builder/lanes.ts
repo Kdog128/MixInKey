@@ -44,7 +44,8 @@ export const BUCKET_MIX: Record<Bucket, number> = { core: 0.6, neighbor: 0.25, c
 export const CLUB_BPM: readonly [number, number] = [100, 150];
 
 export function isLaneName(value: string): value is LaneName {
-  return value in LANES;
+  // Own keys only: `in` would accept "constructor" and friends.
+  return Object.hasOwn(LANES, value);
 }
 
 /** Per-lane track quotas for a round of `size` tracks: the bucket mix, split evenly across each bucket's selected lanes. */

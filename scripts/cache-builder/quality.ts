@@ -130,8 +130,9 @@ function largestAgreement<T>(items: Array<{ source: VoteSource; value: T }>, agr
 
 /**
  * BPM and key the sources agree on. High confidence needs at least two
- * distinct sources (Essentia counts as one) within ±1 BPM and on the same
- * Camelot key; otherwise the highest-priority reading wins and it's low.
+ * distinct sources (Essentia counts as one) that each give both the agreed
+ * BPM (±1) and the agreed Camelot key; otherwise it's low, with the
+ * highest-priority reading winning each split.
  */
 export function consensus(votes: Vote[], lane: LaneName): Consensus {
   const bpms = votes.flatMap((v) => {
@@ -154,7 +155,8 @@ export function consensus(votes: Vote[], lane: LaneName): Consensus {
   return {
     bpm: bpmValues.length ? Math.round(bpmValues.reduce((sum, b) => sum + b, 0) / bpmValues.length) : null,
     camelot: keyGroup ? parseMusicalKeyString(keyGroup.value) : null,
-    confidence: bpmSources.length >= 2 && keySources.length >= 2 ? "high" : "low",
+    // The same two sources must agree on both: separate BPM and key majorities aren't one agreed reading.
+    confidence: bpmSources.filter((source) => keySources.includes(source)).length >= 2 ? "high" : "low",
     bpmSources,
     keySources,
     disputed: bpmValues.length < aligned.length || (keyGroup?.members.length ?? 0) < keys.length,

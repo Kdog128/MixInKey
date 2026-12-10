@@ -147,6 +147,18 @@ describe("consensus", () => {
     expect(c.camelot?.label).toBe("5A");
   });
 
+  it("needs the same two sources to agree on both BPM and key, not separate majorities", () => {
+    const c = consensus(
+      [
+        { source: "reccobeats", bpm: 124, camelot: "4B" },
+        { source: "essentia", bpm: 130, camelot: "4B" },
+        { source: "deezer", bpm: 124 },
+      ],
+      "house"
+    );
+    expect(c).toMatchObject({ bpm: 124, bpmSources: ["reccobeats", "deezer"], keySources: ["reccobeats", "essentia"], confidence: "low" });
+  });
+
   it("needs a second source: one reading alone is low; Deezer only votes on BPM", () => {
     expect(consensus([{ source: "reccobeats", bpm: 126, camelot: "9A" }], "house").confidence).toBe("low");
     const c = consensus(
