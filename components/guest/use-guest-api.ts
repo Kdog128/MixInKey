@@ -11,22 +11,12 @@
  * Key exports: `useGuestView`, `sendRequest`, `sendReactions`, `GuestSend`.
  */
 import { useCallback, useEffect, useState } from "react";
+import { guestDevice } from "@/lib/requests/device";
 import type { GuestSubmitInput, GuestView, ReactionCounts } from "@/lib/requests/model";
 
-const DEVICE_KEY = "mixinkey:guest-device";
 const VIEW_POLL_MS = 5000;
 
-function deviceId(): string {
-  try {
-    const known = localStorage.getItem(DEVICE_KEY);
-    if (known) return known;
-    const id = crypto.randomUUID();
-    localStorage.setItem(DEVICE_KEY, id);
-    return id;
-  } catch {
-    return "no-storage";
-  }
-}
+const deviceId = guestDevice(() => localStorage);
 
 const guestFetch = (path: string, init: RequestInit = {}) =>
   fetch(path, { ...init, cache: "no-store", headers: { "Content-Type": "application/json", "x-guest-device": deviceId(), ...init.headers } });
