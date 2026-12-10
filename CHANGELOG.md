@@ -14,6 +14,14 @@ Kdog128/MixInKey#109
 - **Plainer words.** The coloured "Live APIs" badges and the tech-stack line ("Next.js · Supabase…") are replaced by one line saying where data comes from. Saving a set says "Set saved" rather than "Saved to Supabase ✓".
 - Set Planner BPMs are brighter, so they pass WCAG AA over the row artwork (`qa/contrast.mjs`: 3.8:1 → 7.4:1).
 
+### Guest and crowd pages (release)
+
+#### Fixed
+
+- A guest page whose link was turned off or has expired stops asking the server every 5 seconds.
+- The request and party pages a guest opens from a QR, and the crowd screens, no longer load the app's artwork wall behind the page. On a guest's phone that's about 60 cover images nobody could see.
+- Keyboard users on those pages no longer tab through the app's hidden navigation first.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added

@@ -10,6 +10,7 @@ import {
   mobileNavLayout,
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
+import { isFullScreenPath } from "@/lib/full-screen-routes";
 import { getVisitorClientId } from "@/lib/visitor-id";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +64,8 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [toolsOpen]);
+
+  if (isFullScreenPath(pathname)) return null;
 
   return (
     <nav

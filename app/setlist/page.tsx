@@ -19,14 +19,18 @@ import { PageHeader } from "@/components/page-header";
 import { SourcesCredit } from "@/components/sources-credit";
 import {
   addTrackToSetlist,
+  applyBpmChange,
   buildSetlistTrack,
   clearSetlistTracks,
   formatSetDuration,
   getSetlistTracks,
+  pacingUndoRows,
   removeTrackFromSetlist,
   reorderSetlistTracks,
+  setlistSavePayload,
   setSetlistTracks,
   normalizeSetlistTrack,
+  type PacingUndo,
   type SetlistTrack,
 } from "@/lib/setlist";
 import type { TrackFeatures } from "@/components/compatibility-card";
@@ -160,7 +164,7 @@ export default function SetlistPage() {
   /** A pacing fix's search for a track of a kind (breather, tempo or key change) at a slot. */
   const [gapRequest, setGapRequest] = useState<GapRequest | null>(null);
   /** The order before the last pacing fix, for Undo. */
-  const [undoOrder, setUndoOrder] = useState<SetlistTrack[] | null>(null);
+  const [pacingUndo, setPacingUndo] = useState<PacingUndo | null>(null);
 
   useEffect(() => {
     setExampleTrack((current) => pickExampleTrack(current, placeholderPool));
@@ -198,12 +202,26 @@ export default function SetlistPage() {
     }
   }, []);
 
+  // The working set's generation (`WorkingSet`): bumped by every change to its rows except an in-place edit of one row.
+  const [generation, setGeneration] = useState(0);
+  const generationRef = useRef(0);
+  const shownRef = useRef<SetlistTrack[]>([]);
+
+  /** Shows `rows` as the working set; anything but an in-place edit starts a new generation (stale arc drags and the pacing undo stop applying). */
+  const showTracks = useCallback((rows: SetlistTrack[], { inPlace = false }: { inPlace?: boolean } = {}) => {
+    shownRef.current = rows;
+    setTracks(rows);
+    if (!inPlace) setGeneration(++generationRef.current);
+  }, []);
+
   useEffect(() => {
-    setTracks(getSetlistTracks());
+    showTracks(getSetlistTracks());
     void loadSavedSetlists();
 
+    // Another tab or page may have changed the set; refocusing with nothing changed keeps the generation.
     function syncFromStorage() {
-      setTracks(getSetlistTracks());
+      const rows = getSetlistTracks();
+      if (JSON.stringify(rows) !== JSON.stringify(shownRef.current.map(normalizeSetlistTrack))) showTracks(rows);
     }
 
     window.addEventListener("focus", syncFromStorage);
@@ -212,7 +230,7 @@ export default function SetlistPage() {
       window.removeEventListener("focus", syncFromStorage);
       window.removeEventListener("storage", syncFromStorage);
     };
-  }, [loadSavedSetlists]);
+  }, [loadSavedSetlists, showTracks]);
 
   useEffect(() => {
     if (!savedSetsOpen) return;
@@ -255,6 +273,7 @@ export default function SetlistPage() {
   }, [showSaveSuccess, saveSuccessFading]);
 
   const pageTitle = setlistName.trim() || "Set Planner";
+  const undoRows = pacingUndoRows(pacingUndo, generation);
   const hasNamedSet = setlistName.trim().length > 0;
 
   useEffect(() => {
@@ -264,10 +283,15 @@ export default function SetlistPage() {
         : `${pageTitle} | Set Planner`;
   }, [pageTitle]);
 
-  const persistTracks = useCallback((next: SetlistTrack[]) => {
-    setSetlistTracks(next);
-    setTracks(next);
-  }, []);
+  /** Stores the working set and shows it, positions renumbered from its order. */
+  const persistTracks = useCallback(
+    (next: SetlistTrack[], options?: { inPlace?: boolean }) => {
+      const rows = setSetlistTracks(next);
+      showTracks(rows, options);
+      return rows;
+    },
+    [showTracks]
+  );
 
   const applyBackgroundAnalysis = useCallback((track: TrackResult) => {
     if (!track.id) return;
@@ -292,7 +316,8 @@ export default function SetlistPage() {
                   camelot_label: nextFeatures.camelot?.label ?? item.camelot_label,
                 }
               : item
-          )
+          ),
+          { inPlace: true }
         );
       })
       .catch(() => undefined)
@@ -401,14 +426,15 @@ export default function SetlistPage() {
       window.requestAnimationFrame(() => document.getElementById("gap-fill")?.scrollIntoView({ block: "start" }));
       return;
     }
-    setUndoOrder(tracks);
     if (fix.kind === "move") {
       persistTracks(reorderSetlistTracks(fix.from, fix.to));
+      setPacingUndo({ before: tracks, generation: generationRef.current });
       showRows(fix.to, fix.to);
       return;
     }
     const built = autoBuild(tracks.map(planTrackFromRow), { shape: "custom", curve: peakCurve(fix.peakAt), length: { tracks: tracks.length } });
     persistTracks(built.tracks.map((t) => t.row));
+    setPacingUndo({ before: tracks, generation: generationRef.current });
   }
 
   async function handleLoadSet(id: string, name: string) {
@@ -469,20 +495,13 @@ export default function SetlistPage() {
     persistTracks(reorderSetlistTracks(fromIndex, toIndex));
   }
 
+  // The arc's last flush can land after a background analysis (applied to the stored rows) or after the set changed (dropped).
   const handleBpmChange = useCallback(
     (trackIndex: number, newBpm: number) => {
-      const next = tracks.map((track, index) =>
-        index === trackIndex
-          ? {
-              ...track,
-              bpm: Math.max(1, Math.round(newBpm)),
-              original_bpm: track.original_bpm ?? track.bpm,
-            }
-          : track
-      );
-      persistTracks(next);
+      const rows = applyBpmChange({ rows: getSetlistTracks(), generation: generationRef.current }, { generation, index: trackIndex, bpm: newBpm });
+      if (rows) persistTracks(rows, { inPlace: true });
     },
-    [tracks, persistTracks]
+    [generation, persistTracks]
   );
 
   function handleNewSetClick() {
@@ -493,7 +512,7 @@ export default function SetlistPage() {
   function handleConfirmNewSet() {
     clearSetlistTracks();
     linkGig(null);
-    setTracks([]);
+    showTracks([]);
     setSetlistName("");
     setLoadedSetlistId(null);
     setSaveModalName("");
@@ -556,10 +575,7 @@ export default function SetlistPage() {
     setMessage(null);
 
     try {
-      const trackPayload = tracks.map((t) => ({
-        spotify_id: t.spotify_id,
-        position: t.position,
-      }));
+      const trackPayload = setlistSavePayload(tracks);
 
       const isUpdate = loadedSetlistId !== null;
       const res = isUpdate
@@ -618,10 +634,7 @@ export default function SetlistPage() {
 
     try {
       if (loadedSetlistId !== null && tracks.length > 0) {
-        const trackPayload = tracks.map((t) => ({
-          spotify_id: t.spotify_id,
-          position: t.position,
-        }));
+        const trackPayload = setlistSavePayload(tracks);
         const res = await visitorFetch(`/api/setlists/${encodeURIComponent(loadedSetlistId)}`, {
           method: "PUT",
           headers: visitorRequestHeaders({ "Content-Type": "application/json" }),
@@ -833,7 +846,7 @@ export default function SetlistPage() {
               <RekordboxImportButton
                 defaultTarget={{ kind: "set", mode: tracks.length > 0 ? "append" : "replace" }}
                 onDone={(summary) => {
-                  setTracks(getSetlistTracks());
+                  showTracks(getSetlistTracks());
                   if (summary.target.kind === "set" && summary.target.mode === "replace") linkGig(null);
                 }}
               />
@@ -904,12 +917,12 @@ export default function SetlistPage() {
         >
           <EnergyArc tracks={dragPreview ?? tracks} onBpmChange={handleBpmChange} />
           <PacingAlerts tracks={dragPreview ?? tracks} timing={feedback.timing} onShow={showRows} onFix={handlePacingFix} />
-          {undoOrder && (
+          {undoRows && (
             <button
               type="button"
               onClick={() => {
-                persistTracks(undoOrder);
-                setUndoOrder(null);
+                persistTracks(undoRows);
+                setPacingUndo(null);
               }}
               className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#c084fc] hover:underline"
             >

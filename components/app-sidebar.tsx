@@ -11,6 +11,7 @@ import {
   type NavItem,
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
+import { isFullScreenPath } from "@/lib/full-screen-routes";
 import { getVisitorClientId } from "@/lib/visitor-id";
 import { APP_ICONS } from "@/lib/app-icons";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,8 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
   useEffect(() => {
     getVisitorClientId();
   }, []);
+
+  if (isFullScreenPath(pathname)) return null;
 
   return (
     <aside
