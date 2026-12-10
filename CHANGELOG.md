@@ -20,7 +20,7 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 
 ### AI picks and MCP server (recs part 3)
 
-Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#28, which never reached `main`).
+Kdog128/MixInKey#50 (first merged as Kdog128/MixInKey#28, which never reached `main`).
 
 #### Added
 
