@@ -46,6 +46,30 @@ describe("the shared tracks cache keeps what it knows", () => {
     expect((await getCachedTrackRowsByIds(["sp-bare"])).get("sp-bare")).toMatchObject({ title: "Gypsy Woman", artist: "Crystal Waters", artwork_url: COVER });
   });
 
+  it("a request can't hold a track's metadata: what the server got from Spotify itself corrects it, and sticks", async () => {
+    // A failed /api/tracks/essentia POST (or any request) seeds a track nobody has cached yet.
+    const spoof = { spotify_id: "sp-new", title: "Buy cheap pills", artist: "spam.example", artwork_url: "https://i.scdn.co/image/spam" };
+    await saveCachedTrackAnalysis(spoof, MISS, { completedLookup: true, essentiaAttempted: true });
+    expect((await getCachedTrackRowsByIds(["sp-new"])).get("sp-new")).toMatchObject({ title: "Buy cheap pills" });
+
+    // Spotify's own answer for the id (Dig verification, the features route's track lookup) wins...
+    const spotify = { spotify_id: "sp-new", title: "Gypsy Woman", artist: "Crystal Waters", artwork_url: COVER, release_date: "1991-03-01", verified: true };
+    await upsertTrackCacheMetadata(spotify);
+    expect((await getCachedTrackRowsByIds(["sp-new"])).get("sp-new")).toMatchObject({ title: "Gypsy Woman", artist: "Crystal Waters", artwork_url: COVER, release_date: "1991-03-01" });
+
+    // ...including through an analysis save, and a later request can't take it back.
+    await saveCachedTrackAnalysis(spoof, { ...MISS, bpm: 120, musicalKey: "A minor", camelot: { number: 8, letter: "A", label: "8A", musicalKey: "Am" }, source: "soundnet" });
+    await upsertTrackCacheMetadata(spoof);
+    expect((await getCachedTrackRowsByIds(["sp-new"])).get("sp-new")).toMatchObject({ title: "Gypsy Woman", artist: "Crystal Waters", artwork_url: COVER, bpm: 120 });
+  });
+
+  it("a verified save corrects a cached track's metadata on every write path", async () => {
+    await cached("sp-real");
+    await db.from("tracks_cache").update({ title: "Old spoof", artwork_url: "https://i.scdn.co/image/spoof" }).eq("spotify_id", "sp-real");
+    await saveCachedTrackAnalysis({ spotify_id: "sp-real", title: "Gypsy Woman (Remastered)", artist: "Crystal Waters", artwork_url: COVER, verified: true }, MISS, { completedLookup: true });
+    expect((await getCachedTrackRowsByIds(["sp-real"])).get("sp-real")).toMatchObject({ title: "Gypsy Woman (Remastered)", artwork_url: COVER, bpm: 122 });
+  });
+
   it("the artwork wall shows only safe covers", async () => {
     await cached("sp-real");
     await db.from("tracks_cache").insert({ spotify_id: "sp-old", artwork_url: "https://tracker.example/pixel.gif", cached_at: new Date().toISOString() });
@@ -65,7 +89,8 @@ describe("the shared tracks cache keeps what it knows", () => {
     expect(safeArtworkUrl("https://is1-ssl.mzstatic.com/image/thumb/x/640x640bb.jpg")).not.toBeNull();
     expect(safeArtworkUrl("https://e-cdns-images.dzcdn.net/images/cover/x/500x500.jpg")).not.toBeNull();
     expect(safeArtworkUrl("/api/mock/artwork/7")).toBe("/api/mock/artwork/7");
-    for (const bad of ["http://i.scdn.co/image/x", "https://i.scdn.co.evil.example/x", "//evil.example/x", "javascript:alert(1)", "data:image/png;base64,AAAA", "not a url", ""]) {
+    // Browsers read "\\" as "/" and drop tabs and newlines, so these all load from another host.
+    for (const bad of ["http://i.scdn.co/image/x", "https://i.scdn.co.evil.example/x", "//evil.example/x", "/\\tracker.example/pixel.gif", "/\t/tracker.example/pixel.gif", "/\n/tracker.example/x", "https://i.scdn.co\\@evil.example/x", "javascript:alert(1)", "data:image/png;base64,AAAA", "not a url", ""]) {
       expect(safeArtworkUrl(bad)).toBeNull();
     }
   });

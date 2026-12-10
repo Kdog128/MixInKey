@@ -395,10 +395,15 @@ export async function getCachedTracksAnalysis(
 /** Where real cover art comes from: Spotify, iTunes and Deezer image CDNs. */
 const ARTWORK_HOSTS = /(^|\.)(scdn\.co|spotifycdn\.com|mzstatic\.com|dzcdn\.net)$/i;
 
-/** An https cover on a known image CDN, or a same-origin path (mock-mode covers); anything else is dropped. */
+/**
+ * An https cover on a known image CDN, or a same-origin path (mock-mode
+ * covers); anything else is dropped. Browsers read "\\" as "/" and drop tabs
+ * and newlines, so "/\\host/x" would load from another host: no backslashes
+ * or control characters anywhere, and a path is one "/" then a path segment.
+ */
 export function safeArtworkUrl(url: string | null | undefined): string | null {
   const value = url?.trim();
-  if (!value) return null;
+  if (!value || /[\\\u0000-\u001f\u007f]/.test(value)) return null;
   if (/^\/(?!\/)/.test(value)) return value;
   try {
     const parsed = new URL(value);
@@ -408,18 +413,35 @@ export function safeArtworkUrl(url: string | null | undefined): string | null {
   }
 }
 
+type RowMetadata = Pick<TracksCacheRow, "artist" | "title" | "artwork_url" | "release_date">;
+
 /**
- * Title, artist and artwork for a cache row. The row is shared by every
- * visitor, and these values come from whoever asked (a search result, a
- * guest's request), so a value already on the row wins: a request only
- * fills what's missing.
+ * Title, artist, artwork and release date for a cache row. The row is shared
+ * by every visitor. Values a request claims (a search result the browser
+ * sent, a guest's request) only fill what's missing; values the server got
+ * from Spotify itself (`track.verified`) replace them.
  */
-function rowMetadata(track: TrackAudioInput, existing: Pick<TracksCacheRow, "artist" | "title" | "artwork_url"> | null | undefined) {
+function rowMetadata(track: TrackAudioInput, existing: Partial<RowMetadata> | null | undefined): RowMetadata {
+  const [first, second] = track.verified ? ([track, existing] as const) : ([existing, track] as const);
+  const pick = (a: string | null | undefined, b: string | null | undefined) => a?.trim() || b?.trim() || null;
   return {
-    artist: existing?.artist?.trim() || track.artist?.trim() || null,
-    title: existing?.title?.trim() || track.title?.trim() || null,
-    artwork_url: safeArtworkUrl(existing?.artwork_url) || safeArtworkUrl(track.artwork_url),
+    artist: pick(first?.artist, second?.artist),
+    title: pick(first?.title, second?.title),
+    artwork_url: safeArtworkUrl(first?.artwork_url) || safeArtworkUrl(second?.artwork_url),
+    release_date: pick(first?.release_date, second?.release_date),
   };
+}
+
+/** The metadata fields a save would change on `existing`. */
+function metadataChanges(track: TrackAudioInput, existing: Partial<RowMetadata> | null | undefined): Partial<RowMetadata> {
+  const next = rowMetadata(track, existing);
+  return Object.fromEntries(Object.entries(next).filter(([field, value]) => value != null && value !== (existing?.[field as keyof RowMetadata] ?? null)));
+}
+
+/** `rowMetadata` as row columns (release_date only once the column exists). */
+function metadataColumns(metadata: Partial<RowMetadata>): Record<string, unknown> {
+  const { release_date, ...rest } = metadata;
+  return canWriteReleaseDate() && release_date !== undefined ? { ...rest, release_date } : rest;
 }
 
 export async function upsertTrackCacheMetadata(track: TrackAudioInput): Promise<void> {
@@ -431,9 +453,7 @@ export async function upsertTrackCacheMetadata(track: TrackAudioInput): Promise<
   if (!supabase) return;
 
   const existing = (await getCachedTrackRowsByIds([track.spotify_id])).get(track.spotify_id);
-  const patch: Record<string, unknown> = { ...rowMetadata(track, existing), cached_at: new Date().toISOString() };
-  const releaseDate = existing?.release_date || track.release_date?.trim();
-  if (canWriteReleaseDate() && releaseDate) patch.release_date = releaseDate;
+  const patch: Record<string, unknown> = { ...metadataColumns(rowMetadata(track, existing)), cached_at: new Date().toISOString() };
 
   try {
     const { data, error } = await supabase
@@ -525,10 +545,7 @@ export async function saveCachedTrackAnalysis(
   ) {
     const patch: Record<string, unknown> = { cached_at: now };
     if (analysis.genres.length > 0) patch.genres = analysis.genres;
-    const artwork = safeArtworkUrl(existing?.artwork_url) ? null : safeArtworkUrl(track.artwork_url);
-    if (artwork) patch.artwork_url = artwork;
-    const releaseDate = existing?.release_date ? null : track.release_date?.trim();
-    if (canWriteReleaseDate() && releaseDate) patch.release_date = releaseDate;
+    Object.assign(patch, metadataColumns(metadataChanges(track, existing)));
 
     if (Object.keys(patch).length === 1 && existingHasUsable) {
       console.log("[tracks-cache] Skipping provider miss; bpm/key already present:", {
@@ -572,7 +589,7 @@ export async function saveCachedTrackAnalysis(
   if (!incomingHasUsable && existing && !existingHasUsable) {
     const patch: Record<string, unknown> = {
       cached_at: now,
-      ...rowMetadata(track, existing),
+      ...metadataColumns(rowMetadata(track, existing)),
       genres: analysis.genres.length > 0 ? analysis.genres : existing.genres,
       lookup_attempted_at:
         completedLookup || options?.essentiaAttempted ? now : existing.lookup_attempted_at,
@@ -581,9 +598,6 @@ export async function saveCachedTrackAnalysis(
         : existing.essentia_attempted_at,
     };
     if (analysis.popularity != null) patch.popularity = analysis.popularity;
-    if (canWriteReleaseDate()) {
-      patch.release_date = existing.release_date || track.release_date?.trim() || null;
-    }
 
     try {
       const { data, error } = await supabase
@@ -639,7 +653,7 @@ export async function saveCachedTrackAnalysis(
 
   const row: Record<string, unknown> = {
     spotify_id: track.spotify_id,
-    ...rowMetadata(track, existing),
+    ...metadataColumns(rowMetadata(track, existing)),
     bpm,
     musical_key: musicalKey,
     camelot_label: camelotLabel,
@@ -650,9 +664,6 @@ export async function saveCachedTrackAnalysis(
     lookup_attempted_at: lookupAttemptedAt,
     essentia_attempted_at: essentiaAttemptedAt,
   };
-  if (canWriteReleaseDate()) {
-    row.release_date = existing?.release_date || track.release_date?.trim() || null;
-  }
 
   try {
     if (!incomingHasUsable) {
