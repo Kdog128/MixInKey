@@ -157,6 +157,8 @@ async function verifyOne(candidate: Candidate, spotify: SpotifyTrackResult, recc
     artwork_url: spotify.image,
     isrc: spotify.isrc,
     release_date: spotify.release_date,
+    // From the server's own Spotify search: it may correct the shared cache's metadata.
+    verified: true,
   };
   const [analysisResult, preview] = await Promise.all([
     withTimeout(fetchTrackAudioAnalysis(input).catch(() => null), PIPELINE_TIMEOUT_MS),

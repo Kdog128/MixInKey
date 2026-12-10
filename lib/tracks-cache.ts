@@ -295,8 +295,8 @@ export async function getRecentCachedArtworkUrls(limit = 72): Promise<string[]> 
 
     for (const row of data as Pick<TracksCacheRow, "artwork_url">[]) {
       const url = row.artwork_url?.trim();
-      // Absolute http(s) URLs, or same-origin paths (mock-mode covers from /api/mock/artwork).
-      if (!url || !/^(https?:\/\/|\/(?!\/))/i.test(url)) continue;
+      // Known image CDNs over https, or same-origin paths (mock-mode covers from /api/mock/artwork).
+      if (!url || !safeArtworkUrl(url)) continue;
       if (seen.has(url)) {
         rowsWithDuplicateArtwork++;
         continue;
@@ -420,50 +420,102 @@ export async function getCachedTracksAnalysis(
   return result;
 }
 
+/** Where real cover art comes from: Spotify, iTunes and Deezer image CDNs. */
+const ARTWORK_HOSTS = /(^|\.)(scdn\.co|spotifycdn\.com|mzstatic\.com|dzcdn\.net)$/i;
+
+/**
+ * An https cover on a known image CDN, or a same-origin path (mock-mode
+ * covers); anything else is dropped. Browsers read "\\" as "/" and drop tabs
+ * and newlines, so "/\\host/x" would load from another host: no backslashes
+ * or control characters anywhere, and a path is one "/" then a path segment.
+ */
+export function safeArtworkUrl(url: string | null | undefined): string | null {
+  const value = url?.trim();
+  if (!value || /[\\\u0000-\u001f\u007f]/.test(value)) return null;
+  if (/^\/(?!\/)/.test(value)) return value;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && ARTWORK_HOSTS.test(parsed.hostname) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+type RowMetadata = Pick<TracksCacheRow, "artist" | "title" | "artwork_url" | "release_date">;
+
+/**
+ * Title, artist, artwork and release date for a cache row. The row is shared
+ * by every visitor. Values a request claims (a search result the browser
+ * sent, a guest's request) only fill what's missing; values the server got
+ * from Spotify itself (`track.verified`) replace them.
+ */
+function rowMetadata(track: TrackAudioInput, existing: Partial<RowMetadata> | null | undefined): RowMetadata {
+  const [first, second] = track.verified ? ([track, existing] as const) : ([existing, track] as const);
+  const pick = (a: string | null | undefined, b: string | null | undefined) => a?.trim() || b?.trim() || null;
+  return {
+    artist: pick(first?.artist, second?.artist),
+    title: pick(first?.title, second?.title),
+    artwork_url: safeArtworkUrl(first?.artwork_url) || safeArtworkUrl(second?.artwork_url),
+    release_date: pick(first?.release_date, second?.release_date),
+  };
+}
+
+/** The metadata fields a save would change on `existing`. */
+function metadataChanges(track: TrackAudioInput, existing: Partial<RowMetadata> | null | undefined): Partial<RowMetadata> {
+  const next = rowMetadata(track, existing);
+  return Object.fromEntries(Object.entries(next).filter(([field, value]) => value != null && value !== (existing?.[field as keyof RowMetadata] ?? null)));
+}
+
+/** `rowMetadata` as row columns (release_date only once the column exists). */
+function metadataColumns(metadata: Partial<RowMetadata>): Record<string, unknown> {
+  const { release_date, ...rest } = metadata;
+  return canWriteReleaseDate() && release_date !== undefined ? { ...rest, release_date } : rest;
+}
+
+type CacheDb = NonNullable<ReturnType<typeof createSupabaseServerClient>>;
+
+/**
+ * Writes a track's title, artist, artwork and release date to its existing
+ * row; returns the error message, if any. Spotify's own values (`verified`)
+ * replace what's there. A request's values only fill empty fields, each with
+ * its own `is null` check at the database rather than a copy of the row read
+ * earlier, so a verified correction landing meanwhile is never written back.
+ */
+async function saveMetadata(supabase: CacheDb, track: TrackAudioInput, existing: Partial<RowMetadata>): Promise<string | null> {
+  const id = track.spotify_id!;
+  if (track.verified) {
+    const { error } = await supabase.from("tracks_cache").update(metadataColumns(rowMetadata(track, existing))).eq("spotify_id", id);
+    return error?.message ?? null;
+  }
+  for (const [field, value] of Object.entries(metadataColumns(metadataChanges(track, existing)))) {
+    const { error } = await supabase.from("tracks_cache").update({ [field]: value }).eq("spotify_id", id).is(field, null);
+    if (error) return error.message;
+  }
+  return null;
+}
+
 export async function upsertTrackCacheMetadata(track: TrackAudioInput): Promise<void> {
   if (!track.spotify_id) return;
 
-  const artwork = track.artwork_url?.trim();
-  const artist = track.artist?.trim();
-  const title = track.title?.trim();
-  if (!artwork && !artist && !title) return;
+  if (!safeArtworkUrl(track.artwork_url) && !track.artist?.trim() && !track.title?.trim()) return;
 
   const supabase = createSupabaseServerClient();
   if (!supabase) return;
 
   const existing = (await getCachedTrackRowsByIds([track.spotify_id])).get(track.spotify_id);
-  const patch: Record<string, unknown> = {
-    artist: artist || existing?.artist || null,
-    title: title || existing?.title || null,
-    artwork_url: artwork || existing?.artwork_url?.trim() || null,
-    cached_at: new Date().toISOString(),
-  };
-  const releaseDate = track.release_date?.trim();
-  if (canWriteReleaseDate() && releaseDate) patch.release_date = releaseDate;
 
   try {
-    const { data, error } = await supabase
-      .from("tracks_cache")
-      .update(patch)
-      .eq("spotify_id", track.spotify_id)
-      .select("spotify_id");
-
-    if (error) {
-      if (noteMissingReleaseDateColumn(error.message)) {
-        return upsertTrackCacheMetadata(track);
-      }
-      console.warn("[tracks-cache] Metadata save failed:", {
-        spotifyId: track.spotify_id,
-        message: error.message,
-      });
+    if (existing) {
+      const failed = await saveMetadata(supabase, track, existing);
+      if (failed && noteMissingReleaseDateColumn(failed)) return upsertTrackCacheMetadata(track);
+      if (failed) console.warn("[tracks-cache] Metadata save failed:", { spotifyId: track.spotify_id, message: failed });
       return;
     }
 
-    if (data && data.length > 0) return;
-
     const { error: insertError } = await supabase.from("tracks_cache").insert({
       spotify_id: track.spotify_id,
-      ...patch,
+      ...metadataColumns(rowMetadata(track, null)),
+      cached_at: new Date().toISOString(),
       bpm: null,
       musical_key: null,
       camelot_label: null,
@@ -474,7 +526,9 @@ export async function upsertTrackCacheMetadata(track: TrackAudioInput): Promise<
       essentia_attempted_at: null,
     });
 
-    if (insertError && insertError.code !== "23505") {
+    // Inserted meanwhile by another save: write to that row instead.
+    if (insertError?.code === "23505") return upsertTrackCacheMetadata(track);
+    if (insertError) {
       if (noteMissingReleaseDateColumn(insertError.message)) {
         return upsertTrackCacheMetadata(track);
       }
@@ -531,12 +585,9 @@ export async function saveCachedTrackAnalysis(
   ) {
     const patch: Record<string, unknown> = { cached_at: now };
     if (analysis.genres.length > 0) patch.genres = analysis.genres;
-    const artwork = track.artwork_url?.trim();
-    if (artwork) patch.artwork_url = artwork;
-    const releaseDate = track.release_date?.trim();
-    if (canWriteReleaseDate() && releaseDate) patch.release_date = releaseDate;
+    const metadataChanged = existing != null && (track.verified || Object.keys(metadataChanges(track, existing)).length > 0);
 
-    if (Object.keys(patch).length === 1 && existingHasUsable) {
+    if (Object.keys(patch).length === 1 && existingHasUsable && !metadataChanged) {
       console.log("[tracks-cache] Skipping provider miss; bpm/key already present:", {
         spotifyId: track.spotify_id,
         bpm: existing?.bpm ?? null,
@@ -546,18 +597,14 @@ export async function saveCachedTrackAnalysis(
     }
 
     try {
-      const { error } = await supabase
+      const { error: updateError } = await supabase
         .from("tracks_cache")
         .update(patch)
         .eq("spotify_id", track.spotify_id);
-      if (error) {
-        if (noteMissingReleaseDateColumn(error.message)) {
-          return saveCachedTrackAnalysis(track, analysis, options);
-        }
-        console.warn("[tracks-cache] Preserve-only update failed:", {
-          spotifyId: track.spotify_id,
-          message: error.message,
-        });
+      const failed = updateError?.message ?? (existing ? await saveMetadata(supabase, track, existing) : null);
+      if (failed) {
+        if (noteMissingReleaseDateColumn(failed)) return saveCachedTrackAnalysis(track, analysis, options);
+        console.warn("[tracks-cache] Preserve-only update failed:", { spotifyId: track.spotify_id, message: failed });
         return;
       }
       console.log("[tracks-cache] Saved:", {
@@ -578,9 +625,6 @@ export async function saveCachedTrackAnalysis(
   if (!incomingHasUsable && existing && !existingHasUsable) {
     const patch: Record<string, unknown> = {
       cached_at: now,
-      artist: track.artist?.trim() || existing.artist || null,
-      title: track.title?.trim() || existing.title || null,
-      artwork_url: track.artwork_url?.trim() || existing.artwork_url || null,
       genres: analysis.genres.length > 0 ? analysis.genres : existing.genres,
       lookup_attempted_at:
         completedLookup || options?.essentiaAttempted ? now : existing.lookup_attempted_at,
@@ -589,9 +633,6 @@ export async function saveCachedTrackAnalysis(
         : existing.essentia_attempted_at,
     };
     if (analysis.popularity != null) patch.popularity = analysis.popularity;
-    if (canWriteReleaseDate()) {
-      patch.release_date = track.release_date?.trim() || existing.release_date;
-    }
 
     try {
       const { data, error } = await supabase
@@ -610,6 +651,8 @@ export async function saveCachedTrackAnalysis(
         });
         return;
       }
+      const metadataFailed = await saveMetadata(supabase, track, existing);
+      if (metadataFailed && noteMissingReleaseDateColumn(metadataFailed)) return saveCachedTrackAnalysis(track, analysis, options);
       if (!data?.length) {
         console.log("[tracks-cache] Miss update skipped; bpm already present:", {
           spotifyId: track.spotify_id,
@@ -647,22 +690,18 @@ export async function saveCachedTrackAnalysis(
 
   const row: Record<string, unknown> = {
     spotify_id: track.spotify_id,
-    artist: track.artist?.trim() || existing?.artist || null,
-    title: track.title?.trim() || existing?.title || null,
+    // A new row takes the metadata as it comes; an existing one gets it through saveMetadata below.
+    ...(existing ? {} : metadataColumns(rowMetadata(track, null))),
     bpm,
     musical_key: musicalKey,
     camelot_label: camelotLabel,
     source: incomingHasUsable ? analysis.source : (existing?.source ?? analysis.source),
     popularity: analysis.popularity ?? existing?.popularity ?? null,
     genres: analysis.genres.length > 0 ? analysis.genres : (existing?.genres ?? null),
-    artwork_url: track.artwork_url?.trim() || existing?.artwork_url?.trim() || null,
     cached_at: now,
     lookup_attempted_at: lookupAttemptedAt,
     essentia_attempted_at: essentiaAttemptedAt,
   };
-  if (canWriteReleaseDate()) {
-    row.release_date = track.release_date?.trim() || existing?.release_date || null;
-  }
 
   try {
     if (!incomingHasUsable) {
@@ -694,18 +733,14 @@ export async function saveCachedTrackAnalysis(
       return;
     }
 
-    const { error } = await supabase.from("tracks_cache").upsert(row, {
+    const { error: upsertError } = await supabase.from("tracks_cache").upsert(row, {
       onConflict: "spotify_id",
     });
+    const failed = upsertError?.message ?? (existing ? await saveMetadata(supabase, track, existing) : null);
 
-    if (error) {
-      if (noteMissingReleaseDateColumn(error.message)) {
-        return saveCachedTrackAnalysis(track, analysis, options);
-      }
-      console.warn("[tracks-cache] Save failed:", {
-        spotifyId: track.spotify_id,
-        message: error.message,
-      });
+    if (failed) {
+      if (noteMissingReleaseDateColumn(failed)) return saveCachedTrackAnalysis(track, analysis, options);
+      console.warn("[tracks-cache] Save failed:", { spotifyId: track.spotify_id, message: failed });
       return;
     }
 

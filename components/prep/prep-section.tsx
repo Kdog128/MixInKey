@@ -83,8 +83,8 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
   }, [checklist.complete, prep.loading, gig.status, onSave]);
 
   async function acknowledge(key: string, on: boolean) {
-    const next = on ? [...new Set([...gig.prep.acknowledged, key])] : gig.prep.acknowledged.filter((k) => k !== key);
-    await onSave({ prep: { acknowledged: next } }).catch((err: unknown) =>
+    // A delta, not the whole list: a second click before the first save returns would otherwise drop the first.
+    await onSave({ prep: on ? { acknowledge: [key] } : { unacknowledge: [key] } }).catch((err: unknown) =>
       toast({ title: "Couldn't save that", description: err instanceof Error ? err.message : undefined, variant: "destructive" })
     );
   }
