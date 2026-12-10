@@ -15,6 +15,10 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
+/** The shared usage counter (`recs_ai_take_run`); null = no database, like a deploy without Supabase. */
+const counter = vi.hoisted(() => ({ rpc: null as null | ((name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: null }>) }));
+vi.mock("@/lib/supabase", () => ({ createSupabaseServerClient: () => (counter.rpc ? { rpc: counter.rpc } : null) }));
+
 const input: AssistInput = {
   a: {
     title: "Glass Choir",
@@ -127,7 +131,9 @@ describe("POST /api/studio/suggest", () => {
   beforeEach(() => {
     vi.resetModules();
     create.mockReset();
+    counter.rpc = null;
     vi.stubEnv("MOCK_APIS", "");
+    vi.stubEnv("VERCEL", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -182,5 +188,30 @@ describe("POST /api/studio/suggest", () => {
     expect((await call()).source).toBe("claude");
     expect(await call()).toMatchObject({ source: "rules", note: expect.stringContaining("paused") });
     expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts Claude calls on the shared counter, so the caps hold across server instances", async () => {
+    create.mockResolvedValue({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ suggestions: [raw({ vocalStart: 4, bars: 8, landing: 16 })] }) }],
+    });
+    const taken: { name: string; args: Record<string, unknown> }[] = [];
+    counter.rpc = async (name, args) => {
+      taken.push({ name, args });
+      // The site-wide cap is already spent today, on other instances.
+      return { data: args.p_scope !== "studio-assist", error: null };
+    };
+    const { json } = await post(input, { "x-client-id": "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f" });
+    expect(json).toMatchObject({ source: "rules", note: expect.stringContaining("paused") });
+    expect(create).not.toHaveBeenCalled();
+    expect(taken.map((t) => t.name)).toEqual(["recs_ai_take_run", "recs_ai_take_run"]);
+    expect(taken.map((t) => t.args.p_scope)).toEqual([expect.stringMatching(/^studio-assist:[0-9a-f]{32}$/), "studio-assist"]);
+    expect(taken.map((t) => t.args.p_cap)).toEqual([20, 500]);
+  });
+
+  it("keeps Claude off on Vercel when the shared counter is missing", async () => {
+    vi.stubEnv("VERCEL", "1");
+    expect((await post(input)).json).toMatchObject({ source: "rules", note: expect.stringContaining("paused") });
+    expect(create).not.toHaveBeenCalled();
   });
 });
