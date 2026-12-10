@@ -14,8 +14,9 @@
  *
  * Key exports: `CLAIM_TABLES`, `ClaimCounts`, `ClaimMode`, `ClaimResult`,
  * `claimResultSchema`, `ClaimPreview`, `claimPreviewSchema`, `AccountStatus`,
- * `ClaimStep`, `claimStep`, `countsTotal`, `countsSummary`,
- * `ACCOUNT_RETURN_PARAM`, `AccountReturn`, `accountReturnMessage`.
+ * `ClaimStep`, `claimStep`, `countsTotal`, `countsSummary`, `otherTables`,
+ * `claimTableLabel`, `ACCOUNT_RETURN_PARAM`, `AccountReturn`,
+ * `accountReturnMessage`.
  */
 import { z } from "zod";
 import { BACKUP_TABLES, TABLE_LABELS } from "@/lib/backup/format";
@@ -28,11 +29,32 @@ import { BACKUP_TABLES, TABLE_LABELS } from "@/lib/backup/format";
  */
 export const CLAIM_TABLES = [...BACKUP_TABLES, "share_tokens", "research_runs", "festival_lookups"] as const;
 /** Bookkeeping rows a DJ doesn't think of as their data (moved, but not counted in previews). */
-const BOOKKEEPING: ReadonlySet<ClaimTable> = new Set(["share_tokens", "research_runs", "festival_lookups"]);
+const BOOKKEEPING: ReadonlySet<string> = new Set(["share_tokens", "research_runs", "festival_lookups"]);
 export type ClaimTable = (typeof CLAIM_TABLES)[number];
 
-/** Rows per table (tables the database didn't report count as 0). */
-export type ClaimCounts = Partial<Record<ClaimTable, number>>;
+/**
+ * Per-visitor tables the claim also moves that aren't backed up: the phases
+ * 10–18 track's venues, public gigs feed and mashup ideas. `client_data_counts`
+ * reports every table with a client_id (20261209080000), so these show up in
+ * previews; a table not named anywhere still counts, under its own name.
+ */
+const OTHER_LABELS: Readonly<Record<string, readonly [string, string]>> = {
+  venues: ["venue", "venues"],
+  gig_feeds: ["public gigs feed", "public gigs feeds"],
+  gig_publications: ["gig on your public feed", "gigs on your public feed"],
+  mashup_ideas: ["mashup idea", "mashup ideas"],
+};
+
+/** Singular and plural label for any table a preview may report. */
+export function claimTableLabel(table: string): readonly [string, string] {
+  const known = (TABLE_LABELS as Record<string, readonly [string, string]>)[table] ?? OTHER_LABELS[table];
+  if (known) return known;
+  const words = table.replaceAll("_", " ");
+  return [words, words];
+}
+
+/** Rows per table, keyed by table name: the backup's tables, bookkeeping, and any other per-visitor table the database reports. */
+export type ClaimCounts = Partial<Record<string, number>>;
 
 const counts = z.record(z.string(), z.coerce.number().int().min(0)).transform((value) => value as ClaimCounts);
 
@@ -108,8 +130,15 @@ export type ClaimStep =
   | { kind: "merged"; canonical: string }
   | { kind: "taken" };
 
+/** The DJ's rows in a preview: every table it reports except bookkeeping (so a device with only venues isn't "empty"). */
 export const countsTotal = (value: ClaimCounts | null | undefined) =>
-  CLAIM_TABLES.reduce((sum, table) => sum + (BOOKKEEPING.has(table) ? 0 : (value?.[table] ?? 0)), 0);
+  Object.entries(value ?? {}).reduce((sum, [table, n]) => sum + (BOOKKEEPING.has(table) ? 0 : (n ?? 0)), 0);
+
+/** Tables in a preview that the DJ would recognise, beyond the summary's: shown as their own rows and named in the summary. */
+export const otherTables = (value: ClaimCounts | null | undefined): string[] =>
+  Object.keys(value ?? {})
+    .filter((table) => !BOOKKEEPING.has(table) && !(CLAIM_TABLES as readonly string[]).includes(table) && (value?.[table] ?? 0) > 0)
+    .sort();
 
 /** The step for a signed-in visitor whose browser uses `clientId`. */
 export function claimStep(preview: ClaimPreview, clientId: string): ClaimStep {
@@ -132,6 +161,10 @@ export function countsSummary(value: ClaimCounts | null | undefined): string {
     return n > 0 ? [`${n} ${TABLE_LABELS[table][n === 1 ? 0 : 1]}`] : [];
   });
   if ((value?.taste_profiles ?? 0) > 0) parts.push("your taste profile");
+  for (const table of otherTables(value)) {
+    const n = value?.[table] ?? 0;
+    parts.push(`${n} ${claimTableLabel(table)[n === 1 ? 0 : 1]}`);
+  }
   if (parts.length === 0) return "nothing yet";
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }

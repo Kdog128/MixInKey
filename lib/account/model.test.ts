@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BACKUP_TABLES } from "@/lib/backup/format";
-import { accountReturnMessage, CLAIM_TABLES, claimPreviewSchema, claimResultSchema, claimStep, countsSummary, countsTotal, type ClaimPreview } from "@/lib/account/model";
+import { accountReturnMessage, CLAIM_TABLES, claimPreviewSchema, claimResultSchema, claimStep, claimTableLabel, countsSummary, countsTotal, otherTables, type ClaimPreview } from "@/lib/account/model";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const ACCOUNT = "22222222-2222-4222-8222-222222222222";
@@ -30,6 +30,8 @@ describe("claimStep", () => {
       canonical: ACCOUNT,
     });
     expect(claimStep(preview({ canonical_client_id: ACCOUNT, device: { share_tokens: 1 }, account: { gigs: 3 } }), ME)).toEqual({ kind: "adopt", account: { gigs: 3 }, canonical: ACCOUNT });
+    // A device with only venues (or a public feed) has data to merge: it's a choice, not an adopt.
+    expect(claimStep(preview({ canonical_client_id: ACCOUNT, device: { venues: 1 }, account: { gigs: 3 } }), ME)).toMatchObject({ kind: "choose" });
   });
   it("switches a merged device to the canonical id, and reports another account's claim", () => {
     expect(claimStep(preview({ canonical_client_id: ACCOUNT, claim: { mine: true, mode: "merge", canonical_client_id: ACCOUNT, claimed_at: "t" } }), ME)).toEqual({
@@ -49,6 +51,13 @@ describe("countsSummary / countsTotal", () => {
   });
   it("counts the DJ's rows, not share links, research jobs or festival lookups", () => {
     expect(countsTotal({ gigs: 1, setlist_tracks: 4, share_tokens: 2, research_runs: 3, festival_lookups: 1 })).toBe(5);
+  });
+  it("counts tables beyond the backup's (venues, the public feed, mashups, any later one) and names them", () => {
+    expect(countsTotal({ venues: 2, gig_feeds: 1, share_tokens: 4 })).toBe(3);
+    expect(otherTables({ gigs: 1, venues: 2, gig_feeds: 0, share_tokens: 3, new_table: 1 })).toEqual(["new_table", "venues"]);
+    expect(countsSummary({ gigs: 1, venues: 2, mashup_ideas: 1 })).toBe("1 gig, 1 mashup idea and 2 venues");
+    expect(claimTableLabel("gig_publications")).toEqual(["gig on your public feed", "gigs on your public feed"]);
+    expect(claimTableLabel("new_table")).toEqual(["new table", "new table"]);
   });
 });
 

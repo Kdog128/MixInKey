@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowRightLeft, CheckCircle2, Laptop, Loader2, ShieldAlert, UserRound } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import { AccountApiError, claimData, switchToAccount } from "@/lib/account/client";
-import { countsSummary, type ClaimCounts, type ClaimStep } from "@/lib/account/model";
-import { TABLE_LABELS } from "@/lib/backup/format";
+import { claimTableLabel, countsSummary, otherTables, type ClaimCounts, type ClaimStep } from "@/lib/account/model";
 import { ACCENT_BUTTON_CLASS, COHESIVE_INNER_CARD_CLASS, EYEBROW_CLASS, SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +12,8 @@ import { cn } from "@/lib/utils";
 const PREVIEW_ROWS = ["gigs", "setlists", "gig_pool_tracks", "gig_bench_tracks", "favorites", "track_reactions", "perform_sessions", "comparison_history", "taste_profiles"] as const;
 
 function CountsTable({ columns }: { columns: { label: string; icon: typeof Laptop; counts: ClaimCounts }[] }) {
-  const rows = PREVIEW_ROWS.filter((table) => columns.some((c) => (c.counts[table] ?? 0) > 0));
+  const others = [...new Set(columns.flatMap((c) => otherTables(c.counts)))].sort();
+  const rows = [...PREVIEW_ROWS.filter((table) => columns.some((c) => (c.counts[table] ?? 0) > 0)), ...others];
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">Nothing saved yet.</p>;
   return (
     <table className="w-full text-sm" data-testid="account-preview">
@@ -36,7 +36,7 @@ function CountsTable({ columns }: { columns: { label: string; icon: typeof Lapto
         {rows.map((table) => (
           <tr key={table}>
             <th scope="row" className="py-1.5 text-left font-normal text-foreground/85">
-              {TABLE_LABELS[table][1].charAt(0).toUpperCase() + TABLE_LABELS[table][1].slice(1)}
+              {claimTableLabel(table)[1].charAt(0).toUpperCase() + claimTableLabel(table)[1].slice(1)}
             </th>
             {columns.map(({ label, counts }) => (
               <td key={label} className="py-1.5 pl-3 text-right tabular-nums text-foreground">
@@ -189,7 +189,7 @@ export function AccountClaim({ step, email, clientId, onClaimed }: { step: Claim
             <CheckCircle2 className="size-4 text-emerald-300" aria-hidden="true" />
             This browser uses your account’s data: {countsSummary(step.account)}.
           </p>
-          <p className="text-xs text-muted-foreground">Sign in on another device with the same email to open it there. Signing out puts this browser back in guest mode with nothing in it; sign in again to get your data back.</p>
+          <p className="text-xs text-muted-foreground">Sign in on another device with the same email to open it there. Signing out takes this browser back to its own guest data, if it had any; sign in again to get your account’s data back.</p>
         </>
       );
     case "merged":
