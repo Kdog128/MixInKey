@@ -14,7 +14,7 @@ Full-screen Perform mode (Phase 5a of the DJ set cycle): the set at the decks, i
 | `outbox.ts` | The browser's queue of session starts, events and ends (localStorage) and the flush that uploads them in order. | `flushOutbox`, `enqueue`, `pendingCount`, `LogStatus` |
 | `use-perform-log.ts` | One log writer per tab: records into the outbox, flushes, retries, exposes the status. | `recordPerformLog`, `usePerformLog` |
 | `use-perform-session.ts` | One set at the decks: state + log + `useControllerSync` kept in step; the live state survives a reload. | `usePerformSession`, `PerformSessionApi` |
-| `use-screen.ts` | Screen Wake Lock (re-taken when the tab is shown again) and the Fullscreen API. | `useWakeLock`, `useFullscreen`, `enterFullscreen` |
+| `use-screen.ts` | Screen Wake Lock (re-taken when the tab is shown again, one request at a time) and the Fullscreen API. | `useWakeLock`, `holdWakeLock`, `useFullscreen`, `enterFullscreen` |
 
 ## The perform log
 
