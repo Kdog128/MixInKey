@@ -24,3 +24,4 @@ Timestamped steps, newest last. The CLI appends a line per round; notes in betwe
 - 2026-12-10T01:23:16Z round 5 done (dry-run): +419 tracks, 1969 with BPM/key, 34.5% high confidence, panel 84.4
 - 2026-12-10T01:30Z Migration PR for the quality columns: Kdog128/MixInKey#112 (add-only; `pnpm test:db` 256/256). Needs applying in Supabase.
 - 2026-12-10T01:35Z Rounds 4–5 (dry-run): +410, +419; panel 84.2, 84.4. Three flat rounds → stopped growing in dry-run (write-up in `qa/CACHE_ROUNDS.md`, round 5). Staged: 1,969 tracks, 34.5 % high confidence. Paid usage today: $0 AI, 0 SoundNet (dry-run).
+- 2026-12-10T01:31Z Opened the cache-builder PR: Kdog128/MixInKey#116 (builder, docs, panel, rounds 0–5; pool paging and merged-duplicate skip in `lib/tracks-cache.ts`). Migration: Kdog128/MixInKey#112. Key-log fix: Kdog128/MixInKey#64.
