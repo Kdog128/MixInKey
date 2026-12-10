@@ -17,8 +17,6 @@ vi.mock("@anthropic-ai/sdk", () => {
 
 const input: AssistInput = {
   a: {
-    title: "Glass Choir",
-    artist: "Studio Fixture",
     bpm: 120,
     camelot: "10A",
     bars: 16,
@@ -29,8 +27,6 @@ const input: AssistInput = {
     ],
   },
   b: {
-    title: "Night Ferry",
-    artist: "Studio Fixture",
     bpm: 124,
     camelot: "8A",
     bars: 64,
@@ -160,6 +156,21 @@ describe("POST /api/studio/suggest", () => {
       output_config: { format: { type: "json_schema" } },
     });
     expect(JSON.parse(request.messages[0].content)).toEqual(input);
+  });
+
+  it("sends Claude the structure only: titles and artists from a file's tags never leave the server", async () => {
+    create.mockResolvedValue({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ suggestions: [raw({ vocalStart: 4, bars: 8, landing: 16 })] }) }],
+    });
+    const tagged = {
+      a: { ...input.a, title: "Unreleased Dubplate (final v3)", artist: "Someone Private" },
+      b: { ...input.b, title: "Night Ferry", artist: "Studio Fixture" },
+    };
+    expect((await post(tagged)).json.source).toBe("claude");
+    const sent = create.mock.calls[0][0].messages[0].content as string;
+    expect(JSON.parse(sent)).toEqual(input);
+    expect(sent).not.toMatch(/Dubplate|Someone Private|Night Ferry|Studio Fixture/);
   });
 
   it("falls back to rules on a refusal or an API error", async () => {
