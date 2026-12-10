@@ -9,28 +9,28 @@ import {
   type AssistInput,
   type AssistResponse,
 } from "@/lib/studio/assist";
-import { VISITOR_ID_HEADER } from "@/lib/visitor-id";
+import { int } from "@/lib/recs/ai/config";
+import { hashKey, takeDailyRun } from "@/lib/recs/ai/usage";
+import { readVisitorClientId } from "@/lib/visitor-id";
 
 /**
  * Studio AI assist. Receives song structure only (sections, bars, BPM, key),
  * never audio. Claude when ANTHROPIC_API_KEY is set; rule-based suggestions
  * in mock mode, without a key, over the daily caps, or if Claude fails.
+ *
+ * Daily caps (`STUDIO_ASSIST_DAILY_LIMIT` per visitor, default 20;
+ * `STUDIO_ASSIST_GLOBAL_DAILY_LIMIT` for the site, default 500) are counted on
+ * the shared `recs_ai_usage` counter, so they hold across serverless
+ * instances; on Vercel without that table Claude stays off (`takeDailyRun`).
  */
 
-const PER_VISITOR_DAILY = Number(process.env.STUDIO_ASSIST_DAILY_LIMIT ?? 20);
-const GLOBAL_DAILY = Number(process.env.STUDIO_ASSIST_GLOBAL_DAILY_LIMIT ?? 500);
-
-// Per server instance; good enough to stop a runaway client, not a billing guarantee.
-const usage = { day: "", total: 0, perVisitor: new Map<string, number>() };
-
-function take(visitor: string): boolean {
-  const day = new Date().toISOString().slice(0, 10);
-  if (usage.day !== day) Object.assign(usage, { day, total: 0, perVisitor: new Map() });
-  const mine = usage.perVisitor.get(visitor) ?? 0;
-  if (usage.total >= GLOBAL_DAILY || mine >= PER_VISITOR_DAILY) return false;
-  usage.total++;
-  usage.perVisitor.set(visitor, mine + 1);
-  return true;
+/** Visitor ids are self-minted, so the site-wide cap is the real bound; the per-visitor one stops a runaway tab. */
+async function take(request: Request): Promise<boolean> {
+  const visitor = readVisitorClientId(request) ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  return (
+    (await takeDailyRun(`studio-assist:${hashKey(visitor)}`, int(process.env.STUDIO_ASSIST_DAILY_LIMIT, 20), { paid: true })) &&
+    (await takeDailyRun("studio-assist", int(process.env.STUDIO_ASSIST_GLOBAL_DAILY_LIMIT, 500), { paid: true }))
+  );
 }
 
 const SYSTEM = `You help a house / UK garage / Afro house DJ prepare mashups and extended edits of tracks they own.
@@ -65,8 +65,7 @@ export async function POST(request: Request) {
   const rules = (note?: string): AssistResponse => ({ source: "rules", suggestions: ruleBasedSuggestions(input), note });
 
   if (isMockMode() || !process.env.ANTHROPIC_API_KEY) return NextResponse.json(rules());
-  const visitor = request.headers.get(VISITOR_ID_HEADER) ?? request.headers.get("x-forwarded-for") ?? "anon";
-  if (!take(visitor)) return NextResponse.json(rules("AI suggestions are paused for today. Here are rule-based ones."));
+  if (!(await take(request))) return NextResponse.json(rules("AI suggestions are paused for today. Here are rule-based ones."));
 
   try {
     const suggestions = await askClaude(input);

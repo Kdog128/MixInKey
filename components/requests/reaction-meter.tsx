@@ -23,7 +23,11 @@ export function ReactionMeter({ counts, className }: { counts: ReactionCounts; c
   useEffect(() => {
     const grew = total > last.current;
     last.current = total;
-    if (!grew) return;
+    // Fewer taps (a new track): no glow, even if one had just started (its off timer was cancelled with the last run).
+    if (!grew) {
+      const off = window.setTimeout(() => setGlow(false), 0);
+      return () => window.clearTimeout(off);
+    }
     const on = window.setTimeout(() => setGlow(true), 0);
     const off = window.setTimeout(() => setGlow(false), 900);
     return () => {

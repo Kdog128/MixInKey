@@ -4,7 +4,10 @@
  * filters by client_id itself).
  *
  * A gig's sets are saved setlists whose `gig_id` points at it. Linking a set
- * to a gig that is still digging moves it to planned.
+ * to a gig that is still digging moves it to planned. A `prep` patch is
+ * merged into the stored value and written only if the gig hasn't changed
+ * since it was read (else re-read and re-merged), so concurrent Prep saves
+ * don't drop each other's keys.
  *
  * Errors are `GigStoreError`s: `needs_migration` when the gig tables aren't
  * in the database yet (logged once), `not_found`, or `db`.
@@ -120,18 +123,48 @@ async function setGigOfSet(db: Db, clientId: string, setId: string, gigId: strin
   if (!data?.length) throw notFound("Saved set");
 }
 
+/** Throws not_found unless `setId` is the visitor's saved set (and on gig `onGig`, when given). */
+async function checkSet(db: Db, clientId: string, setId: string, onGig?: string) {
+  let query = db.from("setlists").select("id").eq("id", setId).eq("client_id", clientId);
+  if (onGig) query = query.eq("gig_id", onGig);
+  const { data, error } = await query.maybeSingle();
+  if (error) fail(error, "load set");
+  if (!data) throw notFound("Saved set");
+}
+
+/** Times a prep save re-reads and re-merges after another save changed the gig first. */
+const PREP_RETRIES = 5;
+
 export async function updateGig(db: Db, clientId: string, id: string, patch: UpdateGigInput): Promise<Gig> {
   const { link_set_id, unlink_set_id, prep, ...rest } = patch;
-  const current = await gigRow(db, clientId, id);
-  const fields: Record<string, unknown> = { ...rest, ...(prep && { prep: mergePrep(current.prep, prep) }) };
+  let current = await gigRow(db, clientId, id);
+  const fields: Record<string, unknown> = { ...rest };
 
+  // Linking one set and unlinking another: check both first, so a bad id leaves neither changed.
+  if (link_set_id && unlink_set_id) await Promise.all([checkSet(db, clientId, link_set_id), checkSet(db, clientId, unlink_set_id, id)]);
   if (link_set_id) {
     await setGigOfSet(db, clientId, link_set_id, id);
     if (!fields.status && current.status === "digging") fields.status = "planned";
   }
   if (unlink_set_id) await setGigOfSet(db, clientId, unlink_set_id, null, id);
 
-  if (Object.keys(fields).length > 0) {
+  if (prep) {
+    // `prep` is one jsonb value the checklist, the library match and the export dialog all save into:
+    // merge into the copy just read and write only if nobody saved in between, else read again.
+    for (let attempt = 0; ; attempt++) {
+      const { data, error } = await db
+        .from("gigs")
+        .update({ ...fields, prep: mergePrep(current.prep, prep) })
+        .eq("id", id)
+        .eq("client_id", clientId)
+        .eq("updated_at", current.updated_at)
+        .select("id");
+      if (error) fail(error, "update");
+      if (data?.length) break;
+      if (attempt === PREP_RETRIES) throw new GigStoreError("db", "The gig kept changing while saving. Try again.");
+      current = await gigRow(db, clientId, id);
+    }
+  } else if (Object.keys(fields).length > 0) {
     const { error } = await db.from("gigs").update(fields).eq("id", id).eq("client_id", clientId);
     if (error) fail(error, "update");
   }

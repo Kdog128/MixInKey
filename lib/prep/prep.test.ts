@@ -44,6 +44,18 @@ describe("readPrep / mergePrep", () => {
     });
   });
 
+  it("adds and removes acknowledgements as deltas on the stored list", () => {
+    const stored = { acknowledged: ["a>b", "b>c"] };
+    expect(mergePrep(stored, { acknowledge: ["c>d", "a>b"] }).acknowledged).toEqual(["a>b", "b>c", "c>d"]);
+    expect(mergePrep(stored, { unacknowledge: ["a>b"] }).acknowledged).toEqual(["b>c"]);
+    const full = { acknowledged: Array.from({ length: 300 }, (_, i) => `k${i}`) };
+    const added = mergePrep(full, { acknowledge: ["new"] }).acknowledged;
+    expect(added).toHaveLength(300);
+    expect(added.at(-1)).toBe("new");
+    expect(readPrep({ acknowledged: added }).acknowledged).toEqual(added);
+    expect(gigPrepPatchSchema.parse({ acknowledge: ["x>y"] })).toEqual({ acknowledge: ["x>y"] });
+  });
+
   it("patches carry only the keys sent, and reject unknown ones", () => {
     expect(gigPrepPatchSchema.parse({ owned: ["x"] })).toEqual({ owned: ["x"] });
     expect(gigPrepPatchSchema.safeParse({ prepped: true }).success).toBe(false);
