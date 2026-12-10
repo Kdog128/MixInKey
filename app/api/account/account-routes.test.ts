@@ -7,6 +7,11 @@ import { GET as callback } from "@/app/api/auth/callback/account/route";
 import { GET as verify } from "@/app/api/mock/account/verify/route";
 import { GET as listGigs, POST as createGig } from "@/app/api/gigs/route";
 import { GET as listFavorites } from "@/app/api/favorites/route";
+import { GET as readFeed } from "@/app/api/gig-feed/route";
+import { GET as listIdeas } from "@/app/api/mashup-ideas/route";
+import { GET as listVenues, POST as createVenue } from "@/app/api/venues/route";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { POST as tick } from "@/app/api/dig/runs/[id]/tick/route";
 import { forgetClaimCache, WORKER_HEADER, workerProof } from "@/lib/account/visitor";
 import { forgetVerifiedSessions, VERIFY_TTL_MS, type AccountSession } from "@/lib/account/session";
@@ -249,6 +254,35 @@ describe("claimed visitor ids are bound to their account (Phase 8)", () => {
     const favorites = await listFavorites(req("/api/favorites", { headers: { "x-client-id": LAPTOP } }));
     expect(favorites.status).toBe(401);
     expect(favorites.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("the other tracks' routes (feed, venues, mashup ideas) are bound too", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    const as = (id: string) => ({ headers: { "x-client-id": id } });
+    expect((await listVenues(req("/api/venues", as(LAPTOP)))).status).toBe(200);
+    device(STRANGER); // no session
+    for (const res of [
+      await readFeed(req("/api/gig-feed", as(LAPTOP))),
+      await listVenues(req("/api/venues", as(LAPTOP))),
+      await createVenue(req("/api/venues", { method: "POST", ...as(LAPTOP), body: JSON.stringify({ name: "Planted" }) })),
+      await listIdeas(req("/api/mashup-ideas", as(LAPTOP))),
+    ]) {
+      expect(res.status).toBe(401);
+      expect((await res.json()).code).toBe("account_required");
+    }
+  });
+
+  it("every visitor-data route reads the visitor through readVisitor (the account binding), never the raw id", () => {
+    const routes = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        return entry.isDirectory() ? routes(path) : entry.name === "route.ts" ? [path] : [];
+      });
+    // The account routes read the raw id on purpose (the claim itself); the recs agent's two routes use it only as a rate-limit key.
+    const allowed = new Set(["app/api/recommendations/agent/route.ts", "app/api/recommendations/tracklists/route.ts"]);
+    const raw = routes("app/api").filter((path) => !path.startsWith(join("app", "api", "account")) && !allowed.has(path) && readFileSync(path, "utf8").includes("readVisitorClientId("));
+    expect(raw).toEqual([]);
   });
 
   it("a replayed cookie stops working once its session is signed out", async () => {
