@@ -164,6 +164,8 @@ export interface NextTrackOptions {
   excludeSongs?: ReadonlyArray<{ name: string; artist: string }>;
   /** Return up to this many of the verified picks (default `count`), so the caller can choose among them. */
   pool?: number;
+  /** At most one pick per artist (any credited artist): verification goes on until there are enough artists. */
+  onePerArtist?: boolean;
   /** Re-roll: more Last.fm breadth, looser BPM, and cache picks outside the seed's genres. */
   widen?: boolean;
   /** Signed-in DJ's Spotify token, to use their own playlists. */
@@ -331,6 +333,8 @@ interface Run {
   seedKey: CamelotKey;
   seedBpm: number;
   count: number;
+  /** Keep one pick per artist while verifying and choosing (`NextTrackOptions.onePerArtist`). */
+  onePerArtist: boolean;
   widen: boolean;
   seenIds: Set<string>;
   seenKeys: Set<string>;
@@ -511,8 +515,10 @@ function claim(run: Run, id: string, name: string, artist: string): boolean {
  */
 async function verify(run: Run, candidates: Candidate[]): Promise<void> {
   const wanted = run.count * OVERFETCH;
+  // With one pick per artist, a run of tracks by one artist doesn't count towards the picks wanted.
+  const passed = () => (run.onePerArtist ? byDistinctArtists(run.passing).length : run.passing.length);
   const queue = candidates.filter((c) => !run.seenKeys.has(trackKey(c.name, c.artist)));
-  const done = () => run.passing.length >= wanted || Date.now() > run.deadline;
+  const done = () => passed() >= wanted || Date.now() > run.deadline;
   const consider = async (items: Array<{ candidate: Candidate; track: TrackRef; analysis: TrackAnalysis }>) => {
     const graded = await Promise.all(items.map((i) => grade(run, i.candidate, i.track, i.analysis)));
     run.passing.push(...graded.filter((g): g is Graded => typeof g !== "string"));
@@ -687,6 +693,21 @@ function asRelease(run: Run, pick: Graded, release: BeatportRelease, notes: stri
  * picks about to be shown; one Beatport rules out, or regrades below the next
  * best, gives way to it.
  */
+const artistsOf = (track: { artist: string }) => splitArtists(track.artist).map(foldText);
+
+/** Whether `track` shares a credited artist with any of `picks` (case and accents folded). */
+function sharesArtist(track: { artist: string }, picks: ReadonlyArray<{ artist: string }>): boolean {
+  const taken = new Set(picks.flatMap(artistsOf));
+  return artistsOf(track).some((a) => taken.has(a));
+}
+
+/** The best pick per artist, best first: a track sharing an artist with a better one is left out. */
+function byDistinctArtists<T extends { artist: string; quality?: number }>(picks: readonly T[]): T[] {
+  const kept: T[] = [];
+  for (const pick of [...picks].sort((a, b) => (b.quality ?? 0) - (a.quality ?? 0))) if (!sharesArtist(pick, kept)) kept.push(pick);
+  return kept;
+}
+
 async function releasedPicks(run: Run, want: number, notes: string[], defer?: Defer): Promise<NextTrackPick[]> {
   const ranked = [...run.passing].sort((a, b) => b.quality - a.quality);
   const kept: Graded[] = [];
@@ -700,7 +721,7 @@ async function releasedPicks(run: Run, want: number, notes: string[], defer?: De
     for (const pick of batch) {
       const release = releases.get(trackKey(pick.name, pick.artist));
       const swapped = release && sameRecording(pick.name, releaseTitle(release)) ? asRelease(run, pick, release, notes) : pick;
-      if (swapped) kept.push(swapped);
+      if (swapped && !(run.onePerArtist && sharesArtist(swapped, kept))) kept.push(swapped);
     }
   }
   return kept
@@ -907,6 +928,7 @@ async function newRun(
     exclude = [],
     excludeSongs = [],
     widen = false,
+    onePerArtist = false,
     context = {},
     target = null,
     budgetMs = SOURCE_BUDGET_MS,
@@ -937,6 +959,7 @@ async function newRun(
     seedKey,
     seedBpm: seed.bpm,
     count,
+    onePerArtist,
     widen,
     seenIds: new Set([seed.spotify_id, ...(pairedWith ? [pairedWith.spotify_id] : []), ...exclude]),
     seenKeys: new Set(name && artist ? [trackKey(name, artist)] : []),
