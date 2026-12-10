@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ddj400 } from "@/lib/midi/ddj-400.fixture";
+import { listenToInput, watchPorts } from "@/lib/midi/web-midi";
 import {
   DDJ_400,
   LEARN_CONTROLS,
@@ -423,5 +424,59 @@ describe("set sync", () => {
     expect(describePerformEvent({ ...base, type: "track_started", position: null }, title)).toBe(
       "An unplanned track started on Deck 2"
     );
+  });
+});
+
+describe("Web MIDI connection lifecycle", () => {
+  const fakePort = () => {
+    const port = { addEventListener: vi.fn(), removeEventListener: vi.fn(), close: vi.fn(() => Promise.resolve(port)) };
+    return port;
+  };
+
+  it("stopping the last listener closes the port it opened", async () => {
+    vi.useFakeTimers();
+    try {
+      const port = fakePort();
+      const handle = () => undefined;
+      const stop = listenToInput(port as unknown as MIDIInput, handle);
+      expect(port.addEventListener).toHaveBeenCalledWith("midimessage", handle);
+      stop();
+      expect(port.removeEventListener).toHaveBeenCalledWith("midimessage", handle);
+      await vi.runAllTimersAsync();
+      expect(port.close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't close a port that's listened to again straight away (a remount)", async () => {
+    vi.useFakeTimers();
+    try {
+      const port = fakePort();
+      listenToInput(port as unknown as MIDIInput, () => undefined)();
+      const stopAgain = listenToInput(port as unknown as MIDIInput, () => undefined);
+      await vi.runAllTimersAsync();
+      expect(port.close).not.toHaveBeenCalled();
+      stopAgain();
+      await vi.runAllTimersAsync();
+      expect(port.close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stopping the device watcher detaches it, but never a newer one", () => {
+    const access = { onstatechange: null as null | (() => void) };
+    const refresh = () => undefined;
+    const stop = watchPorts(access as unknown as MIDIAccess, refresh);
+    expect(access.onstatechange).toBe(refresh);
+    stop();
+    expect(access.onstatechange).toBeNull();
+
+    const first = watchPorts(access as unknown as MIDIAccess, refresh);
+    const newer = () => undefined;
+    watchPorts(access as unknown as MIDIAccess, newer);
+    first();
+    expect(access.onstatechange).toBe(newer);
   });
 });

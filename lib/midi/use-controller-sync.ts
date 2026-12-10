@@ -24,7 +24,7 @@ import {
   type SetInfo,
   type SyncState,
 } from "@/lib/midi/sync";
-import { listInputs, messageTime, sendSysex, webMidiSupported, type MidiPort } from "@/lib/midi/web-midi";
+import { listenToInput, listInputs, messageTime, sendSysex, watchPorts, webMidiSupported, type MidiPort } from "@/lib/midi/web-midi";
 
 export type MidiStatus = "unsupported" | "idle" | "connecting" | "denied" | "ready";
 
@@ -52,6 +52,8 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
   const [events, setEvents] = useState<PerformEvent[]>([]);
 
   const accessRef = useRef<MIDIAccess | null>(null);
+  const mountedRef = useRef(true);
+  const stopWatchRef = useRef<(() => void) | null>(null);
   const syncRef = useRef(sync);
   const setRef = useRef(set);
   const onEventRef = useRef(onEvent);
@@ -89,6 +91,8 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
     setConnection("connecting");
     try {
       const access = await navigator.requestMIDIAccess();
+      // Unmounted while the browser asked: don't attach anything that would outlive the panel.
+      if (!mountedRef.current) return;
       accessRef.current = access;
       const refreshPorts = () => {
         const ports = listInputs(access);
@@ -99,7 +103,8 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
             : (ports.find((p) => builtInMapping(p.name)) ?? ports[0])?.id ?? null
         );
       };
-      access.onstatechange = refreshPorts;
+      stopWatchRef.current?.();
+      stopWatchRef.current = watchPorts(access, refreshPorts);
       refreshPorts();
       setConnection("ready");
     } catch {
@@ -133,9 +138,17 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
       const result = applyEvent(syncRef.current, control, messageTime(event), setRef.current);
       commit(result.sync, result.events);
     };
-    port.addEventListener("midimessage", handle);
-    return () => port.removeEventListener("midimessage", handle);
+    return listenToInput(port, handle);
   }, [inputId, commit, setLearning]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stopWatchRef.current?.();
+      stopWatchRef.current = null;
+    };
+  }, []);
 
   // Re-read once a second so a deck that overran its track loses confidence.
   useEffect(() => {
