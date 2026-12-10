@@ -95,6 +95,14 @@ In version order, each before merging its PR:
 
 Keep until #31 merges: `murmur/phase-1-foundations`, `phase-6-review`, `phase-7-integrations`. Keep until #65 merges: `murmur/recs-2a-quality`, `recs-3-agent-and-mcp`.
 
+## Integration check (02:08 UTC)
+
+`main` + #104 + #118 + #125 merged locally (only `CHANGELOG.md` conflicts):
+- build passes, tsc 0 errors, 1473 unit tests pass;
+- e2e for full-screen pages, guest requests, Studio, Perform mode and Prep: 15/17. The two failures are the known off-plan test (fixed in #31) and the timing-sensitive tap-tempo test, which passes when re-run alone.
+
+A mock-mode preview of that integration build runs on this VM (port 3500, behind Murmur sign-in) while it's up.
+
 ## The 5 most valuable next steps
 
 1. **Merge #31** after applying its 7 migrations. It brings Review, Spotify sign-in, accounts and the Phase 8 security fixes, and repairs `main`'s e2e. Then #93 (sidebar). Then run Part 7: full mock e2e on `main` and a read-only production smoke of every page, including Review.

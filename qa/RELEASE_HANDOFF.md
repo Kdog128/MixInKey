@@ -105,6 +105,15 @@ Also safe: `murmur/phase-11-key-shift` and `murmur/phase-13-venues`. Each has 1 
 
 ## Exact next action
 
-1. Check the helpers' PRs: `murmur/release-fix-ai-picks-review`, `murmur/release-ui-a11y`, `murmur/release-ui-layout`. Each needs a Macroscope review, fixes for findings, and a "Ready to merge" comment.
-2. Check Macroscope on #98 and #104, fix any findings, and post the merge-gate comments.
-3. When #31 merges: do the deferred hygiene; merge `main` into #96 if needed; refresh README / CHANGELOG / `qa/ROADMAP_COVERAGE.md`; run Part 7 (full mock e2e on `main`, read-only production smoke) and write `qa/RELEASE_REPORT.md`.
+Everything of mine is at a merge gate (02:10 UTC). Nothing has merged since #68 (00:42).
+1. When the owner merges:
+   - merge `main` into my still-open PRs if they conflict (expect `CHANGELOG.md` only; keep both entries);
+   - after #31 lands: do the deferred hygiene (untrack `tsconfig.tsbuildinfo`, add `.claude/**` to `vitest.config.mts`'s `exclude`) and fold #31's features into the README.
+2. **Part 7**, once #31, #93 and the release PRs are on `main`:
+   - `pnpm build && E2E_SERVER=start pnpm test:e2e` on `main` (expect green once #31 and #93 land; `qa/e2e/prep.test.mjs`'s tap-tempo test is timing-flaky under CPU load, so re-run it alone if it fails);
+   - the read-only production crawl (`/home/murmur/pw/crawl/` on this VM, or re-create it: every route at 1440×900 and 390×844, console errors, failed requests, overflow, links; no writes);
+   - fill in `qa/RELEASE_REPORT.md`'s Part 7 section.
+3. UI: after the owner's #109 lands, update `docs/DESIGN_SYSTEM.md` §2.5 to its direction (on #105), then do PR A (type & spacing, UI-02, UI-15) and B2 (components, UI-05, 11, 13, 14).
+4. Keep `qa/RELEASE_LOG.md` and this file current.
+
+**Preview:** an integration build of `main` + #104 + #118 + #125 (local branch `release-preview` in `/home/murmur/workspace/wt-main`, not pushed) runs in mock mode on port 3500, behind Murmur's sign-in (Murmur port URL). It only lives while this VM is up.
