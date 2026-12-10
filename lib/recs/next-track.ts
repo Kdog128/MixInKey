@@ -721,7 +721,13 @@ async function releasedPicks(run: Run, want: number, notes: string[], defer?: De
     for (const pick of batch) {
       const release = releases.get(trackKey(pick.name, pick.artist));
       const swapped = release && sameRecording(pick.name, releaseTitle(release)) ? asRelease(run, pick, release, notes) : pick;
-      if (swapped && !(run.onePerArtist && sharesArtist(swapped, kept))) kept.push(swapped);
+      if (!swapped) continue;
+      // One per artist: regrading can reorder an artist's picks, so a better one replaces a weaker one already kept.
+      const clashes = run.onePerArtist ? kept.filter((p) => sharesArtist(swapped, [p])) : [];
+      if (clashes.every((p) => swapped.quality > p.quality)) {
+        for (const p of clashes) kept.splice(kept.indexOf(p), 1);
+        kept.push(swapped);
+      }
     }
   }
   return kept

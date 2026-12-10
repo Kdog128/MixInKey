@@ -609,6 +609,23 @@ describe("DJ sets and Beatport (production pair)", () => {
     expect(outcome.tracks.length).toBeGreaterThan(0);
   });
 
+  it("one per artist keeps the artist's best pick after Beatport regrading", async () => {
+    const real = await mockProviders.cachePool();
+    const like = real.find((r) => r.title?.startsWith("Late Checkout")) ?? real[0];
+    const twin = (id: string, title: string, camelot: string) => ({ ...like, spotify_id: id, title, artist: "Twin Artist", bpm: 126, camelot_label: camelot });
+    // First Light ranks above Second Light until Beatport puts it at 9A and 136 BPM.
+    const release = { url: "u", title: "First Light", mix: null, artists: ["Twin Artist"], label: null, bpm: 136, key: "E Minor", release_date: null };
+    const outcome = await run(
+      seedOf(TRACK_2),
+      withResearch({
+        cachePool: vi.fn(async () => [twin("twin-a", "First Light", "8A"), twin("twin-b", "Second Light", "9A"), ...real]),
+        beatportReleases: vi.fn(async () => new Map([[trackKey("First Light", "Twin Artist"), release]])),
+      }),
+      { count: 8, sources: ["cache"], onePerArtist: true }
+    );
+    expect(outcome.tracks.filter((t) => t.artist === "Twin Artist").map((t) => t.spotify_id)).toEqual(["twin-b"]);
+  });
+
   it("keeps looking when Beatport regrading drops a kept pick below the next one", async () => {
     const none = withResearch({ beatportReleases: vi.fn(async () => new Map()) });
     const [, second] = (await run(seedOf(TRACK_2), none, { count: 2 })).tracks;
