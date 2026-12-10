@@ -32,7 +32,7 @@
  * `WORKER_HEADER`, and a route that expects it passes the same `scope` (the
  * Dig worker's tick: `dig-run:<id>`).
  *
- * Server only. Key exports: `readVisitor`, `rememberClaim`, `workerProof`,
+ * Server only. Key exports: `readVisitor`, `isClaimedVisitor`, `rememberClaim`, `workerProof`,
  * `WORKER_HEADER`, `ACCOUNT_REQUIRED_CODE`, `forgetClaimCache`.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -91,6 +91,12 @@ async function claimOwner(clientId: string, now: number): Promise<Owner> {
   const owner = (data as { user_id: string } | null)?.user_id ?? null;
   remember(clientId, owner, owner ? Infinity : now + UNCLAIMED_TTL_MS);
   return { ok: true, owner };
+}
+
+/** Whether an account has claimed `clientId`: true / false, or null when it couldn't be checked. */
+export async function isClaimedVisitor(clientId: string, now = Date.now()): Promise<boolean | null> {
+  const owner = await claimOwner(clientId, now);
+  return owner.ok ? owner.owner != null : null;
 }
 
 const NO_STORE = { "Cache-Control": "no-store" };

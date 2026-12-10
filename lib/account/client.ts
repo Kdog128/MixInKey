@@ -11,7 +11,8 @@
  *
  * Used by `components/settings/account-card.tsx`. Key exports:
  * `useAccountStatus`, `sendSignInLink`, `providerSignInUrl`, `claimData`,
- * `switchToAccount`, `signOut`, `takeAccountReturn`, `AccountApiError`.
+ * `switchToAccount`, `signOut`, `visitorAfterSignOut`, `takeAccountReturn`,
+ * `AccountApiError`.
  */
 import { useCallback, useEffect, useState } from "react";
 import { ACCOUNT_RETURN_PARAM, accountReturnMessage, type AccountStatus, type ClaimMode, type ClaimResult } from "@/lib/account/model";
@@ -72,17 +73,26 @@ export function switchToAccount(canonical: string, { rememberGuest }: { remember
   window.location.reload();
 }
 
-/** Signs out here and goes back to this device's own guest id (or a fresh one), then reloads. */
+/**
+ * The visitor id a browser goes back to on sign-out: the guest id it saved
+ * when it adopted the account's data, else its current id when that's still
+ * an unclaimed guest (signed in, never claimed), else null (a fresh one).
+ */
+export function visitorAfterSignOut(saved: string | null, current: string, keepCurrent: boolean): string | null {
+  return saved ?? (keepCurrent ? current : null);
+}
+
+/** Signs out here and goes back to this device's own guest data (or a fresh guest id), then reloads. */
 export async function signOut(): Promise<void> {
-  await call("/api/account", { method: "DELETE" });
-  let guest: string | null = null;
+  const { keep_visitor } = await call<{ signed_out: true; keep_visitor?: boolean }>("/api/account", { method: "DELETE" });
+  let saved: string | null = null;
   try {
-    guest = localStorage.getItem(GUEST_ID_KEY);
+    saved = localStorage.getItem(GUEST_ID_KEY);
     localStorage.removeItem(GUEST_ID_KEY);
   } catch {
-    // Storage blocked: fresh guest id.
+    // Storage blocked: nothing saved.
   }
-  setVisitorClientId(guest);
+  setVisitorClientId(visitorAfterSignOut(saved, getVisitorClientId(), keep_visitor !== false));
   window.location.reload();
 }
 

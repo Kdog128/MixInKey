@@ -146,10 +146,19 @@ describe("accounts (Supabase Auth, mock mode)", () => {
   it("signs out: the session goes, the data stays with the account", async () => {
     await signIn("dj@example.com");
     await claimAs("claim");
-    expect((await signOut()).status).toBe(200);
+    const out = await signOut(req("/api/account", { method: "DELETE" }));
+    expect(out.status).toBe(200);
+    expect(await out.json()).toEqual({ signed_out: true, keep_visitor: false }); // the id is the account's now: the browser starts a fresh guest
     expect(jar.has("mik_account")).toBe(false);
     expect((await account()).user).toBeNull();
     expect(await gigNames(LAPTOP)).toEqual(["Laptop gig"]);
+  });
+
+  it("signing out before claiming keeps this browser on its own guest id and data", async () => {
+    await signIn("dj@example.com");
+    const out = await signOut(req("/api/account", { method: "DELETE" }));
+    expect(await out.json()).toEqual({ signed_out: true, keep_visitor: true });
+    expect(await gigsAs(LAPTOP)).toEqual({ status: 200, code: null, names: ["Laptop gig"] });
   });
 
   it("refuses a forged or reused code, a bad email, an unknown provider, and a foreign mock redirect", async () => {
@@ -235,7 +244,7 @@ describe("claimed visitor ids are bound to their account (Phase 8)", () => {
     await claimAs("claim");
     const copied = jar.get("mik_account")!;
     expect(await gigsAs(LAPTOP)).toMatchObject({ status: 200 });
-    expect((await signOut()).status).toBe(200);
+    expect((await signOut(req("/api/account", { method: "DELETE" }))).status).toBe(200);
     jar.set("mik_account", copied); // someone kept a copy of the cookie
     expect(await gigsAs(LAPTOP)).toEqual(DENIED);
     expect(jar.has("mik_account")).toBe(false); // and it's cleared on sight
@@ -317,7 +326,7 @@ describe("claimed visitor ids are bound to their account (Phase 8)", () => {
   it("after sign-out the id needs the session again", async () => {
     await signIn("dj@example.com");
     await claimAs("claim");
-    await signOut();
+    await signOut(req("/api/account", { method: "DELETE" }));
     expect(await gigsAs(LAPTOP)).toEqual(DENIED);
     await signIn("dj@example.com");
     expect((await gigsAs(LAPTOP)).status).toBe(200);

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { AccountStatus } from "@/lib/account/model";
 import { clearAccountSession, verifiedAccount } from "@/lib/account/session";
 import { loadClaimPreview } from "@/lib/account/store";
-import { readVisitor } from "@/lib/account/visitor";
+import { isClaimedVisitor, readVisitor } from "@/lib/account/visitor";
 import { accountsConfig } from "@/lib/account/supabase-auth";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { readVisitorClientId } from "@/lib/visitor-id";
@@ -11,7 +11,11 @@ import { readVisitorClientId } from "@/lib/visitor-id";
  * `GET` — the account status for Settings: the `ACCOUNTS` flag, who's signed
  * in (verified with Supabase) and, for this browser's visitor id
  * (`x-client-id`), the claim preview (counts on both sides). `DELETE` — sign
- * out (the Supabase session and the cookie; the data stays with the account).
+ * out (the Supabase session and the cookie; the data stays with the account),
+ * answering `keep_visitor`: whether this browser can stay on its visitor id
+ * (true unless an account has claimed it — a guest who signed in without
+ * claiming keeps their data; when the check fails it says true, because a
+ * locked id offers "start fresh" while a dropped one is lost to the browser).
  * The preview reads the raw visitor id on purpose: it shows another
  * account's claim only as taken, which Settings explains. `locked` says
  * whether the other routes refuse this id (`readVisitor`).
@@ -43,10 +47,12 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(status, { headers: { "cache-control": "no-store" } });
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   const config = accountsConfig();
   if (!config.enabled) return NextResponse.json({ error: "Accounts are off" }, { status: 404 });
   const account = await verifiedAccount(config);
   await clearAccountSession(config, account?.accessToken ?? null);
-  return NextResponse.json({ signed_out: true });
+  const clientId = readVisitorClientId(request);
+  const claimed = clientId ? await isClaimedVisitor(clientId) : null;
+  return NextResponse.json({ signed_out: true, keep_visitor: claimed !== true });
 }
