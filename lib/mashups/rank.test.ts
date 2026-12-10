@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMusicalKeyString } from "@/lib/camelot";
-import { scoreMatch, sharedGenres, vocalKeyFit } from "@/lib/mashups/rank";
+import { scoreMatch, sharedGenres, shiftedVocalKey, vocalKeyFit } from "@/lib/mashups/rank";
 
 const key = (label: string) => parseMusicalKeyString(label)!;
 
@@ -18,6 +18,15 @@ describe("vocalKeyFit", () => {
 
   it("gives up when nothing within ±3 semitones fits", () => {
     expect(vocalKeyFit(key("8A"), key("9B"), 124)).toBeNull();
+  });
+});
+
+describe("shiftedVocalKey", () => {
+  it("is where the shift takes the vocal, which needn't be the instrumental's key", () => {
+    expect(shiftedVocalKey("3A", -1)).toBe("8A");
+    expect(shiftedVocalKey("3B", -1)).toBe("8B"); // over an 8A instrumental: relative, not 8A
+    expect(shiftedVocalKey("8A", 1)).toBe("3A");
+    expect(shiftedVocalKey(null, -1)).toBeNull();
   });
 });
 

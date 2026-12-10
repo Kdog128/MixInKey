@@ -4,7 +4,8 @@
  * The guest pages' link to MixInKey (React): this phone's random device id
  * (`x-guest-device`, only ever hashed on the server, so one guest's limits
  * aren't shared with everyone on the venue's Wi-Fi), the page's view polled
- * every `VIEW_POLL_MS` while visible (`GET /api/guest/<token>`), and the two
+ * every `VIEW_POLL_MS` while visible (`GET /api/guest/<token>`) until the link
+ * turns out to be gone, and the two
  * things a guest can do: send a request or suggestion (`POST`), and send a
  * batch of reactions (`POST …/react`).
  *
@@ -35,7 +36,10 @@ export function useGuestView(token: string) {
     setLoad((current) => (current.status === "ready" ? current : { status: "error", message: body?.error ?? "Can't reach the DJ right now. Check your connection." }));
   }, [token]);
 
+  // A dead link stays dead (turned off, or expired): stop asking.
+  const gone = load.status === "gone";
   useEffect(() => {
+    if (gone) return;
     const first = window.setTimeout(() => void refresh(), 0);
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
@@ -44,7 +48,7 @@ export function useGuestView(token: string) {
       window.clearTimeout(first);
       window.clearInterval(id);
     };
-  }, [refresh]);
+  }, [refresh, gone]);
 
   return { load, refresh };
 }

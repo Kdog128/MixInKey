@@ -115,6 +115,32 @@ describe("runAgent (scripted Claude, real tools and verification)", () => {
     expect(outcome.picks.every((p) => p.source === "agent")).toBe(true);
   });
 
+  it("never picks a track already in the set so far", async () => {
+    const first = await runAgent(REQUEST, { providers: mockProviders });
+    const played = first.picks[0];
+    const outcome = await runAgent(
+      { ...REQUEST, context: { set_so_far: [{ name: played.name, artist: played.artist }] } },
+      { providers: mockProviders }
+    );
+    expect(outcome.picks.map((p) => p.spotify_id)).not.toContain(played.spotify_id);
+    expect(outcome.dropped).toContainEqual({ spotify_id: played.spotify_id, why: "already in the set" });
+  });
+
+  it("keeps the deadline while it verifies the submitted picks", async () => {
+    // Claude's turn ends fast; then a genre lookup during verification never answers.
+    const stalled = { ...mockProviders, trackGenres: () => new Promise<never>(() => {}), artistGenres: () => new Promise<never>(() => {}) };
+    const outcome = await runAgent(REQUEST, { providers: stalled, config: { ...agentConfig(), timeoutMs: 200 } });
+    expect(outcome).toMatchObject({ status: "timeout", picks: [] });
+    expect(outcome.message).toMatch(/longer than/);
+  });
+
+  it("returns an error outcome when verification fails", async () => {
+    const broken = { ...mockProviders, trackGenres: async () => Promise.reject(new Error("db down")), artistGenres: async () => Promise.reject(new Error("db down")) };
+    const outcome = await runAgent(REQUEST, { providers: broken });
+    expect(outcome).toMatchObject({ status: "error", picks: [] });
+    expect(outcome.message).toMatch(/couldn’t be checked/);
+  });
+
   it("times out cleanly", async () => {
     const slow = { ...mockProviders, publicPlaylists: () => new Promise<never>(() => {}) };
     const outcome = await runAgent(REQUEST, { providers: slow, config: { ...agentConfig(), timeoutMs: 50 } });
