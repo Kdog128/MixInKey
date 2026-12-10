@@ -31,6 +31,8 @@ export function SpotifyConnection() {
     try {
       await disconnectSpotify();
       toast({ title: "Spotify disconnected", description: "MixInKey forgot the connection in this browser. Your taste profile keeps the top artists until you remove them on the Taste page." });
+    } catch {
+      toast({ title: "Couldn’t disconnect Spotify", description: "The server didn’t answer. Try again in a moment.", variant: "destructive" });
     } finally {
       setBusy(null);
     }

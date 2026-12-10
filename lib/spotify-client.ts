@@ -56,9 +56,14 @@ export function spotifyConnectUrl(returnTo = `${window.location.pathname}${windo
   return `/api/auth/spotify?return_to=${encodeURIComponent(returnTo)}`;
 }
 
+/** Forgets the connection in this browser. Rejects when the server didn't (the status is refreshed either way). */
 export async function disconnectSpotify(): Promise<void> {
-  const res = await fetch("/api/me/spotify", { method: "DELETE" });
-  publish(res.ok ? ((await res.json()) as SpotifyStatus) : await fetchSpotifyStatus(true));
+  const res = await fetch("/api/me/spotify", { method: "DELETE" }).catch(() => null);
+  if (!res?.ok) {
+    await fetchSpotifyStatus(true);
+    throw new Error(`Spotify disconnect failed (${res?.status ?? "network"})`);
+  }
+  publish((await res.json()) as SpotifyStatus);
 }
 
 export type SpotifyReturn = "connected" | "denied" | "state" | "not_allowlisted" | "failed";
