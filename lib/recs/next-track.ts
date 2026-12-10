@@ -31,7 +31,7 @@
  * passes, `empty` says why, so the UI never shows a bare "no suggestions".
  *
  * `gradeTracks` holds tracks found elsewhere (the Claude agent's verified
- * picks) to the same bar, and `styleTags` reads a track's style tags the way
+ * picks) to the same bar and, with a vibe, the same energy fit, and `styleTags` reads a track's style tags the way
  * grading does.
  */
 import {
@@ -1232,7 +1232,17 @@ export async function gradeTracks(
 ): Promise<{ picks: NextTrackPick[]; dropped: Array<{ spotify_id: string; why: string }> }> {
   const { run, name, artist, segment } = await newRun(seed, options);
   const artists = segment.lowConfidence ? segment.artists : splitArtists(artist);
-  run.profile = await styleProfile(options.providers, seed.spotify_id, cleanTitle(name), artists);
+  // A vibe scores these as it scores the engine's picks: the seed's and every track's energy, in one bounded lookup.
+  const ids = [seed.spotify_id, ...found.map((f) => f.track.id)];
+  const [profile, energies] = await Promise.all([
+    styleProfile(options.providers, seed.spotify_id, cleanTitle(name), artists),
+    run.vibe ? inTime("energies", options.budgetMs ?? SOURCE_BUDGET_MS, options.providers.energies(ids), new Map<string, number>()) : null,
+  ]);
+  run.profile = profile;
+  if (run.vibe && energies) {
+    run.vibe.seed = energies.get(seed.spotify_id) ?? null;
+    for (const [id, energy] of energies) if (id !== seed.spotify_id) run.vibe.tracks.set(id, energy);
+  }
 
   const dropped: Array<{ spotify_id: string; why: string }> = [];
   const graded: Graded[] = [];
