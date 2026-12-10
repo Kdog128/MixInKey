@@ -47,11 +47,11 @@ Owner's brief (Kdog128, 2026-12-10): get Kdog128/MixInKey (Next.js 16, Supabase,
 
 | PR | Branch | What | State |
 | --- | --- | --- | --- |
-| Kdog128/MixInKey#98 | `murmur/release-fix-e2e` | Venue e2e checks recommendations again | Ready to merge (my documented review; Macroscope skipped it as test-only) |
+| Kdog128/MixInKey#98 | `murmur/release-fix-e2e` | Venue e2e checks recommendations again | **Merged** 23:00 (my documented review; Macroscope skipped it as test-only) |
 | Kdog128/MixInKey#100 | `murmur/release-hygiene` | Re-runnable migrations, schema check, `docs/MIGRATIONS.md` | Ready to merge |
-| Kdog128/MixInKey#104 | `murmur/release-fix-guest-pages` | Dead guest links stop polling; no app chrome under full-screen pages | Ready to merge |
+| Kdog128/MixInKey#104 | `murmur/release-fix-guest-pages` | Dead guest links stop polling; no app chrome under full-screen pages | **Merged** 23:00 |
 | Kdog128/MixInKey#105 | `murmur/release-ui-audit` | `qa/UI_AUDIT.md`, `docs/DESIGN_SYSTEM.md` | Waiting on #109's direction for §2.5 |
-| Kdog128/MixInKey#108 | `murmur/release-fix-ai-picks-review` | The 9 Macroscope findings on #50 | Ready to merge |
+| Kdog128/MixInKey#108 | `murmur/release-fix-ai-picks-review` | The #50 findings #102 didn't cover (5) | Narrowed after #102 merged; re-review requested |
 | Kdog128/MixInKey#118 | `murmur/release-ui-layout` | Layout pass (UI-09, UI-10) | Ready to merge |
 | Kdog128/MixInKey#125 | `murmur/release-ui-a11y` | Accessibility pass (UI-01, 03, 06, 16, 17) | Ready to merge |
 | (this branch) | `murmur/release-docs` | `qa/RELEASE_LOG.md`, this file; later the README/CHANGELOG/ROADMAP refresh and `qa/RELEASE_REPORT.md` | Not opened yet |

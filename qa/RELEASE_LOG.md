@@ -61,3 +61,10 @@ The release agent's timestamped steps, blockers and judgment calls (Murmur agent
 - **02:05** #125: Macroscope's re-run passed on ca25673, so I posted the merge gate. Opened the docs PR Kdog128/MixInKey#127, to merge last.
 - **02:10** Integration check: merged `main` + #104 + #118 + #125 locally (only `CHANGELOG.md` conflicts). Build, tsc, 1473 unit tests pass; e2e 15/17. The failures are the known off-plan test (#31) and a timing-flaky tap-tempo test (passes alone). Started a mock-mode preview of it on port 3500. Waiting at the merge gates.
 - **07:58** The review agent handed `venues-3` (Low) to #125, since it's the line next to that PR's change: the public-feed switch could be unchecked mid-save and was undone when the save returned. Fixed in 644ac4b (`disabled={saving}`), with an e2e test that holds the save open and fails without the fix. Asked Macroscope to re-run on #125. Still nothing merged since #68.
+- **23:00** The owner merged 23 of the review agent's fix PRs, #98, #104, #102 (AI picks guardrails, another agent), #35, #67 and #69. Deploys for #98 (215c10a) and #104 (247510e) are green. No migrations in any of them.
+- **23:05** #102 had fixed 6 of the same #50 findings as #108, in parallel. Merged `main` into #108 and took #102's code where both fixed the same thing (deadline and error outcome, the up-front key check, `tryDailyRun`, the exact `Bearer` check). Dropped #108's duplicates, so #108 now carries only the 5 fixes #102 lacks. tsc, lint, 1601 unit tests, build and the AI picks e2e pass. Updated #108's description and noted it on #50; asked Macroscope to re-run.
+- **23:10** Merged `main` into #100, #118, #125 and this branch (only `CHANGELOG.md` conflicted).
+  - #100: `test:db` 253/253, schema check 45/45.
+  - #118: unit tests pass; e2e matches `main`'s known failures.
+  - #125: build passes; gig-feed, prep and full-screen e2e 9/9.
+  - Added a CHANGELOG entry for the review fixes now live.

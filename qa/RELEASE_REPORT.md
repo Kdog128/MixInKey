@@ -13,10 +13,10 @@ The release agent (`mixinkey/release-cleanup`), 2026-12-10, 00:07–01:30 UTC so
 | PR | What | Status |
 | --- | --- | --- |
 | Kdog128/MixInKey#50 | Rescue AI picks + MCP server (stranded #28) | **Merged** 00:38 |
-| Kdog128/MixInKey#108 | Fix the 9 Macroscope findings on #50 (3 High, incl. an MCP rate-limit bypass), each with a test | Ready to merge |
-| Kdog128/MixInKey#98 | Venue e2e checks the room's recommendations again | Ready to merge (my documented review; Macroscope skipped it as test-only) |
+| Kdog128/MixInKey#108 | The Macroscope findings on #50 that Kdog128/MixInKey#102 (another agent, merged) didn't cover: invalid `submit_picks`, the MCP tool's BPM/key merge, the paired-track cache key, `cache_pool` tempo, the re-ask `exclude` | Narrowed after #102; re-review requested 23:06 |
+| Kdog128/MixInKey#98 | Venue e2e checks the room's recommendations again | **Merged** 23:00 (deploy green) (my documented review; Macroscope skipped it as test-only) |
 | Kdog128/MixInKey#100 | Every migration re-runnable; `test:db` applies twice; read-only `qa/db/check-schema.sql`; `docs/MIGRATIONS.md` | Ready to merge |
-| Kdog128/MixInKey#104 | Dead guest links stop polling; no hidden app nav or artwork wall under full-screen guest/crowd pages | Ready to merge |
+| Kdog128/MixInKey#104 | Dead guest links stop polling; no hidden app nav or artwork wall under full-screen guest/crowd pages | **Merged** 23:00 (deploy green) |
 | Kdog128/MixInKey#105 | `qa/UI_AUDIT.md` + `docs/DESIGN_SYSTEM.md` (docs only) | Needs 2 owner answers (card tint, logo gradient) |
 | Kdog128/MixInKey#118 | Layout pass: phone rows that fit, no text on the artwork wall (UI-09, UI-10) | Ready to merge |
 | Kdog128/MixInKey#125 | Accessibility: text below AA 26% → 0.6% (desktop) and 35% → 0.2% (phone); focus ring 2.05 → 6.97:1; phone targets under 24 px 183 → 58; skip link; reduced motion | Ready to merge (Macroscope's one finding fixed, re-review passed) |
@@ -45,11 +45,11 @@ Every PR above had a Macroscope review with no open findings, or my own document
 | --- | --- | --- |
 | Migrations weren't re-runnable (14 bare `create policy`); re-running `cycle_gigs` / `venues` would silently reset production's `search_path = ''` on 3 functions | High (production DB safety) | #100 |
 | #31's own 5 bare policies | High | Patch posted on #31 |
-| MCP `Bearer <token> extra` bypassed rate limits (Macroscope on #50) | High (cost) | #108 |
+| MCP `Bearer <token> extra` bypassed rate limits (Macroscope on #50) | High (cost) | #102 (merged) |
 | AI picks: invalid Camelot key → 500 after spending a run; invalid `submit_picks` ends the run; BPM dropped on partial lookups (Macroscope on #50) | High | #108 |
-| 6 more AI picks / MCP findings (deadline, cache key, cache_pool, usage race, exclude) | Medium | #108 |
-| Expired guest links poll forever (production crawl) | Low | #104 |
-| Hidden app nav in the tab order under full-screen guest/crowd pages; ~60 unseen cover images on a guest's phone | Medium (a11y, data) | #104 |
+| 6 more AI picks / MCP findings | Medium | deadline and usage race: #102 (merged); cache key, cache_pool, exclude: #108 |
+| Expired guest links poll forever (production crawl) | Low | #104 (merged) |
+| Hidden app nav in the tab order under full-screen guest/crowd pages; ~60 unseen cover images on a guest's phone | Medium (a11y, data) | #104 (merged) |
 | Sidebar would scroll at all 3 laptop sizes once #31 adds 3 items | Medium | Kdog128/MixInKey#93 (dedicated agent); my #96 closed in its favour |
 | `qa/e2e/navigation.test.mjs` and 6 other e2e tests broken by #68 on `main` (65/73) | Medium (CI signal) | Fixed in #31 (17c77c4) and #93 |
 | `main` had 3 `tsc` errors (`fetchBridgeTracks`) | Low | #50 / #68 |
@@ -106,7 +106,7 @@ A mock-mode preview of that integration build runs on this VM (port 3500, behind
 ## The 5 most valuable next steps
 
 1. **Merge #31** after applying its 7 migrations. It brings Review, Spotify sign-in, accounts and the Phase 8 security fixes, and repairs `main`'s e2e. Then #93 (sidebar). Then run Part 7: full mock e2e on `main` and a read-only production smoke of every page, including Review.
-2. **Merge the ready release fixes** (#100, #104, #108, #98) and the review agent's fix PRs. #108 and #100 close real cost and database risks.
+2. **Merge the remaining release fixes** (#100, #108). #100 closes a real database risk, and #108 closes the AI picks gaps #102 left. #98, #104 and 23 of the review agent's fix PRs are merged.
 3. **Decide on #109's look** (it answers #105's two questions), merge #118 and the accessibility PR, then type scale (A) and components (B2) on top of #109.
 4. **Recs quality:** have the recs agent land the one-per-artist and seed-exclusion fix with tests, and make the engine return picks for the mock catalog so mock QA covers recommendations.
 5. **Check production's schema against the files** (`qa/db/check-schema.sql`, read-only) after each migration batch, and once with `supabase db dump` + `BASELINE_SQL=… pnpm test:db`.
