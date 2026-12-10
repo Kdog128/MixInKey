@@ -301,7 +301,6 @@ describe("reactions in the shared Krate model", () => {
 
     it("without the migration, two take-backs at once undo the 🔥 once", async () => {
       await recordReaction(unmigrated(db), CLIENT, holdTheFloor, "fire");
-      await new Promise((resolve) => setTimeout(resolve, 2)); // the taste CAS goes by updated_at, to the millisecond in the mock
       // Both read the 🔥 before either deletes it: the first delete waits until the second is sent.
       let arrived = 0;
       let both!: () => void;
@@ -351,9 +350,7 @@ describe("reactions in the shared Krate model", () => {
       artists: { duskline: 1, "kilo harbor": 1 },
       styles: { "tech house": 1, "deep house": 1 },
     });
-    // And once the profile exists: two more at once. The mock stamps updated_at to the millisecond (Postgres
-    // to the microsecond, per transaction), so leave a tick after the last write or it can't tell them apart.
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    // And once the profile exists: two more at once.
     await Promise.all([recordReaction(db, CLIENT, holdTheFloor, "ice"), recordReaction(db, CLIENT, staticBloom, "ice")]);
     expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: -1, "kilo harbor": -1 });
   });
