@@ -4,7 +4,8 @@
  *
  * `parseLineup` reads what a DJ pastes from a festival site or poster:
  * - acts are separated by new lines, commas, semicolons, bullets (• · ● ▪ |)
- *   and spaced slashes (" / ");
+ *   and spaced slashes (" / ") — not inside brackets ("Bicep (live, UK)" is
+ *   one act);
  * - one act can be several artists: "A b2b B" (also b3b/b4b), "A vs B",
  *   "A x B" (lower-case x only) — each side is scored, the act keeps its
  *   billing;
@@ -74,9 +75,27 @@ const TIME_RANGE_RE = new RegExp(String.raw`\b(?:${CLOCK}${SEP}${LOOSE}|${LOOSE}
 const CLOCK_RE = new RegExp(String.raw`\b${CLOCK}(?=\W|$)`, "gi");
 const BRACKET_B2B_RE = /[([]\s*((?:b[2-4]b|vs\.?|versus|x)\s+[^)\]]+)[)\]]/gi;
 const BRACKETS_RE = /\s*[([][^)\]]*[)\]]/g;
-const SET_NOTE_RE = new RegExp(String.raw`\s+(?:[-–—]\s*(?:${SET_NOTES})|(?:${SET_NOTES.replace(/^live\|/, "")}))$`, "i");
+const SET_NOTE_RE = new RegExp(String.raw`\s+(?:[-–—]\s*)?(?:${SET_NOTES})$`, "i");
 const BULLET_RE = /^\s*(?:[-–—*•·●▪◦►▸>]+|\d{1,3}[.)])\s*/;
-const SPLIT_RE = /\s*(?:[,;|•·●▪]|\s\/\s|\s+[-–—]\s+(?=\S))\s*/;
+const SPLIT_RE = /\s*(?:[,;|•·●▪]|\s\/\s|\s+[-–—]\s+(?=\S))\s*/g;
+/** A closed bracket on one line: "(live, UK)", "[b2b Mo, Rina]". */
+const CLOSED_BRACKET_RE = /[([][^)\]]*[)\]]/g;
+
+/** Splits a line into billings on separators outside closed brackets ("Bicep (live, UK), Floating Points" → 2). */
+function splitBillings(line: string): string[] {
+  const protectedSpans = [...line.matchAll(CLOSED_BRACKET_RE)].map((m) => [m.index, m.index + m[0].length] as const);
+  const inside = (at: number) => protectedSpans.some(([from, to]) => at > from && at < to);
+  const parts: string[] = [];
+  let start = 0;
+  for (const m of line.matchAll(SPLIT_RE)) {
+    const separator = m.index + m[0].search(/\S/);
+    if (inside(separator)) continue;
+    parts.push(line.slice(start, m.index));
+    start = m.index + m[0].length;
+  }
+  parts.push(line.slice(start));
+  return parts;
+}
 /** b2b / vs (any case) split an act; "x" only in lower case ("Malcolm X" stays whole). */
 const BILLING_SPLIT_RE = /\s+(?:b[2-4]b|vs\.?|versus)\s+/i;
 const X_SPLIT_RE = /\s+x\s+/;
@@ -158,7 +177,7 @@ export function parseLineup(text: string): Lineup {
       if (!colon) continue;
       line = colon[2];
     }
-    for (const part of line.split(SPLIT_RE)) {
+    for (const part of splitBillings(line)) {
       const act = parseAct(part, { day, stage });
       if (!act) continue;
       const key = actKey(act);

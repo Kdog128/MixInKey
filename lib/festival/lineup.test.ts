@@ -63,6 +63,15 @@ TBA`);
     expect(parseAct("Rina Okoro (b2b Mo Bassington)")?.artists).toEqual(["Rina Okoro", "Mo Bassington"]);
   });
 
+  it("strips a bare trailing 'live' like ' - live' and '(live)'", () => {
+    expect(parseLineup("Bicep live\nKayla Strand LIVE\nDex Carrow (live)").acts.map((a) => a.name)).toEqual(["Bicep", "Kayla Strand", "Dex Carrow"]);
+  });
+
+  it("doesn't split inside brackets: '(live, UK)' is a note, not another act", () => {
+    expect(parseLineup("Bicep (live, UK), Floating Points; Kayla Strand [DJ set | AUS]").acts.map((a) => a.name)).toEqual(["Bicep", "Floating Points", "Kayla Strand"]);
+    expect(parseLineup("Rina Okoro (b2b Mo Bassington), Dex Carrow").acts.map((a) => a.artists)).toEqual([["Rina Okoro", "Mo Bassington"], ["Dex Carrow"]]);
+  });
+
   it("keeps distinct non-Latin acts (they used to fold to the same empty key)", () => {
     expect(parseLineup("山田太郎\n田中花子\nМурат Насыров\n山田太郎").acts.map((a) => a.name)).toEqual(["山田太郎", "田中花子", "Мурат Насыров"]);
   });
