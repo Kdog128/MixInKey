@@ -14,6 +14,10 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 - The fixture golden-set test now fails when a 👎 pick reaches a top 3 or a seed loses all its 👍 picks, instead of below +0.80. New picks nobody has rated yet lower the score but aren't regressions; the score is still reported in every PR.
 
+#### Fixed
+
+- **New this week** finds new releases on Spotify's Personal tier too. Spotify's new-releases feed isn't available there, so What's Next now searches Track 2's artists (and a few similar ones) for albums released in the last two weeks instead.
+
 ### Variety in What's Next (recs part 10)
 
 #### Changed
