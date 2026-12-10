@@ -30,9 +30,9 @@ Owner's brief (Kdog128, 2026-12-10): get Kdog128/MixInKey (Next.js 16, Supabase,
 | 1.2 AI picks + MCP | **Merged** as Kdog128/MixInKey#50. Macroscope found 9 issues after the merge; a helper is fixing them in `murmur/release-fix-ai-picks-review` (PR pending). |
 | 1.3 Mashups | **Merged** as Kdog128/MixInKey#37, by another agent. |
 | 1.4 key-shift leftover | Nothing to rescue (content already on `main`). |
-| 2 Review | Skipped (owner). |
-| 3.1 Sidebar fits | The owner's Kdog128/MixInKey#68 regrouped and compacted the nav. Kdog128/MixInKey#96 keeps it fitting once #31's 3 items land and fixes the nav e2e tests. **Ready to merge.** |
-| 3.2 Review in nav | Arrives with #31 (Gigs group: Gigs → Prep → Perform → Review, per #68's structure). |
+| 2 Review | Skipped (owner). The review agent's report: `qa/CODE_REVIEW.md` + `qa/CODE_REVIEW_REPORT.md` in Kdog128/MixInKey#99; 26 fix PRs; #91 adds migration `20261210000000_dig_renumber.sql`. |
+| 3.1 Sidebar fits | The owner's Kdog128/MixInKey#68 regrouped and compacted the nav. Kdog128/MixInKey#93 (dedicated sidebar agent) restructures it again (Gigs = one link, stages as gig tabs, You pinned) and tests the fit at 1440×900 / 1280×800 / 1280×720. My #90 and #96 are closed as superseded. |
+| 3.2 Review in nav | Arrives with #31. With #93, Review is a gig-page tab after Perform (dimmed until #31 lands). |
 | 3.3 Recs quality | Repro and tests posted on Kdog128/MixInKey#66. The recs agent is active in `lib/recs`. If it's idle 6+ h, fix it yourself (≤ 1 track per artist; never a seed or set track) in `murmur/release-fix-recs-diversity`. |
 | 3.4 Production crawl | Done (read-only). Two bugs, fixed in Kdog128/MixInKey#104. |
 | 4 UI | Audit and design doc in Kdog128/MixInKey#105 (two owner decisions inside). Helpers are writing PR D (accessibility, `murmur/release-ui-a11y`) and PR C (layout, `murmur/release-ui-layout`). PR A (type & spacing) and PR B (components; card tint needs the owner's answer on #105) aren't started. |
@@ -47,18 +47,17 @@ Owner's brief (Kdog128, 2026-12-10): get Kdog128/MixInKey (Next.js 16, Supabase,
 
 | PR | Branch | What | State |
 | --- | --- | --- | --- |
-| Kdog128/MixInKey#96 | `murmur/release-sidebar-room` | Sidebar room for 15 items; nav e2e for #68's groups | Ready to merge |
-| Kdog128/MixInKey#98 | `murmur/release-fix-e2e` | Venue e2e checks recommendations again | Macroscope correctness was skipped; re-requested |
+| Kdog128/MixInKey#98 | `murmur/release-fix-e2e` | Venue e2e checks recommendations again | Ready to merge (my documented review; Macroscope skipped it as test-only) |
 | Kdog128/MixInKey#100 | `murmur/release-hygiene` | Re-runnable migrations, schema check, `docs/MIGRATIONS.md` | Ready to merge |
-| Kdog128/MixInKey#104 | `murmur/release-fix-guest-pages` | Dead guest links stop polling; no app chrome under full-screen pages | Review pending |
+| Kdog128/MixInKey#104 | `murmur/release-fix-guest-pages` | Dead guest links stop polling; no app chrome under full-screen pages | Ready to merge |
 | Kdog128/MixInKey#105 | `murmur/release-ui-audit` | `qa/UI_AUDIT.md`, `docs/DESIGN_SYSTEM.md` | Needs the owner's 2 answers |
 | (this branch) | `murmur/release-docs` | `qa/RELEASE_LOG.md`, this file; later the README/CHANGELOG/ROADMAP refresh and `qa/RELEASE_REPORT.md` | Not opened yet |
 
-Merged: Kdog128/MixInKey#50. Closed: Kdog128/MixInKey#90 (superseded by #68).
+Merged: Kdog128/MixInKey#50. Closed: Kdog128/MixInKey#90 (superseded by #68), Kdog128/MixInKey#96 (superseded by #93).
 
 ## Known conflicts between open PRs
 
-- #96 and #31 both edit `qa/e2e/navigation.test.mjs`. The second to merge adds Review (Gigs) and Festival Match + Settings (You) to the expected lists.
+- #104 and #93 both edit `components/app-sidebar.tsx` / `app-mobile-nav.tsx`; they merge cleanly apart from `CHANGELOG.md`.
 - #100 and #31: clean textually. After both land, `pnpm test:db` fails on #31's 5 unguarded policies until #31 applies the patch I posted.
 - Deferred until #31 lands: untrack `tsconfig.tsbuildinfo` (it churns on every `tsc`), and add `.claude/**` to `vitest.config.mts`'s `exclude`. Both conflict with #31 today.
 
