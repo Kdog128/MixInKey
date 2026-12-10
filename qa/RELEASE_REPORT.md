@@ -18,7 +18,9 @@ The release agent (`mixinkey/release-cleanup`), 2026-12-10, 00:07–01:30 UTC so
 | Kdog128/MixInKey#100 | Every migration re-runnable; `test:db` applies twice; read-only `qa/db/check-schema.sql`; `docs/MIGRATIONS.md` | Ready to merge |
 | Kdog128/MixInKey#104 | Dead guest links stop polling; no hidden app nav or artwork wall under full-screen guest/crowd pages | Ready to merge |
 | Kdog128/MixInKey#105 | `qa/UI_AUDIT.md` + `docs/DESIGN_SYSTEM.md` (docs only) | Needs 2 owner answers (card tint, logo gradient) |
-| UI PR D (`murmur/release-ui-a11y`), C (`murmur/release-ui-layout`), B1 (`murmur/release-ui-surfaces`) | Accessibility, layout, gradient/glow | Being written by helpers |
+| Kdog128/MixInKey#118 | Layout pass: phone rows that fit, no text on the artwork wall (UI-09, UI-10) | Ready to merge |
+| UI PR D (`murmur/release-ui-a11y`) | Accessibility: contrast tokens, focus ring, tap targets, skip link | Being written by a helper |
+| UI PR B1 (gradient/glow) | — | Dropped: the owner's Kdog128/MixInKey#109 does it |
 | `murmur/release-docs` | README, ROADMAP "what's live", this report, log, handoff | Opened last, merge last |
 | Kdog128/MixInKey#90, #96 | Sidebar fit | Closed: superseded by the owner's #68 and the dedicated sidebar PR #93 |
 
@@ -97,6 +99,6 @@ Keep until #31 merges: `murmur/phase-1-foundations`, `phase-6-review`, `phase-7-
 
 1. **Merge #31** after applying its 7 migrations. It brings Review, Spotify sign-in, accounts and the Phase 8 security fixes, and repairs `main`'s e2e. Then #93 (sidebar). Then run Part 7: full mock e2e on `main` and a read-only production smoke of every page, including Review.
 2. **Merge the ready release fixes** (#100, #104, #108, #98) and the review agent's fix PRs. #108 and #100 close real cost and database risks.
-3. **Answer #105's two questions,** then merge the UI PRs in the order D → B1 → C, followed by A (type scale) and B2 (components).
+3. **Decide on #109's look** (it answers #105's two questions), merge #118 and the accessibility PR, then type scale (A) and components (B2) on top of #109.
 4. **Recs quality:** have the recs agent land the one-per-artist and seed-exclusion fix with tests, and make the engine return picks for the mock catalog so mock QA covers recommendations.
 5. **Check production's schema against the files** (`qa/db/check-schema.sql`, read-only) after each migration batch, and once with `supabase db dump` + `BASELINE_SQL=… pnpm test:db`.
