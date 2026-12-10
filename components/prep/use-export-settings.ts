@@ -79,7 +79,8 @@ export function useExportSettings(): ExportSettingsState {
           show(server);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(server));
         }
-        setSaved("server");
+        // Nothing on the server for this visitor yet: what shows is this browser's.
+        setSaved(data.saved ? "server" : "browser");
       })
       .catch(() => undefined);
     // Closing the dialog sends a pending edit now instead of dropping it.
