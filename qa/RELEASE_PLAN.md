@@ -1,6 +1,6 @@
 # Release plan: open PRs, merge order, migrations and env vars
 
-Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `130000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
+Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `140000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
 
 ## Where things stand
 
@@ -65,10 +65,11 @@ Never touch `sf7x7_*` tables; none of these files do.
 17. `20261209110000_claimed_ids_need_account.sql`. Replaces `mixinkey_client_id()` (the helper every per-visitor RLS policy uses) so a claimed visitor id opens nothing through the public anon key unless the request is signed in as the claiming account. The app itself uses the service key, so nothing changes for it.
 18. `20261209120000_tracklist_played_plan_only.sql`. Replaces `shared_tracklist()` so a tracklist link no longer returns the Spotify ids of planned tracks that were never played. The page reads the same.
 19. `20261209130000_backup_restore_venues.sql`. Replaces `restore_backup_replace()` so a backup "replace" restore takes venues and each gig's venue (backups now carry them), and so a column a row leaves out gets its default. Until it's applied, a replace of a file with venues answers "needs the database update" (merge still works).
+20. `20261209140000_backup_restore_merge.sql`. Adds `restore_backup_merge()`: a backup "merge" restore adds its rows in one transaction, so a refused row can't leave a set without its tracks. Until it's applied, merge works request by request as before.
 
 **C. Mashups (Kdog128/MixInKey#37, merged to `main` 2026-12-10) — apply now:**
 
-20. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
+21. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
 
 **Version collisions fixed** (owner request, 2026-12-09 23:33Z): `030000`, `050000` and `060000` were each used twice. Ours were renamed, SQL byte-identical:
 - `030000_dig_research_state` → `030500` (in 07b328f)
@@ -96,8 +97,8 @@ Results:
 
 | Run | Result |
 | --- | --- |
-| Version order (empty DB + inferred production schema) | **382 / 382 passed** (20 files, re-run after adding 130000) |
-| The real apply order: A, then C (already on `main`), then B | **382 / 382 passed** |
+| Version order (empty DB + inferred production schema) | **387 / 387 passed** (21 files, re-run after adding 140000) |
+| The real apply order: A, then C (already on `main`), then B | **387 / 387 passed** |
 | On a completely empty database (no production tables) | Fails at `020000_cycle_gigs` (`setlists` doesn't exist), as expected: these migrations extend production's existing tables. |
 
 **Not verified against the real production schema.** The VM has no Supabase credentials, and the live site doesn't ship the anon key, so I couldn't introspect production. To run the same check against the real schema (read-only, nothing applied to production):

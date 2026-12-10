@@ -8,7 +8,7 @@
 
 ---
 
-## Status (updated 2026-12-10 02:50Z)
+## Status (updated 2026-12-10 03:15Z)
 
 **Read `qa/RELEASE_PLAN.md` first** — it is the current source of truth for what is merged, what is open, the merge order, migrations per merge and env vars.
 
@@ -40,7 +40,7 @@
 - **Production schema not verified** — `qa/RELEASE_PLAN.md` gives the owner `supabase db dump` + `BASELINE_SQL=… pnpm test:db`.
 
 - **3 `tsc` errors in `components/compatibility-card.tsx`** (owned by the Compatibility dashboard agent) keep `typescript.ignoreBuildErrors: true`; the one-line fix is described in Kdog128/MixInKey#12. Don't add new type errors (`pnpm typecheck` should show only those 3).
-- **Migrations are files only.** Nothing has been applied anywhere but the throwaway local Postgres (`pnpm test:db`). Production deploys from `main` without them, so every DB-backed feature must show a "needs the database update" state instead of failing. The apply order for every track's migrations is in `qa/RELEASE_PLAN.md` ("Migrations", steps A–C; 20 files, 382/382 assertions in version order and in apply order). #31 adds `040000`, `045000`, `046000`, `047000`, `080000`, `090000`, `100000` (`update_taste_learned`: atomic partial updates of learned taste signals) `110000` (RLS: a claimed visitor id needs its account's session) `120000` (a tracklist link returns only played plan entries) and `130000` (the replace restore takes venues; backups now carry them).
+- **Migrations are files only.** Nothing has been applied anywhere but the throwaway local Postgres (`pnpm test:db`). Production deploys from `main` without them, so every DB-backed feature must show a "needs the database update" state instead of failing. The apply order for every track's migrations is in `qa/RELEASE_PLAN.md` ("Migrations", steps A–C; 21 files, 387/387 assertions in version order and in apply order). #31 adds `040000`, `045000`, `046000`, `047000`, `080000`, `090000`, `100000` (`update_taste_learned`: atomic partial updates of learned taste signals) `110000` (RLS: a claimed visitor id needs its account's session) `120000` (a tracklist link returns only played plan entries) `130000` (the replace restore takes venues; backups now carry them) and `140000` (`restore_backup_merge`: a merge restore in one transaction).
 - **Phase 1's `shared_gig()`** answered a pool for a tracklist token when called directly with the anon key — fixed in Phase 8a (`20261209047000_share_scope_set_owner.sql`, test:db section 13).
 - **Claimed `client_id`s** were bearer ids in 7b — bound to the account session on every route in Phase 8a (`lib/account/visitor.ts`). Guest ids stay bearer ids by design.
 - **Not verified for real:** the Perplexity API (no key in the VM; mock mode only — Dig research and Festival Match's festival-page lookup), Spotify sign-in and the Last.fm user API (Phase 7a: mock mode only; `docs/SPOTIFY_SETUP.md` is the owner's setup), Supabase Auth and the claim against the real project (Phase 7b: mock Auth; the claim function is tested on local Postgres; `docs/ACCOUNTS_SETUP.md`), a real Rekordbox import/export, a real music library, real microphones/GPUs. Say so in every PR.
