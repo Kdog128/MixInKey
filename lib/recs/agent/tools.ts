@@ -255,7 +255,8 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
 
     async cache_pool({ camelot, bpm, limit = 8, exclude_spotify_ids = [] }: Input<"cache_pool">) {
       const key = parseKey(camelot);
-      const rows = await providers.cachePool();
+      // Off-tempo rows out first: ranked with the rest, a close key at the wrong BPM can fill the limit.
+      const rows = (await providers.cachePool()).filter((row) => row.bpm != null && bpmGap(bpm, row.bpm) <= MAX_BPM_GAP);
       const ranked = rankNextTracksFromCacheRows(
         { spotify_id: "", camelot: key.label, bpm },
         key,
