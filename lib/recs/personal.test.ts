@@ -12,6 +12,15 @@ const CLIENT = "33333333-3333-4333-8333-333333333333";
 const db = createMockSupabaseClient();
 const holdTheFloor = { spotify_id: "mock-hold-the-floor", name: "Hold The Floor", artist: "Duskline", genres: ["tech house"] };
 
+/** `base` before the `recs_record_reaction` migration: the function answers PGRST202, like PostgREST. */
+const unmigrated = <T extends object>(base: T): T =>
+  new Proxy(base, {
+    get: (target, key) =>
+      key === "rpc"
+        ? async () => ({ data: null, error: { message: "Could not find the function", code: "PGRST202", details: null, hint: null } })
+        : Reflect.get(target, key),
+  });
+
 beforeEach(() => {
   vi.stubEnv("MOCK_APIS", "1");
   vi.stubEnv("MOCK_SEED", "0");
@@ -111,9 +120,9 @@ describe("reactions in the shared Krate model", () => {
   });
 
   describe("a failed save leaves the reaction and its learning in step", () => {
-    /** `db`, but the first `times` writes to `table` fail as if the database were down; reads still work. */
+    /** `db` without the migration (these steps are what it saves one by one), with the first `times` writes to `table` failing as if the database were down; reads still work. */
     const failingWrites = (table: string, times = Infinity) =>
-      new Proxy(db, {
+      new Proxy(unmigrated(db), {
         get(target, key) {
           if (key !== "from") return Reflect.get(target, key);
           return (name: string) => {
@@ -210,7 +219,29 @@ describe("reactions in the shared Krate model", () => {
     expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
   });
 
-  describe("one track's changes run one at a time", () => {
+  describe("a reaction, what it taught and the taste are saved together", () => {
+    /** `db` whose direct writes to the reaction and taste tables throw: with the migration, only the function writes. */
+    const noDirectWrites = new Proxy(db, {
+      get(target, key) {
+        if (key !== "from") return Reflect.get(target, key);
+        return (name: string) => {
+          const query = target.from(name);
+          if (name !== "track_reactions" && name !== "taste_profiles") return query;
+          const refuse = () => {
+            throw new Error(`direct write to ${name}`);
+          };
+          return Object.assign(query, { insert: refuse, update: refuse, delete: refuse, upsert: refuse });
+        };
+      },
+    });
+
+    it("in one transaction, so a request that dies half way leaves nothing to put right", async () => {
+      await recordReaction(noDirectWrites, CLIENT, holdTheFloor, "fire");
+      await recordReaction(noDirectWrites, CLIENT, holdTheFloor, "ice");
+      await recordReaction(noDirectWrites, CLIENT, holdTheFloor, null);
+      expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+    });
+
     it("a 🔥 sent twice at once is learned once, so taking it back leaves nothing behind", async () => {
       await Promise.all([recordReaction(db, CLIENT, holdTheFloor, "fire"), recordReaction(db, CLIENT, holdTheFloor, "fire")]);
       expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 1 });
@@ -218,22 +249,62 @@ describe("reactions in the shared Krate model", () => {
       expect(rows.data).toEqual([{ reaction: "fire" }]);
       await recordReaction(db, CLIENT, holdTheFloor, null);
       expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
-      expect((await db.from("recs_reaction_locks").select("*")).data).toEqual([]);
     });
 
-    it("takes over a lease its holder left behind, once it expires", async () => {
-      const left = { client_id: CLIENT, spotify_id: holdTheFloor.spotify_id, token: crypto.randomUUID(), expires_at: new Date(Date.now() - 1).toISOString() };
-      await db.from("recs_reaction_locks").insert(left);
-      await recordReaction(db, CLIENT, holdTheFloor, "fire");
-      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 1 });
-    });
-
-    it("saves reactions as before when the leases table isn't there yet", async () => {
-      const unmigrated = new Proxy(db, {
+    it("a change that lost a race, however slow, is worked out again instead of saved", async () => {
+      // Another tab's 🔥 lands between this request's read and its save.
+      let raced = false;
+      const slow = new Proxy(db, {
         get: (target, key) =>
-          key === "from" ? (name: string) => target.from(name === "recs_reaction_locks" ? "no_such_table" : name) : Reflect.get(target, key),
+          key === "rpc"
+            ? async (fn: string, args: Record<string, unknown>) => {
+                if (!raced) {
+                  raced = true;
+                  await recordReaction(db, CLIENT, holdTheFloor, "fire");
+                }
+                return target.rpc(fn, args);
+              }
+            : Reflect.get(target, key),
       });
-      await recordReaction(unmigrated, CLIENT, holdTheFloor, "fire");
+      await recordReaction(slow, CLIENT, holdTheFloor, "fire");
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 1 });
+      expect((await db.from("track_reactions").select("reaction").eq("client_id", CLIENT)).data).toHaveLength(1);
+    });
+
+    it("what a 🔥 taught is saved with its row, so taking back a capped one never lowers the score", async () => {
+      // Six 🔥 for one artist, with any later write to a reaction row failing: the 6th taught nothing (+5 is the cap).
+      const noUpdates = new Proxy(db, {
+        get: (target, key) =>
+          key === "from"
+            ? (name: string) =>
+                Object.assign(target.from(name), name === "track_reactions" ? { update: () => Promise.resolve({ data: null, error: { message: "down", code: "08006" } }) } : {})
+            : Reflect.get(target, key),
+      });
+      const tracks = Array.from({ length: 6 }, (_, i) => ({ ...holdTheFloor, spotify_id: `duskline-${i}`, name: `Track ${i}` }));
+      for (const t of tracks) await recordReaction(noUpdates, CLIENT, t, "fire");
+      await recordReaction(noUpdates, CLIENT, tracks[5], null);
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 5 });
+    });
+
+    it("without the migration, saves the same change in steps, still exact", async () => {
+      const steps = unmigrated(db);
+      const tracks = Array.from({ length: 6 }, (_, i) => ({ ...holdTheFloor, spotify_id: `duskline-${i}`, name: `Track ${i}` }));
+      for (const t of tracks) await recordReaction(steps, CLIENT, t, "fire");
+      await recordReaction(steps, CLIENT, tracks[5], "ice");
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 4 });
+      for (const t of tracks) await recordReaction(steps, CLIENT, t, null);
+      expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+      expect((await db.from("track_reactions").select("id").eq("client_id", CLIENT)).data).toEqual([]);
+    });
+
+    it("if the save fails, nothing is saved, and it says so", async () => {
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      const down = new Proxy(db, {
+        get: (target, key) =>
+          key === "rpc" ? async () => ({ data: null, error: { message: "down", code: "08006", details: null, hint: null } }) : Reflect.get(target, key),
+      });
+      await expect(recordReaction(down, CLIENT, holdTheFloor, "ice")).rejects.toThrow(/save reaction: down/);
+      expect((await loadPersonalSignals(db, CLIENT)).songs["hold the floor::duskline"]).toBe("fire");
       expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 1 });
     });
   });
