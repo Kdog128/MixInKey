@@ -1,11 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic } from "lucide-react";
+import Link from "next/link";
+import { Loader2, Save, Disc3, FolderOpen, Trash2, FilePlus, ChevronDown, CheckCircle2, Pencil, ListMusic, ArrowRight, CalendarDays, Undo2, X } from "lucide-react";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import { SetlistTrackList } from "@/components/setlist-track-list";
-import { SetlistRecommendedNext, type RecommendedNextTrack } from "@/components/setlist-recommended-next";
+import { SetlistRecommendedNext } from "@/components/setlist-recommended-next";
+import { usePlannerFeedback } from "@/components/use-planner-feedback";
 import { EnergyArc } from "@/components/energy-arc";
+import { RmxPanel } from "@/components/rmx/rmx-panel";
+import { FitRecommendations } from "@/components/plan/fit-recommendations";
+import { GapFill, type GapRequest } from "@/components/plan/gap-fill";
+import { PacingAlerts } from "@/components/plan/pacing-alerts";
+import { RekordboxImportButton } from "@/components/plan/rekordbox-import";
+import { PlannerExportButton } from "@/components/prep/planner-export";
+import { usePlaceholderPool } from "@/components/use-placeholder-pool";
 import { PageHeader } from "@/components/page-header";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
 import {
@@ -21,15 +30,21 @@ import {
   type SetlistTrack,
 } from "@/lib/setlist";
 import type { TrackFeatures } from "@/components/compatibility-card";
-import { parseMusicalKeyString } from "@/lib/camelot";
+import type { NextTrackPick } from "@/lib/recs/next-track";
 import {
   DEFAULT_EXAMPLE_TRACK,
   pickExampleTrack,
   type ExampleTrackPlaceholder,
 } from "@/lib/example-track-placeholders";
 import { PLACEHOLDER_ROTATE_MS } from "@/lib/example-artist-placeholders";
+import { performHref } from "@/lib/perform-pick";
+import { readPlannerLink } from "@/lib/planner-link";
+import { autoBuild, peakCurve } from "@/lib/plan/auto-build";
+import { planTrackFromRow } from "@/lib/plan/client";
+import type { PacingAlert } from "@/lib/plan/pacing";
 import { visitorFetch, visitorRequestHeaders } from "@/lib/visitor-id";
 import {
+  ACCENT_BUTTON_CLASS,
   COHESIVE_CARD_CLASS,
   COHESIVE_CONTROL_SURFACE_CLASS,
   COHESIVE_ENERGY_SHADOW,
@@ -85,6 +100,15 @@ interface SavedSetlist {
   track_count: number;
 }
 
+/** A saved set's rows from `/api/setlists/[id]`, normalized; throws with the API's message. */
+async function fetchSavedSet(id: string, name = ""): Promise<{ id: string; name: string; tracks: SetlistTrack[] }> {
+  const res = await visitorFetch(`/api/setlists/${encodeURIComponent(id)}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? "Failed to load setlist");
+  const tracks = ((data.tracks ?? []) as SetlistTrack[]).map((track) => normalizeSetlistTrack({ ...track, image: track.image?.trim() || null }));
+  return { id: data.id ?? id, name: data.name ?? name, tracks };
+}
+
 function formatSavedDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -97,6 +121,10 @@ function formatSavedDate(iso: string): string {
 
 export default function SetlistPage() {
   const [tracks, setTracks] = useState<SetlistTrack[]>([]);
+  /** The order while a track-list row is being dragged, so the Energy Arc follows live. */
+  const [dragPreview, setDragPreview] = useState<SetlistTrack[] | null>(null);
+  const feedback = usePlannerFeedback();
+  const { link: linkGig } = feedback;
   const [setlistName, setSetlistName] = useState("");
   const [loadedSetlistId, setLoadedSetlistId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -127,20 +155,33 @@ export default function SetlistPage() {
     useState<ExampleTrackPlaceholder>(DEFAULT_EXAMPLE_TRACK);
   const documentVisible = useDocumentVisible();
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<Set<string>>(new Set());
+  const placeholderPool = usePlaceholderPool();
+  /** Rows a pacing alert points at ("Show me"). */
+  const [highlight, setHighlight] = useState<{ from: number; to: number } | null>(null);
+  /** A pacing fix's search for a track of a kind (breather, tempo or key change) at a slot. */
+  const [gapRequest, setGapRequest] = useState<GapRequest | null>(null);
+  /** The order before the last pacing fix, for Undo. */
+  const [undoOrder, setUndoOrder] = useState<SetlistTrack[] | null>(null);
 
   useEffect(() => {
-    setExampleTrack((current) => pickExampleTrack(current));
-  }, []);
+    setExampleTrack((current) => pickExampleTrack(current, placeholderPool));
+  }, [placeholderPool]);
 
   useEffect(() => {
     if (!documentVisible) return;
 
     const timer = window.setInterval(() => {
-      setExampleTrack((current) => pickExampleTrack(current));
+      setExampleTrack((current) => pickExampleTrack(current, placeholderPool));
     }, PLACEHOLDER_ROTATE_MS);
 
     return () => window.clearInterval(timer);
-  }, [documentVisible]);
+  }, [documentVisible, placeholderPool]);
+
+  useEffect(() => {
+    if (!highlight) return;
+    const timer = window.setTimeout(() => setHighlight(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [highlight]);
 
   const loadSavedSetlists = useCallback(async () => {
     setLoadingSaved(true);
@@ -293,38 +334,83 @@ export default function SetlistPage() {
     }
   }, [applyBackgroundAnalysis, persistTracks]);
 
-  const handleAddRecommended = useCallback((track: RecommendedNextTrack) => {
+  const handleAddRecommended = useCallback((track: NextTrackPick) => {
     setError(null);
     setMessage(null);
-    const camelot = parseMusicalKeyString(track.camelot);
-    const entry = buildSetlistTrack(
-      {
-        id: track.spotify_id,
-        name: track.name,
-        artist: track.artist,
-        artist_id: null,
-        album: "",
-        image: track.image,
-        preview_url: null,
-        duration_ms: 0,
-        popularity: 0,
-        explicit: false,
-        release_date: null,
-      },
-      {
-        bpm: track.bpm,
-        musical_key: camelot?.musicalKey ?? null,
-        camelot,
-      }
-    );
-    const { tracks: updated, added } = addTrackToSetlist(entry);
+    const { tracks: updated, added } = addTrackToSetlist(buildSetlistTrack(track));
     persistTracks(updated);
-    if (added) {
-      setMessage(`Added "${track.name}" to set`);
-    } else {
-      setError(`"${track.name}" is already in the set`);
-    }
+    if (added) setMessage(`Added "${track.name}" to set`);
+    else setError(`"${track.name}" is already in the set`);
   }, [persistTracks]);
+
+  /** One-click adds from the Plan panels: at the end ("Tracks that would fit") or at a slot (gap filling). */
+  const handleInsert = useCallback(
+    (row: SetlistTrack, index = Number.POSITIVE_INFINITY) => {
+      setError(null);
+      const current = getSetlistTracks();
+      if (current.some((t) => t.spotify_id === row.spotify_id)) {
+        setError(`"${row.name}" is already in the set`);
+        return false;
+      }
+      const at = Math.max(0, Math.min(index, current.length));
+      persistTracks([...current.slice(0, at), row, ...current.slice(at)]);
+      setGapRequest(null);
+      setMessage(`Added "${row.name}" ${at < current.length ? `as #${at + 1}` : "to set"}`);
+      return true;
+    },
+    [persistTracks]
+  );
+
+  const showRows = useCallback((from: number, to: number) => {
+    setHighlight({ from, to });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelector(`[data-set-index="${from}"]`)?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, []);
+
+  // `/setlist?set=<id>&gig=<id>&at=<n>` (`lib/planner-link.ts`): load a saved set, link the working set
+  // to the gig (its 🔥/🧊 go to the gig's pool too) and point out the transition at row n (Prep's fixes).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const link = readPlannerLink(url.searchParams);
+    if (!link.set && !link.gig) return;
+    for (const key of ["set", "gig", "at"]) url.searchParams.delete(key);
+    window.history.replaceState(window.history.state, "", url);
+    void (async () => {
+      if (link.set) {
+        try {
+          const saved = await fetchSavedSet(link.set);
+          persistTracks(saved.tracks);
+          setSetlistName(saved.name);
+          setLoadedSetlistId(saved.id);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Failed to load setlist");
+          return;
+        }
+      }
+      if (link.gig) linkGig({ id: link.gig, name: "" });
+      if (link.at != null) window.requestAnimationFrame(() => showRows(link.at!, link.at! + 1));
+    })();
+  }, [linkGig, persistTracks, showRows]);
+
+  /** A pacing alert's suggested fix: move a track into the run, reorder for the peak hour, search for a track, or show the spot. */
+  function handlePacingFix(alert: PacingAlert) {
+    const fix = alert.fix;
+    if (!fix) return;
+    if (fix.kind === "jump") return showRows(fix.index, alert.to);
+    if (fix.kind === "gap_fill") {
+      setGapRequest({ index: fix.index, label: fix.label, accept: alert.contrast ?? (() => true) });
+      window.requestAnimationFrame(() => document.getElementById("gap-fill")?.scrollIntoView({ block: "start" }));
+      return;
+    }
+    setUndoOrder(tracks);
+    if (fix.kind === "move") {
+      persistTracks(reorderSetlistTracks(fix.from, fix.to));
+      showRows(fix.to, fix.to);
+      return;
+    }
+    const built = autoBuild(tracks.map(planTrackFromRow), { shape: "custom", curve: peakCurve(fix.peakAt), length: { tracks: tracks.length } });
+    persistTracks(built.tracks.map((t) => t.row));
+  }
 
   async function handleLoadSet(id: string, name: string) {
     setLoadingSetId(id);
@@ -332,22 +418,12 @@ export default function SetlistPage() {
     setMessage(null);
 
     try {
-      const res = await visitorFetch(`/api/setlists/${encodeURIComponent(id)}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error ?? "Failed to load setlist");
-      }
-
-      const loadedTracks = ((data.tracks ?? []) as SetlistTrack[]).map((track) =>
-        normalizeSetlistTrack({
-          ...track,
-          image: track.image?.trim() || null,
-        })
-      );
-      persistTracks(loadedTracks);
-      setSetlistName(data.name ?? name);
-      setLoadedSetlistId(data.id ?? id);
-      setMessage(`Loaded "${data.name ?? name}" with ${loadedTracks.length} tracks`);
+      const saved = await fetchSavedSet(id, name);
+      persistTracks(saved.tracks);
+      linkGig(null);
+      setSetlistName(saved.name);
+      setLoadedSetlistId(saved.id);
+      setMessage(`Loaded "${saved.name}" with ${saved.tracks.length} tracks`);
       setSavedSetsOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load setlist");
@@ -417,6 +493,7 @@ export default function SetlistPage() {
 
   function handleConfirmNewSet() {
     clearSetlistTracks();
+    linkGig(null);
     setTracks([]);
     setSetlistName("");
     setLoadedSetlistId(null);
@@ -570,7 +647,7 @@ export default function SetlistPage() {
 
   return (
     <main className="min-h-screen font-sans">
-      <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
+      <div className={cn(PAGE_CONTENT_CLASS, "gap-4 lg:max-w-5xl")}>
         <header className="flex flex-col gap-2">
           <PageHeader
             icon="list-music"
@@ -614,6 +691,26 @@ export default function SetlistPage() {
                 </span>
                 <span className="text-xs text-muted-foreground/60 ml-1">(~6 min/track)</span>
               </div>
+              {feedback.gig && (
+                <>
+                  <div className="h-4 w-px bg-border hidden sm:block" />
+                  <div className="flex min-w-0 items-center gap-1.5 text-sm">
+                    <CalendarDays className="size-4 flex-shrink-0 text-muted-foreground" />
+                    <span className="text-muted-foreground">Gig:</span>
+                    <Link href={`/gigs/${feedback.gig.id}`} className="truncate font-semibold text-foreground hover:text-[#c084fc]">
+                      {feedback.gig.name || "Linked gig"}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => linkGig(null)}
+                      aria-label="Unlink this set from the gig"
+                      className="flex size-6 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative" ref={savedSetsRef}>
@@ -735,6 +832,16 @@ export default function SetlistPage() {
                 Save
               </button>
 
+              <RekordboxImportButton
+                defaultTarget={{ kind: "set", mode: tracks.length > 0 ? "append" : "replace" }}
+                onDone={(summary) => {
+                  setTracks(getSetlistTracks());
+                  if (summary.target.kind === "set" && summary.target.mode === "replace") linkGig(null);
+                }}
+              />
+
+              <PlannerExportButton rows={tracks} name={setlistName.trim() || feedback.gig?.name || "Set"} gigId={feedback.gig?.id ?? null} />
+
               <button
                 type="button"
                 onClick={handleNewSetClick}
@@ -750,6 +857,18 @@ export default function SetlistPage() {
                 <FilePlus className="size-4" />
                 New Set
               </button>
+
+              {tracks.length > 0 ? (
+                <Link href={performHref({ kind: "local" }, setlistName)} className={ACCENT_BUTTON_CLASS}>
+                  Perform this set
+                  <ArrowRight className="size-4" />
+                </Link>
+              ) : (
+                <button type="button" disabled className={ACCENT_BUTTON_CLASS}>
+                  Perform this set
+                  <ArrowRight className="size-4" />
+                </button>
+              )}
             </div>
           </div>
         </header>
@@ -785,7 +904,21 @@ export default function SetlistPage() {
           className={cn(PAGE_SECTION_CARD_CLASS, "min-w-0")}
           style={cohesiveCardStyle(COHESIVE_ENERGY_SHADOW)}
         >
-          <EnergyArc tracks={tracks} onBpmChange={handleBpmChange} />
+          <EnergyArc tracks={dragPreview ?? tracks} onBpmChange={handleBpmChange} />
+          <PacingAlerts tracks={dragPreview ?? tracks} timing={feedback.timing} onShow={showRows} onFix={handlePacingFix} />
+          {undoOrder && (
+            <button
+              type="button"
+              onClick={() => {
+                persistTracks(undoOrder);
+                setUndoOrder(null);
+              }}
+              className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#c084fc] hover:underline"
+            >
+              <Undo2 className="size-3.5" />
+              Undo the last pacing fix
+            </button>
+          )}
         </section>
 
         <section
@@ -808,6 +941,9 @@ export default function SetlistPage() {
               audioAnalyzingIds={audioAnalyzingIds}
               onReorder={handleReorder}
               onRemove={handleRemove}
+              onDragPreview={setDragPreview}
+              feedback={feedback}
+              highlight={highlight}
             />
             {tracks.length > 0 && (
               <SetlistRecommendedNext
@@ -822,6 +958,16 @@ export default function SetlistPage() {
             <SourceBadgesFooter />
           </div>
         </section>
+
+        {tracks.length > 1 && <GapFill tracks={tracks} pool={feedback.pool} bench={feedback.bench} request={gapRequest} onInsert={handleInsert} />}
+
+        {tracks.length > 0 && <FitRecommendations tracks={tracks} pool={feedback.pool} bench={feedback.bench} onAdd={(row) => handleInsert(row)} />}
+
+        {tracks.length > 1 && (
+          <section aria-label="RMX this set" className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()}>
+            <RmxPanel tracks={tracks} />
+          </section>
+        )}
 
         {message && (
           <p className="text-sm text-center text-emerald-400">{message}</p>
