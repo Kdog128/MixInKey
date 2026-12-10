@@ -21,9 +21,8 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
-  title: 'DJ Mix Compatibility',
-  description: 'Analyze BPM, key, energy and danceability compatibility between two Spotify tracks for seamless DJ mixing.',
-  generator: 'v0.app',
+  title: { default: 'MixInKey', template: '%s | MixInKey' },
+  description: 'Plan DJ sets in key: check track compatibility, build setlists, prep gigs and perform.',
   icons: {
     icon: [
       {
