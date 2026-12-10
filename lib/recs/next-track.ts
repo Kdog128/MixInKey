@@ -610,12 +610,12 @@ async function verify(run: Run, candidates: Candidate[]): Promise<void> {
             return known?.camelot ? known : run.providers.lookupAnalysis(r.track.id);
           })
         ),
-        // A vibe needs each candidate's energy; one lookup per batch, alongside the analyses.
+        // A vibe needs each candidate's energy; one lookup per batch, alongside the analyses, never past
+        // the deadline (without it, the pick is scored on tempo and key).
         run.vibe?.seed != null &&
-          run.providers
-            .energies(batch.map((r) => r.track.id))
-            .then((energies) => energies.forEach((e, id) => run.vibe!.tracks.set(id, e)))
-            .catch(() => {}),
+          inTime("energies", Math.max(0, run.deadline - Date.now()), run.providers.energies(batch.map((r) => r.track.id)), new Map()).then(
+            (energies) => energies.forEach((e, id) => run.vibe!.tracks.set(id, e))
+          ),
       ]);
       await consider(batch.map((r, j) => ({ ...r, analysis: analyses[j] })));
     }
@@ -1112,12 +1112,12 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
   const ask = <T>(source: NextTrackSource, work: () => Promise<T[]>): Promise<T[]> =>
     allowed(source) ? within(source, left(), work) : Promise.resolve([]);
   const { run, name, artist, releaseDate, segment } = await newRun(seed, options);
-  // A vibe compares audio energy: the seed's is read while the sources gather.
+  // A vibe compares audio energy: the seed's is read while the sources gather, within the same budget
+  // (unknown, the vibe falls back to tempo and key).
   const seedEnergy = run.vibe
-    ? providers
-        .energies([seed.spotify_id])
-        .then((energies) => (run.vibe!.seed = energies.get(seed.spotify_id) ?? null))
-        .catch(() => null)
+    ? inTime("seed energy", budgetMs, providers.energies([seed.spotify_id]), new Map<string, number>()).then(
+        (energies) => (run.vibe!.seed = energies.get(seed.spotify_id) ?? null)
+      )
     : null;
   const notes: string[] = [];
   const left = () => Math.max(0, budgetMs - (Date.now() - started));

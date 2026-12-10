@@ -16,6 +16,10 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 - **Same energy · Build · Cool down** chips above What's Next. Pick one and the list re-ranks by how each track's energy compares with Track 2's: Build favours a small lift, Cool down a small drop, Same energy the closest match. Matching picks say so at the start of their reason ("Lifts the energy · …"). Tap the chip again for the plain list.
 
+#### Fixed
+
+- With a vibe picked, a slow ReccoBeats no longer holds What's Next: the energy lookup gives up within the time budget and the picks fall back to tempo and key.
+
 ### Library and set history in What's Next (recs part 7)
 
 #### Added
