@@ -30,6 +30,7 @@ test("finds vocals for an instrumental and saves one to a gig, shown there as on
   try {
     await page.goto("/gigs");
     await page.getByRole("link", { name: /Blue Light Friday/ }).first().click();
+    await page.getByRole("navigation", { name: "Gig stages" }).getByRole("link", { name: /^Prep\b/ }).click(); // the ideas are on the Prep tab
     const ideas = page.getByRole("region", { name: "Mashup ideas" });
     await ideas.getByText(/No ideas yet/).waitFor();
     await ideas.getByRole("link", { name: "Find mashups" }).click();
