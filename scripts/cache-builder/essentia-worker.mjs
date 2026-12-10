@@ -32,8 +32,9 @@ async function analyze({ url, profile }) {
   const samples = await decode(Buffer.from(await res.arrayBuffer()));
   if (samples.length < RATE * 5) return { error: "short_preview" };
   const vector = essentia.arrayToVector(samples);
+  let rhythm;
   try {
-    const rhythm = essentia.RhythmExtractor2013(vector, MAX_BPM, "degara", MIN_BPM);
+    rhythm = essentia.RhythmExtractor2013(vector, MAX_BPM, "degara", MIN_BPM);
     const key = essentia.KeyExtractor(vector, true, 4096, 4096, 12, 3500, 60, 25, 0.2, profile, RATE);
     const bpm = Number(rhythm.bpm);
     if (!Number.isFinite(bpm) || bpm < MIN_BPM || bpm > MAX_BPM) return { error: "unusable_bpm" };
@@ -41,6 +42,8 @@ async function analyze({ url, profile }) {
     if (key.strength < MIN_KEY_STRENGTH) return { error: "low_key_strength" };
     return { bpm, key: `${key.key} ${key.scale}`, strength: key.strength };
   } finally {
+    // Embind vectors live in WASM memory until deleted; a reused worker would otherwise grow per track.
+    for (const output of [rhythm?.ticks, rhythm?.estimates, rhythm?.bpmIntervals]) output?.delete?.();
     vector.delete?.();
   }
 }

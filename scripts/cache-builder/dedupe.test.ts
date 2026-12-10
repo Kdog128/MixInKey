@@ -45,9 +45,19 @@ describe("sameRecording", () => {
     expect(sameRecording({ title: "Flowers", artist: "Sweet Female Attitude" }, { title: "Flowers", artist: "Miley Cyrus" })).toBe(false);
   });
 
-  it("decides on ISRC when both have one", () => {
+  it("matches on a shared ISRC whatever the titles; different ISRCs don't keep versions of one song apart", () => {
     expect(sameRecording({ title: "A", artist: "X", isrc: "GBCPZ2221183" }, { title: "B", artist: "Y", isrc: "gbcpz2221183" })).toBe(true);
-    expect(sameRecording({ title: "Same", artist: "X", isrc: "GBCPZ2221183" }, { title: "Same", artist: "X", isrc: "USUG12301338" })).toBe(false);
+    expect(
+      sameRecording(
+        { title: "Losing It - Extended Mix", artist: "FISHER", isrc: "AUUM71800474" },
+        { title: "Losing It (Radio Edit)", artist: "FISHER", isrc: "AUUM71800473" }
+      )
+    ).toBe(true);
+  });
+
+  it("keeps VIP and dub mixes apart from the original", () => {
+    expect(sameRecording({ title: "Pictures In My Head - MJ Cole VIP Mix", artist: "MJ Cole" }, { title: "Pictures In My Head", artist: "MJ Cole" })).toBe(false);
+    expect(sameRecording({ title: "Waiting For The Day - Dub", artist: "MJ Cole" }, { title: "Waiting For The Day", artist: "MJ Cole" })).toBe(false);
   });
 });
 

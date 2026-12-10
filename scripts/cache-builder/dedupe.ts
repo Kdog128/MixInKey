@@ -11,8 +11,14 @@
 import { cleanTitle, foldText, straightenQuotes, versionRank } from "@/lib/recs/normalize";
 import { hasBpmKey, isSpotifyId, type CacheRow } from "./schema";
 
-/** Title with versions and feat. credits stripped, folded for comparison. */
-export const titleKey = (title: string) => foldText(cleanTitle(title));
+/** VIP and dub mixes are different records to a DJ, though `cleanTitle` strips them like edit names. */
+const DISTINCT_MIX = /\b(vip|dub)\b/i;
+
+/** Title with versions and feat. credits stripped, folded for comparison; VIP and dub mixes stay apart. */
+export function titleKey(title: string): string {
+  const mix = straightenQuotes(title).match(DISTINCT_MIX)?.[1].toLowerCase();
+  return `${foldText(cleanTitle(title))}${mix ? ` [${mix}]` : ""}`;
+}
 
 /** Every credited name, split on commas, "&", " x ", feat./with. */
 export function artistTokens(artist: string): Set<string> {
@@ -24,11 +30,17 @@ export function artistTokens(artist: string): Set<string> {
   );
 }
 
+/**
+ * Same ISRC, or the same title (versions stripped) with a credited artist in
+ * common. Different ISRCs don't keep two rows apart: the radio edit and the
+ * extended mix of one song have different ISRCs, and the cache keeps one
+ * canonical version per song.
+ */
 export function sameRecording(
   a: { title: string; artist: string; isrc?: string | null },
   b: { title: string; artist: string; isrc?: string | null }
 ): boolean {
-  if (a.isrc && b.isrc) return a.isrc.toUpperCase() === b.isrc.toUpperCase();
+  if (a.isrc && b.isrc && a.isrc.toUpperCase() === b.isrc.toUpperCase()) return true;
   if (titleKey(a.title) !== titleKey(b.title)) return false;
   const theirs = artistTokens(b.artist);
   return [...artistTokens(a.artist)].some((name) => theirs.has(name));
@@ -87,7 +99,7 @@ export function duplicateGroups(rows: CacheRow[]): CacheRow[][] {
     }
     const key = titleKey(row.title!);
     for (const j of byTitle.get(key) ?? []) {
-      if (sameRecording({ ...label(row), isrc: null }, { ...label(live[j]), isrc: null })) parent[root(i)] = root(j);
+      if (sameRecording(label(row), label(live[j]))) parent[root(i)] = root(j);
     }
     byTitle.set(key, [...(byTitle.get(key) ?? []), i]);
   });

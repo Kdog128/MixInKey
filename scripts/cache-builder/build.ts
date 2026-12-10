@@ -413,11 +413,11 @@ async function recheckLow(run: Run): Promise<void> {
       row.essentia_profile = ESSENTIA_PROFILE;
       row.sources = readings(votes);
       row.checked_at = new Date().toISOString();
+      // New readings and check time are worth writing even when BPM/key stay the same.
+      row.written = false;
       if (!c.bpm || !c.camelot) return;
       if (c.confidence === "high") raised++;
-      const changed = row.bpm !== c.bpm || row.camelot_label !== c.camelot.label || row.confidence !== c.confidence;
       Object.assign(row, { bpm: c.bpm, musical_key: c.camelot.musicalKey, camelot_label: c.camelot.label, source: appSource(c), confidence: c.confidence });
-      if (changed) row.written = false;
     }))
   );
   run.record.raised = (run.record.raised ?? 0) + raised;

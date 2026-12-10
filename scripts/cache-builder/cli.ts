@@ -184,8 +184,12 @@ async function roundCommand(): Promise<void> {
       );
     }
   } finally {
-    save();
-    await pool.close();
+    // Close the workers even if the save fails, or they keep the process alive.
+    try {
+      save();
+    } finally {
+      await pool.close();
+    }
   }
 }
 

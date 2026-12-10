@@ -43,11 +43,13 @@ export async function request(source: Source, url: string, init: RequestInit = {
   await pace(source);
   calls[source] = (calls[source] ?? 0) + 1;
   try {
-    const res = await fetchWithBackoff(
-      url,
-      { ...init, signal: AbortSignal.timeout(15_000) },
-      { retries: 3, baseDelayMs: 1000, maxDelayMs: 30_000 }
-    );
+    // A fresh timeout per attempt: one shared signal would expire during a long Retry-After wait.
+    const res = await fetchWithBackoff(url, init, {
+      retries: 3,
+      baseDelayMs: 1000,
+      maxDelayMs: 30_000,
+      fetcher: (input, attempt) => fetch(input, { ...attempt, signal: AbortSignal.timeout(15_000) }),
+    });
     return res.ok ? res : null;
   } catch {
     return null;
