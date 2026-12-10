@@ -118,6 +118,29 @@ describe("thawTrack, atomically", () => {
   });
 });
 
+describe("thawTrack, two at once", () => {
+  it("two thaws of the same artist's tracks, planned together, leave no penalty once both 🧊s are gone", async () => {
+    await db.from("track_reactions").insert([ice("sp-a", "A", times(1, 0)[0]), ice("sp-b", "B", times(1, 10)[0])]);
+    await saveTaste(db, A, { learned: iceTimes(emptyLearned(), 2) });
+    // Both plans are read before either applies (each replays the other's 🧊 as still there).
+    let arrived = 0;
+    let release!: () => void;
+    const together = new Promise<void>((resolve) => (release = resolve));
+    const meeting = {
+      from: db.from.bind(db),
+      rpc: async (fn: string, args: object) => {
+        if (fn === "thaw_track" && ++arrived === 2) release();
+        if (fn === "thaw_track" && arrived <= 2) await together;
+        return db.rpc(fn, args);
+      },
+    } as unknown as Db;
+    expect(await Promise.all([thawTrack(meeting, A, "sp-a"), thawTrack(meeting, A, "sp-b")])).toEqual([1, 1]);
+    const { learned } = await getTaste(db, A);
+    expect(learned.artists["big room bro"]).toBeUndefined();
+    expect(learned.styles["big room"]).toBeUndefined();
+  });
+});
+
 describe("thawTrack before the database update", () => {
   it("still thaws without thaw_track (delete, then patch)", async () => {
     await db.from("track_reactions").insert(times(2, 0).map((at) => ice("sp-drop", "Drop", at)));

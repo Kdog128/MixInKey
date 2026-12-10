@@ -7,9 +7,9 @@
  * `learned`.
  *
  * `thawTrackRpc` emulates `thaw_track` (`20261209160000_thaw_track.sql`):
- * refuses a stale plan (40001: the profile was Reset, a newer Dig 🔥/🧊
- * exists, or the 🧊 rows aren't all there), else deletes the 🧊 rows and sets
- * the scores, all or nothing.
+ * refuses a stale plan (40001: the profile was Reset, the Dig 🔥/🧊 since it
+ * aren't exactly the snapshot the plan replayed, or the 🧊 rows aren't all
+ * there), else deletes the 🧊 rows and sets the scores, all or nothing.
  *
  * Used by `lib/mock/db/client.ts` (`RPC`). Key exports: `updateTasteLearned`,
  * `thawTrackRpc`.
@@ -52,12 +52,12 @@ export function updateTasteLearned({ p_client_id, p_set = {}, p_scores = {} }: R
   return learned;
 }
 
-export function thawTrackRpc({ p_client_id, p_reaction_ids, p_reset_at, p_seen_until, p_scores = {} }: Row): number {
+export function thawTrackRpc({ p_client_id, p_reaction_ids, p_reset_at, p_snapshot, p_scores = {} }: Row): number {
   const clientId = typeof p_client_id === "string" ? p_client_id : "";
   if (!UUID_RE.test(clientId)) throw new RpcError("22023", "thaw_track: a visitor id (uuid) is required");
   const ids = new Set(Array.isArray(p_reaction_ids) ? p_reaction_ids.map(String) : []);
-  const seenUntil = typeof p_seen_until === "string" ? Date.parse(p_seen_until) : NaN;
-  if (ids.size === 0 || Number.isNaN(seenUntil)) throw new RpcError("22023", "thaw_track: the reactions to thaw and the time they were read are required");
+  if (ids.size === 0 || !Array.isArray(p_snapshot)) throw new RpcError("22023", "thaw_track: the reactions to thaw and the ones the scores were replayed from are required");
+  const snapshot = new Set(p_snapshot.map(String));
 
   const db = mockDb();
   const before = db.tables;
@@ -68,8 +68,12 @@ export function thawTrackRpc({ p_client_id, p_reaction_ids, p_reset_at, p_seen_u
       throw new RpcError("40001", "thaw_track: the taste profile was reset meanwhile");
     }
     const mine = (row: Row) => row.client_id === clientId && row.context === "dig";
-    if (db.tables.track_reactions.some((row) => mine(row) && (row.reaction === "fire" || row.reaction === "ice") && !ids.has(String(row.id)) && Date.parse(String(row.created_at)) > seenUntil)) {
-      throw new RpcError("40001", "thaw_track: a reaction landed meanwhile");
+    const resetAt = typeof p_reset_at === "string" ? Date.parse(p_reset_at) : null;
+    const replayable = db.tables.track_reactions.filter(
+      (row) => mine(row) && (row.reaction === "fire" || row.reaction === "ice") && (resetAt == null || Date.parse(String(row.created_at)) > resetAt)
+    );
+    if (replayable.length !== snapshot.size || replayable.some((row) => !snapshot.has(String(row.id)))) {
+      throw new RpcError("40001", "thaw_track: the reactions changed meanwhile");
     }
     const doomed = (row: Row) => mine(row) && row.reaction === "ice" && ids.has(String(row.id));
     const count = db.tables.track_reactions.filter(doomed).length;

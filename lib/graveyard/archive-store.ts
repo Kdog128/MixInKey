@@ -147,14 +147,15 @@ async function planThaw(db: Db, clientId: string, spotifyId: string) {
   if (learned.reset_at) query = query.gt("created_at", learned.reset_at);
   const { data: all, error: readError } = await query.order("created_at", { ascending: true });
   if (readError) fail(readError, "thaw the track");
-  const remaining = ((all ?? []) as Row[]).filter((row) => !ids.has(String(row.id)));
+  const replayable = (all ?? []) as Row[];
+  const remaining = replayable.filter((row) => !ids.has(String(row.id)));
 
   const touched = thawed.reduce((acc, row) => learnFromReaction(acc, reactedTrack(row), "ice"), emptyLearned());
   const replayed = remaining.reduce((acc, row) => learnFromReaction(acc, reactedTrack(row), row.reaction === "fire" ? "fire" : "ice"), emptyLearned());
   const scores = (kind: "artists" | "styles") => Object.fromEntries(Object.keys(touched[kind]).map((key) => [key, replayed[kind][key] ?? 0]));
-  // The newest reaction this plan saw: one landing after it means the plan is stale.
-  const seenUntil = [...thawed, ...remaining].map((row) => String(row.created_at)).reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b));
-  return { ids: [...ids], resetAt: learned.reset_at ?? null, seenUntil, scores: { artists: scores("artists"), styles: scores("styles") } satisfies Scores };
+  // Every reaction the scores were replayed from: one added or removed since (another thaw, a new 🔥/🧊) makes the plan stale.
+  const snapshot = replayable.map((row) => String(row.id));
+  return { ids: [...ids], resetAt: learned.reset_at ?? null, snapshot, scores: { artists: scores("artists"), styles: scores("styles") } satisfies Scores };
 }
 
 /** Plans that went stale (a Reset or a new reaction landed between the read and the write) are planned again this many times. */
@@ -164,9 +165,10 @@ const THAW_ATTEMPTS = 3;
  * Deletes the track's Dig 🧊s and undoes what they taught the taste profile
  * (`planThaw`); answers how many it thawed. The deletion and the score update
  * are one transaction (`thaw_track`, 20261209160000) that first checks
- * nothing changed since the plan was read — the profile wasn't Reset, no
- * 🔥/🧊 landed — so a failure changes nothing (a retry starts over) and a
- * concurrent Reset is never undone. Before that migration: delete, then
+ * nothing changed since the plan was read — the profile wasn't Reset, and
+ * the 🔥/🧊 the scores were replayed from are exactly the ones still there
+ * (none added, none removed by another thaw) — so a failure changes nothing
+ * (a retry starts over) and a concurrent Reset or thaw is never undone. Before that migration: delete, then
  * patch, as it used to.
  */
 export async function thawTrack(db: Db, clientId: string, spotifyId: string): Promise<number> {
@@ -177,7 +179,7 @@ export async function thawTrack(db: Db, clientId: string, spotifyId: string): Pr
       p_client_id: clientId,
       p_reaction_ids: plan.ids,
       p_reset_at: plan.resetAt,
-      p_seen_until: plan.seenUntil,
+      p_snapshot: plan.snapshot,
       p_scores: plan.scores,
     });
     if (!error) return plan.ids.length;
