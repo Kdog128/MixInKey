@@ -43,13 +43,22 @@ function db() {
   return createSupabaseServerClient();
 }
 
-function noteError(message: string): void {
+/** Whether a Supabase error means the lab tables aren't there yet (then memory stands in); logs it either way. */
+function tablesAreMissing(message: string): boolean {
   if (/does not exist|schema cache|relation/i.test(message)) {
     tablesMissing = true;
     console.warn("[recs/lab] Golden-set tables missing; keeping ratings in memory until the migration is applied");
-  } else {
-    console.warn("[recs/lab] Supabase error:", message);
+    return true;
   }
+  console.warn("[recs/lab] Supabase error:", message);
+  return false;
+}
+
+/** A write that failed for any reason but missing tables is an error the caller must see, not a silent success. */
+export class GoldenStoreError extends Error {}
+
+function checkWrite(error: { message: string } | null, what: string): void {
+  if (error && !tablesAreMissing(error.message)) throw new GoldenStoreError(`Couldn't save the ${what}.`);
 }
 
 function seedMemory(): void {
@@ -74,7 +83,7 @@ export async function listSeeds(): Promise<GoldenSeed[]> {
         ...(paired_with ? { paired_with } : {}),
       })) as GoldenSeed[];
     }
-    if (error) noteError(error.message);
+    if (error) tablesAreMissing(error.message);
   }
   return GOLDEN_SEEDS;
 }
@@ -87,12 +96,12 @@ export async function listRatings(): Promise<GoldenRating[]> {
       .from("recs_golden_ratings")
       .select("seed_id, pick_key, pick_spotify_id, pick_name, pick_artist, rating");
     if (!error) return (data ?? []) as GoldenRating[];
-    noteError(error.message);
+    tablesAreMissing(error.message);
   }
   return [...memory.ratings.values()];
 }
 
-/** Save a 👍/👎, or clear it with `rating: 0`. */
+/** Save a 👍/👎, or clear it with `rating: 0`. Throws `GoldenStoreError` if the database refuses it. */
 export async function saveRating(rating: Omit<GoldenRating, "rating"> & { rating: 1 | -1 | 0 }): Promise<void> {
   seedMemory();
   if (rating.rating === 0) memory.ratings.delete(keyOf(rating));
@@ -104,7 +113,7 @@ export async function saveRating(rating: Omit<GoldenRating, "rating"> & { rating
     rating.rating === 0
       ? await table.delete().eq("seed_id", rating.seed_id).eq("pick_key", rating.pick_key)
       : await table.upsert({ ...rating, rated_at: new Date().toISOString() }, { onConflict: "seed_id,pick_key" });
-  if (error) noteError(error.message);
+  checkWrite(error, "rating");
 }
 
 export async function saveRun(engine: string, score: GoldenScore): Promise<GoldenRun> {
@@ -121,7 +130,7 @@ export async function saveRun(engine: string, score: GoldenScore): Promise<Golde
   const supabase = db();
   if (supabase) {
     const { error } = await supabase.from("recs_golden_runs").insert({ ...run, details: score.perSeed });
-    if (error) noteError(error.message);
+    checkWrite(error, "score");
   }
   return run;
 }
@@ -135,7 +144,7 @@ export async function listRuns(limit = 10): Promise<GoldenRun[]> {
       .order("ran_at", { ascending: false })
       .limit(limit);
     if (!error) return (data ?? []) as GoldenRun[];
-    noteError(error.message);
+    tablesAreMissing(error.message);
   }
   return memory.runs.slice(0, limit);
 }
