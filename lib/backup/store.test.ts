@@ -5,6 +5,10 @@ import { exportBackup, restoreBackup } from "@/lib/backup/store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { mockDb, resetMockDb } from "@/lib/mock/db/store";
 import { BACKUP_TABLES, parseBackup, type Backup } from "@/lib/backup/format";
+import { reactToTrack } from "@/lib/dig/pool";
+import { getTaste, resetLearned, saveTaste, type Db } from "@/lib/dig/store";
+import { emptyLearned } from "@/lib/dig/taste";
+import { thawTrack } from "@/lib/graveyard/archive-store";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -183,5 +187,50 @@ describe("replace restore is all or nothing (restore_backup_replace)", () => {
     await expect(restoreBackup(old, A, backup, "replace")).rejects.toMatchObject({ status: 503, code: "needs_migration" });
     expect(snapshot()).toBe(before);
     expect((await restoreBackup(old, A, backup, "merge")).mode).toBe("merge");
+  });
+});
+
+describe("a merge restore and the learned taste", () => {
+  const PHONE = "44444444-4444-4444-8444-444444444444";
+  const LAPTOP = "55555555-5555-4555-8555-555555555555";
+  const artistScore = async (db: Db, clientId: string) => (await getTaste(db, clientId)).learned.artists["big room bro"];
+
+  /** A backup from the phone, which iced one pool track by Big Room Bro in Dig (learned −1, never reset). */
+  async function phoneBackup(db: Db) {
+    const { data: gig } = await db.from("gigs").insert({ client_id: PHONE, name: "Friday" }).select("id").single();
+    const gigId = String((gig as { id: string }).id);
+    const { data: pooled } = await db
+      .from("gig_pool_tracks")
+      .insert({ client_id: PHONE, gig_id: gigId, position: 0, spotify_id: "sp-drop", title: "Drop", artist: "Big Room Bro", genres: ["big room"] })
+      .select("id")
+      .single();
+    await reactToTrack(db, PHONE, gigId, String((pooled as { id: string }).id), "ice");
+    expect(await artistScore(db, PHONE)).toBe(-1);
+    return exportBackup(db, PHONE);
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("MOCK_SEED", "none");
+    resetMockDb();
+  });
+
+  it("into a profile reset since: the file's learning comes with its reset, so thawing the restored 🧊 takes it back", async () => {
+    const db = createMockSupabaseClient() as unknown as Db;
+    const backup = await phoneBackup(db);
+    await resetLearned(db, LAPTOP);
+    await restoreBackup(db, LAPTOP, backup, "merge");
+    expect(await artistScore(db, LAPTOP)).toBe(-1);
+    expect(await thawTrack(db, LAPTOP, "sp-drop")).toBe(1);
+    expect(await artistScore(db, LAPTOP)).toBeUndefined();
+  });
+
+  it("into a profile that keeps its own learning: thawing the restored 🧊 adds nothing it never took", async () => {
+    const db = createMockSupabaseClient() as unknown as Db;
+    const backup = await phoneBackup(db);
+    await saveTaste(db, LAPTOP, { learned: { ...emptyLearned(), artists: { kept: 2 }, notes: ["🔥 More like Kept"] } });
+    await restoreBackup(db, LAPTOP, backup, "merge");
+    expect(await artistScore(db, LAPTOP)).toBeUndefined();
+    expect(await thawTrack(db, LAPTOP, "sp-drop")).toBe(1);
+    expect((await getTaste(db, LAPTOP)).learned.artists).toEqual({ kept: 2 });
   });
 });

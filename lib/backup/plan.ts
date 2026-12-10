@@ -19,12 +19,16 @@
  *   yours).
  *   The taste profile is merged field by field (`mergeTaste`).
  * - `replace` writes every row (the store deletes the visitor's rows first).
+ * A file's 🔥/🧊 were learned into the file's taste profile. When that
+ * learning doesn't come too (a merge keeps the visitor's own), they're
+ * stamped as learned under no profile (`UNLEARNED`), so taking one back
+ * later takes nothing from scores it never added to.
  * A reference into a table the database can't take yet is left out of the
  * row (a gig's `venue_id` before the venues migration).
  * Both are idempotent: restoring the same file again changes nothing.
  *
  * Used by `lib/backup/store.ts`. Key exports: `planRestore`, `RestorePlan`,
- * `ExistingRows`, `RestoreMode`, `derivedId`, `mergeTaste`.
+ * `ExistingRows`, `RestoreMode`, `derivedId`, `mergeTaste`, `UNLEARNED`.
  */
 import { createHash } from "node:crypto";
 import { BACKUP_TABLES, TABLE_SPECS, type Backup, type BackupRow, type BackupTable } from "@/lib/backup/format";
@@ -75,6 +79,17 @@ function isEmptyLearned(value: unknown): boolean {
   return !Object.values(value).some(filled);
 }
 
+/** Whether a merge takes the file's learned signals: only into an empty profile (none, or nothing learned). */
+const takesLearning = (existing: BackupRow | null, incoming: BackupRow) => isEmptyLearned(existing?.learned) && incoming.learned != null;
+
+/**
+ * A reset generation no profile has (`resetLearned` stamps the moment of the
+ * reset): a reaction learned under it counts toward no profile's scores
+ * (`forgotten`), so taking it back takes nothing.
+ */
+export const UNLEARNED = new Date(0).toISOString();
+const LEARNING_REACTIONS = new Set(["fire", "ice"]);
+
 /**
  * The visitor's taste profile after merging in a backup's: their own quiz
  * answers and export settings win key by key, learned signals come from the
@@ -88,8 +103,7 @@ export function mergeTaste(existing: BackupRow | null, incoming: BackupRow): Bac
   return {
     ...existing,
     answers: { ...object(incoming.answers), ...object(existing.answers) },
-    ...(isEmptyLearned(existing.learned) &&
-      incoming.learned != null && {
+    ...(takesLearning(existing, incoming) && {
         learned: incoming.learned,
         learned_overflow: incoming.learned_overflow ?? { artists: {}, styles: {} },
         learned_reset_at: incoming.learned_reset_at ?? null,
@@ -127,6 +141,9 @@ export function planRestore({
   const written = new Map<BackupTable, Set<string>>();
   const none: ExistingRows = { own: new Set(), taken: new Set(), keys: new Set() };
   let tasteRow: BackupRow | null = null;
+  const fileTaste = skipTables.includes("taste_profiles") ? undefined : backup.data.taste_profiles[0];
+  // The file's 🔥/🧊 count toward the visitor's scores only if the learning they went into comes with them.
+  const learningComes = fileTaste != null && takesLearning(mode === "replace" ? null : taste, fileTaste);
 
   for (const table of BACKUP_TABLES) {
     const spec = TABLE_SPECS[table];
@@ -147,7 +164,8 @@ export function planRestore({
       const next = mode === "merge" ? mergeTaste(taste, incoming) : incoming;
       if (mode === "merge" && taste && sameTaste(taste, next)) counts[table].skipped = 1;
       else {
-        tasteRow = Object.fromEntries(spec.columns.map((column) => [column, next[column] ?? null]).filter(([, v]) => v !== null));
+        // An explicit null stays (a merge's `learned_reset_at: null` replaces the visitor's reset); a column left out takes its default.
+        tasteRow = Object.fromEntries(spec.columns.filter((column) => next[column] !== undefined).map((column) => [column, next[column]]));
         counts[table].added = 1;
       }
       continue;
@@ -162,6 +180,9 @@ export function planRestore({
 
     for (const row of rows) {
       const next: BackupRow = { ...row };
+      if (table === "track_reactions" && !learningComes && LEARNING_REACTIONS.has(String(row.reaction))) {
+        next.track = { ...(isRecord(row.track) ? row.track : {}), taste_reset_at: UNLEARNED };
+      }
       let dropped = false;
       for (const ref of spec.refs) {
         if (skipTables.includes(ref.table)) {

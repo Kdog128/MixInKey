@@ -27,7 +27,8 @@ read of the room), `gigs` (brief, settings, dates, notes, status, prep, review
 rating/notes, `mix_url`, its venue), `setlists` + `setlist_tracks`, `favorites`, `comparison_history`
 (History), `gig_pool_tracks`, `gig_bench_tracks`, `track_reactions` (🔥/🧊,
 never/always, review reactions), `taste_profiles` (quiz answers, learned signals
-including what played sets taught, export settings), `perform_sessions`,
+including what played sets taught, what the ±5 cap holds back and the last
+reset, export settings), `perform_sessions`,
 `perform_events`, `guest_requests`.
 
 Left out on purpose:
@@ -65,7 +66,10 @@ Rows never carry `client_id`: a backup belongs to whoever restores it.
   hearted, and seeded residencies you already have (the file's gigs at one
   point at yours). The taste profile merges field by field: your quiz answers and
   export settings win key by key, learned signals come from the file only when
-  yours are empty.
+  yours are empty (with what the cap held back and the reset they were learned
+  under). When you keep your own, the file's 🔥/🧊 come stamped as learned
+  under no profile (`UNLEARNED`), so taking one back changes none of your
+  scores.
 - **Replace** deletes your rows (children first), then restores the file, in
   one transaction (`restore_backup_replace`). The Settings page asks before it
   does. Tables the file doesn't carry (an older export without venues) are

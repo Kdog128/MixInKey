@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKUP_APP, BACKUP_TABLES, BACKUP_VERSION, emptyBackupData, NOT_NULL, parseBackup, TABLE_SPECS, type Backup, type BackupRow, type BackupTable } from "@/lib/backup/format";
 import { MOCK_TABLES } from "@/lib/mock/db/schema";
-import { derivedId, mergeTaste, planRestore, uniqueKey, type ExistingRows } from "@/lib/backup/plan";
+import { derivedId, mergeTaste, planRestore, UNLEARNED, uniqueKey, type ExistingRows } from "@/lib/backup/plan";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const id = (prefix: string, n: number) => `${prefix}000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -159,14 +159,47 @@ describe("planRestore", () => {
     expect(merged.taste).toEqual({
       answers: { q1: "b", q2: "b" },
       learned: { artists: { x: 2 }, styles: {}, notes: [] },
-      // A file from before the recs migration: what the cap held back starts empty, rather than the visitor's.
+      // A file from before the recs migration: what the cap held back starts empty, and its reactions were learned under
+      // no reset, rather than the visitor's.
       learned_overflow: { artists: {}, styles: {} },
+      learned_reset_at: null,
       export_settings: { dj_name: "KYN", library: "/Music" },
       quiz_completed_at: "2026-01-01T00:00:00Z",
     });
     // Merging again changes nothing.
     expect(mergeTaste(merged.taste, incoming)).toEqual(merged.taste);
     expect(planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: merged.taste }).counts.taste_profiles).toEqual({ added: 0, skipped: 1 });
+  });
+});
+
+describe("planRestore: reactions and the learning they went into", () => {
+  const reactions = [
+    { id: id("72", 1), reaction: "ice", title: "Drop", artist: "Big Room Bro", track: { genres: ["big room"], taste_reset_at: null } },
+    { id: id("72", 2), reaction: "fire", title: "Lift", artist: "Big Room Bro" },
+    { id: id("72", 3), reaction: "never", title: "Cheese", artist: "Someone", track: { genres: [] } },
+  ];
+  const file = { answers: {}, learned: { artists: { "big room bro": -1 }, styles: {}, notes: ["🧊 Less like Big Room Bro — Drop"] }, learned_reset_at: null };
+  const backup = backupWith({ track_reactions: reactions, taste_profiles: [file] });
+  const under = (plan: ReturnType<typeof planRestore>) => plan.inserts.track_reactions.map((row) => (row.track as { taste_reset_at?: unknown } | undefined)?.taste_reset_at);
+
+  it("keeps the reset each 🔥/🧊 was learned under when the file's learning comes too", () => {
+    const reset = { answers: {}, learned: { artists: {}, styles: {}, notes: [] }, learned_reset_at: "2026-12-09T00:00:00.000Z" };
+    expect(under(planRestore({ backup, clientId: ME, mode: "replace", existing: {}, taste: null }))).toEqual([null, undefined, undefined]);
+    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: reset });
+    expect(under(merged)).toEqual([null, undefined, undefined]);
+    // The file's learning comes with the reset it was learned under, null included, so taking those reactions back is exact.
+    expect(merged.taste).toMatchObject({ learned: file.learned, learned_reset_at: null });
+  });
+
+  it("stamps a 🔥/🧊 as learned under no profile when the visitor keeps their own learning (or the file has none)", () => {
+    const mine = { answers: {}, learned: { artists: { kept: 2 }, styles: {}, notes: ["🔥 More like Kept"] }, learned_reset_at: null };
+    const kept = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: mine });
+    expect(under(kept)).toEqual([UNLEARNED, UNLEARNED, undefined]);
+    expect(kept.inserts.track_reactions[0].track).toEqual({ genres: ["big room"], taste_reset_at: UNLEARNED });
+    expect(kept.taste).toMatchObject({ learned: mine.learned, learned_reset_at: null });
+    const noTaste = backupWith({ track_reactions: reactions });
+    expect(under(planRestore({ backup: noTaste, clientId: ME, mode: "replace", existing: {}, taste: null }))).toEqual([UNLEARNED, UNLEARNED, undefined]);
+    expect(under(planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: null, skipTables: ["taste_profiles"] }))).toEqual([UNLEARNED, UNLEARNED, undefined]);
   });
 });
 
