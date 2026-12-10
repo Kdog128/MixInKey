@@ -72,7 +72,8 @@ export async function runResearch<T extends z.ZodType>(
       if (reply.stop_reason === "refusal") return { report: null, tokens, error: "refused" };
       if (reply.content.some((b) => b.type === "tool_use" && b.name === "report")) {
         await runner.generateToolResponse(controller.signal);
-        break;
+        // A report that fails the schema goes back to Claude as a tool error; it can correct it within max_iterations.
+        if (report) break;
       }
     }
     return report ? { report, tokens } : { report: null, tokens, error: "no report" };

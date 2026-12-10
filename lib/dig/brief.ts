@@ -10,7 +10,7 @@
  *
  * Key exports: `briefSettingsSchema`, `BriefSettings`, `WantedTrack`,
  * `THEMES`, `CROWD_TYPES`, `GENRE_CHIPS`, `EXAMPLE_BRIEFS`, `autoTitle`,
- * `settingsSummary`, `popularityLabel`, `DEFAULT_POPULARITY`.
+ * `settingsSummary`, `popularityLabel`, `DEFAULT_POPULARITY`, `cancelsBriefSubmit`.
  */
 import { z } from "zod";
 
@@ -117,6 +117,17 @@ export const EXAMPLE_BRIEFS = [
 ] as const;
 
 const MAX_TITLE = 60;
+
+/**
+ * Whether a key press in the brief's "Tracks I already want" search must have
+ * its default cancelled: Enter there picks a track, and must never submit the
+ * brief, which creates the gig and starts paid research. Only Enter in the
+ * text field submits a form; Enter on a result or the Clear button activates
+ * that button, and an input method's composing Enter is the IME's, so both
+ * are left alone.
+ */
+export const cancelsBriefSubmit = (event: { key: string; isComposing?: boolean; inTextField: boolean }): boolean =>
+  event.key === "Enter" && !event.isComposing && event.inTextField;
 
 /** Cuts at the last word boundary at or before `max` characters (Krate cut mid-word). */
 function cutAtWord(text: string, max: number): string {

@@ -1,12 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { debouncedSave } from "@/lib/debounced-save";
 import type { ExportSettings } from "@/lib/export/model";
 import { DEFAULT_EXPORT_SETTINGS, exportSettingsSchema, readExportSettings } from "@/lib/export/settings";
 import { visitorFetch } from "@/lib/visitor-id";
 
 const STORAGE_KEY = "mixinkey-export-settings";
 const SAVE_DELAY_MS = 600;
+
+type Saved = "server" | "browser";
+
+/** One per page, so a save started in the dialog outlives it and the next dialog reads the server after it lands. */
+const serverSave = debouncedSave(async ({ settings, report }: { settings: ExportSettings; report: (saved: Saved) => void }) => {
+  const res = await visitorFetch("/api/export-settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+    keepalive: true,
+  }).catch(() => null);
+  report(res?.ok ? "server" : "browser");
+}, SAVE_DELAY_MS);
 
 function readLocal(): ExportSettings {
   if (typeof window === "undefined") return DEFAULT_EXPORT_SETTINGS;
@@ -34,17 +48,17 @@ export interface ExportSettingsState {
 /**
  * The visitor's export settings (use it in client-only UI, e.g. a dialog's
  * content: the first render reads localStorage): shown from this browser's copy at once,
- * then the server's (`/api/export-settings`, stored with the taste profile);
- * edits are validated, kept in the browser immediately and saved to the
- * server shortly after typing stops. Without the database the browser copy
- * is all there is.
+ * then the server's (`/api/export-settings`, stored with the taste profile,
+ * read once any save from an earlier dialog has landed); edits are
+ * validated, kept in the browser immediately and saved to the server shortly
+ * after typing stops, or at once when the dialog closes. Without the
+ * database the browser copy is all there is.
  */
 export function useExportSettings(): ExportSettingsState {
   const [draft, setDraft] = useState<ExportSettings>(readLocal);
   const latest = useRef(draft);
   const [settings, setSettings] = useState<ExportSettings>(draft);
   const [saved, setSaved] = useState<ExportSettingsState["saved"]>("browser");
-  const timer = useRef<number | undefined>(undefined);
   const touched = useRef(false);
 
   const show = useCallback((value: ExportSettings) => {
@@ -54,7 +68,9 @@ export function useExportSettings(): ExportSettingsState {
   }, []);
 
   useEffect(() => {
-    visitorFetch("/api/export-settings")
+    serverSave
+      .settled()
+      .then(() => visitorFetch("/api/export-settings"))
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { settings: unknown; saved: boolean } | null) => {
         if (!data || touched.current) return;
@@ -63,10 +79,12 @@ export function useExportSettings(): ExportSettingsState {
           show(server);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(server));
         }
-        setSaved("server");
+        // Nothing on the server for this visitor yet: what shows is this browser's.
+        setSaved(data.saved ? "server" : "browser");
       })
       .catch(() => undefined);
-    return () => window.clearTimeout(timer.current);
+    // Closing the dialog sends a pending edit now instead of dropping it.
+    return () => void serverSave.flush();
   }, [show]);
 
   const update = useCallback((patch: Partial<ExportSettings>) => {
@@ -78,13 +96,8 @@ export function useExportSettings(): ExportSettingsState {
     if (!parsed.success) return;
     setSettings(parsed.data);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed.data));
-    window.clearTimeout(timer.current);
     setSaved("saving");
-    timer.current = window.setTimeout(() => {
-      visitorFetch("/api/export-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data) })
-        .then((res) => setSaved(res.ok ? "server" : "browser"))
-        .catch(() => setSaved("browser"));
-    }, SAVE_DELAY_MS);
+    serverSave.schedule({ settings: parsed.data, report: setSaved });
   }, []);
 
   const parsed = exportSettingsSchema.safeParse(draft);

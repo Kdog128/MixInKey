@@ -343,6 +343,12 @@ describe("guest requests (MOCK_APIS=1)", () => {
     expect((await read(queue())).body.pending).toEqual([]);
     expect((await read(view(token, sam))).body.mine[0]).toMatchObject({ id, status: "accepted" });
     expect((await read(submit(token, guest(), { track: REQUESTED }))).body).toMatchObject({ request: { id, status: "accepted" }, duplicate: true });
+
+    // Played is final: an accept that was still on its way when the track started doesn't move it back.
+    expect((await read(decide(id, { status: "played" }))).body.request).toMatchObject({ id, status: "played" });
+    const late = await read(decide(id, { status: "accepted", score: 88 }));
+    expect(late).toMatchObject({ status: 200, body: { request: { id, status: "played" } } });
+    expect((await read(view(token, sam))).body.mine[0]).toMatchObject({ id, status: "played" });
   });
 
   it("party playlist: a link per gig, guest suggestions, approve into the pool (skipping what's there) or reject", async () => {
