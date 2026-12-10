@@ -55,6 +55,25 @@ Owner's brief (Kdog128, 2026-12-10): get Kdog128/MixInKey (Next.js 16, Supabase,
 
 Merged: Kdog128/MixInKey#50. Closed: Kdog128/MixInKey#90 (superseded by #68), Kdog128/MixInKey#96 (superseded by #93).
 
+## Migrations the owner applies, in order (all open PRs, 01:25 UTC)
+
+Already applied in production: `010000` … `060000` (owner's list), and `070000_mashup_ideas` (production's `/api/mashup-ideas` answers 200). Apply each group **before** merging its PR, in version order:
+
+| # | File | PR |
+| --- | --- | --- |
+| 1 | `20261209040000_review_share.sql` | Kdog128/MixInKey#31 |
+| 2 | `20261209045000_festival_lookups.sql` | #31 |
+| 3 | `20261209046000_accounts_claim.sql` | #31 |
+| 4 | `20261209047000_share_scope_set_owner.sql` | #31 |
+| 5 | `20261209080000_accounts_claim_all_tables.sql` | #31 |
+| 6 | `20261209090000_backup_restore_replace.sql` | #31 |
+| 7 | `20261209100000_taste_learned_patch.sql` | #31 |
+| 8 | `20261210000000_dig_renumber.sql` | Kdog128/MixInKey#91 (review agent; applies twice cleanly, its assertions pass) |
+| 9 | `20261210010000_recs_golden.sql` | Kdog128/MixInKey#66, which #97 → #101 → #106 → #111 build on (merge in that order) |
+
+- Kdog128/MixInKey#100 adds no file; it only makes existing files re-runnable.
+- Kdog128/MixInKey#61 (`20261209080000_accounts_claim_phases_10_18.sql`) should be closed: its base is a stranded branch, its version collides with #31's, and #31's file already covers the same tables (commented there).
+
 ## Known conflicts between open PRs
 
 - #104 and #93 both edit `components/app-sidebar.tsx` / `app-mobile-nav.tsx`; they merge cleanly apart from `CHANGELOG.md`.
