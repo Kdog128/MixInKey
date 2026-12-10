@@ -5,6 +5,8 @@
  * themselves in `track_reactions` (the latest per song wins), plus the
  * browser's 🔥/🧊 from the Set Planner and What's Next (`lib/set-feedback.ts`).
  * A 🔥 in What's Next teaches Dig and the Taste page too, and the other way round.
+ * `recordReaction` changes one track's reaction at a time per visitor (a short
+ * lease in `recs_reaction_locks`), so a double tap is learned from once.
  *
  * `personalLift` is added to a pick's score after the quality bar, so taste
  * reorders verified picks but never lets a weaker one in:
@@ -21,6 +23,8 @@
 import { getTaste, type Db } from "@/lib/dig/store";
 import { emptyLearned, learnFromReaction, readLearned, splitArtistNames, type LearnedSignals, type ReactedTrack } from "@/lib/dig/taste";
 import { foldText } from "@/lib/dig/text";
+import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
+import { sleep } from "@/lib/recs/limiter";
 import { trackKey } from "@/lib/recs/normalize";
 
 export type PersonalReaction = "fire" | "ice";
@@ -142,6 +146,43 @@ async function updateLearned(db: Db, clientId: string, change: (learned: Learned
   throw new Error("save taste: it kept changing; try again");
 }
 
+/** A reaction lease's length: far longer than a change takes, short enough that a dead request's lease frees soon. */
+const LEASE_MS = 5_000;
+/** Tries for a held lease, `LEASE_RETRY_MS` apart: a little longer than a lease, so a dead holder's is taken over. */
+const LEASE_ATTEMPTS = 60;
+const LEASE_RETRY_MS = 100;
+
+/**
+ * A lease on one visitor's reaction to one track (`recs_reaction_locks`), so
+ * two changes sent at once run one after the other: the second sees the
+ * first's reaction instead of learning from the same 🔥 again. Returns its
+ * release. Without the table (migration not applied), changes run as before.
+ */
+async function leaseReaction(db: Db, clientId: string, spotifyId: string): Promise<() => Promise<void>> {
+  const leases = () => db.from("recs_reaction_locks");
+  const token = crypto.randomUUID();
+  for (let attempt = 0; attempt < LEASE_ATTEMPTS; attempt++) {
+    const expires_at = new Date(Date.now() + LEASE_MS).toISOString();
+    const taken = await leases().insert({ client_id: clientId, spotify_id: spotifyId, token, expires_at });
+    if (!taken.error) {
+      return async () => {
+        const released = await leases().delete().eq("client_id", clientId).eq("spotify_id", spotifyId).eq("token", token);
+        if (released.error) console.warn("[recs/personal] Couldn't release a reaction lease; it expires on its own:", released.error.message);
+      };
+    }
+    if (isMissingSchemaError(taken.error)) {
+      warnMissingSchemaOnce("recs/personal", taken.error);
+      return async () => {};
+    }
+    if (taken.error.code !== "23505") throw new Error(`lease reaction: ${taken.error.message}`);
+    // Held: take it over if its holder died, else wait for it.
+    const stale = await leases().delete().eq("client_id", clientId).eq("spotify_id", spotifyId).lt("expires_at", new Date().toISOString());
+    if (stale.error) throw new Error(`lease reaction: ${stale.error.message}`);
+    await sleep(LEASE_RETRY_MS);
+  }
+  throw new Error("lease reaction: another change to this reaction is still saving; try again");
+}
+
 /**
  * 🔥/🧊 on a recommended track, or `null` to take it back, as Dig records
  * one: a `track_reactions` row (context `recs`) and the learned artist and
@@ -150,9 +191,24 @@ async function updateLearned(db: Db, clientId: string, change: (learned: Learned
  *
  * The rows are written first, then the learning. If either fails, the rows go
  * back exactly as they were, so the reaction and its learning are saved
- * together or not at all, and a retry applies both again.
+ * together or not at all, and a retry applies both again. Changes to one
+ * track run one at a time (`leaseReaction`), so each is learned once.
  */
 export async function recordReaction(
+  db: Db,
+  clientId: string,
+  track: { spotify_id: string; name: string; artist: string; genres: string[] },
+  reaction: PersonalReaction | null
+): Promise<LearnedSignals> {
+  const release = await leaseReaction(db, clientId, track.spotify_id);
+  try {
+    return await changeReaction(db, clientId, track, reaction);
+  } finally {
+    await release();
+  }
+}
+
+async function changeReaction(
   db: Db,
   clientId: string,
   track: { spotify_id: string; name: string; artist: string; genres: string[] },

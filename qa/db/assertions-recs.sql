@@ -1,6 +1,6 @@
 -- Assertions for the recommendation engine's server-only tables
 -- (20261209010000_playlist_scan_cache.sql, 20261209030000_recs_research.sql,
--- 20261210010000_recs_golden.sql). Run by qa/db/test-migrations.sh after
+-- 20261210010000_recs_golden.sql, 20261210020000_recs_reaction_locks.sql). Run by qa/db/test-migrations.sh after
 -- assertions.sql, with the same helpers (snapshot.sql). Uses its own rows.
 --
 -- Only the server touches these tables, with the secret key (service_role,
@@ -16,7 +16,7 @@ select qa.headers('{}');
 
 select qa.ok(
   'recs structure: RLS on, no policies, on every recs table',
-  count(*) = 7 and bool_and(c.relrowsecurity) and not bool_or(exists (
+  count(*) = 8 and bool_and(c.relrowsecurity) and not bool_or(exists (
     select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname
   )),
   string_agg(format('%s rls=%s', c.relname, c.relrowsecurity), '; ')
@@ -24,7 +24,7 @@ select qa.ok(
   from pg_class c
  where c.relnamespace = 'public'::regnamespace
    and c.relname in ('playlist_scan_cache', 'dj_sets', 'recs_research_cache', 'recs_ai_usage',
-                     'recs_golden_seeds', 'recs_golden_ratings', 'recs_golden_runs')
+                     'recs_golden_seeds', 'recs_golden_ratings', 'recs_golden_runs', 'recs_reaction_locks')
    and c.relkind = 'r';
 
 select qa.ok(
@@ -70,6 +70,11 @@ select qa.scalar_is(
   $$select string_agg(public.recs_ai_take_run('qa-scope', 2)::text, ',' order by n) from generate_series(1, 3) n$$,
   'true,true,false'
 );
+select qa.succeeds(
+  'recs server: takes a reaction lease',
+  $$insert into public.recs_reaction_locks (client_id, spotify_id, token, expires_at)
+    values ('qa-client', 'qa-track', gen_random_uuid(), now() + interval '5 seconds')$$
+);
 
 reset role;
 
@@ -92,6 +97,12 @@ select qa.denied(
 );
 select qa.row_count('recs anon: deleting ratings changes 0 rows', $$delete from public.recs_golden_ratings$$, 0);
 select qa.denied('recs anon: can''t take an AI run', $$select public.recs_ai_take_run('qa-scope', 100)$$);
+select qa.row_count('recs anon: reads no reaction leases', $$select * from public.recs_reaction_locks$$, 0);
+select qa.denied(
+  'recs anon: can''t take a reaction lease',
+  $$insert into public.recs_reaction_locks (client_id, spotify_id, token, expires_at)
+    values ('qa-client', 'other', gen_random_uuid(), now())$$
+);
 
 reset role;
 set role authenticated;
@@ -125,6 +136,17 @@ exception when check_violation then
 end
 $$;
 
+do $$
+begin
+  insert into public.recs_reaction_locks (client_id, spotify_id, token, expires_at)
+  values ('qa-client', 'qa-track', gen_random_uuid(), now() + interval '5 seconds');
+  perform qa.ok('recs constraint: one reaction lease per visitor and track', false, 'insert succeeded');
+exception when unique_violation then
+  perform qa.ok('recs constraint: one reaction lease per visitor and track', true);
+end
+$$;
+
 delete from public.recs_golden_ratings where seed_id = 'qa-seed';
 delete from public.recs_golden_runs where engine = 'qa';
 delete from public.recs_ai_usage where scope = 'qa-scope';
+delete from public.recs_reaction_locks where client_id = 'qa-client';

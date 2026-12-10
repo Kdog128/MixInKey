@@ -139,6 +139,34 @@ describe("reactions in the shared Krate model", () => {
     expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
   });
 
+  describe("one track's changes run one at a time", () => {
+    it("a 🔥 sent twice at once is learned once, so taking it back leaves nothing behind", async () => {
+      await Promise.all([recordReaction(db, CLIENT, holdTheFloor, "fire"), recordReaction(db, CLIENT, holdTheFloor, "fire")]);
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 1 });
+      const rows = await db.from("track_reactions").select("reaction").eq("client_id", CLIENT);
+      expect(rows.data).toEqual([{ reaction: "fire" }]);
+      await recordReaction(db, CLIENT, holdTheFloor, null);
+      expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+      expect((await db.from("recs_reaction_locks").select("*")).data).toEqual([]);
+    });
+
+    it("takes over a lease its holder left behind, once it expires", async () => {
+      const left = { client_id: CLIENT, spotify_id: holdTheFloor.spotify_id, token: crypto.randomUUID(), expires_at: new Date(Date.now() - 1).toISOString() };
+      await db.from("recs_reaction_locks").insert(left);
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 1 });
+    });
+
+    it("saves reactions as before when the leases table isn't there yet", async () => {
+      const unmigrated = new Proxy(db, {
+        get: (target, key) =>
+          key === "from" ? (name: string) => target.from(name === "recs_reaction_locks" ? "no_such_table" : name) : Reflect.get(target, key),
+      });
+      await recordReaction(unmigrated, CLIENT, holdTheFloor, "fire");
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 1 });
+    });
+  });
+
   it("keeps both of two reactions sent at once", async () => {
     const staticBloom = { spotify_id: "mock-static-bloom", name: "Static Bloom", artist: "Kilo Harbor", genres: ["deep house"] };
     await Promise.all([recordReaction(db, CLIENT, holdTheFloor, "fire"), recordReaction(db, CLIENT, staticBloom, "fire")]);
