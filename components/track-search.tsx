@@ -428,6 +428,7 @@ export function TrackSearch({
                 <Heart className={cn("size-4", favorited && "fill-current")} />
               </button>
               <button
+                type="button"
                 onClick={onClear}
                 aria-label="Remove track"
                 className="flex size-7 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
@@ -578,6 +579,7 @@ export function TrackSearch({
                 )}
                 {visibleResults.map((track, idx) => (
                   <button
+                    type="button"
                     key={track.id}
                     role="option"
                     aria-selected={idx === focusedIndex}

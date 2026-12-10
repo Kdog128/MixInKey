@@ -20,8 +20,27 @@ after(() => browser?.close());
 
 const open = (viewport, key) => openPage(browser, { baseURL: BASE_URL, viewport, clientId: clientIdFor(`e2e-venues:${key}`) });
 
+/** A recs engine answer (`/api/recommendations/next-track`): the fields the venue card reads. */
+const pick = (name, artist, bpm, camelot) => ({ spotify_id: `stub-${name.replace(/\W+/g, "-")}`, name, artist, image: null, bpm, camelot, source: "cache", reason: "Already analysed in MixInKey" });
+const ENGINE_PICKS = [
+  pick("Midnight Savanna", "Zuri Nkosana", 122, "5A"),
+  pick("Okada Ride", "Lagos Lowlight", 124, "8A"), // iced at Question Mark Tavern
+  pick("Low End Theory Club", "Ezra Holm, Kito Reyes", 127, "5A"),
+  pick("Lights on Lower Marsh", "Shy Margate", 133, "4A"),
+];
+
 test("a residency's profile is learned from its reviewed gig, and the DJ's read of the room wins", async () => {
   const { context, page } = await open("desktop", "profile");
+  // The recs engine is the recs track's (lib/recs/). In mock mode its fixtures don't know the demo
+  // catalog's UK garage, so nothing clears its style bar and the card shows the engine's reason.
+  // Stub its answer so this covers the card's own logic: seeded with the track that landed best,
+  // iced tracks left out, the room's peak tempo first.
+  const asked = [];
+  let answer = { tracks: ENGINE_PICKS, sources_used: ["cache"], empty: null, notes: [] };
+  await page.route("**/api/recommendations/next-track", (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: answer });
+  });
   try {
     await page.goto("/gigs");
     await page.getByRole("complementary", { name: "Main navigation" }).getByRole("link", { name: "Venues", exact: true }).click();
@@ -45,15 +64,17 @@ test("a residency's profile is learned from its reviewed gig, and the DJ's read 
     assert.match(await room.innerText(), /Iced here\s+Ashanti Gold/i);
     await page.getByRole("region", { name: "Gigs here" }).getByRole("link", { name: /Question Mark Tavern Thursday/ }).waitFor();
 
-    // The recs engine's picks, minus iced tracks, or its own reason for having none (in mock mode its
-    // fixtures don't know the demo catalog's UK garage, so nothing clears its style bar).
+    // Recommendations with the venue as context: Okada Ride (iced) goes, the learned peak (129–132 BPM) first.
     const fit = page.getByRole("region", { name: "Tracks that fit this room" });
-    await fit.getByRole("listitem").first().or(fit.getByRole("status")).waitFor();
-    if (await fit.getByRole("list").count()) {
-      assert.doesNotMatch(await fit.getByRole("list").innerText(), /Ashanti Gold|Okada Ride|Pirate Radio Sunday/);
-    } else {
-      assert.match(await fit.getByRole("status").innerText(), /Pirate Radio Sunday|No recommendations/);
-    }
+    const showsPicks = async (names) => {
+      await fit.getByRole("listitem").first().getByText(names[0], { exact: true }).waitFor();
+      assert.deepEqual((await fit.getByRole("listitem").allInnerTexts()).map((t) => t.split("\n")[0]), names);
+    };
+    await showsPicks(["Lights on Lower Marsh", "Midnight Savanna", "Low End Theory Club"]);
+    assert.match(await fit.innerText(), /What mixes out of Pirate Radio Sunday/);
+    const [{ track2, exclude_spotify_ids }] = asked;
+    assert.deepEqual([track2.name, track2.artist, track2.bpm, track2.camelot], ["Pirate Radio Sunday", "Dex Carrow", 130, "5A"]);
+    assert.ok(exclude_spotify_ids.includes(track2.spotify_id));
 
     const read = page.getByRole("form", { name: "Your read of the room" });
     await read.getByLabel("Peak BPM from").fill("126");
@@ -65,6 +86,16 @@ test("a residency's profile is learned from its reviewed gig, and the DJ's read 
     await room.getByText("UK garage, 2-step").waitFor();
     await read.getByRole("status").filter({ hasText: "Saved" }).waitFor();
     assert.equal(await read.getByRole("button", { name: "Save read" }).isDisabled(), true);
+    // The DJ's tempo now leads the recommendations too.
+    await showsPicks(["Low End Theory Club", "Midnight Savanna", "Lights on Lower Marsh"]);
+
+    // No picks: the card says why, in the engine's words (minus the re-roll hint; the card has no dice).
+    const why = "Nothing that mixes from 5A matched the style of “Pirate Radio Sunday” closely enough, so there are no filler picks.";
+    answer = { tracks: [], sources_used: [], empty: { code: "low_quality", message: `${why} Roll the dice to look wider.` }, notes: [] };
+    await page.reload();
+    await fit.getByRole("status").waitFor();
+    assert.equal(await fit.getByRole("status").innerText(), why);
+    assert.equal(await fit.getByRole("list").count(), 0);
   } finally {
     await context.close();
   }
