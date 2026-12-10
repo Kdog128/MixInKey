@@ -11,6 +11,7 @@ import {
   recommendNextTracks,
   type NextTrackSeed,
 } from "@/lib/recs/next-track";
+import { trackKey } from "@/lib/recs/normalize";
 import type { RecsProviders } from "@/lib/recs/providers";
 import type { SpotifyTrackResult } from "@/lib/spotify-track";
 
@@ -568,6 +569,31 @@ describe("DJ sets and Beatport (production pair)", () => {
     const outcome = await run(seedOf(TRACK_2, { name: "DON'T BELIEVE IT (Kilo Harbor Remix)" }), p, { pairedWith: PAIR });
     expect(artistTopTracks).toHaveBeenCalledWith("Kilo Harbor", 10);
     expect(outcome.tracks).toContainEqual(expect.objectContaining({ name: "Static Bloom", source: "label_graph", reason: "By Kilo Harbor, who remixed it" }));
+  });
+
+  it("in a bridge, holds picks to Track 1's style: Track 2's artist alone doesn't pass", async () => {
+    // Track 2 is by an artist with nothing in common with the seed; so is a candidate that mixes 8A → 9A → 10A.
+    const target: NextTrackSeed = { spotify_id: "far-shore", camelot: "10A", bpm: 126, name: "Far Shore", artist: "Unrelated Band" };
+    const real = await mockProviders.cachePool();
+    const offStyle = { ...real[0], spotify_id: "off-style", title: "Glass Harbour", artist: "Unrelated Band", bpm: 126, camelot_label: "9A", genres: ["art rock"] };
+    const outcome = await run(seedOf(TRACK_2), withResearch({ cachePool: vi.fn(async () => [offStyle, ...real]) }), { target, count: 10 });
+    expect(outcome.tracks.length).toBeGreaterThan(0);
+    expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain("off-style");
+  });
+
+  it("keeps looking when Beatport regrading drops a kept pick below the next one", async () => {
+    const none = withResearch({ beatportReleases: vi.fn(async () => new Map()) });
+    const [, second] = (await run(seedOf(TRACK_2), none, { count: 2 })).tracks;
+    // Beatport moves the second pick two keys away at 136 BPM: it still mixes, but now ranks below the next one.
+    const [title, mix] = [second.name.replace(/\s*\(.*$/, ""), second.name.match(/\((.*)\)/)?.[1] ?? null];
+    const release = { url: "u", title, mix, artists: second.artist.split(", "), label: null, bpm: 136, key: "B Minor", release_date: null };
+    const outcome = await run(
+      seedOf(TRACK_2),
+      withResearch({ beatportReleases: vi.fn(async () => new Map([[trackKey(second.name, second.artist), release]])) }),
+      { count: 2 }
+    );
+    expect(outcome.tracks).toHaveLength(2);
+    expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain(second.spotify_id);
   });
 
   const staticBloom = (release: Partial<BeatportRelease>) =>
