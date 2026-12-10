@@ -93,7 +93,7 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
   - `dig-1-9`, Medium: two digs can run on one gig at once. It's in `startResearch`, which #31 rewrites, and needs a one-active-run partial unique index (a migration).
   - `plan-1-2` and `plan-1-5`, in the Rekordbox import flow #31 rewrites: a playlist over 500 tracks imports nothing after paying for every lookup, and closing the dialog mid-read still commits.
   - A table of the fix PRs that touch files #31 also changes. They don't overlap its hunks.
-- **Kdog128/MixInKey#109 and #93 (UI agents, rewriting the mobile nav):** `shared-2-3`. On landscape phones the More/Tools sheet runs off the top of the screen and can't be scrolled. A one-line fix is suggested on #109, which edits that exact line.
+- **Kdog128/MixInKey#109 and #93 (UI agents, rewriting the mobile nav):** `shared-2-3`. On landscape phones the More/Tools sheet runs off the top of the screen and can't be scrolled. A one-line fix is suggested on #109, which edits that exact line. #93 also deletes the `/prep` overview card, which resolves `prep-2-4`: a failed pool load showed "nothing to check yet".
 - **Kdog128/MixInKey#65 (carries the recs agent's engine to `main`):** 19 ranking findings in `lib/recs` (5 Medium, 14 Low). The recs agent owns ranking. First posted on Kdog128/MixInKey#34, which turned out to be closed. Kdog128/MixInKey#66 links to them.
 
 ## Dismissed
@@ -117,7 +117,7 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 2. **The visitor id is the only credential.** `x-client-id` is a self-minted UUID with no secret behind it. RLS checks the same header, and `readVisitorClientId` also accepts `?client_id=` in URLs, where ids end up in logs and referrers. Anyone who learns an id has that visitor's data. Accounts (#31) are meant to fix this, which is why risk 1 matters.
 3. **Shared data anyone can write.** `/api/tracks/essentia` (older than this run) lets any caller store a BPM/key for any Spotify id in the shared cache that every visitor reads. #79 stops metadata overwrites but not readings. Pasted tracklists (#75) are also still shared by everyone, by design. Whether they should be is a product call.
 4. **Concurrency the database doesn't enforce.** Nothing stops two active research runs per gig (`dig-1-9`), and pool capacity (`dig-2-*`) and guest-request dedupe and caps (`perform-3-h8`, `h9`) are all check-then-write. Most of the review's race fixes use `updated_at` compare-and-swap in app code. The remaining ones need unique or partial indexes, which are migrations. They're deferred and listed in `qa/CODE_REVIEW.md`.
-5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 113 real findings remain open (13 Medium, 100 Low, including the 3 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
+5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 112 real findings remain open (13 Medium, 99 Low, including the 3 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
 
 ## Spend
 
