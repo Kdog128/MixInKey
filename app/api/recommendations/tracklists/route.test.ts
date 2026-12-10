@@ -78,6 +78,12 @@ describe("POST /api/recommendations/tracklists", () => {
     expect(res.status).toBe(422);
   });
 
+  it("keeps ID rows in place but doesn't count them as tracks", async () => {
+    const res = await post({ text: "A - One\nID - ID\nID - ID\nB - Two\nID - ID\nC - Three\nD - Four" });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toMatch(/^Found 4 tracks/);
+  });
+
   it("never stores pasted text under a link the caller supplies", async () => {
     const url = "https://www.1001tracklists.com/tracklist/abc";
     const real = [

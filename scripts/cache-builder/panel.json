@@ -1,0 +1,481 @@
+[
+  {
+    "note": "the production failure",
+    "track": {
+      "spotify_id": "5TbTOkgK8UAjtjIuIVPAjE",
+      "name": "DON'T BELIEVE IT",
+      "artist": "John Summit, Absolutely",
+      "bpm": 128,
+      "camelot": "4B",
+      "album": "",
+      "genres": [
+        "tech house",
+        "dance",
+        "house",
+        "progressive house",
+        "edm"
+      ]
+    },
+    "paired": null,
+    "bridgeTo": "0R8dsqbzcoHoqUN5MLWyOi"
+  },
+  {
+    "note": "pair: Edge Of The World → DJ-mix mashup",
+    "track": {
+      "spotify_id": "deezer:4077761401",
+      "name": "Witch Doctor (Hot Since 82 Remix) / U Won’t C Me (Accapella) (Mixed)",
+      "artist": "John Summit",
+      "album": "",
+      "genres": [
+        "tech house",
+        "dance",
+        "house",
+        "progressive house",
+        "edm"
+      ],
+      "bpm": 130,
+      "camelot": "4A"
+    },
+    "paired": {
+      "spotify_id": "1UBImOXE2Kjk5Isd88lxOM",
+      "name": "Edge Of The World",
+      "artist": "MEDUZA, Innellea, GENESI, Nu-La",
+      "album": "",
+      "genres": [
+        "dance",
+        "house",
+        "edm"
+      ],
+      "bpm": 126,
+      "camelot": "4A"
+    },
+    "bridgeTo": "deezer:4077761401"
+  },
+  {
+    "note": "tech house",
+    "track": {
+      "spotify_id": "0aL5jEWqfIwNDB3tdzyzH4",
+      "name": "Cola",
+      "artist": "CamelPhat, Elderbrook",
+      "album": "",
+      "genres": [
+        "tech house",
+        "house",
+        "deep house"
+      ],
+      "bpm": 122,
+      "camelot": "2B"
+    },
+    "paired": null,
+    "bridgeTo": "6ho0GyrWZN3mhi9zVRW7xi"
+  },
+  {
+    "note": "tech house",
+    "track": {
+      "spotify_id": "6ho0GyrWZN3mhi9zVRW7xi",
+      "name": "Losing It",
+      "artist": "FISHER",
+      "album": "",
+      "genres": [
+        "tech house"
+      ],
+      "bpm": 125,
+      "camelot": "10B"
+    },
+    "paired": null,
+    "bridgeTo": "0R8dsqbzcoHoqUN5MLWyOi"
+  },
+  {
+    "note": "house",
+    "track": {
+      "spotify_id": "1DFD5Fotzgn6yYXkYsKiGs",
+      "name": "Piece Of Your Heart",
+      "artist": "MEDUZA, Goodboys",
+      "album": "",
+      "genres": [
+        "house",
+        "dance",
+        "edm"
+      ],
+      "bpm": 124,
+      "camelot": "3A"
+    },
+    "paired": null,
+    "bridgeTo": "04NPbqhGTjbuEhGShsQSUd"
+  },
+  {
+    "note": "tech house",
+    "track": {
+      "spotify_id": "0mB1KRCjADCFcYefezA0Jd",
+      "name": "Turn off the Lights",
+      "artist": "Chris Lake, Alexis Roberts",
+      "album": "",
+      "genres": [
+        "tech house",
+        "house",
+        "electronic",
+        "electro house",
+        "edm",
+        "trance"
+      ],
+      "bpm": 125,
+      "camelot": "9A"
+    },
+    "paired": null,
+    "bridgeTo": "04NPbqhGTjbuEhGShsQSUd"
+  },
+  {
+    "note": "house",
+    "track": {
+      "spotify_id": "3pUz2qJe5nqZemi3hhIxMk",
+      "name": "Where You Are",
+      "artist": "John Summit, HAYLA",
+      "album": "",
+      "genres": [
+        "house",
+        "dance",
+        "progressive house",
+        "edm"
+      ],
+      "bpm": 126,
+      "camelot": "8A"
+    },
+    "paired": null,
+    "bridgeTo": "deezer:695110942"
+  },
+  {
+    "note": "classic house",
+    "track": {
+      "spotify_id": "0NUKaRp7aDGSfTwlATC4wk",
+      "name": "Show Me Love - Extended Mix",
+      "artist": "Robin S",
+      "album": "",
+      "genres": [
+        "house",
+        "vocal house"
+      ],
+      "bpm": 120,
+      "camelot": "8A"
+    },
+    "paired": null,
+    "bridgeTo": "deezer:695110942"
+  },
+  {
+    "note": "deep house",
+    "track": {
+      "spotify_id": "0R8dsqbzcoHoqUN5MLWyOi",
+      "name": "Hey Hey",
+      "artist": "Dennis Ferrer",
+      "album": "",
+      "genres": [
+        "deep house"
+      ],
+      "bpm": 126,
+      "camelot": "1B"
+    },
+    "paired": null,
+    "bridgeTo": "deezer:695110942"
+  },
+  {
+    "note": "future house",
+    "track": {
+      "spotify_id": "483XiZ5o13Cc1zoWV7jGml",
+      "name": "Gecko (Overdrive) - Radio Edit",
+      "artist": "Oliver Heldens, Becky Hill, Oliver Heldens & Becky Hill",
+      "album": "",
+      "genres": [
+        "future house",
+        "house",
+        "electronic",
+        "tech house",
+        "dance"
+      ],
+      "bpm": 125,
+      "camelot": "8B"
+    },
+    "paired": null,
+    "bridgeTo": "0qukOYVKdQuB9H2F7rtcHt"
+  },
+  {
+    "note": "French house / disco",
+    "track": {
+      "spotify_id": "deezer:695110942",
+      "name": "Music Sounds Better With You (Radio Edit)",
+      "artist": "Stardust",
+      "album": "",
+      "genres": [
+        "french house",
+        "house",
+        "electronic",
+        "pop",
+        "dance",
+        "hip hop"
+      ],
+      "bpm": 124,
+      "camelot": "4A"
+    },
+    "paired": null,
+    "bridgeTo": "2E0y9ZFd3KDNYL5UgfXObN"
+  },
+  {
+    "note": "UK garage",
+    "track": {
+      "spotify_id": "0qukOYVKdQuB9H2F7rtcHt",
+      "name": "Flowers",
+      "artist": "MEZIAH, Sweet Female Attitude",
+      "album": "",
+      "genres": [
+        "uk garage",
+        "house",
+        "soul",
+        "rnb",
+        "bass music",
+        "garage",
+        "vocal house"
+      ],
+      "bpm": 136,
+      "camelot": "5B"
+    },
+    "paired": null,
+    "bridgeTo": "39JofJHEtg8I4fSyo7Imft"
+  },
+  {
+    "note": "UK garage",
+    "track": {
+      "spotify_id": "4xXRTJXGxt7UBAVVOTV6ZN",
+      "name": "Re-Rewind (The Crowd Say Bo Selecta) (feat. Craig David) - Radio Edit",
+      "artist": "Artful Dodger, Craig David, David Craig",
+      "album": "",
+      "genres": [
+        "uk garage",
+        "2-step",
+        "2-step garage"
+      ],
+      "bpm": 130,
+      "camelot": "9A"
+    },
+    "paired": null,
+    "bridgeTo": "04NPbqhGTjbuEhGShsQSUd"
+  },
+  {
+    "note": "UK garage / house",
+    "track": {
+      "spotify_id": "39JofJHEtg8I4fSyo7Imft",
+      "name": "B.O.T.A. (Baddest Of Them All) - Edit",
+      "artist": "Eliza Rose, Interplanetary Criminal",
+      "album": "",
+      "genres": [
+        "uk garage",
+        "electronic",
+        "jungle",
+        "dance",
+        "house",
+        "club"
+      ],
+      "bpm": 137,
+      "camelot": "8B"
+    },
+    "paired": null,
+    "bridgeTo": "5TbTOkgK8UAjtjIuIVPAjE"
+  },
+  {
+    "note": "UK garage",
+    "track": {
+      "spotify_id": "2E0y9ZFd3KDNYL5UgfXObN",
+      "name": "Sweet Like Chocolate",
+      "artist": "Shanks & Bigfoot",
+      "album": "",
+      "genres": [
+        "uk garage"
+      ],
+      "bpm": 131,
+      "camelot": "7B"
+    },
+    "paired": null,
+    "bridgeTo": "2R7gA9dAHTjASKU0wiTJok"
+  },
+  {
+    "note": "UK garage",
+    "track": {
+      "spotify_id": "04NPbqhGTjbuEhGShsQSUd",
+      "name": "Gotta Get Thru This",
+      "artist": "Daniel Bedingfield",
+      "album": "",
+      "genres": [
+        "uk garage",
+        "electronic",
+        "pop"
+      ],
+      "bpm": 134,
+      "camelot": "6A"
+    },
+    "paired": null,
+    "bridgeTo": "2R7gA9dAHTjASKU0wiTJok"
+  },
+  {
+    "note": "Afro house",
+    "track": {
+      "spotify_id": "2R7gA9dAHTjASKU0wiTJok",
+      "name": "Jerusalema (feat. Nomcebo Zikode) - Edit",
+      "artist": "Master KG, Nomcebo Zikode",
+      "album": "",
+      "genres": [
+        "afro house",
+        "afropop",
+        "pop"
+      ],
+      "bpm": 124,
+      "camelot": "3B"
+    },
+    "paired": null,
+    "bridgeTo": "5KTZgG84bKFGm53lhLtTqc"
+  },
+  {
+    "note": "Afro house",
+    "track": {
+      "spotify_id": "5KTZgG84bKFGm53lhLtTqc",
+      "name": "Mwaki",
+      "artist": "Zerb, Sofiya Nzau",
+      "album": "",
+      "genres": [
+        "afro house",
+        "house",
+        "tropical house"
+      ],
+      "bpm": 120,
+      "camelot": "6A"
+    },
+    "paired": null,
+    "bridgeTo": "5cOJ2APoxJfaGjEC7CYc0K"
+  },
+  {
+    "note": "Afro house",
+    "track": {
+      "spotify_id": "5cOJ2APoxJfaGjEC7CYc0K",
+      "name": "Drive (feat. Delilah Montagu) - Edit",
+      "artist": "Black Coffee, David Guetta, Delilah Montagu",
+      "album": "",
+      "genres": [
+        "afro house",
+        "house",
+        "funk",
+        "deep house",
+        "soul",
+        "edm"
+      ],
+      "bpm": 118,
+      "camelot": "10A"
+    },
+    "paired": null,
+    "bridgeTo": "1BJJbSX6muJVF2AK7uH1x4"
+  },
+  {
+    "note": "Afro house",
+    "track": {
+      "spotify_id": "1BJJbSX6muJVF2AK7uH1x4",
+      "name": "Move",
+      "artist": "Adam Port, Stryv, Keinemusik, Orso, Malachiii",
+      "album": "",
+      "genres": [
+        "afro house",
+        "house"
+      ],
+      "bpm": 120,
+      "camelot": "1A"
+    },
+    "paired": null,
+    "bridgeTo": "deezer:4195609602"
+  },
+  {
+    "note": "amapiano",
+    "track": {
+      "spotify_id": "5aIVCx5tnk0ntmdiinnYvw",
+      "name": "Water",
+      "artist": "Tyla",
+      "album": "",
+      "genres": [
+        "amapiano"
+      ],
+      "bpm": 117,
+      "camelot": "2A"
+    },
+    "paired": null,
+    "bridgeTo": "5KTZgG84bKFGm53lhLtTqc"
+  },
+  {
+    "note": "French house / disco",
+    "track": {
+      "spotify_id": "6GysQOmcuIxuOITmMzVSGz",
+      "name": "Lady (Hear Me Tonight) - Radio Edit",
+      "artist": "Modjo",
+      "album": "",
+      "genres": [
+        "french house",
+        "house"
+      ],
+      "bpm": 126,
+      "camelot": "2B"
+    },
+    "paired": null,
+    "bridgeTo": "6ho0GyrWZN3mhi9zVRW7xi"
+  },
+  {
+    "note": "crowd-pleaser",
+    "track": {
+      "spotify_id": "11WRZ7pDnetvzWceSIIF93",
+      "name": "Padam Padam",
+      "artist": "Kylie Minogue",
+      "album": "",
+      "genres": [
+        "dance pop",
+        "dance-pop",
+        "pop",
+        "electropop",
+        "europop",
+        "disco"
+      ],
+      "bpm": 128,
+      "camelot": "7B"
+    },
+    "paired": null,
+    "bridgeTo": "5TbTOkgK8UAjtjIuIVPAjE"
+  },
+  {
+    "note": "new release (2026-10-30)",
+    "track": {
+      "spotify_id": "deezer:4366096751",
+      "name": "l0st the pl0t",
+      "artist": "Becky Hill",
+      "album": "",
+      "genres": [
+        "house",
+        "pop"
+      ],
+      "bpm": 135,
+      "camelot": "7A"
+    },
+    "paired": null,
+    "bridgeTo": "5TbTOkgK8UAjtjIuIVPAjE"
+  },
+  {
+    "note": "new release (2026-08-21)",
+    "track": {
+      "spotify_id": "deezer:4195609602",
+      "name": "Say Something",
+      "artist": "Sonny Fodera",
+      "album": "",
+      "genres": [
+        "tech house",
+        "dance",
+        "house",
+        "electronica",
+        "disco house",
+        "edm"
+      ],
+      "bpm": 130,
+      "camelot": "9A"
+    },
+    "paired": null,
+    "bridgeTo": "04NPbqhGTjbuEhGShsQSUd"
+  }
+]

@@ -24,6 +24,23 @@ function countingBlob(b: Uint8Array) {
   return { blob: fake, bytesRead: () => ranges.reduce((n, r) => n + r, 0), reads: () => ranges.length };
 }
 
+describe("read failures", () => {
+  it("passes on a failed read after the first bytes instead of an empty result the scan would keep", async () => {
+    // A FLAC with large artwork before its comments: the comments are read in a second range, which fails.
+    const inner = blob(flac(["TITLE=Behind the art"], { picture: 200_000 }));
+    const failing = {
+      size: inner.size,
+      slice(start = 0, end?: number) {
+        const part = inner.slice(start, end);
+        return start === 0 ? part : ({ arrayBuffer: () => Promise.reject(new DOMException("The file could not be read.", "NotReadableError")) } as Blob);
+      },
+    } as Blob;
+    await expect(readTags(failing)).rejects.toThrow("could not be read");
+    // Garbage still reads as empty.
+    expect(await read(utf8("not audio at all"))).toEqual({ format: null, ...empty });
+  });
+});
+
 describe("parseBpm", () => {
   it.each([
     ["124", 124], ["124.00", 124], ["124,5", 124.5], [" 128 ", 128], ["123.456", 123.46], [126, 126],
@@ -94,6 +111,13 @@ describe("ID3v2", () => {
       id3Frame(4, "TPE1", bytes([7], id3Text(3, "Grouped")), [0, 0x40]),
     ], { flags: 0x40, extended: bytes(syncsafe(6), [1, 0]) });
     expect(await read(bytes(tag, mpegAudio()))).toMatchObject({ title: "ÿÿ Ölmix", artist: "Grouped" });
+  });
+
+  it("tolerates an iTunes plain v2.4 size whose syncsafe reading lands on a zero inside the frame", async () => {
+    // Plain 256 reads as syncsafe 128, and byte 128 of this text frame is its NUL padding.
+    const title = bytes(id3Text(0, "Padded Title"), zeros(256 - id3Text(0, "Padded Title").length));
+    const tag = id3Tag(4, [bytes("TIT2", be32(256), [0, 0], title), id3Frame(4, "TPE1", id3Text(3, "Next Frame"))]);
+    expect(await read(bytes(tag, mpegAudio()))).toMatchObject({ title: "Padded Title", artist: "Next Frame" });
   });
 
   it("tolerates iTunes' plain (non-syncsafe) v2.4 frame sizes", async () => {
@@ -246,5 +270,24 @@ describe("garbage and truncated input", () => {
   it("rejects only when the blob can't be read", async () => {
     const gone = { size: 100, slice: () => ({ arrayBuffer: () => Promise.reject(new Error("NotReadableError")) }) } as unknown as Blob;
     await expect(readTags(gone)).rejects.toThrow("NotReadableError");
+  });
+});
+
+describe("large tags", () => {
+  it("reads the text frames after cover art larger than 1 MiB in a whole-tag-unsynchronised v2.3 tag", async () => {
+    // Cover art full of 0xFF bytes, so unsynchronisation adds a 0x00 after each.
+    const art = new Uint8Array(1_200_000).fill(0xff);
+    const frames = bytes(id3Frame(3, "APIC", art), id3Frame(3, "TIT2", id3Text(0, "After the art")), id3Frame(3, "TPE1", id3Text(3, "Late Frames")), id3Frame(3, "TBPM", id3Text(0, "126")));
+    const body = unsynchronise(frames);
+    const tag = bytes("ID3", [3, 0, 0x80], syncsafe(body.length), body);
+    expect(await read(bytes(tag, mpegAudio()))).toMatchObject({ title: "After the art", artist: "Late Frames", bpm: 126 });
+  });
+
+  it("reads a FLAC comment block of many repeated names in linear time", async () => {
+    // About 40,000 repeats of one name (under the 1 MiB block cap): copying the list per comment took seconds.
+    const comments = ["TITLE=Repeats", "ARTIST=One", "ARTIST=Two", ...Array.from({ length: 40_000 }, (_, i) => `PERFORMER=${i}`)];
+    const started = performance.now();
+    expect(await read(flac(comments))).toMatchObject({ title: "Repeats", artist: "One, Two" });
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 });

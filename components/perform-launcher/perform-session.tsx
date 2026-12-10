@@ -15,7 +15,7 @@ import { TapTempo } from "@/components/tap-tempo";
 import { usePerformVisuals } from "@/components/visualizer/use-perform-visuals";
 import { formatGigTimes, type Gig } from "@/lib/gigs/model";
 import { snapshotTrack } from "@/lib/perform/model";
-import { playingIndex, upNextIndex, type PerformTrack } from "@/lib/perform/state";
+import { playingIndex, runningOrderMark, type PerformTrack } from "@/lib/perform/state";
 import { usePerformSession } from "@/lib/perform/use-perform-session";
 import { enterFullscreen } from "@/lib/perform/use-screen";
 import { parsePerformMode, type LaunchMode } from "@/lib/perform-pick";
@@ -81,7 +81,6 @@ export function PerformSession({
   const [open, setOpen] = useState(startMode === "perform");
   const pushed = useRef(false);
   const playing = playingIndex(state);
-  const next = upNextIndex(state);
   const live = playing != null && state.endedAt == null;
   // Links to other devices (crowd screens, guests' phones) need the session on the server: the set started and its log saved.
   const onServer = playing != null && session.log.status === "saved" && session.log.pending === 0;
@@ -178,7 +177,7 @@ export function PerformSession({
               key={track.key}
               track={track}
               position={position}
-              mark={position === playing ? "Playing" : position === next ? "Next" : playing != null && position < playing ? "Played" : null}
+              mark={runningOrderMark(state, position)}
             />
           ))}
         </ol>

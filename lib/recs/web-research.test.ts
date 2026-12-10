@@ -176,4 +176,19 @@ describe("Beatport research", () => {
     expect([...cached.keys()]).toEqual(["static bloom::kilo harbor"]);
     expect(cached.get("static bloom::kilo harbor")).toMatchObject({ label: "Harbor Sound", mix: "Extended Mix" });
   });
+
+  it("keeps each mix's release apart, so a remix never gets the original's", async () => {
+    reportInput = { releases: [{ ...release, query: { title: "Static Bloom", artist: "Kilo Harbor" } }] };
+    await researchBeatportReleases([{ title: "Static Bloom", artist: "Kilo Harbor" }]);
+
+    const remix = { title: "Static Bloom (Duskline Remix)", artist: "Kilo Harbor" };
+    expect((await cachedBeatportReleases([remix])).size).toBe(0);
+    reportInput = { releases: [{ ...release, mix: "Duskline Remix", bpm: 124, query: remix }] };
+    await researchBeatportReleases([remix]);
+    expect(requests).toHaveLength(2);
+    expect((await cachedBeatportReleases([remix])).get("static bloom::kilo harbor")).toMatchObject({ mix: "Duskline Remix", bpm: 124 });
+    expect((await cachedBeatportReleases([{ title: "Static Bloom", artist: "Kilo Harbor" }])).get("static bloom::kilo harbor")).toMatchObject({
+      mix: "Extended Mix",
+    });
+  });
 });

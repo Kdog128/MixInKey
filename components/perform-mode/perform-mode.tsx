@@ -21,6 +21,7 @@ import { VisualsPanel } from "@/components/visualizer/visuals-panel";
 import { AUDIO_SOURCE_LABELS, PRESETS } from "@/lib/visualizer/settings";
 import { setTimeline } from "@/lib/perform/intel";
 import type { GigClockInput } from "@/lib/perform/peak";
+import { isShortcut, useTabFocus } from "@/lib/perform/shortcuts";
 import { playingIndex, requestStep, upNextIndex, type PerformAction } from "@/lib/perform/state";
 import { formatDuration, mixCue, setClock } from "@/lib/perform/timing";
 import type { PerformSessionApi } from "@/lib/perform/use-perform-session";
@@ -59,13 +60,6 @@ const SHORTCUTS: [string, string][] = [
   ["V", "Visuals"],
   ["F", "Full screen"],
 ];
-
-/** Keys typed into a field, or with a modifier, aren't shortcuts. */
-function isShortcut(event: globalThis.KeyboardEvent): boolean {
-  if (event.metaKey || event.ctrlKey || event.altKey) return false;
-  const target = event.target as HTMLElement | null;
-  return !target?.closest("input, textarea, select, [contenteditable='true']");
-}
 
 /**
  * Full-screen Perform mode: the DJ's dashboard for a dark booth, read from a
@@ -122,6 +116,7 @@ export function PerformMode({
   const [at, refreshNow] = useNow(open && !ended);
   const wake = useWakeLock(open && !ended);
   const fullscreen = useFullscreen();
+  const tabFocus = useTabFocus();
   const [offPlan, setOffPlan] = useState<{ open: boolean; contrast: OffPlanContrast | null }>({ open: false, contrast: null });
   const [panel, setPanel] = useState<{ open: boolean; tab: SetPanelTab }>({ open: false, tab: "order" });
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -155,7 +150,7 @@ export function PerformMode({
   // Shortcuts: only for keys pressed in Perform mode itself (its DOM), so the off-plan dialog, the side panel and tap tempo keep their own keys.
   // React bubbles events out of portals, so the check is on the DOM, not the React tree.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.target as Node) || !isShortcut(event.nativeEvent)) return;
+    if (!event.currentTarget.contains(event.target as Node) || !isShortcut(event.nativeEvent, tabFocus.tabbed)) return;
     const run = (fn: () => void) => {
       event.preventDefault();
       // Holding a key down must not race through the set.

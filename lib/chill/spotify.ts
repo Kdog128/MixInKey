@@ -81,6 +81,8 @@ class SpotifyPlayback implements PlaybackEngine {
   private state: SdkState | null = null;
   private stateAt = 0;
   private current: string | null = null;
+  /** Bumped by every play and by destroy: a play overtaken while it awaited sends nothing. */
+  private playId = 0;
 
   constructor(
     private readonly player: SdkPlayer,
@@ -97,10 +99,13 @@ class SpotifyPlayback implements PlaybackEngine {
   }
 
   async play(track: PlaybackTrack): Promise<PlaybackStatus> {
+    const id = ++this.playId;
     this.current = track.id;
     const token = await this.getToken();
+    if (id !== this.playId) return "loading";
     if (!token) return "unavailable";
     await this.player.activateElement().catch(() => undefined);
+    if (id !== this.playId) return "loading";
     const res = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(this.deviceId)}`, {
       method: "PUT",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -132,6 +137,7 @@ class SpotifyPlayback implements PlaybackEngine {
   }
 
   destroy() {
+    this.playId++;
     this.listeners.clear();
     this.player.disconnect();
   }

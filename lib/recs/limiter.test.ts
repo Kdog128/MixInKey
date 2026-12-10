@@ -20,6 +20,16 @@ describe("createLimiter", () => {
     expect(results).toEqual(Array.from({ length: 50 }, (_, i) => i));
   });
 
+  it("frees the slot when a task throws before returning a promise", async () => {
+    const limit = createLimiter(1);
+    const syncThrow = (() => {
+      throw new Error("sync");
+    }) as unknown as () => Promise<string>;
+    await expect(limit(syncThrow)).rejects.toThrow("sync");
+    const stuck = new Promise((resolve) => setTimeout(() => resolve("stuck"), 200));
+    expect(await Promise.race([limit(async () => "ok"), stuck])).toBe("ok");
+  });
+
   it("keeps going after a task rejects", async () => {
     const limit = createLimiter(1);
     await expect(limit(() => Promise.reject(new Error("boom")))).rejects.toThrow("boom");

@@ -40,11 +40,24 @@ async function resolvePreview(track: DigTrack): Promise<string | null> {
   return URL.createObjectURL(await res.blob());
 }
 
-/** One shared 30-second preview player for a page: rows call `toggle`, the bar shows what's playing. */
+/**
+ * One shared 30-second preview player for a page: rows call `toggle`, the bar
+ * shows what's playing. Only previews that loaded are kept (`urls`), so a
+ * failed one is fetched again on the next try, and one already on its way is
+ * waited for, not fetched twice. Toggling the track in the player resumes it
+ * only once its own preview is in the element (`loaded`).
+ * A preview that arrives after the page has gone never plays.
+ */
 export function PreviewPlayerProvider({ children }: { children: React.ReactNode }) {
   const audio = useRef<HTMLAudioElement | null>(null);
-  const urls = useRef(new Map<string, string | null>());
+  const urls = useRef(new Map<string, string>());
+  /** The track the DJ last asked for; null once stopped or unmounted. */
   const wanted = useRef<string | null>(null);
+  /** The track whose preview is in the element. */
+  const loaded = useRef<string | null>(null);
+  /** Previews being fetched, by track: asking again while one is on its way waits for it. */
+  const fetches = useRef(new Map<string, Promise<string | null>>());
+  const mounted = useRef(false);
   const [state, setState] = useState<PlayerState>({ track: null, status: "paused" });
   const [progress, setProgress] = useState(0);
 
@@ -52,21 +65,27 @@ export function PreviewPlayerProvider({ children }: { children: React.ReactNode 
     const element = new Audio();
     element.preload = "auto";
     audio.current = element;
+    mounted.current = true;
     const onTime = () => setProgress(element.duration ? element.currentTime / element.duration : 0);
     const onEnd = () => setState((s) => ({ ...s, status: "paused" }));
     element.addEventListener("timeupdate", onTime);
     element.addEventListener("ended", onEnd);
     const cache = urls.current;
     return () => {
+      mounted.current = false;
+      wanted.current = null;
+      loaded.current = null;
       element.pause();
       element.removeEventListener("timeupdate", onTime);
       element.removeEventListener("ended", onEnd);
-      for (const url of cache.values()) if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
+      for (const url of cache.values()) if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      cache.clear();
     };
   }, []);
 
   const stop = useCallback(() => {
     wanted.current = null;
+    loaded.current = null;
     audio.current?.pause();
     setState({ track: null, status: "paused" });
     setProgress(0);
@@ -75,10 +94,11 @@ export function PreviewPlayerProvider({ children }: { children: React.ReactNode 
   const toggle = useCallback(async (track: DigTrack) => {
     const element = audio.current;
     if (!element) return;
-    if (wanted.current === track.id) {
+    if (wanted.current === track.id && loaded.current === track.id) {
       if (element.paused) {
-        await element.play().catch(() => undefined);
-        setState((s) => ({ ...s, status: "playing" }));
+        // The browser can refuse (autoplay policy): then it's still paused.
+        const played = await element.play().then(() => true, () => false);
+        if (wanted.current === track.id) setState((s) => ({ ...s, status: played ? "playing" : "paused" }));
       } else {
         element.pause();
         setState((s) => ({ ...s, status: "paused" }));
@@ -86,20 +106,37 @@ export function PreviewPlayerProvider({ children }: { children: React.ReactNode 
       return;
     }
     wanted.current = track.id;
+    loaded.current = null;
     element.pause();
     setState({ track, status: "loading" });
     setProgress(0);
-    let url = urls.current.get(track.id);
-    if (url === undefined) {
-      url = await resolvePreview(track).catch(() => null);
-      urls.current.set(track.id, url);
+    let url = urls.current.get(track.id) ?? null;
+    if (!url) {
+      let fetching = fetches.current.get(track.id);
+      if (!fetching) {
+        fetching = resolvePreview(track)
+          .catch(() => null)
+          .then((resolved) => {
+            fetches.current.delete(track.id);
+            if (!mounted.current) {
+              if (resolved?.startsWith("blob:")) URL.revokeObjectURL(resolved);
+              return null;
+            }
+            if (resolved) urls.current.set(track.id, resolved);
+            return resolved;
+          });
+        fetches.current.set(track.id, fetching);
+      }
+      url = await fetching;
     }
-    if (wanted.current !== track.id) return;
+    // Another toggle for this track that waited on the same fetch got there first.
+    if (wanted.current !== track.id || loaded.current === track.id) return;
     if (!url) {
       setState({ track, status: "unavailable" });
       return;
     }
     element.src = url;
+    loaded.current = track.id;
     const played = await element.play().then(() => true, () => false);
     if (wanted.current === track.id) setState({ track, status: played ? "playing" : "unavailable" });
   }, []);
@@ -108,8 +145,9 @@ export function PreviewPlayerProvider({ children }: { children: React.ReactNode 
 
   return (
     <PlayerContext.Provider value={api}>
-      {children}
+      {/* Rows' waveforms read the progress too; only `usePreviewProgress` callers re-render on each tick. */}
       <ProgressContext.Provider value={progress}>
+        {children}
         <PreviewBar />
       </ProgressContext.Provider>
     </PlayerContext.Provider>
