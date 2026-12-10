@@ -8,7 +8,7 @@
  * (`RECS_LAB_TOKEN`) and keeps it in this browser.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Gauge, Loader2, Music, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Gauge, Loader2, Music, RotateCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import type { GoldenRating, GoldenScore, GoldenSeed } from "@/lib/recs/lab/golden";
 import type { GoldenRun } from "@/lib/recs/lab/store";
@@ -18,6 +18,7 @@ import {
   EYEBROW_CLASS,
   FIELD_CLASS,
   PAGE_SECTION_CARD_CLASS,
+  SECONDARY_BUTTON_CLASS,
   cohesiveCardStyle,
 } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -67,8 +68,9 @@ async function labFetch(key: string | null, method: "GET" | "POST", body?: unkno
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (res.status === 401) throw new LabKeyError("Lab key needed.");
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? "The lab request failed.");
+  // A timed-out function answers with an HTML page, not JSON.
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) throw new Error(data?.error ?? `The lab request failed (${res.status}).`);
   return data;
 }
 
@@ -107,9 +109,11 @@ export function RecsLab() {
   const [chosen, setChosen] = useState<string | null>(null);
   /** Engine runs by seed id, fetched once per seed. */
   const [runs, setRuns] = useState<Record<string, SeedRun>>({});
+  /** Seeds whose engine run failed → why; "Try again" clears it, which runs the seed again. */
+  const [runErrors, setRunErrors] = useState<Record<string, string>>({});
   const [scoring, setScoring] = useState(false);
-  /** 👍/👎 writes still in flight: scoring waits for them, so the score counts every vote shown. */
-  const pendingRatings = useRef(new Set<Promise<unknown>>());
+  /** Picks (`seed_id::pick_key`) with a 👍/👎 write in flight → the newest write, and the rating the server has. */
+  const ratingWrites = useRef(new Map<string, { latest: Promise<unknown>; saved: GoldenRating | null }>());
 
   const fail = useCallback((err: Error) => {
     if (err instanceof LabKeyError) setNeedsKey(true);
@@ -134,18 +138,23 @@ export function RecsLab() {
 
   const selected = chosen ?? state?.seeds[0]?.id ?? null;
   const run = selected ? runs[selected] : undefined;
-  const running = Boolean(state && selected && !run);
+  const runError = selected ? runErrors[selected] : undefined;
+  const running = Boolean(state && selected && !run && !runError);
 
   useEffect(() => {
-    if (!state || !selected || runs[selected]) return;
+    if (!state || !selected || runs[selected] || runErrors[selected]) return;
     let cancelled = false;
     labFetch(key, "POST", { action: "run", seed_id: selected })
       .then((data: SeedRun) => !cancelled && setRuns((all) => ({ ...all, [selected]: data })))
-      .catch((err: Error) => !cancelled && fail(err));
+      .catch((err: Error) => {
+        if (cancelled) return;
+        if (err instanceof LabKeyError) fail(err);
+        else setRunErrors((all) => ({ ...all, [selected]: err.message }));
+      });
     return () => {
       cancelled = true;
     };
-  }, [state, selected, runs, key, fail]);
+  }, [state, selected, runs, runErrors, key, fail]);
 
   const ratingOf = (seedId: string, pick: Pick) =>
     state?.ratings.find((r) => r.seed_id === seedId && r.pick_key === trackKey(pick.name, pick.artist))?.rating ?? 0;
@@ -155,7 +164,7 @@ export function RecsLab() {
     const seedId = selected;
     const next = ratingOf(seedId, pick) === value ? 0 : value;
     const pick_key = trackKey(pick.name, pick.artist);
-    const previous = state.ratings.find((r) => r.seed_id === seedId && r.pick_key === pick_key) ?? null;
+    const shown = state.ratings.find((r) => r.seed_id === seedId && r.pick_key === pick_key) ?? null;
     /** This pick's rating set to `entry` (or cleared), leaving every other rating as it is now. */
     const withEntry = (entry: GoldenRating | null) =>
       setState((s) =>
@@ -164,24 +173,40 @@ export function RecsLab() {
           ratings: [...s.ratings.filter((r) => !(r.seed_id === seedId && r.pick_key === pick_key)), ...(entry ? [entry] : [])],
         }
       );
-    withEntry(next === 0 ? null : { seed_id: seedId, pick_key, pick_spotify_id: pick.spotify_id, pick_name: pick.name, pick_artist: pick.artist, rating: next });
-    const write = api("POST", { action: "rate", seed_id: seedId, pick: { spotify_id: pick.spotify_id, name: pick.name, artist: pick.artist }, rating: next });
-    pendingRatings.current.add(write);
+    const entry = next === 0 ? null : { seed_id: seedId, pick_key, pick_spotify_id: pick.spotify_id, pick_name: pick.name, pick_artist: pick.artist, rating: next };
+    const id = `${seedId}::${pick_key}`;
+    // With no write in flight for this pick, what's shown is what the server has.
+    const slot = ratingWrites.current.get(id) ?? { latest: Promise.resolve(), saved: shown };
+    ratingWrites.current.set(id, slot);
+    withEntry(entry);
+    // One pick's writes go in click order, so a slow earlier one can't overwrite a later choice.
+    const body = { action: "rate", seed_id: seedId, pick: { spotify_id: pick.spotify_id, name: pick.name, artist: pick.artist }, rating: next };
+    const write = slot.latest.catch(() => undefined).then(() => api("POST", body));
+    slot.latest = write;
     try {
       await write;
+      slot.saved = entry;
     } catch (err) {
-      withEntry(previous); // Not saved: show what the server has.
-      fail(err as Error);
+      // Only the newest choice matters. If it wasn't saved, show what the server has.
+      if (slot.latest === write) {
+        withEntry(slot.saved);
+        fail(err as Error);
+      }
     } finally {
-      pendingRatings.current.delete(write);
+      if (slot.latest === write) ratingWrites.current.delete(id);
     }
+  }
+
+  /** Run the selected seed again after its run failed. */
+  function retryRun() {
+    if (selected) setRunErrors(({ [selected]: _failed, ...rest }) => rest);
   }
 
   async function score() {
     setScoring(true);
     try {
       // The server reads the ratings first thing, so a 👍/👎 clicked just before must be saved by then.
-      await Promise.allSettled(pendingRatings.current);
+      await Promise.allSettled([...ratingWrites.current.values()].map((w) => w.latest));
       const data = (await api("POST", { action: "score" })) as { score: GoldenScore; run: GoldenRun };
       setState((s) => (s ? { ...s, runs: [data.run, ...s.runs] } : s));
     } catch (err) {
@@ -310,6 +335,20 @@ export function RecsLab() {
             <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
               <Loader2 className="size-4 animate-spin text-[#a855f7]" aria-hidden="true" />
               Running the engine…
+            </div>
+          ) : runError ? (
+            <div className="flex flex-col items-start gap-3 py-4">
+              <p role="alert" className="text-sm text-rose-300">
+                Couldn&apos;t run the engine for this seed: {runError}
+              </p>
+              <button
+                type="button"
+                onClick={retryRun}
+                className={cn(SECONDARY_BUTTON_CLASS, "text-xs")}
+              >
+                <RotateCw className="size-3.5" aria-hidden="true" />
+                Try again
+              </button>
             </div>
           ) : run?.error ? (
             <p className="py-4 text-sm text-muted-foreground">{run.error}</p>
