@@ -29,29 +29,36 @@ export async function fileHash(file: Blob): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** One connection per page, shared by every load and save (and by every caller while it opens). */
+let connection: Promise<IDBDatabase> | null = null;
+
 function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  connection ??= new Promise((resolve, reject) => {
     // Version 2 adds the savedAt index; stems saved under version 1 are indexed as it's created.
     const request = indexedDB.open(DB_NAME, 2);
-    let blocked = false;
     request.onupgradeneeded = (event) => {
       const store = event.oldVersion < 1 ? request.result.createObjectStore(STORE, { keyPath: "hash" }) : request.transaction!.objectStore(STORE);
       if (!store.indexNames.contains(SAVED_AT)) store.createIndex(SAVED_AT, SAVED_AT);
     };
-    // A tab still open on an older version holds the upgrade: work without the cache rather than wait for it.
-    request.onblocked = () => {
-      blocked = true;
-      reject(new Error("The stems cache is being upgraded in another tab."));
-    };
+    // A tab still open on an older version holds the upgrade: until it closes, every caller goes
+    // without the cache (the same rejected open, never a second request queued behind it).
+    request.onblocked = () => reject(new Error("The stems cache is being upgraded in another tab."));
     request.onsuccess = () => {
       const db = request.result;
-      if (blocked) return db.close();
       // Let a later version's upgrade through instead of holding it the same way.
-      db.onversionchange = () => db.close();
+      db.onversionchange = () => {
+        db.close();
+        connection = null;
+      };
+      connection = Promise.resolve(db);
       resolve(db);
     };
-    request.onerror = () => reject(request.error);
+    request.onerror = () => {
+      connection = null;
+      reject(request.error);
+    };
   });
+  return connection;
 }
 
 function run<T>(mode: IDBTransactionMode, body: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {

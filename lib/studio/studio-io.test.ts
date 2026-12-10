@@ -103,17 +103,37 @@ describe("saveStems", () => {
 });
 
 describe("loadStems", () => {
-  it("answers 'not cached' instead of waiting while another tab holds the cache's upgrade", async () => {
-    const { loadStems } = await import("@/lib/studio/stems-cache");
+  /** An `indexedDB` whose one open request is held by another tab's older version until `release` is called. */
+  function heldUpgrade() {
+    let opens = 0;
+    const request: { onblocked?: () => void; onsuccess?: () => void; result?: unknown } = {};
+    const store = { get: () => { const r: { result?: unknown; onsuccess?: () => void } = {}; setTimeout(() => r.onsuccess?.(), 0); return r; } };
     vi.stubGlobal("indexedDB", {
       open: () => {
-        const request: { onblocked?: () => void } = {};
+        opens++;
         setTimeout(() => request.onblocked?.(), 0);
         return request;
       },
     });
-    const stuck = new Promise((resolve) => setTimeout(() => resolve("stuck"), 200));
-    expect(await Promise.race([loadStems("abc"), stuck])).toBeNull();
+    const release = () => {
+      request.result = { transaction: () => ({ objectStore: () => store }) };
+      request.onsuccess?.();
+    };
+    return { opens: () => opens, release };
+  }
+  const settled = (p: Promise<unknown>) => Promise.race([p, new Promise((resolve) => setTimeout(() => resolve("stuck"), 200))]);
+
+  it("answers 'not cached' instead of waiting while another tab holds the cache's upgrade, for every caller", async () => {
+    vi.resetModules();
+    const { loadStems } = await import("@/lib/studio/stems-cache");
+    const held = heldUpgrade();
+    expect(await settled(loadStems("abc"))).toBeNull();
+    expect(await settled(loadStems("def"))).toBeNull(); // not a second request queued behind the first
+    expect(held.opens()).toBe(1);
+    // Once the other tab closes, the upgrade completes and the same page uses the cache.
+    held.release();
+    expect(await settled(loadStems("abc"))).toBeNull();
+    expect(held.opens()).toBe(1);
   });
 });
 
