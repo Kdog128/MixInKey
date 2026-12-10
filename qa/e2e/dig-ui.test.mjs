@@ -143,7 +143,12 @@ test("seed one track → six vibe questions → the brief → research", async (
     const search = flow.getByLabel("Search for 1 · Pick one track");
     await search.fill("rubber floor");
     await flow.getByRole("option", { name: /Rubber Floor/ }).click();
-    for (const answer of ["Club", "Peak time", "Mixed crowd", "Build it up", "A bit of both", "Mix of eras"]) {
+    // A double-click on an answer moves on one question, not two.
+    await flow.getByRole("button", { name: "Club" }).dblclick();
+    await flow.getByText("2 · The vibe · 2 / 6").waitFor();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    await flow.getByText("2 · The vibe · 2 / 6").waitFor({ timeout: 1_000 });
+    for (const answer of ["Peak time", "Mixed crowd", "Build it up", "A bit of both", "Mix of eras"]) {
       await flow.getByRole("button", { name: answer }).click();
     }
     await flow.getByText("The brief this builds").waitFor();
@@ -154,6 +159,38 @@ test("seed one track → six vibe questions → the brief → research", async (
     await page.getByRole("heading", { level: 1, name: "Rubber Floor vibes · Peak time" }).waitFor();
     await waitForPool(page);
     assert.equal(await poolRows(page).filter({ hasText: "Rubber Floor" }).count() >= 1, true, "the seed is in the pool");
+  } finally {
+    await context.close();
+  }
+});
+
+test("the research log keeps following when a poll adds many lines at once", async () => {
+  const { context, page } = await open("desktop", "log-follow");
+  try {
+    await page.goto("/gigs");
+    const gigs = await page.evaluate(async () => (await (await fetch("/api/gigs", { headers: { "x-client-id": localStorage.getItem("dj-companion-client-id") } })).json()).gigs);
+    const gig = gigs.find((g) => g.name === "Blue Light Friday");
+    // The gig's dig, with a run whose log grows by 40 lines between two polls.
+    let polls = 0;
+    await page.route((url) => url.pathname === `/api/gigs/${gig.id}`, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const res = await route.fetch();
+      const body = await res.json();
+      assert.ok(body.dig?.run, "the demo gig has a research run");
+      polls += 1;
+      const count = polls === 1 ? 3 : 43;
+      body.dig.poll = true;
+      body.dig.run.log = Array.from({ length: count }, (_, i) => ({ at: new Date(Date.UTC(2026, 11, 10, 20, 0, i)).toISOString(), level: "info", message: `Line ${i + 1}` }));
+      await route.fulfill({ response: res, json: body });
+    });
+    await page.goto(`/gigs/${gig.id}`);
+    await page.getByRole("button", { name: "Research log" }).click();
+    const log = page.getByRole("list", { name: "Research log" });
+    await log.getByText("Line 3", { exact: true }).waitFor();
+    await log.getByText("Line 43", { exact: true }).waitFor({ timeout: 15_000 });
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    const gap = await log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+    assert.ok(gap < 2, `the log follows to its last line (${gap}px above the bottom)`);
   } finally {
     await context.close();
   }
