@@ -1,0 +1,94 @@
+-- Read-only check of a database against supabase/migrations/.
+--
+-- Paste into the Supabase SQL editor (or `psql -f`). It only reads the system
+-- catalogs, so it is safe on production. One row per object a migration file
+-- creates, with `present` true/false. Any `false` means that file (or part of
+-- it) hasn't been applied; every file is safe to run again, so apply it.
+--
+-- When you add a migration, add its tables, columns, policies and functions
+-- to the list below (docs/MIGRATIONS.md). `pnpm test:db` runs this file after
+-- the migrations and fails if anything is missing.
+
+with expected(version, kind, name) as (
+  values
+    ('20261209010000', 'table', 'playlist_scan_cache'),
+    ('20261209020000', 'table', 'gigs'),
+    ('20261209020000', 'column', 'setlists.gig_id'),
+    ('20261209020000', 'policy', 'gigs.gigs_visitor'),
+    ('20261209020000', 'function', 'mixinkey_client_id()'),
+    ('20261209020000', 'function', 'mixinkey_set_updated_at()'),
+    ('20261209020100', 'table', 'gig_pool_tracks'),
+    ('20261209020100', 'table', 'gig_bench_tracks'),
+    ('20261209020100', 'table', 'track_reactions'),
+    ('20261209020100', 'table', 'taste_profiles'),
+    ('20261209020100', 'table', 'research_runs'),
+    ('20261209020100', 'policy', 'gig_pool_tracks.gig_pool_tracks_visitor'),
+    ('20261209020100', 'policy', 'gig_bench_tracks.gig_bench_tracks_visitor'),
+    ('20261209020100', 'policy', 'track_reactions.track_reactions_visitor'),
+    ('20261209020100', 'policy', 'taste_profiles.taste_profiles_visitor'),
+    ('20261209020100', 'policy', 'research_runs.research_runs_visitor'),
+    ('20261209020100', 'function', 'claim_research_run(text,integer,uuid)'),
+    ('20261209020100', 'function', 'heartbeat_research_run(uuid,text,integer)'),
+    ('20261209020200', 'table', 'perform_sessions'),
+    ('20261209020200', 'table', 'perform_events'),
+    ('20261209020200', 'table', 'guest_requests'),
+    ('20261209020200', 'policy', 'perform_sessions.perform_sessions_visitor'),
+    ('20261209020200', 'policy', 'perform_events.perform_events_visitor'),
+    ('20261209020200', 'policy', 'guest_requests.guest_requests_visitor'),
+    ('20261209020300', 'table', 'share_tokens'),
+    ('20261209020300', 'policy', 'share_tokens.share_tokens_visitor'),
+    ('20261209020300', 'function', 'shared_gig(text)'),
+    ('20261209030000', 'table', 'dj_sets'),
+    ('20261209030000', 'table', 'recs_research_cache'),
+    ('20261209030000', 'table', 'recs_ai_usage'),
+    ('20261209030000', 'function', 'recs_ai_take_run(text,integer)'),
+    ('20261209030500', 'column', 'research_runs.candidates'),
+    ('20261209030500', 'column', 'research_runs.cursor'),
+    ('20261209030500', 'column', 'research_runs.searches'),
+    ('20261209030500', 'column', 'research_runs.cached_from'),
+    ('20261209050000', 'table', 'gig_feeds'),
+    ('20261209050000', 'table', 'gig_publications'),
+    ('20261209050000', 'policy', 'gig_feeds.gig_feeds_visitor'),
+    ('20261209050000', 'policy', 'gig_publications.gig_publications_visitor'),
+    ('20261209060000', 'table', 'venues'),
+    ('20261209060000', 'column', 'gigs.venue_id'),
+    ('20261209060000', 'policy', 'venues.venues_visitor'),
+    ('20261209060000', 'function', 'mixinkey_gig_venue_same_client()'),
+    ('20261209070000', 'table', 'mashup_ideas'),
+    ('20261209070000', 'policy', 'mashup_ideas.mashup_ideas_visitor'),
+    ('20261210000000', 'function', 'dig_renumber(text,text,jsonb)'),
+    ('20261210010000', 'table', 'recs_golden_seeds'),
+    ('20261210010000', 'table', 'recs_golden_ratings'),
+    ('20261210010000', 'table', 'recs_golden_runs'),
+    ('20261210020000', 'column', 'taste_profiles.learned_overflow'),
+    ('20261210020000', 'column', 'taste_profiles.learned_reset_at'),
+    ('20261210020000', 'function', 'recs_record_reaction(text,text,uuid,text,text[],uuid[],jsonb,jsonb,jsonb,timestamptz)')
+)
+select
+  e.version,
+  e.kind,
+  e.name,
+  case e.kind
+    when 'table' then to_regclass('public.' || e.name) is not null
+    when 'column' then exists (
+      select 1 from information_schema.columns c
+       where c.table_schema = 'public'
+         and c.table_name = split_part(e.name, '.', 1)
+         and c.column_name = split_part(e.name, '.', 2))
+    when 'policy' then exists (
+      select 1 from pg_policies p
+       where p.schemaname = 'public'
+         and p.tablename = split_part(e.name, '.', 1)
+         and p.policyname = split_part(e.name, '.', 2))
+    when 'function' then to_regprocedure('public.' || e.name) is not null
+  end as present,
+  -- RLS must be on for every table a migration creates.
+  case when e.kind = 'table' then
+    coalesce((select c.relrowsecurity from pg_class c where c.oid = to_regclass('public.' || e.name)), false)
+  end as rls_on,
+  -- Functions production hardened with search_path = '' (and shared_gig's security definer).
+  case when e.kind = 'function' then
+    (select array_to_string(p.proconfig, ', ') from pg_proc p where p.oid = to_regprocedure('public.' || e.name))
+  end as settings
+from expected e
+order by e.version, e.kind, e.name;

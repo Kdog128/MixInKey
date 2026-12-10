@@ -21,6 +21,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Titles set in the browser (Gigs, Venues, Perform, Taste, Mashups) were overwritten by the default "MixInKey" once the page's metadata streamed in.
 - Saving a venue's read of the room or its details never showed "Saved", and saving one form threw away unsaved edits in the other.
 
+### Migrations safe to re-run (release)
+
+#### For developers
+
+- Every file in `supabase/migrations/` can be run again. The 14 bare `create policy` statements are guarded with a `pg_policies` check. The three functions production hardened with `search_path = ''` pin it in their files too, so re-running a file can't undo it.
+- `pnpm test:db` applies every migration twice and runs `qa/db/check-schema.sql`. That's a new read-only check you can paste into the Supabase SQL editor to see which files production is missing. `docs/MIGRATIONS.md` covers how production is migrated and the rules for new files.
+
 ### New this week in What's Next (recs part 11)
 
 #### Added
