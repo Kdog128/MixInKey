@@ -360,6 +360,7 @@ export async function guestView(db: Db, token: string, guest: GuestIdentity): Pr
     gig_date: scope.gig?.gig_date ?? null,
     live,
     now: live && now!.show ? { name: now!.track.name, artist: now!.track.artist, image: now!.track.image } : null,
+    position: live ? now!.position : null,
     mine: ((data ?? []) as { id: string; title: string; artist: string; status: GuestRequest["status"]; created_at: string }[]).map((r) => ({
       id: r.id,
       name: r.title,

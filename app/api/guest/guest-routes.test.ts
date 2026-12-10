@@ -160,13 +160,16 @@ describe("guest requests (MOCK_APIS=1)", () => {
 
     const before = await read(view(token, sam));
     expect(before.headers.get("cache-control")).toBe("no-store");
-    expect(before.body).toEqual({ kind: "request", title: null, gig_date: null, live: false, now: null, mine: [] });
+    expect(before.body).toEqual({ kind: "request", title: null, gig_date: null, live: false, now: null, position: null, mine: [] });
 
     expect((await publish({ position: 0, track: NOW, show: true }, B)).status).toBe(404);
     expect((await publish({ position: 0, track: NOW, show: true })).status).toBe(200);
     expect((await read(view(token, sam))).body).toMatchObject({ live: true, now: { name: "Tension Wire", artist: "Two Step Theory", image: null } });
     expect((await publish({ position: 0, track: NOW, show: false })).status).toBe(200);
-    expect((await read(view(token, sam))).body).toMatchObject({ live: true, now: null });
+    expect((await read(view(token, sam))).body).toMatchObject({ live: true, now: null, position: 0 });
+    // The next track: its position tells the page, named or not.
+    expect((await publish({ position: 1, track: NOW, show: false })).status).toBe(200);
+    expect((await read(view(token, sam))).body).toMatchObject({ live: true, now: null, position: 1 });
 
     const posted = await read(submit(token, sam, { track: REQUESTED, guest_name: "Sam", message: "for Ana's birthday" }));
     expect(posted.status).toBe(201);
@@ -328,7 +331,7 @@ describe("guest requests (MOCK_APIS=1)", () => {
     expect((await party()).body).toMatchObject({ token, path });
 
     const sam = guest();
-    expect((await read(view(token, sam))).body).toEqual({ kind: "collab", title: "Warehouse", gig_date: "2027-01-15", live: false, now: null, mine: [] });
+    expect((await read(view(token, sam))).body).toEqual({ kind: "collab", title: "Warehouse", gig_date: "2027-01-15", live: false, now: null, position: null, mine: [] });
     const sunrise = await read(submit(token, sam, { track: track("sp-party-1", "Sunrise"), guest_name: "Sam" }));
     expect(sunrise.status).toBe(201);
     const afterglow = (await read(submit(token, guest(), { track: track("sp-party-2", "Afterglow") }))).body.request;

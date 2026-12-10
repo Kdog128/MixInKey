@@ -105,6 +105,8 @@ export interface GuestView {
   /** The set is running (requests) — reactions and "now playing" make sense. */
   live: boolean;
   now: { name: string; artist: string; image: string | null } | null;
+  /** Which track of the set is playing (its position) while live, also when the DJ hides its name: the page's tap totals are per track. */
+  position: number | null;
   /** This guest's own requests, newest first. */
   mine: { id: string; name: string; artist: string; status: GuestRequest["status"]; created_at: string }[];
 }

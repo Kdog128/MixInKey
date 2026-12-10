@@ -255,10 +255,13 @@ test("crowd reactions: a guest's 🔥 and 🙌 taps show on the DJ's live meter 
     assert.equal(reactions[0].track.name, SET[0]);
     assert.deepEqual(reactions[0].payload.counts, { fire: 3, ice: 0, hands: 1 });
 
-    // Next track: the meter starts again for it.
+    // Next track: the meter starts again for it, and so do the guest's room totals.
     await dj.page.keyboard.press("Space");
     await dj.page.waitForFunction((t) => document.querySelector("[data-testid=now-playing-title]")?.textContent === t, SET[1]);
     await meter.getByText("No taps on this track yet").waitFor();
+    // The guest's page polls; the new track's position (sent even with the name hidden) resets it.
+    await guest.page.getByText("Tap as often as you feel it — the DJ sees it live.").waitFor();
+    assert.equal((await guest.page.getByTestId("room-fire").textContent()).trim(), "");
     assert.deepEqual(dj.errors, []);
     assert.deepEqual(guest.errors, []);
   } finally {

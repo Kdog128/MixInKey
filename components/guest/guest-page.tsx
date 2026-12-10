@@ -112,7 +112,8 @@ function GuestBody({ token, view, onSent }: { token: string; view: GuestView; on
               {view.now && <p className="truncate text-sm text-muted-foreground">{view.now.artist}</p>}
             </div>
           </div>
-          <GuestReactions token={token} live={view.live} />
+          {/* A new track starts the taps and the room's totals afresh (the server counts per track too). */}
+          <GuestReactions key={view.position ?? "off"} token={token} live={view.live} />
         </section>
       )}
 
