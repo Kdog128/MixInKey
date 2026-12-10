@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/lib/dig/store";
 import { FestivalError } from "@/lib/festival/copy";
+import { createMockSupabaseClient } from "@/lib/mock/db/client";
+import { mockDb, resetMockDb } from "@/lib/mock/db/store";
 import { parseLineup } from "@/lib/festival/lineup";
 import { artistFacts, clearArtistFacts, EMPTY_FACTS_TTL_MS, factNames, loadFestivalTaste, lookupFestival, MAX_LOOKUPS, researchStatus } from "@/lib/festival/store";
 
@@ -62,6 +64,36 @@ describe("lookupFestival's reservation", () => {
     };
     await expect(lookupFestival(db as unknown as Db, A, { url: "https://f.org/", key: "f.org" })).rejects.toThrow(/reservation: disk full/);
     expect(search).not.toHaveBeenCalled();
+  });
+});
+
+describe("lookupFestival's reservation, released", () => {
+  it("releases the reservation when the cap check after it fails (nothing was searched)", async () => {
+    vi.stubEnv("MOCK_APIS", "1");
+    vi.stubEnv("MOCK_DB_FILE", "");
+    resetMockDb();
+    const search = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", search);
+    const mock = createMockSupabaseClient();
+    let reserved = false;
+    const db = {
+      rpc: mock.rpc.bind(mock),
+      from: (table: string) => {
+        const query = mock.from(table) as unknown as Record<string, (...args: unknown[]) => unknown>;
+        if (table === "festival_lookups") {
+          const insert = query.insert.bind(query);
+          query.insert = (...args: unknown[]) => ((reserved = true), insert(...args));
+        }
+        // After the reservation, counting today's research fails.
+        if (table === "research_runs" && reserved) return { select: () => { throw new Error("connection reset"); } };
+        return query;
+      },
+    } as unknown as Db;
+    await expect(lookupFestival(db, A, { url: "https://f.org/", key: "f.org" })).rejects.toThrow("connection reset");
+    expect(reserved).toBe(true);
+    expect(search).not.toHaveBeenCalled();
+    expect(mockDb().tables.festival_lookups.filter((row) => row.client_id === A)).toEqual([]);
+    resetMockDb();
   });
 });
 

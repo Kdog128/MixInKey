@@ -238,7 +238,15 @@ export async function lookupFestival(db: Db, clientId: string, page: { url: stri
   // reserve, and at least one sees itself over the cap and backs out, so the
   // caps can't be overspent (at worst both back out).
   const id = await reserve(db, { client_id: clientId, url: page.url, url_hash: hash });
-  const usage = await researchUsage(db, clientId, now);
+  let usage;
+  try {
+    usage = await researchUsage(db, clientId, now);
+  } catch (err) {
+    // Nothing was searched: the reservation mustn't count against today's caps.
+    await release(db, id);
+    if (missing(err)) throw new FestivalError("needs_migration");
+    throw err;
+  }
   const over = usage.global > usage.limits.global ? "cap_global" : usage.visitor > usage.limits.perVisitor ? "cap_visitor" : null;
   if (over) {
     await release(db, id);
