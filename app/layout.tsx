@@ -21,8 +21,8 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
-  title: 'MixInKey',
-  description: 'Harmonic mix planning for DJs: Camelot compatibility, set planning, prep and live sync.',
+  title: { default: 'MixInKey', template: '%s | MixInKey' },
+  description: 'Plan DJ sets in key: check track compatibility, build setlists, prep gigs and perform.',
   icons: {
     icon: [
       {

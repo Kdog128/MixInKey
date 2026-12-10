@@ -6,10 +6,10 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### A calmer look
 
-- **Flat, neutral surfaces.** Cards and panels are plain dark grey instead of purple-tinted gradients, with no glows. The violet background texture, grid, glow blobs and grain are gone, and the album-art mosaic behind pages is much fainter.
-- **Plain titles and icons.** Page titles are plain text (no glowing pill, no animated gradient), nav and section icons are grey, and the active nav item is a simple filled square. Progress bars and the gig stage dot are solid purple instead of purple-to-blue.
+- **Flat, neutral surfaces.** Cards and panels are plain dark grey instead of purple-tinted gradients, with no glows. The violet background texture, glow blobs and grain are gone, and the album-art wall behind pages is much fainter.
+- **Plain titles and icons.** Page titles are plain text (no glowing pill, no animated gradient) with the date or location under them, nav and section icons are grey, and the active nav item is a simple filled square. Progress bars and the gig stage dot are solid purple instead of purple-to-blue.
 - **Purple means something.** It's kept for buttons, the current stage, Track 1 and selected options; Recommendations, What's Next, Recommended Next and Off-plan no longer use the sparkle icon, which now only marks AI features.
-- **Plainer words.** The coloured "Live APIs" badges and the tech-stack line ("Next.js · Supabase…") are replaced by one line saying where data comes from. Saving a set says "Set saved" rather than "Saved to Supabase ✓". The browser tab says MixInKey.
+- **Plainer words.** The coloured "Live APIs" badges and the tech-stack line ("Next.js · Supabase…") are replaced by one line saying where data comes from. Saving a set says "Set saved" rather than "Saved to Supabase ✓".
 - Set Planner BPMs are brighter, so they pass WCAG AA over the row artwork (`qa/contrast.mjs`: 3.8:1 → 7.4:1).
 
 ### AI picks and MCP server (recs part 3)

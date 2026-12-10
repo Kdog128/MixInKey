@@ -46,7 +46,6 @@ export default function MashupsPage() {
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader
           title="Mashups"
-          description="Pick a track and find the other half: a vocal for your instrumental, or a beat for your vocal. Same key or one key shift away, within 3 BPM."
         />
         <MashupFinder targets={targets} onSaved={(idea) => setIdeas((current) => [idea, ...(current ?? [])])} />
         <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="ideas-title">

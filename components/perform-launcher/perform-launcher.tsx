@@ -118,7 +118,6 @@ export function PerformLauncher({
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader
           title="Perform"
-          description="Pick a set and connect your controller: now playing follows your decks."
         />
 
         <section className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()} aria-label="Choose a set">

@@ -5,10 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MixInKeyLogo } from "@/components/mixinkey-logo";
 import {
-  CYCLE_NAV_ITEMS,
   getActiveNavHref,
   handleNavClick,
-  TOOL_NAV_ITEMS,
+  NAV_GROUPS,
   type NavItem,
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
@@ -17,7 +16,8 @@ import { APP_ICONS } from "@/lib/app-icons";
 import { cn } from "@/lib/utils";
 
 /** Icon slot: the active item's is filled, the rest go bright on hover. */
-const NAV_ICON_WRAPPER_CLASS = "flex size-9 shrink-0 items-center justify-center rounded-md transition-colors";
+const NAV_ICON_WRAPPER_CLASS =
+  "flex size-8 shrink-0 items-center justify-center rounded-md transition-colors [@media(max-height:760px)]:size-7";
 
 const NAV_ICON_ACTIVE_CLASS = "bg-white/[0.08] text-foreground";
 
@@ -48,11 +48,11 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
         "app-sidebar group/sidebar fixed left-0 top-0 z-30 hidden h-screen w-16 flex-col overflow-hidden md:flex",
         "border-r border-sidebar-border bg-sidebar",
         "transition-[width,box-shadow] duration-200 ease-out",
-        "hover:w-60 hover:shadow-[4px_0_24px_rgba(0,0,0,0.35)]"
+        "hover:w-64 hover:shadow-[4px_0_24px_rgba(0,0,0,0.35)]"
       )}
       aria-label="Main navigation"
     >
-      <div className="flex h-full flex-col items-center gap-1 p-3 group-hover/sidebar:items-stretch group-hover/sidebar:p-4">
+      <div className="flex h-full flex-col items-center gap-1 p-3 group-hover/sidebar:items-stretch group-hover/sidebar:px-4 [@media(max-height:760px)]:py-2">
         <Link
           href="/"
           aria-label="MixInKey home"
@@ -67,9 +67,17 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
           />
         </Link>
 
-        <nav className="mt-3 flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-clip group-hover/sidebar:overflow-x-visible">
-          <NavGroup label="Cycle" items={CYCLE_NAV_ITEMS} activeHref={activeHref} pathname={pathname} />
-          <NavGroup label="Tools" items={TOOL_NAV_ITEMS} activeHref={activeHref} pathname={pathname} divider />
+        <nav className="scrollbar-hide mt-2 flex w-full flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-clip">
+          {NAV_GROUPS.map((group, index) => (
+            <NavGroup
+              key={group.id}
+              label={group.label}
+              items={group.items}
+              activeHref={activeHref}
+              pathname={pathname}
+              divider={index > 0}
+            />
+          ))}
         </nav>
       </div>
     </aside>
@@ -92,8 +100,8 @@ function NavGroup({
 }) {
   const labelId = `nav-group-${label.toLowerCase()}`;
   return (
-    <div role="group" aria-labelledby={labelId} className="flex w-full flex-col gap-1">
-      <div className="relative flex h-7 w-full items-end px-3 pb-1">
+    <div role="group" aria-labelledby={labelId} className="flex w-full flex-col gap-0.5">
+      <div className="relative flex h-6 w-full items-end px-3 pb-1 [@media(max-height:760px)]:h-4">
         {divider && (
           <span
             className="absolute left-1/2 top-1/2 h-px w-6 -translate-x-1/2 bg-border transition-opacity duration-300 group-hover/sidebar:opacity-0"
@@ -119,7 +127,7 @@ function NavGroup({
             title={itemLabel}
             onClick={() => handleNavClick(href, pathname)}
             className={cn(
-              "group/nav flex w-full items-center rounded-md px-2.5 py-1 transition-colors",
+              "group/nav flex w-full items-center rounded-md px-2.5 py-1 transition-colors [@media(max-height:760px)]:py-0.5",
               "justify-center gap-0 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-1.5",
               !active && "group-hover/sidebar:hover:bg-white/[0.04]"
             )}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, MapPin, Plus } from "lucide-react";
+import { Loader2, MapPin, Plus } from "lucide-react";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { LabeledField } from "@/components/labeled-field";
 import { PageHeader } from "@/components/page-header";
@@ -46,11 +46,7 @@ export default function VenuesPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <Link href="/gigs" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
-          <ArrowLeft className="size-3.5" />
-          All gigs
-        </Link>
-        <PageHeader title="Venues" description="Every room you play, and what it has taught you. Briefs and recommendations start from here." />
+        <PageHeader title="Venues" />
 
         {unavailable ? (
           <GigsUnavailable error={unavailable} />

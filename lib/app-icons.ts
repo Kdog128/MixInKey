@@ -9,12 +9,14 @@ import {
   AudioLines,
   AudioWaveform,
   Blend,
+  Calendar,
   Clock,
   Disc3,
   Headphones,
   Heart,
   LayoutGrid,
   ListMusic,
+  MapPin,
   PackageCheck,
   Radio,
   Shovel,
@@ -37,6 +39,8 @@ export const APP_ICONS = {
   "layout-grid": LayoutGrid,
   "sliders-horizontal": SlidersHorizontal,
   "audio-waveform": AudioWaveform,
+  "map-pin": MapPin,
+  calendar: Calendar,
   blend: Blend,
 } satisfies Record<string, LucideIcon>;
 

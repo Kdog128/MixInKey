@@ -38,7 +38,6 @@ export function PrepOverview() {
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader
           title="Prep"
-          description="Get each set ready for the decks: own every track, fill in BPM and key, settle the hard transitions, and export for Rekordbox."
         />
         {unavailable ? (
           <GigsUnavailable error={unavailable} />

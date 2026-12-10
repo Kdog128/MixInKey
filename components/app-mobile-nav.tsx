@@ -75,11 +75,11 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
           ref={sheetRef}
           id={sheetId}
           role="dialog"
-          aria-label="Tools"
+          aria-label="More"
           className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-xl border border-border bg-popover p-2 shadow-2xl"
         >
           <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">
-            Tools
+            More
           </p>
           <ul className="flex flex-col">
             {SHEET_ITEMS.map(({ href, label, icon, description }) => {
@@ -145,7 +145,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
             className={SLOT_CLASS}
           >
             <NavIcon icon="layout-grid" active={toolsActive || toolsOpen} />
-            <SlotLabel active={toolsActive || toolsOpen}>Tools</SlotLabel>
+            <SlotLabel active={toolsActive || toolsOpen}>More</SlotLabel>
           </button>
         </li>
       </ul>

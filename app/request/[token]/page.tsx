@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { GuestPage } from "@/components/guest/guest-page";
 
-export const metadata: Metadata = { title: "Request a track · MixInKey", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Request a track", robots: { index: false, follow: false } };
 
 export const viewport: Viewport = { themeColor: "#09090b", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
