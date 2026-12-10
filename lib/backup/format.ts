@@ -179,7 +179,8 @@ const OVERRIDES: Partial<Record<BackupTable, z.ZodRawShape>> = {
     mix_url: z.string().max(2_000).nullable().optional(),
   },
   setlists: { name: nonEmpty },
-  setlist_tracks: { spotify_id: nonEmpty, position: z.number().int() },
+  // A saved set may hold a track with no Spotify match (stored as "", as the setlist routes accept).
+  setlist_tracks: { spotify_id: z.string().max(2_000), position: z.number().int() },
   favorites: { spotify_id: nonEmpty },
   comparison_history: { track1_spotify_id: nonEmpty, track2_spotify_id: nonEmpty },
   gig_pool_tracks: { title: nonEmpty, artist: nonEmpty, position: z.number().int().min(0).optional() },

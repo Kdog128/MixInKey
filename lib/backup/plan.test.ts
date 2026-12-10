@@ -173,6 +173,12 @@ describe("parseBackup", () => {
     expect(result.ok && result.backup.data.gigs).toEqual([{ id: GIG, name: "Blue Light" }]);
   });
 
+  it("accepts a saved set track with no Spotify match (spotify_id \"\"), as the setlist routes store it", () => {
+    const tracks = [{ setlist_id: SET, spotify_id: "", position: 1 }];
+    const result = parseBackup({ ...sample, data: { ...sample.data, setlist_tracks: tracks } });
+    expect(result.ok && result.backup.data.setlist_tracks).toEqual(tracks);
+  });
+
   it("explains what's wrong", () => {
     expect(parseBackup("nope")).toEqual({ ok: false, error: "This file isn't a MixInKey backup." });
     expect(parseBackup({ app: "krate", version: 1 })).toEqual({ ok: false, error: "This file isn't a MixInKey backup." });
