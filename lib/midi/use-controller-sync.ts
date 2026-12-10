@@ -3,17 +3,15 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   DDJ_400_POSITION_QUERY,
-  LEARN_CONTROLS,
-  bindingFromMessage,
   builtInMapping,
   describeBinding,
   emptyLearnedMapping,
   isCompleteMapping,
+  learnFrom,
   loadLearnedMapping,
   parseMidi,
   readControl,
   saveLearnedMapping,
-  withBinding,
   type ControllerMapping,
 } from "@/lib/midi/mapping";
 import {
@@ -120,17 +118,12 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
       setLastMessage(`${describeBinding(message)} = ${message.value}`);
       const learningIndex = learningRef.current;
       if (learningIndex != null) {
-        const target = LEARN_CONTROLS[learningIndex];
-        const binding = bindingFromMessage(target.control, target.deck, message);
-        if (!binding) return;
-        const next = withBinding(learnedRef.current ?? emptyLearnedMapping(portName), binding);
-        learnedRef.current = next;
-        saveLearnedMapping(next);
-        setLearned(next);
-        const remaining = LEARN_CONTROLS.findIndex(
-          (c, i) => i > learningIndex && !next.bindings.some((b) => b.control === c.control && b.deck === c.deck)
-        );
-        setLearning(remaining === -1 ? null : remaining);
+        const step = learnFrom(learnedRef.current ?? emptyLearnedMapping(portName), learningIndex, message);
+        if (!step) return;
+        learnedRef.current = step.mapping;
+        saveLearnedMapping(step.mapping);
+        setLearned(step.mapping);
+        setLearning(step.next);
         return;
       }
       const builtInForPort = builtInMapping(portName);

@@ -135,8 +135,11 @@ export function applyEvent(
       confidence: next.reading.confidence,
     });
   // A deck heard before any LOAD was seen (loaded before connecting) follows the plan.
+  // After "Start set" (now-playing picked, no deck holding it yet) the first deck to come up plays that track.
   const assume = (deck: DeckId) => {
-    next.deckTrack[deck] ??= nextPosition(next, deck, set);
+    if (next.deckTrack[deck] != null) return;
+    const picked = next.now != null && next.deckTrack[otherDeck(deck)] == null ? next.now : null;
+    next.deckTrack[deck] = picked ?? nextPosition(next, deck, set);
   };
 
   for (const deck of loaded) emit("track_loaded", deck);

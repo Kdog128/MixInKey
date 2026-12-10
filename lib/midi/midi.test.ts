@@ -8,6 +8,7 @@ import {
   describeBinding,
   emptyLearnedMapping,
   isCompleteMapping,
+  learnFrom,
   loadLearnedMapping,
   parseMidi,
   readControl,
@@ -93,6 +94,47 @@ describe("learn mode", () => {
     expect(bindingFromMessage("play", 1, up)).toBeNull();
     expect(bindingFromMessage("play", 1, down)).toEqual({ control: "play", deck: 1, kind: "note", channel: 2, number: 16 });
     expect(bindingFromMessage("fader", 2, parseMidi([0xb3, 0x07, 0x00])!)).not.toBeNull();
+  });
+
+  it("learns a whole note-based controller, press and release, without losing Load", () => {
+    // A generic controller: buttons are notes (press 127, release 0), faders and crossfader are CCs.
+    const deckChannel = { 1: 0, 2: 1 } as const;
+    const button = { play: 11, cue: 12, load: 70 } as const;
+    const fader = { 1: 19, 2: 20 } as const;
+    let mapping = emptyLearnedMapping("Generic");
+    let armed: number | null = 0;
+    const send = (frame: number[]) => {
+      if (armed == null) return;
+      const step = learnFrom(mapping, armed, parseMidi(frame)!);
+      if (step) ({ mapping, next: armed } = step);
+    };
+    for (const deck of [1, 2] as const) {
+      for (const control of ["play", "cue", "load"] as const) {
+        send([0x90 | deckChannel[deck], button[control], 0x7f]);
+        send([0x90 | deckChannel[deck], button[control], 0x00]);
+      }
+      send([0xb6, fader[deck], 0x50]);
+    }
+    send([0xb6, 31, 0x40]);
+    expect(armed).toBeNull();
+    expect(isCompleteMapping(mapping)).toBe(true);
+    expect(mapping.bindings.filter((b) => b.control === "load")).toEqual([
+      { control: "load", deck: 1, kind: "note", channel: 0, number: 70 },
+      { control: "load", deck: 2, kind: "note", channel: 1, number: 70 },
+    ]);
+    expect(mapping.bindings.find((b) => b.control === "fader" && b.deck === 1)).toMatchObject({ kind: "cc", number: 19 });
+  });
+
+  it("never binds a note release, whatever is armed", () => {
+    expect(bindingFromMessage("fader", 1, parseMidi([0x90, 70, 0x00])!)).toBeNull();
+    expect(bindingFromMessage("crossfader", null, parseMidi([0x80, 70, 0x40])!)).toBeNull();
+    expect(bindingFromMessage("fader", 1, parseMidi([0xb6, 19, 0x00])!)).not.toBeNull();
+  });
+
+  it("reads a learned note button as pressed at any velocity", () => {
+    const mapping = withBinding(emptyLearnedMapping("Pads"), { control: "play", deck: 1, kind: "note", channel: 0, number: 11 });
+    expect(readControl(mapping, parseMidi([0x90, 11, 40])!)).toEqual({ control: "play", deck: 1, pressed: true });
+    expect(readControl(mapping, parseMidi([0x90, 11, 0])!)).toEqual({ control: "play", deck: 1, pressed: false });
   });
 
   it("treats a CC button as pressed above half travel", () => {
@@ -330,6 +372,25 @@ describe("set sync", () => {
     const { sync } = play([[600, ddj400.load(2)]], manual.sync);
     expect(sync.deckTrack[2]).toBe(2);
     expect(upNext(sync, set)).toBe(2);
+  });
+
+  it("after Start set, the first deck to come up plays the picked track", () => {
+    const picked = setNowPlaying(initialSync(), 0, 0).sync;
+    const { sync, events } = play(
+      [
+        [0, [...ddj400.crossfader(64), ...ddj400.fader(1, 0), ...ddj400.fader(2, 0)]],
+        [10, ddj400.play(1)],
+        [20, ddj400.fader(1, 127)],
+        [30_000, [...ddj400.play(2), ...ddj400.fader(2, 127), ...ddj400.fader(1, 0)]],
+      ],
+      picked
+    );
+    expect(brief(events).filter(([type]) => type === "track_started" || type === "now_playing_changed")).toEqual([
+      ["track_started", 20, 1, 0, null],
+      ["track_started", 30_000, 2, 1, null],
+      ["now_playing_changed", 30_000, 2, 1, 0],
+    ]);
+    expect(sync.now).toBe(1);
   });
 
   it("re-reads confidence on refresh so an overrunning deck shows up", () => {
