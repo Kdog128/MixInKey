@@ -38,7 +38,8 @@ function MixLink({ gig, onSaved }: { gig: Gig; onSaved: (gig: Gig) => void }) {
     setError(null);
     try {
       const saved = await updateGig(gig.id, { mix_url: trimmed || null });
-      setValue(saved.mix_url ?? "");
+      // Keep anything typed while the save was in flight.
+      setValue((current) => (current.trim() === trimmed ? (saved.mix_url ?? "") : current));
       onSaved(saved);
       toast({ title: saved.mix_url ? "Mix link saved" : "Mix link removed", description: saved.mix_url ? "The tracklist page plays it." : undefined });
     } catch (err) {
