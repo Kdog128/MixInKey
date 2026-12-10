@@ -41,7 +41,13 @@ export function GraveyardPage() {
   // The archive follows the lists: a mark made here (or anywhere on the page) moves a grave.
   useEffect(() => {
     if (!loaded) return;
-    fetchArchive().then(setArchive, (err: Error) => setError(err.message));
+    fetchArchive().then(
+      (next) => {
+        setArchive(next);
+        setError(null);
+      },
+      (err: Error) => setError(err.message)
+    );
   }, [lists, loaded]);
 
   async function revive(grave: Grave, action: ReviveAction) {
