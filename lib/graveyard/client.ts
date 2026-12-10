@@ -99,10 +99,20 @@ export function refreshGraveyard(): Promise<void> {
 
 const busyKey = (track: MarkInput) => track.spotify_id ?? `${track.artist}|${track.title}`;
 
+/** Changes on the way per track key: a track is busy until its last one lands. */
+const pending = new Map<string, number>();
+
+function count(key: string, delta: 1 | -1) {
+  const count = (pending.get(key) ?? 0) + delta;
+  if (count > 0) pending.set(key, count);
+  else pending.delete(key);
+  update({ busy: new Set(pending.keys()) });
+}
+
 /** Puts `track` on `list` (off the other) or clears it (`null`), then toasts what changed. */
 export function setMark(track: MarkInput, list: TrackList | null, context: MarkContext): Promise<boolean> {
   const key = busyKey(track);
-  update({ busy: new Set([...state.busy, key]) });
+  count(key, 1);
   const run = writes.then(() => putMark(track, list, context, key));
   writes = run.catch(() => undefined);
   return run;
@@ -131,9 +141,7 @@ async function putMark(track: MarkInput, list: TrackList | null, context: MarkCo
     toast({ title: "Couldn’t change the list", description: "Check your connection and try again.", variant: "destructive" });
     return false;
   } finally {
-    const busy = new Set(state.busy);
-    busy.delete(key);
-    update({ busy });
+    count(key, -1);
   }
 }
 

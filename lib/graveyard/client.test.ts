@@ -46,6 +46,24 @@ describe("graveyard client state", () => {
     expect(client.graveyardSnapshot().lists.never.map((m) => m.spotify_id)).toEqual(["x"]);
   });
 
+  it("a track stays busy until its last queued change lands", async () => {
+    const { fetchMock, pending } = controlledFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const client = await import("@/lib/graveyard/client");
+    const busy = () => client.graveyardSnapshot().busy.has("x");
+    const first = client.setMark(track("x"), "never", "pool");
+    const second = client.setMark(track("x"), "always", "pool");
+    expect(busy()).toBe(true);
+    await tick();
+    pending[0].resolve(lists(["x"]));
+    await first;
+    expect(busy()).toBe(true); // the second is still on the way
+    await tick();
+    pending[1].resolve(lists([], ["x"]));
+    await second;
+    expect(busy()).toBe(false);
+  });
+
   it("changes run one at a time, in order, so an older answer can't replace a newer one", async () => {
     const { fetchMock, pending } = controlledFetch();
     vi.stubGlobal("fetch", fetchMock);
