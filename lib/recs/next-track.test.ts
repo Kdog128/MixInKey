@@ -374,6 +374,35 @@ describe("guardrails", () => {
     expect(searchTrack.mock.calls.length).toBeLessThanOrEqual(MAX_SEARCHES_PER_REQUEST);
   });
 
+  it("still verifies candidates that come with their Spotify track once the search budget is spent", async () => {
+    // Last.fm spends every search; 40 radio-show rows the cache ranks first fail the release check,
+    // so the cache's real picks sit past the point where searches run out.
+    const real = await mockProviders.cachePool();
+    const filler = Array.from({ length: 40 }, (_, i) => ({
+      ...real[0],
+      spotify_id: `filler-${i}`,
+      title: `Warm Up Episode ${i + 1}`,
+      artist: "Filler",
+      bpm: TRACK_2.bpm,
+      camelot_label: TRACK_2.camelot,
+      genres: TRACK_2.genres,
+    }));
+    const searchTrack = vi.fn(async () => null);
+    const outcome = await run(
+      seedOf(TRACK_2),
+      providers({
+        ...noPlaylists,
+        searchTrack,
+        similarTracks: vi.fn(async () => Array.from({ length: 100 }, (_, i) => ({ name: `Song ${i}`, artist: `Artist ${i}` }))),
+        cachePool: vi.fn(async () => [...filler, ...real]),
+      }),
+      { sources: ["lastfm_track", "cache"] }
+    );
+    expect(searchTrack.mock.calls.length).toBe(MAX_SEARCHES_PER_REQUEST);
+    expect(outcome.tracks.length).toBeGreaterThan(0);
+    expect(outcome.tracks.every((t) => t.source === "cache")).toBe(true);
+  });
+
   it("analyses candidates in rank order, so a cached weaker one can't crowd out a stronger one", async () => {
     // Pressure Point (right after the seed in 2 playlists) isn't cached; Late Checkout is.
     const outcome = await run(seedOf(TRACK_2), providers(), { count: 2 });

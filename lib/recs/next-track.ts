@@ -453,8 +453,9 @@ function claim(run: Run, id: string, name: string, artist: string): boolean {
 
 /**
  * Search and verify BPM/key in the given order, in chunks, until there are
- * `count × OVERFETCH` passing picks, the search budget is spent or the
- * deadline passes. Passing picks collect in `run.passing`.
+ * `count × OVERFETCH` passing picks or the deadline passes. Once the search
+ * budget is spent, only candidates that already have their Spotify track
+ * (cache, playlists) are left to check. Passing picks collect in `run.passing`.
  */
 async function verify(run: Run, candidates: Candidate[]): Promise<void> {
   const wanted = run.count * OVERFETCH;
@@ -465,9 +466,13 @@ async function verify(run: Run, candidates: Candidate[]): Promise<void> {
     run.passing.push(...graded.filter((g): g is Graded => typeof g !== "string"));
   };
 
-  for (let i = 0; i < queue.length && !done() && (run.searchesLeft > 0 || queue[i].track); ) {
-    const chunk = queue.slice(i, i + Math.max(1, Math.min(SEARCH_CHUNK, run.searchesLeft)));
-    i += chunk.length;
+  for (let i = 0; i < queue.length && !done(); ) {
+    // Once the search budget is spent, candidates that come with their Spotify track are still checked.
+    const searching = run.searchesLeft > 0;
+    const slice = queue.slice(i, i + (searching ? Math.min(SEARCH_CHUNK, run.searchesLeft) : SEARCH_CHUNK));
+    i += slice.length;
+    const chunk = searching ? slice : slice.filter((c) => c.track);
+    if (chunk.length === 0) continue;
     run.searchesLeft -= chunk.filter((c) => !c.track).length;
 
     const found = await Promise.all(chunk.map((c) => c.track ?? run.providers.searchTrack(c.name, c.artist)));
