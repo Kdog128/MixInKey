@@ -73,6 +73,8 @@ describe("getRecommendations", () => {
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
     expect(result.sourcesUsed[0]).toBe("sets");
     for (const t of result.tracks) expect(t.sources[0]).toBe(t.source);
+    // Every source that found a returned track counts as used, not just each track's strongest.
+    expect(new Set(result.sourcesUsed)).toEqual(new Set(result.tracks.flatMap((t) => t.sources)));
   });
 
   it("next: an energy direction changes the order", async () => {

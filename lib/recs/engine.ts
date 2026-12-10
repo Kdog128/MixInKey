@@ -75,6 +75,7 @@ export interface RankedTrack extends NextTrackPick {
 
 export interface RecsResult {
   tracks: RankedTrack[];
+  /** Every source that found a returned track (not just each one's strongest), in priority order. */
   sourcesUsed: RecsSource[];
   notes: string[];
   /** Why there are no tracks, when there are none. */
@@ -128,7 +129,7 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
 }
 
 function sourcesOf(tracks: RankedTrack[]): RecsSource[] {
-  const used = new Set(tracks.flatMap((t) => t.source));
+  const used = new Set(tracks.flatMap((t) => t.sources));
   return SOURCE_PRIORITY.filter((s) => used.has(s));
 }
 
