@@ -108,6 +108,11 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
   - recs-1-3: releases are cached by `trackKey`, which ignores remixes, so a remix could take the original's BPM and key. The swap now needs `sameRecording` (same song and same remix, whatever the edit). Otherwise the pick stays as Spotify has it.
   - recs-1-5: the Beatport tempo got the ±16% window on every request, and quality wasn't recomputed. It now gets the run's window (`seedGap`), and each graded pick carries `regrade(key, bpm)`, so Beatport's key and BPM re-rank it against the same bar.
   - 4 new regression tests fail on the old code.
+- 2026-12-10T02:45Z Three more Macroscope findings, raised on Kdog128/MixInKey#66 against this branch's engine:
+  - Medium: `resolveOriginals` (a mashup seed's original songs, up to 4 Spotify searches each, one after another) ran before gathering with no time bound. A slow Spotify used up the budget, so every source got 0 ms and verification's deadline had passed: no picks. It now gets `ORIGINALS_SHARE` (a quarter) of the budget and starts no search after that. The originals' titles stand in, as they already did when Spotify had nothing.
+  - Medium: `styleProfile` sat in the gather `Promise.all` unbounded, so a hung Last.fm `similarArtists` held up verification the same way. Each of its lookups now gets the time left in the budget (`inTime`, which `within` now uses too). One that's late is left out of the profile. `gradeTracks` (AI picks) keeps the unbounded profile, under the agent's own timeout.
+  - Low: AI picks from a fresh run with `exclude` or `setSoFar` were cached under that list, while the engine's cache-only reads always used the plain key, so in set mode they vanished from the next blend. Cache reads now look for the run the same request would make, then the plain answer. A What's Next re-roll still gets the plain answer, and the AI route's re-ask keying is unchanged.
+  - 3 new regression tests fail on the old code, plus one guard that a re-roll still blends in the plain answer.
 
 ## Set Planner recommendations (`murmur/w/mixinkey/github/291210863/fix-set-planner-recommendations`)
 

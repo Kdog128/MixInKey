@@ -30,6 +30,7 @@
 import { agentRecommend, cachedAgentPicks, type AgentRequest } from "@/lib/recs/agent/run";
 import {
   recommendNextTracks,
+  sameRecording,
   SOURCE_BUDGET_MS,
   SOURCE_PRIORITY,
   type BlendContext,
@@ -135,12 +136,15 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
     if (known) {
       const best = pick.score > known.score ? pick : known;
       const other = best === pick ? known : pick;
-      // The winner's fields, plus evidence only the other had (its tracklist or Beatport link, its label).
-      const links = { ...other.links, ...best.links };
+      // The winner's fields, plus evidence only the other had: its tracklist (sets match by song), and its
+      // Beatport page and label only if it's the same recording (an Extended Mix's page isn't a remix's).
+      const same = best.spotify_id === other.spotify_id || sameRecording(best.name, other.name);
+      const tracklist = other.links?.tracklist;
+      const links = { ...(same ? other.links : tracklist ? { tracklist } : {}), ...best.links };
       merged[at] = {
         ...best,
         ...(Object.keys(links).length > 0 ? { links } : {}),
-        label: best.label ?? other.label,
+        ...(best.label == null && same && other.label ? { label: other.label } : {}),
         sources: credit(best.source, [...known.sources, ...pick.sources]),
         repeats: known.repeats + 1,
       };
@@ -170,9 +174,10 @@ async function aiPicks(
   { providers, defer }: RecsOptions
 ): Promise<{ picks: RankedTrack[]; message?: string }> {
   if (!seeds.every((s) => s.name && s.artist)) return { picks: [] };
-  // A fresh run steers clear of what was shown or played; cached picks are filtered by the caller instead.
-  const exclude = run ? [...(context.exclude ?? []), ...(context.setSoFar ?? []).map((t) => t.spotify_id)] : [];
-  const request: AgentRequest = {
+  // A fresh run steers clear of what was shown or played, and is cached under that list. So a cache read
+  // looks for the run this request would make first, then for the plain answer. The caller filters either.
+  const exclude = [...(context.exclude ?? []), ...(context.setSoFar ?? []).map((t) => t.spotify_id)];
+  const request = (exclude: string[]): AgentRequest => ({
     seeds: seeds.map((s) => ({ spotify_id: s.spotify_id, name: s.name!, artist: s.artist!, camelot: s.camelot, bpm: s.bpm })),
     paired_with: context.pairedWith ?? null,
     count: AI_COUNT,
@@ -180,10 +185,10 @@ async function aiPicks(
     ...(context.energy || context.popularity != null || context.taste
       ? { context: { energy: context.energy, popularity: context.popularity, taste: context.taste } }
       : {}),
-  };
+  });
   const outcome = run
-    ? await agentRecommend(request, { visitorKey: context.visitorKey ?? "anonymous", providers, defer })
-    : await cachedAgentPicks(request);
+    ? await agentRecommend(request(exclude), { visitorKey: context.visitorKey ?? "anonymous", providers, defer })
+    : ((await cachedAgentPicks(request(exclude))) ?? (exclude.length > 0 ? await cachedAgentPicks(request([])) : null));
   return { picks: (outcome?.picks ?? []).map(ranked), ...(outcome?.message && outcome.status !== "ok" ? { message: outcome.message } : {}) };
 }
 

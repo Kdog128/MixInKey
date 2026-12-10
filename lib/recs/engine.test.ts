@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getKeyCompatibility, parseMusicalKeyString } from "@/lib/camelot";
 import { MIXABLE_KEY_SCORE } from "@/lib/key-shift";
-import { resetAgentCache } from "@/lib/recs/agent/guardrails";
-import { agentRecommend } from "@/lib/recs/agent/run";
+import { agentConfig, resetAgentCache, writeCachedResult } from "@/lib/recs/agent/guardrails";
+import { agentCacheKey, agentRecommend } from "@/lib/recs/agent/run";
 import { resetUsage } from "@/lib/recs/ai/usage";
 import { getRecommendations } from "@/lib/recs/engine";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
@@ -169,6 +169,59 @@ describe("getRecommendations", () => {
       const rest = t.sources.slice(1);
       expect(rest).toEqual([...rest].sort((a, b) => SOURCE_PRIORITY.indexOf(a) - SOURCE_PRIORITY.indexOf(b)));
     }
+  });
+
+  it("set: keeps blending in an AI run made with the set so far, on the next request without one", async () => {
+    const setSoFar = [{ spotify_id: "mock-concrete-bloom" }];
+    const request = { mode: "set" as const, seeds: [seedOf(TRACK_2.id)], context: { setSoFar, pairedWith: PAIR }, count: 10 };
+    const fresh = await getRecommendations({ ...request, sources: ["agent"] }, options);
+    expect(fresh.tracks.length).toBeGreaterThan(0);
+    const later = await getRecommendations(request, options);
+    // The cache starts empty in each test, so any AI-credited pick comes from that run.
+    expect(later.tracks.some((t) => t.sources.includes("agent"))).toBe(true);
+  });
+
+  it("next: a re-roll still blends in the plain cached AI answer", async () => {
+    const seed = seedOf(TRACK_2.id);
+    await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR }, sources: ["agent"] }, options);
+    const reroll = await getRecommendations(
+      { mode: "next", seeds: [seed], context: { pairedWith: PAIR, exclude: ["mock-static-bloom"], widen: true }, count: 10 },
+      options
+    );
+    expect(reroll.tracks.some((t) => t.sources.includes("agent"))).toBe(true);
+    expect(reroll.tracks.map((t) => t.spotify_id)).not.toContain("mock-static-bloom");
+  });
+
+  it("next: a merged pick keeps another recording's tracklist but not its Beatport page or label", async () => {
+    const seed = seedOf(TRACK_2.id);
+    // A cached AI pick for a remix of Static Bloom that outscores the engine's Extended Mix.
+    const remix = {
+      spotify_id: "ai-static-bloom-remix",
+      name: "Static Bloom (Mara Vey Remix)",
+      artist: "Kilo Harbor",
+      image: null,
+      bpm: 126,
+      camelot: "9A",
+      compatibility: getKeyCompatibility(parseMusicalKeyString("8A")!, parseMusicalKeyString("9A")!),
+      source: "agent" as const,
+      sources: ["agent" as const],
+      reason: "A remix DJs reach for after it",
+      score: 1,
+      confidence: 0.9,
+    };
+    const request = {
+      seeds: [{ spotify_id: seed.spotify_id, name: seed.name!, artist: seed.artist!, camelot: seed.camelot, bpm: seed.bpm }],
+      paired_with: PAIR,
+      count: 3,
+    };
+    const config = agentConfig();
+    await writeCachedResult(agentCacheKey(request, config.model), { status: "ok", picks: [remix], dropped: [], tool_calls: 0, tokens: { input: 0, output: 0 }, model: config.model }, config.cacheTtlMs);
+    const result = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR } }, options);
+    const merged = result.tracks.find((t) => t.spotify_id === remix.spotify_id)!;
+    expect(merged.sources).toEqual(expect.arrayContaining(["agent", "sets"]));
+    expect(merged.links?.tracklist).toBe("https://tracklists.example/defected-ibiza-2026");
+    expect(merged.links?.beatport).toBeUndefined();
+    expect(merged.label ?? null).toBeNull();
   });
 
   it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {
