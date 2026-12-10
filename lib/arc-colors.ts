@@ -16,7 +16,7 @@
  * Key exports: `ArcLineMode`, `ARC_LINE_MODES`, `DEFAULT_ARC_LINE_MODE`,
  * `COOL_TO_WARM`, `coolToWarm`, `energyLevels`, `ArcPhase`, `arcPhases`,
  * `peakThreshold`, `PHASE_COLORS`, `PHASE_LABELS`, `PEAK_BAND`,
- * `TONE_COLORS`, `TONE_LABELS`, `lineColors`.
+ * `TONE_COLORS`, `TONE_LABELS`, `lineColors`, `nodeRing`.
  */
 import type { MixBadgeTone } from "@/lib/mix-badges";
 
@@ -129,4 +129,13 @@ export const TONE_LABELS: Record<MixBadgeTone, string> = {
 export function lineColors(bpms: ReadonlyArray<number | null>, mode: ArcLineMode): string[] {
   if (mode === "phases") return arcPhases(bpms).map((phase) => PHASE_COLORS[phase]);
   return energyLevels(bpms).map((t) => coolToWarm(t ?? 0.5));
+}
+
+/**
+ * An Energy Arc node's ring and glow: the transition's tone, or a quiet white
+ * for the last node (no transition out). Both are complete colours: the glow
+ * isn't built by appending an alpha to the ring, which only works for hex.
+ */
+export function nodeRing(tone: MixBadgeTone | null): { ring: string; glow: string } {
+  return tone ? { ring: TONE_COLORS[tone], glow: `${TONE_COLORS[tone]}66` } : { ring: "rgba(255,255,255,0.22)", glow: "rgba(255,255,255,0.09)" };
 }

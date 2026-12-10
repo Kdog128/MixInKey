@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toPoolTrack } from "@/lib/dig/model";
 import { prepChecklist } from "@/lib/prep/checklist";
 import { gigPrepPatchSchema, mergePrep, prepSubject, readPrep, transitionKey, type GigPrep } from "@/lib/prep/model";
+import { scanPatch } from "@/lib/prep/scan";
 import type { SetlistTrack } from "@/lib/setlist";
 
 const pool = (id: string, bpm: number | null, camelot: string | null, extra: Record<string, unknown> = {}) =>
@@ -134,5 +135,37 @@ describe("prepChecklist", () => {
     expect(list.items.map((i) => [i.id, i.done])).toEqual([["owned", false], ["analysed", false], ["transitions", false], ["exported", true]]);
     expect(list.items[1].detail).toBe("No tracks to check yet.");
     expect(list.complete).toBe(false);
+  });
+});
+
+describe("a linked set that didn't load", () => {
+  it("leaves nothing to check, so the pool's checklist can't stand in for it and promote the gig", () => {
+    const tracks = [pool("a", 122, "8A"), pool("b", 123, "8A")];
+    const prep: GigPrep = { ...EMPTY, owned: ["a", "b"], scanned: { folder: "Music", at: AT, owned: 2, total: 2 }, exported: { format: "rekordbox", at: AT } };
+    expect(prepChecklist(prepSubject(null, tracks), prep).complete).toBe(true);
+
+    const failed = prepSubject("failed", tracks);
+    expect(failed).toMatchObject({ kind: "set", tracks: [] });
+    expect(failed.all.map((t) => t.key)).toEqual(["a", "b"]);
+    expect(prepChecklist(failed, prep).complete).toBe(false);
+  });
+});
+
+describe("scanPatch", () => {
+  const scan = { folder: "Music", at: AT };
+  const owns = (key: string) => key !== "c";
+  const saved: GigPrep = { ...EMPTY, owned: ["a", "b"], scanned: { folder: "Music", at: AT, owned: 2, total: 3 } };
+
+  it("saves the owned tracks and the scan's summary, counting each track once", () => {
+    expect(scanPatch(EMPTY, ["a", "b", "c", "a"], owns, scan)).toEqual({ owned: ["a", "b"], scanned: { folder: "Music", at: AT, owned: 2, total: 3 } });
+  });
+
+  it("saves nothing when the gig already has this scan", () => {
+    expect(scanPatch(saved, ["a", "b", "c"], owns, scan)).toBeNull();
+  });
+
+  it("saves the new count when a track that isn't owned is added or removed", () => {
+    expect(scanPatch(saved, ["a", "b", "c", "d"], (key) => key === "a" || key === "b", scan)?.scanned?.total).toBe(4);
+    expect(scanPatch(saved, ["a", "b"], owns, scan)?.scanned?.total).toBe(2);
   });
 });

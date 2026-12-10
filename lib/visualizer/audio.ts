@@ -14,12 +14,15 @@
  * - `audioInputs()`: the microphones / line-ins for the device picker (their
  *   names show once the browser has been allowed the microphone).
  * - `resumeAudio()`: browsers start an `AudioContext` suspended until a
- *   click; the crowd screen asks for one when it needs to.
+ *   click, and iPhones leave it `interrupted` after a call or backgrounding;
+ *   it resumes either. The crowd screen asks for one when it needs to. It
+ *   doesn't wait for a click that hasn't happened (`RESUME_WAIT_MS`), so
+ *   Chill mode can show its tap-to-start control.
  *
  * Used by `components/visualizer/use-audio-source.ts` and Chill mode's
  * playback (`lib/chill/playback.ts`). Key exports: `AudioInput`, `openMic`,
  * `openPreview`, `audioInputs`, `audioContext`, `createAnalyser`,
- * `resumeAudio`, `audioSuspended`, `PreviewTrack`.
+ * `resumeAudio`, `RESUME_WAIT_MS`, `audioSuspended`, `PreviewTrack`.
  */
 import { ANALYSER_SMOOTHING } from "@/lib/visualizer/dsp";
 import { previewBytes } from "@/lib/waveform";
@@ -47,12 +50,22 @@ export function audioContext(): AudioContext {
   return context;
 }
 
-export const audioSuspended = () => context?.state === "suspended";
+/** Not playing but can be resumed: `suspended`, or WebKit's `interrupted` after a call or the tab going to the background. */
+const resumable = (state: string) => state !== "running" && state !== "closed";
 
-/** Resumes the shared context (call from a click). */
+export const audioSuspended = () => context != null && resumable(context.state);
+
+/** How long `resumeAudio` waits: without a click, Chrome keeps the resume pending until the next one. */
+export const RESUME_WAIT_MS = 300;
+
+/** Resumes the shared context (call from a click); resolves whether it's running, after `RESUME_WAIT_MS` at most. */
 export async function resumeAudio(): Promise<boolean> {
   const ctx = audioContext();
-  if (ctx.state === "suspended") await ctx.resume().catch(() => undefined);
+  if (resumable(ctx.state)) {
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([ctx.resume().catch(() => undefined), new Promise((resolve) => (wait = setTimeout(resolve, RESUME_WAIT_MS)))]);
+    clearTimeout(wait);
+  }
   return ctx.state === "running";
 }
 

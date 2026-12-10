@@ -7,7 +7,7 @@
  */
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { createTools, toolDescriptions, toolSchemas, type ToolName } from "@/lib/recs/agent/tools";
+import { completeAnalysis, createTools, toolDescriptions, toolSchemas, type ToolName } from "@/lib/recs/agent/tools";
 import { recommendNextTracks } from "@/lib/recs/next-track";
 import type { RecsProviders } from "@/lib/recs/providers";
 
@@ -63,8 +63,7 @@ export function registerRecsTools(server: McpServer, providers: RecsProviders): 
         providers.cachedAnalysis([id]),
       ]);
       if (!meta) return failure(`No Spotify track with id ${id}.`);
-      const known = cached.get(id);
-      const analysis = known?.camelot && known.bpm != null ? known : await providers.lookupAnalysis(id);
+      const analysis = await completeAnalysis(providers, id, cached.get(id));
       if (!analysis.camelot || analysis.bpm == null) {
         return failure(`No BPM and key for “${meta.name}” yet, so nothing can be checked for compatibility.`);
       }

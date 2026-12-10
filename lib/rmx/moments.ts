@@ -14,6 +14,7 @@
  * - mashup: two neighbours in the same (or relative) key within 3% tempo → a
  *   vocal-over-groove mashup before the switch (the 3 closest in tempo).
  */
+import { minutesSeconds } from "@/lib/studio/naming";
 import { getKeyCompatibility, type CamelotKey } from "@/lib/camelot";
 import {
   describeKeyShift,
@@ -40,6 +41,8 @@ export interface TaskTrack {
   bpm: number | null;
   key: string | null;
 }
+
+const TASK_PRESETS: readonly NonNullable<StudioTask["preset"]>[] = ["radio-to-extended", "trim-breakdown", "drum-intro"];
 
 /** What the Studio should help with: which track goes on which deck, and the preset to offer. */
 export interface StudioTask {
@@ -78,7 +81,7 @@ export const PLATEAU_TRACKS = 4;
 export const MAX_MASHUP_MOMENTS = 3;
 
 const label = (i: number) => `#${i + 1}`;
-const time = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round((ms % 60_000) / 1000)).padStart(2, "0")}`;
+const time = (ms: number) => minutesSeconds(ms / 1000);
 const task = (t: RmxTrack): TaskTrack => ({ title: t.name, artist: t.artist, bpm: t.bpm, key: t.key?.label ?? null });
 const steady = (a: RmxTrack, b: RmxTrack) => {
   if (a.bpm == null || b.bpm == null || !a.key || !b.key) return false;
@@ -236,12 +239,37 @@ export function studioTaskHref(t: StudioTask): string {
 export function parseStudioTask(raw: string | null): StudioTask | null {
   if (!raw) return null;
   try {
+    // The task comes from a URL anyone can craft: every field the Studio renders must have its declared type.
     const t = JSON.parse(raw) as StudioTask;
-    const ok = (x: unknown): x is TaskTrack => typeof x === "object" && x != null && typeof (x as TaskTrack).title === "string";
-    return (t.mode === "mashup" || t.mode === "edit") && ok(t.a) && (t.b == null || ok(t.b)) && typeof t.note === "string"
+    if (typeof t !== "object" || t == null) return null;
+    const ok = (x: unknown): x is TaskTrack => {
+      if (typeof x !== "object" || x == null) return false;
+      const track = x as TaskTrack;
+      return (
+        typeof track.title === "string" &&
+        typeof track.artist === "string" &&
+        (track.bpm === null || (typeof track.bpm === "number" && Number.isFinite(track.bpm))) &&
+        (track.key === null || typeof track.key === "string")
+      );
+    };
+    const preset = t.preset === undefined || TASK_PRESETS.includes(t.preset);
+    const source = t.source === undefined || t.source === "rmx" || t.source === "mashups";
+    return (t.mode === "mashup" || t.mode === "edit") && ok(t.a) && (t.b == null || ok(t.b)) && typeof t.note === "string" && preset && source
       ? t
       : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * "Same track?" for an RMX task's deck: the loaded file's BPM (within 2%) and
+ * key against the set's, whenever the loaded values are known, whether they
+ * came from analysis or from the DJ's own correction. Null when they agree.
+ */
+export function taskTrackMismatch(expected: TaskTrack, loaded: { bpm: number | null; key: string | null }): string | null {
+  const notes: string[] = [];
+  if (expected.key && loaded.key && expected.key !== loaded.key) notes.push(`reads ${loaded.key}, the set has ${expected.key}`);
+  if (expected.bpm && loaded.bpm && Math.abs(expected.bpm - loaded.bpm) / expected.bpm > 0.02) notes.push(`reads ${loaded.bpm} BPM, the set has ${expected.bpm}`);
+  return notes.length ? `${notes.join("; ")}. Check it's the right file, or correct the BPM and key.` : null;
 }

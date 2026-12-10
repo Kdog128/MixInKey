@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Chip } from "@/components/dig/chip";
 import { Slider } from "@/components/ui/slider";
 import { CROWD_TYPES, GENRE_CHIPS, THEMES, type BriefSettings } from "@/lib/dig/brief";
@@ -39,6 +40,9 @@ function Ticks({ labels }: { labels: readonly string[] }) {
  */
 export function BriefSettingsFields({ settings, onChange }: { settings: BriefSettings; onChange: (patch: Partial<BriefSettings>) => void }) {
   const customTheme = settings.theme && !(THEMES as readonly string[]).includes(settings.theme) ? settings.theme : "";
+  // What's typed stays typed, even when it spells a chip on the way ("Summer" → "Summer party"); picking a chip clears it.
+  const [typed, setTyped] = useState({ theme: settings.theme, draft: customTheme });
+  if (typed.theme !== settings.theme) setTyped({ theme: settings.theme, draft: customTheme });
   const ages = [settings.ageMin ?? AGE[0], settings.ageMax ?? AGE[1]];
   const decades = [settings.decadeMin ?? DECADES[0], settings.decadeMax ?? DECADES[1]];
   const energy = [settings.energyMin ?? ENERGY[0], settings.energyMax ?? ENERGY[1]];
@@ -58,8 +62,12 @@ export function BriefSettingsFields({ settings, onChange }: { settings: BriefSet
           ))}
         </div>
         <input
-          value={customTheme}
-          onChange={(e) => onChange({ theme: e.target.value || undefined })}
+          value={typed.draft}
+          onChange={(e) => {
+            const theme = e.target.value || undefined;
+            setTyped({ theme, draft: e.target.value });
+            onChange({ theme });
+          }}
           placeholder="or type your own theme"
           aria-label="Your own theme"
           maxLength={60}

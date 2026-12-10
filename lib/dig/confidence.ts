@@ -158,8 +158,18 @@ function explain(confidence: Omit<Confidence, "reason">): string {
   return [lead, ...notes].join(" ");
 }
 
-/** Confidence for a track from its readings; pass the pipeline's reading first. */
-export function assessConfidence(readings: Reading[]): Confidence {
+/** One reading per source and value: the same page cited by several searches is one piece of evidence, not several. */
+function distinctReadings(readings: readonly Reading[]): Reading[] {
+  const seen = new Set<string>();
+  return readings.filter((r) => {
+    const key = `${r.kind}|${r.label}|${r.bpm ?? ""}|${r.camelot ?? ""}`;
+    return !seen.has(key) && seen.add(key);
+  });
+}
+
+/** Confidence for a track from its readings; pass the pipeline's reading first. Repeats of one source's reading count once. */
+export function assessConfidence(all: Reading[]): Confidence {
+  const readings = distinctReadings(all);
   const providers = readings.filter((r) => r.kind === "provider");
   const web = readings.filter((r) => r.kind === "web");
 
