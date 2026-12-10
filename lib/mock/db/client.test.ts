@@ -665,6 +665,18 @@ describe("errors", () => {
   });
 });
 
+describe("recs tables", () => {
+  it("recs_reaction_locks: one lease per visitor and track, and expired ones can be cleared", async () => {
+    const leases = () => db.from("recs_reaction_locks");
+    const lease = { client_id: A, spotify_id: "sp1", token: crypto.randomUUID(), expires_at: "2026-12-10T00:00:05.000Z" };
+    ok(await leases().insert(lease).select("token"));
+    expect((await leases().insert({ ...lease, token: crypto.randomUUID() })).error?.code).toBe("23505");
+    ok(await leases().insert({ ...lease, spotify_id: "sp2", expires_at: "2026-12-10T00:00:15.000Z" }).select("token"));
+    ok(await leases().delete().eq("client_id", A).lt("expires_at", "2026-12-10T00:00:10.000Z").select("token"));
+    expect(ok(await leases().select("spotify_id"))).toEqual([{ spotify_id: "sp2" }]);
+  });
+});
+
 describe("persistence (MOCK_DB_FILE)", () => {
   it("writes JSON and reloads it, including seeded clients", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mock-db-"));
