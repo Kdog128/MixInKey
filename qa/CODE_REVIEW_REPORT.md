@@ -1,6 +1,6 @@
 # Code review report: Dec 8–9 merges
 
-About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 243 are real and 5 are not. Every real Critical and High is either fixed in one of 27 small PRs into `main`, or handed to the agent whose PR changes that code. **Macroscope spend: $133.82** ($106.06 for the area reviews, $21.02 for reviewing the fixes, $6.74 for the report PR).
+About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 243 are real and 5 are not. Every real Critical and High is either fixed in one of 27 small PRs into `main`, or handed to the agent whose PR changes that code. **Macroscope spend: $137.77** ($106.06 for the area reviews, $22.60 for reviewing the fixes, $9.11 for the report PR).
 
 Triage of every finding: `qa/CODE_REVIEW.md`. How the review was run: `qa/REVIEW_LOG.md`. How to pick it up: `qa/REVIEW_HANDOFF.md`.
 
@@ -105,8 +105,8 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 | What | Reviews | KB billed | $ |
 | --- | ---: | ---: | ---: |
 | 22 area review PRs | 22 | 2,120.4 | 106.06 |
-| 26 fix PRs, every push re-reviewed | 41 | 420.5 | 21.02 |
-| Report PR Kdog128/MixInKey#99 (first review) | 1 | 134.7 | 6.74 |
-| **Total** | **64** | **2,675.6** | **133.82** |
+| 27 fix PRs, every push re-reviewed | 44 | 452.2 | 22.60 |
+| Report PR Kdog128/MixInKey#99, every push | 4 | 182.2 | 9.11 |
+| **Total** | **70** | **2,754.8** | **137.77** |
 
-All reviews ran in Balanced mode at $0.05/KB, with a $0.50 minimum per review. Each check run's "Billed Total" line gives the actual figure. Macroscope reviewed every PR on its own once the limit was raised, so I posted no `@macroscope-app review this PR` comments: on a PR it had already reviewed, a manual trigger would have billed a second review. Further pushes are billed only on the change since the last review, with the same $0.50 minimum.
+All reviews ran in Balanced mode at $0.05/KB, with a $0.50 minimum per review. Each check run's "Billed Total" line gives the actual figure. Macroscope reviewed every PR on its own once the limit was raised, so I posted no `@macroscope-app review this PR` comments: on a PR it had already reviewed, a manual trigger would have billed a second review. Further pushes are billed only on the change since the last review, with the same $0.50 minimum; this table doesn't include the review of the commit that adds it.
