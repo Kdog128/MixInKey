@@ -14,9 +14,13 @@
  * naming the phase that adds them; that phase replaces the stage's `path`,
  * `landmark` and `run` below with the real ones.
  *
- * Fixed inputs come from `qa/harness.mjs` (frozen clock, one client_id per
- * viewport, reduced motion, seeded Math.random). Unlike `qa/pairs.mjs` the app
- * runs "live" here (mosaic crossfades on) — this is a health check, not evidence.
+ * Fixed inputs come from `qa/harness.mjs` (frozen clock, reduced motion,
+ * seeded Math.random). Each run walks as a new visitor per viewport (the demo
+ * seed is the same for every visitor): a run leaves state behind (a share
+ * link, its visitor id claimed by an account in Settings), so a second run
+ * against the same server must not reuse its ids. Unlike `qa/pairs.mjs` the
+ * app runs "live" here (mosaic crossfades on) — this is a health check, not
+ * evidence.
  *
  * Outputs:
  *   qa/screenshots/<phase>/capture/<NN>-<step>-<viewport>.png   (gitignored, kept local)
@@ -127,21 +131,22 @@ const STEPS = [
   },
   {
     id: "taste",
-    title: "Dig — taste quiz, then what MixInKey knows about you",
+    title: "Dig — taste quiz, then the taste profile (what MixInKey knows about you)",
     addedIn: "Phase 2 (Dig)",
     path: "/taste",
-    landmark: /^(Taste quiz|What MixInKey knows about you)$/,
+    landmark: /^(Taste quiz|Taste profile)$/,
     fullPage: true,
     async run(page) {
+      // The page is titled "Taste profile" while it loads, and a tap before hydration is lost
+      // (seen on the phone run): let it settle before telling the quiz from the profile.
+      await page.waitForLoadState("networkidle");
       if (await page.getByRole("heading", { level: 1, name: "Taste quiz" }).isVisible()) {
-        // A tap before hydration is lost (seen on the phone run): let the page settle first.
-        await page.waitForLoadState("networkidle");
         for (let i = 1; i <= 10; i++) {
           await page.getByText(`Taste profile · ${i} / 10`).waitFor();
           await page.getByRole("button", { name: i % 2 ? /^This/ : /^Or that/ }).click();
         }
       }
-      await page.getByRole("heading", { level: 1, name: "What MixInKey knows about you" }).waitFor();
+      await page.getByRole("heading", { level: 1, name: "Taste profile" }).waitFor();
     },
   },
   {
@@ -391,9 +396,11 @@ const STEPS = [
 
 const shotDir = ensureDir(resolve(REPO_ROOT, "qa/screenshots", phase, "capture"));
 const logPath = resolve(ensureDir(resolve(REPO_ROOT, "qa/console")), `${phase}.log`);
+const run = Date.now().toString(36);
+const clientIds = Object.fromEntries(viewports.map((viewport) => [viewport, clientIdFor(`capture:${run}:${viewport}`)]));
 const log = new ConsoleLog([
   `# capture ${phase} — ${baseURL} — viewports: ${viewports.join(", ")}`,
-  `# browser clock frozen at ${CLOCK}; client_id per viewport: ${viewports.map((v) => `${v}=${clientIdFor(`capture:${v}`)}`).join(", ")}`,
+  `# browser clock frozen at ${CLOCK}; client_id per viewport: ${viewports.map((v) => `${v}=${clientIds[v]}`).join(", ")}`,
 ]);
 const tally = { ok: 0, failed: 0, skipped: 0 };
 let crashed = false;
@@ -442,7 +449,7 @@ try {
   const probe = await fetch(baseURL).catch((err) => err);
   if (probe instanceof Error) throw new Error(`Server at ${baseURL} is unreachable (${probe.message}). Start it first (see qa/run-capture.sh).`);
   for (const viewport of viewports) {
-    const { context, page } = await openPage(browser, { baseURL, viewport, clientId: clientIdFor(`capture:${viewport}`) });
+    const { context, page } = await openPage(browser, { baseURL, viewport, clientId: clientIds[viewport] });
     log.attach(page);
     for (const [index, step] of STEPS.entries()) {
       await runStep(page, step, String(index + 1).padStart(2, "0"), viewport);
