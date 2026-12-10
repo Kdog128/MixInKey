@@ -31,6 +31,26 @@ describe("requestFeatures", () => {
     expect(reply).toEqual({ features: null, timedOut: true, rateLimited: null, error: "The lookup took too long." });
   });
 
+  it("a body that stalls past the deadline is a timeout; a caller's abort while reading rejects", async () => {
+    /** Headers arrive at once; the body only ends (with the signal's reason) when the signal aborts. */
+    const stallingBody = vi.fn(async (_input: string, init: RequestInit) => {
+      const body = new ReadableStream({ start: (controller) => init.signal?.addEventListener("abort", () => controller.error(init.signal?.reason)) });
+      return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", stallingBody);
+    expect(await requestFeatures([{ id: "a" }], { timeoutMs: 30 })).toEqual({ features: null, timedOut: true, rateLimited: null, error: "The lookup took too long." });
+    const controller = new AbortController();
+    const pending = requestFeatures([{ id: "a" }], { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    controller.abort(new DOMException("gone", "AbortError"));
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("a body that isn't JSON still answers (as an error for a failed status)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 502 })));
+    expect(await requestFeatures([{ id: "a" }])).toEqual({ features: null, timedOut: false, rateLimited: null, error: "Lookup failed (502)" });
+  });
+
   it("reports a rate limit with its wait", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Too many track lookups." }, { status: 429, headers: { "Retry-After": "7" } })));
     expect(await requestFeatures([{ id: "a" }])).toEqual({ features: null, timedOut: false, rateLimited: 7000, error: "Too many track lookups." });

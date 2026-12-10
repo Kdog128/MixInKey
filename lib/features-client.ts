@@ -31,14 +31,19 @@ function withDeadline(signal: AbortSignal | undefined, ms: number): AbortSignal 
 }
 
 export async function requestFeatures<T>(tracks: readonly unknown[], { signal, timeoutMs = CLIENT_ANALYSIS_TIMEOUT_MS }: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<FeaturesReply<T>> {
+  const combined = withDeadline(signal, timeoutMs);
   try {
     const res = await fetch("/api/spotify/features", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tracks }),
-      signal: withDeadline(signal, timeoutMs),
+      signal: combined,
     });
-    const data = (await res.json().catch(() => ({}))) as { features?: T[]; timed_out?: boolean; error?: string };
+    // A body that isn't JSON reads as {}; a deadline or the caller's abort while reading goes to the catch below.
+    const data = (await res.json().catch((err: unknown) => {
+      if (combined.aborted) throw err;
+      return {};
+    })) as { features?: T[]; timed_out?: boolean; error?: string };
     return {
       features: res.ok && Array.isArray(data.features) ? data.features : null,
       timedOut: Boolean(data.timed_out),
