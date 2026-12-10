@@ -93,6 +93,7 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
   - recs-2-12: the release cache key stays `v1`. For a title without a remix credit, the recording key equals the old `trackKey`, so existing rows still hit and nothing is researched again. Only remixes get new keys, and the Part 4 swap already ignores a wrong-mix release (`sameRecording`).
   - recs-1-10: SoundNet (RapidAPI, metered) is asked only when ReccoBeats has exactly one of BPM and key. It was already asked when ReccoBeats had neither, so the extra calls are only for tracks that used to be dropped.
   - recs-2-10: the tracklist route counts known tracks only, both for the 5-track minimum and in "Added N tracks", so ID rows can't pad a paste.
+- 2026-12-10T04:50Z From the cache builder's panel (on Kdog128/MixInKey#101): What's Next for Padam Padam suggested "Padam Padam (ABSOLUTE. Padam All Weekend Remix Edit)". The pair is blocked by `songTitle` (`cleanTitle(dropRemix)`), but `BRACKET_REMIX` needed the remix word right before the bracket closed, so "Remix Edit" kept the credit and the remix looked like another song. Both remix patterns now take the remix word anywhere in the credit (`\bremix\b`, so "Remixed" still isn't one). 1 new test fails on `main`. The panel's other three findings (one per artist, tempo with a loose key move) are fixed in Kdog128/MixInKey#65.
 
 ## Set Planner recommendations (`murmur/w/mixinkey/github/291210863/fix-set-planner-recommendations`)
 

@@ -15,7 +15,7 @@ Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/M
 - A UK garage seed no longer matches garage rock, and a similar artist is credited at its strongest match.
 - Mashups with an unbracketed "feat." in the first title ("Song feat. X / Other Song") are recognised. A slash inside a credit ("(A/B Remix)") is no longer taken for one.
 - A remix is no longer given the original mix's Beatport release (title, BPM, key, link), or the other way round.
-- "Song - Artist-X Remix" is recognised as a remix of "Song".
+- "Song - Artist-X Remix" is recognised as a remix of "Song", and so are credits with words after the remix word ("(X Remix Edit)", "[X Remix Extended]"). What's Next no longer suggests Track 2's own remix under such a credit.
 - A track whose ReccoBeats data has only its BPM or only its key gets the other half from SoundNet, instead of being dropped.
 - Own-playlist picks no longer lose playlists for half an hour after one failed to load.
 - A 1001Tracklists row with an apostrophe in a double-quoted title ("Don't Stop") is no longer cut short.
