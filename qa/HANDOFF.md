@@ -8,7 +8,7 @@
 
 ---
 
-## Status (updated 2026-12-10 00:45Z)
+## Status (updated 2026-12-10 00:05Z)
 
 **Read `qa/RELEASE_PLAN.md` first** — it is the current source of truth for what is merged, what is open, the merge order, migrations per merge and env vars.
 
