@@ -25,7 +25,9 @@
  *   (Supabase's safeupdate).
  * - Foreign keys `on delete cascade | restrict | set null`, and a schema
  *   `touch` column (`updated_at`) set to now() on every update, like the
- *   migrations' trigger.
+ *   migrations' trigger, always later than it was (Postgres stamps to the
+ *   microsecond, so a compare-and-swap on it sees every write; the mock's
+ *   milliseconds alone wouldn't).
  *
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
  *   `claim_research_run` (returns the claimed row in an array, like a
@@ -687,7 +689,7 @@ class MockQuery implements PromiseLike<MockResult> {
   /** An updated row with the schema's `touch` column set to now (the updated_at trigger). */
   private touched(row: Row): Row {
     const column = this.schema?.touch;
-    return column ? { ...row, [column]: new Date().toISOString() } : row;
+    return column ? { ...row, [column]: touchedAt(row[column]) } : row;
   }
 
   private requireFilter(): void {
@@ -722,6 +724,12 @@ class MockQuery implements PromiseLike<MockResult> {
       `The result contains ${data.length} rows`
     );
   }
+}
+
+/** Now, or a millisecond after `previous` if that isn't earlier: an update always moves `updated_at` on. */
+function touchedAt(previous: unknown): string {
+  const before = Date.parse(String(previous ?? ""));
+  return new Date(Number.isNaN(before) ? Date.now() : Math.max(Date.now(), before + 1)).toISOString();
 }
 
 // ─── RPC (Postgres functions) ────────────────────────────────────────────────
@@ -801,7 +809,7 @@ const RPC: Record<string, RpcFunction> = {
     if (p_learned != null) {
       profiles = profile
         ? profiles.map((row) =>
-            row === profile ? { ...row, learned: p_learned, recs_overflow: p_overflow ?? row.recs_overflow, updated_at: new Date().toISOString() } : row
+            row === profile ? { ...row, learned: p_learned, recs_overflow: p_overflow ?? row.recs_overflow, updated_at: touchedAt(row.updated_at) } : row
           )
         : [...profiles, materializeRow(MOCK_TABLES.taste_profiles, { client_id: p_client_id, learned: p_learned, recs_overflow: p_overflow ?? undefined })];
     }
