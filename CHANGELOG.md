@@ -16,6 +16,14 @@ Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `m
 - Your cache's tracks are held to What's Next's bar too, so radio-stream uploads, untagged uploads and other genres don't show up.
 - Saving ideas needs the `20261209070000_mashup_ideas.sql` database update. Until it's applied, the finder works and the ideas cards say so.
 
+#### Fixed (after #37)
+
+- Removing two ideas quickly could bring the first one back. Both now stay removed.
+- Changing the mode or the track while a search was running could show results for the old one. The old search's results are dropped now.
+- An idea card showed the instrumental's key as where the shifted vocal lands. It now shows the vocal's actual key after the shift (e.g. 3B −1 → 8B over an 8A beat).
+- If Saved ideas failed to load, saving a new idea still left the error showing. The list now appears.
+- On a large cache, the finder asked Last.fm about tracks that could never match. It now looks up only tracks within 3 BPM and a fitting key, four at a time.
+
 ### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
 
 #### Fixed

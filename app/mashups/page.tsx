@@ -49,7 +49,14 @@ export default function MashupsPage() {
           title="Mashups"
           description="Pick a track and find the other half: a vocal for your instrumental, or a beat for your vocal. Same key or one key shift away, within 3 BPM."
         />
-        <MashupFinder targets={targets} onSaved={(idea) => setIdeas((current) => [idea, ...(current ?? [])])} />
+        <MashupFinder
+          targets={targets}
+          onSaved={(idea) => {
+            // A save that works means the table is there: drop an earlier load error and show the list.
+            setIdeasNote(null);
+            setIdeas((current) => [idea, ...(current ?? [])]);
+          }}
+        />
         <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="ideas-title">
           <h2 id="ideas-title" className={EYEBROW_CLASS}>
             Saved ideas
@@ -61,7 +68,7 @@ export default function MashupsPage() {
           ) : ideas.length === 0 ? (
             <p className="text-sm text-muted-foreground">Save a match to a gig or a set and it shows up here, and on that gig&rsquo;s page.</p>
           ) : (
-            <MashupIdeaList ideas={ideas} onChange={setIdeas} />
+            <MashupIdeaList ideas={ideas} onRemoved={(id) => setIdeas((current) => current && current.filter((i) => i.id !== id))} />
           )}
         </section>
       </div>

@@ -8,7 +8,9 @@
  *    pitched vocal fixes them. Cache tracks are held to the engine's own
  *    bar: real releases only (`isNonRelease`, `detectMixSegment`) and the
  *    seed's style (`styleMatch` ≥ `MIN_STYLE`), so radio rips, untagged
- *    uploads and other genres stay out.
+ *    uploads and other genres stay out. That check can ask Last.fm for an
+ *    untagged track's genres, so it runs only on cache rows already within
+ *    tempo and key, at most 4 at a time.
  * 2. Kept when within ±3 BPM and the vocal fits the instrumental's key, as
  *    is or shifted (`lib/mashups/rank.ts`).
  * 3. Energy, instrumentalness and genres for each (`traits`), and versions
@@ -28,6 +30,7 @@ import type { FindInput, FindResult, MashupMatch, MashupTrack, Part, Version } f
 import type { MashupProviders } from "@/lib/mashups/providers";
 import { MAX_BPM_GAP, scoreMatch, sharedGenres, vocalKeyFit } from "@/lib/mashups/rank";
 import { WANTED_VERSIONS, beatportSearch, sameSong } from "@/lib/mashups/versions";
+import { createLimiter } from "@/lib/recs/limiter";
 import { detectMixSegment } from "@/lib/recs/mix-segment";
 import { MIN_STYLE, recommendNextTracks } from "@/lib/recs/next-track";
 import { isNonRelease, primaryArtist } from "@/lib/recs/normalize";
@@ -39,6 +42,8 @@ const ENGINE_PICKS = 12;
 const VERSION_LOOKUPS = 8;
 const INSTRUMENTAL = 0.5;
 const SIMILAR_ARTISTS = 20;
+/** Last.fm genre lookups for untagged cache tracks, at most this many at once. */
+const STYLE_LOOKUPS = 4;
 
 interface Candidate extends MashupTrack {
   key: CamelotKey;
@@ -107,9 +112,19 @@ export async function findMashups(
   for (const p of outcome.tracks) {
     add({ spotify_id: p.spotify_id, title: p.name, artist: p.artist, bpm: p.bpm, camelot: p.camelot, image: p.image, genres: [], from: "recs", reason: p.reason });
   }
-  const styled = await Promise.all(
-    pool.map(async (row) => (row.title && row.artist && row.bpm != null && (await fitsStyle(row.title, row.artist, row.genres ?? [])) ? row : null))
-  );
+  /** How the vocal sits on the instrumental, either way round; null when no ±3 shift fits. */
+  const keyFit = (key: CamelotKey, bpm: number) => (want === "vocals" ? vocalKeyFit(seedKey, key, bpm) : vocalKeyFit(key, seedKey, seed.bpm));
+
+  // The style check can ask Last.fm for an untagged track's genres, so it only runs on cache rows
+  // that could otherwise match (tempo, key, not already a candidate), a few at a time.
+  const eligible = pool.filter((row) => {
+    if (!row.title || !row.artist || row.bpm == null || !row.spotify_id || row.spotify_id === seed.spotify_id) return false;
+    if (candidates.has(row.spotify_id) || Math.abs(row.bpm - seed.bpm) > MAX_BPM_GAP) return false;
+    const key = row.camelot_label ? parseMusicalKeyString(row.camelot_label) : null;
+    return key != null && keyFit(key, row.bpm) != null;
+  });
+  const lookup = createLimiter(STYLE_LOOKUPS);
+  const styled = await Promise.all(eligible.map((row) => lookup(async () => ((await fitsStyle(row.title!, row.artist!, row.genres ?? [])) ? row : null))));
   for (const row of styled) {
     if (!row?.title || !row.artist || row.bpm == null) continue;
     add({
@@ -126,7 +141,7 @@ export async function findMashups(
   }
 
   const fits = [...candidates.values()].flatMap((c) => {
-    const key = want === "vocals" ? vocalKeyFit(seedKey, c.key, c.bpm) : vocalKeyFit(c.key, seedKey, seed.bpm);
+    const key = keyFit(c.key, c.bpm);
     return key ? [{ c, key }] : [];
   });
 

@@ -73,6 +73,41 @@ describe("findMashups: vocals for an instrumental", () => {
   });
 });
 
+describe("findMashups: style lookups", () => {
+  it("asks for genres only for cache rows within tempo and key, a few at a time", async () => {
+    const row = (id: string, artist: string, bpm: number, camelot: string) => ({
+      spotify_id: id, artist, title: `Song ${id}`, bpm, musical_key: null, camelot_label: camelot, source: null, popularity: null,
+      genres: [], artwork_url: null, release_date: null, cached_at: null, lookup_attempted_at: null, essentia_attempted_at: null,
+    });
+    const pool = [
+      row("slow", "Slow Artist", 100, "8A"), // 27 BPM off
+      row("clash", "Clash Artist", 127, "2B"), // no ±3 shift fits 8A
+      // One shift away (3A −1 → 8A): the engine skips these as transitions, so only the finder asks.
+      ...Array.from({ length: 12 }, (_, i) => row(`near-${i}`, `Near Artist ${i}`, 126, "3A")),
+    ];
+    const asked: string[] = [];
+    let active = 0;
+    let peak = 0;
+    const recs = {
+      ...mockProviders,
+      cachePool: async () => pool,
+      async artistGenres(artist: string) {
+        if (!artist.endsWith("Artist") && !artist.startsWith("Near Artist")) return mockProviders.artistGenres(artist);
+        asked.push(artist);
+        peak = Math.max(peak, ++active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active--;
+        return ["tech house"];
+      },
+    };
+    await findMashups({ want: "vocals", seed: SEED }, { providers: providers({ recs }) });
+    expect(asked).not.toContain("Slow Artist");
+    expect(asked).not.toContain("Clash Artist");
+    expect(asked.filter((a) => a.startsWith("Near Artist")).sort()).toEqual(Array.from({ length: 12 }, (_, i) => `Near Artist ${i}`).sort());
+    expect(peak).toBeLessThanOrEqual(4);
+  });
+});
+
 describe("findMashups: instrumentals for a vocal", () => {
   it("prefers ready-made instrumentals and tools, shifts the vocal onto the instrumental's key, and keeps vocal tracks (the Studio splits stems)", async () => {
     const result = await findMashups({ want: "instrumentals", seed: SEED }, { providers: providers() });

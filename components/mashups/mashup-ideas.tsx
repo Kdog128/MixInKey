@@ -8,6 +8,7 @@ import { isGigsUnavailable } from "@/lib/gigs/client";
 import { formatSemitones } from "@/lib/key-shift";
 import { deleteIdea, fetchIdeas } from "@/lib/mashups/client";
 import type { IdeaTrack, MashupIdea } from "@/lib/mashups/model";
+import { shiftedVocalKey } from "@/lib/mashups/rank";
 import { studioTaskHref } from "@/lib/rmx/moments";
 import { COHESIVE_INNER_CARD_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export function MashupIdeaCard({ idea, onDelete, gigId }: { idea: MashupIdea; on
   const gap = instrumental.bpm != null && vocal.bpm != null ? Math.round(vocal.bpm - instrumental.bpm) : null;
   const where = [idea.gig_id !== gigId && idea.gig_name, idea.setlist_name && `set “${idea.setlist_name}”`].filter(Boolean).join(" and ");
   const facts = [
-    key_shift ? `Vocal ${formatSemitones(key_shift)} → ${instrumental.camelot}` : "No key shift",
+    key_shift ? [`Vocal ${formatSemitones(key_shift)}`, shiftedVocalKey(vocal.camelot, key_shift)].filter(Boolean).join(" → ") : "No key shift",
     gap != null && (gap === 0 ? "same tempo" : `${Math.abs(gap)} BPM apart`),
     where && `Saved to ${where}`,
   ].filter(Boolean);
@@ -79,8 +80,8 @@ export function MashupIdeaCard({ idea, onDelete, gigId }: { idea: MashupIdea; on
   );
 }
 
-/** Ideas with removal, newest first. */
-export function MashupIdeaList({ ideas, onChange, gigId }: { ideas: MashupIdea[]; onChange: (ideas: MashupIdea[]) => void; gigId?: string }) {
+/** Ideas with removal, newest first. `onRemoved` gets the id, so the parent drops it from its latest list. */
+export function MashupIdeaList({ ideas, onRemoved, gigId }: { ideas: MashupIdea[]; onRemoved: (id: string) => void; gigId?: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <>
@@ -93,7 +94,7 @@ export function MashupIdeaList({ ideas, onChange, gigId }: { ideas: MashupIdea[]
             onDelete={() => {
               setError(null);
               deleteIdea(idea.id)
-                .then(() => onChange(ideas.filter((i) => i.id !== idea.id)))
+                .then(() => onRemoved(idea.id))
                 .catch((err: unknown) => setError(err instanceof Error ? err.message : "Couldn't remove the idea"));
             }}
           />
@@ -142,7 +143,7 @@ export function GigMashupIdeasCard({ gigId }: { gigId: string }) {
       ) : ideas.length === 0 ? (
         <p className="text-sm text-muted-foreground">No ideas yet. Find a vocal for one of your instrumentals, or a beat for a vocal, and save it to this gig or its set.</p>
       ) : (
-        <MashupIdeaList ideas={ideas} onChange={setIdeas} gigId={gigId} />
+        <MashupIdeaList ideas={ideas} onRemoved={(id) => setIdeas((current) => current && current.filter((i) => i.id !== id))} gigId={gigId} />
       )}
     </section>
   );
