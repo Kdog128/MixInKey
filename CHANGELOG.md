@@ -18,6 +18,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - **🔥 / 🧊 on every What's Next pick.** 🔥 ("more like this") moves the track up and lifts its artist and styles in later suggestions; the reason line says so ("You 🔥'd this", "You 🔥'd Duskline"). 🧊 ("less like this") takes the track out and never suggests it again. Taste reorders tracks that already meet the bar; it never lets a weaker one in.
 - The reactions are the same ones Dig and the Set Planner use. A 🔥 in What's Next teaches the Taste page and Dig's ranking, and a 🔥/🧊 on a Set Planner track counts in What's Next on the same device.
 
+#### Fixed
+
+- A 🧊'd track no longer comes back under **AI picks** once What's Next drops it.
+- Taking back or switching a 🔥/🧊 undoes exactly what it taught your taste, even if the track's genres have changed since.
+- Two 🔥/🧊 sent at once (two tabs, a quick double tap) both count; one used to overwrite the other's learning.
+- 🔥/🧊 now move AI picks too, not just the engine's.
+
 ### Recs lab and golden set (recs part 5)
 
 #### Added
