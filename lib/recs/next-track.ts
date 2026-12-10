@@ -20,6 +20,9 @@
  * style first, then key, then BPM, then the source's own signal, and must
  * clear a minimum quality score: fewer picks beat filler. When nothing
  * passes, `empty` says why, so the UI never shows a bare "no suggestions".
+ *
+ * `gradeTracks` holds tracks found elsewhere (the Claude agent's verified
+ * picks) to the same bar.
  */
 import {
   getBpmCompatibility,
@@ -68,7 +71,8 @@ export type NextTrackSource =
   | "playlists"
   | "lastfm_track"
   | "lastfm_artist"
-  | "cache";
+  | "cache"
+  | "agent";
 
 export interface NextTrackSeed {
   spotify_id: string;
@@ -260,20 +264,24 @@ interface Graded extends NextTrackPick {
   quality: number;
 }
 
-/** A pick with its quality score, or null when it doesn't mix, isn't a release, or doesn't fit the style. */
+type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & { album: string | null };
+
+/** A pick with its quality score, or why it was dropped: it doesn't mix, isn't a release, or doesn't fit the style. */
 async function grade(
   run: Run,
   source: NextTrackSource,
   candidate: Candidate,
-  track: Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image" | "album">,
+  track: TrackRef,
   analysis: TrackAnalysis
-): Promise<Graded | null> {
-  if (!analysis.camelot || analysis.bpm == null) return null;
-  if (isNonRelease(track.name, track.album) || detectMixSegment(track).lowConfidence) return null;
+): Promise<Graded | string> {
+  if (!analysis.camelot || analysis.bpm == null) return "no BPM and key";
+  if (isNonRelease(track.name, track.album) || detectMixSegment(track).lowConfidence) {
+    return "not a release (radio rip, stream upload or DJ-mix cut)";
+  }
   const compatibility = getKeyCompatibility(run.seedKey, analysis.camelot);
-  if (compatibility.type === "incompatible") return null;
+  if (compatibility.type === "incompatible") return `key ${analysis.camelot.label} clashes with ${run.seedKey.label}`;
   if (run.seedBpm > 0 && bpmGap(run.seedBpm, analysis.bpm) > (run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP)) {
-    return null;
+    return `${analysis.bpm} BPM is too far from ${run.seedBpm}`;
   }
 
   const genres = candidate.genres ?? (await run.providers.trackGenres([track.id])).get(track.id) ?? [];
@@ -290,7 +298,7 @@ async function grade(
     weights.signal * Math.min(1, (candidate.weight ?? 0) + (chart ? CHART_BOOST : 0));
   if (style < MIN_STYLE || quality < MIN_QUALITY) {
     run.rejected++;
-    return null;
+    return style < MIN_STYLE ? "doesn't match the seed's style" : "below the quality bar";
   }
 
   return {
@@ -327,7 +335,7 @@ async function verify(run: Run, candidates: Candidate[], source: NextTrackSource
   const passing: Graded[] = [];
   const consider = async (items: Array<{ candidate: Candidate; track: SpotifyTrackResult; analysis: TrackAnalysis }>) => {
     const graded = await Promise.all(items.map((i) => grade(run, source, i.candidate, i.track, i.analysis)));
-    passing.push(...graded.filter((g): g is Graded => g != null));
+    passing.push(...graded.filter((g): g is Graded => typeof g !== "string"));
   };
 
   for (let i = 0; i < queue.length && passing.length < needed && run.searchesLeft > 0; ) {
@@ -669,10 +677,11 @@ async function fillArtwork(run: Run): Promise<void> {
   );
 }
 
-export async function recommendNextTracks(
+/** The seed as the engine sees it (names from metadata, mix-segment info) and an empty run for it. */
+async function newRun(
   seed: NextTrackSeed,
-  { providers, pairedWith = null, count = 3, exclude = [], widen = false, userToken = null, defer, now = Date.now() }: NextTrackOptions
-): Promise<NextTrackOutcome> {
+  { providers, pairedWith = null, count = 3, exclude = [], widen = false }: NextTrackOptions
+) {
   const seedKey = parseMusicalKeyString(seed.camelot);
   if (!seedKey) throw new Error(`Invalid Camelot key: ${seed.camelot}`);
 
@@ -710,6 +719,15 @@ export async function recommendNextTracks(
     rejected: 0,
     chartBoost: new Map(),
   };
+  return { run, name, artist, album, releaseDate, segment };
+}
+
+export async function recommendNextTracks(
+  seed: NextTrackSeed,
+  options: NextTrackOptions
+): Promise<NextTrackOutcome> {
+  const { providers, count = 3, userToken = null, defer, now = Date.now() } = options;
+  const { run, name, artist, releaseDate, segment } = await newRun(seed, options);
   const used = new Set<NextTrackSource>();
   const notes: string[] = [];
   const step = async (source: NextTrackSource, fn: () => Promise<number>) => {
@@ -768,4 +786,48 @@ export async function recommendNextTracks(
     },
     notes,
   };
+}
+
+/** A track found outside the engine, already resolved on Spotify with its BPM and key. */
+export interface FoundTrack {
+  track: TrackRef;
+  analysis: TrackAnalysis;
+  /** Why the finder picked it, shown as the reason line. */
+  reason: string;
+  /** The finder's confidence, 0–1; counts as the source signal. */
+  weight?: number;
+}
+
+/**
+ * Holds tracks found elsewhere (the Claude agent) to the engine's bar: a real
+ * release, not either track of the pair or a song inside a mashup, mixing from
+ * the seed, and matching its style. Returns the passing picks best first and
+ * why each of the others was dropped.
+ */
+export async function gradeTracks(
+  seed: NextTrackSeed,
+  found: FoundTrack[],
+  options: NextTrackOptions & { source: NextTrackSource }
+): Promise<{ picks: NextTrackPick[]; dropped: Array<{ spotify_id: string; why: string }> }> {
+  const { run, name, artist, segment } = await newRun(seed, options);
+  const artists = segment.lowConfidence ? segment.artists : splitArtists(artist);
+  run.profile = await styleProfile(options.providers, seed.spotify_id, cleanTitle(name), artists);
+
+  const dropped: Array<{ spotify_id: string; why: string }> = [];
+  const graded: Graded[] = [];
+  for (const item of found) {
+    const { track } = item;
+    if (!claim(run, track.id, track.name, track.artist)) {
+      dropped.push({ spotify_id: track.id, why: "the seed, the other track of the pair, a duplicate, or excluded" });
+      continue;
+    }
+    const result = await grade(run, options.source, { name: track.name, artist: track.artist, reason: item.reason, weight: item.weight }, track, item.analysis);
+    if (typeof result === "string") dropped.push({ spotify_id: track.id, why: result });
+    else graded.push(result);
+  }
+  const picks = graded
+    .sort((a, b) => b.quality - a.quality)
+    .slice(0, run.count)
+    .map(({ quality: _quality, ...pick }) => pick);
+  return { picks, dropped };
 }

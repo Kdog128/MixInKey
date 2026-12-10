@@ -21,7 +21,7 @@ describe("nav items", () => {
     expect(NAV_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
       ["Core", ["Compatibility", "Set Planner", "Recommendations", "Favorites", "History"]],
       ["Gigs", ["Gigs", "Prep", "Perform"]],
-      ["Create", ["Studio"]],
+      ["Create", ["Studio", "Mashups"]],
       ["You", ["Taste profile", "Venues"]],
     ]);
     expect(NAV_ITEMS.map((i) => i.href)).toEqual([
@@ -34,6 +34,7 @@ describe("nav items", () => {
       "/prep",
       "/perform",
       "/studio",
+      "/mashups",
       "/taste",
       "/gigs/venues",
     ]);
@@ -61,6 +62,7 @@ describe("nav items", () => {
     ["/favorites/", "/favorites"],
     ["/history", "/history"],
     ["/taste", "/taste"],
+    ["/mashups", "/mashups"],
     ["/nowhere", null],
   ])("highlights %s as %s", (path, href) => {
     expect(getActiveNavHref(path)).toBe(href);
@@ -77,6 +79,7 @@ describe("mobileNavLayout", () => {
       "History",
       "Prep",
       "Studio",
+      "Mashups",
       "Taste profile",
       "Venues",
     ]);

@@ -4,7 +4,7 @@
  *            Recommendations, Favorites, History)
  *   Gigs   — the gig workflow (`lib/cycle.ts`): Gigs (where a gig is dug),
  *            Prep, Perform, and Review once it has a route
- *   Create — Studio
+ *   Create — Studio, Mashups
  *   You    — Taste profile and Venues
  *
  * Used by `components/app-sidebar.tsx` (desktop: one block per group) and
@@ -101,6 +101,14 @@ const CREATE_ITEMS: readonly NavItem[] = [
     icon: "audio-waveform",
     description: "Stems, mashups and re-edits, in the browser",
     match: (path) => path.startsWith("/studio"),
+  },
+  {
+    href: "/mashups",
+    label: "Mashups",
+    mobileLabel: "Mashups",
+    icon: "blend",
+    description: "Find a vocal for a beat, or a beat for a vocal",
+    match: (path) => path.startsWith("/mashups"),
   },
 ];
 

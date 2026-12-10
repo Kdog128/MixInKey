@@ -59,6 +59,7 @@ import { KeyShiftSection } from "@/components/key-shift";
 import { LIVE_API_SOURCES, SourceBadgesFooter } from "@/components/source-badges-footer";
 import { cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
+import { visitorFetch } from "@/lib/visitor-id";
 import {
   Activity,
   ArrowRight,
@@ -560,6 +561,100 @@ function NextTrackRow({ track }: { track: NextTrackResult }) {
   );
 }
 
+interface AiPicksResponse {
+  status: "ok" | "paused" | "timeout" | "error";
+  picks: NextTrackResult[];
+  message?: string;
+  cached?: boolean;
+}
+
+const QUIET_ACTION_CLASS = cn(
+  "inline-flex w-fit items-center gap-1.5 rounded-sm text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50",
+  FOCUS_RING
+);
+
+async function fetchAiPicks(body: string, cachedOnly: boolean): Promise<AiPicksResponse | null> {
+  try {
+    const res = await visitorFetch("/api/recommendations/agent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: cachedOnly ? JSON.stringify({ ...JSON.parse(body), cached_only: true }) : body,
+    });
+    if (!res.ok) return { status: "error", picks: [], message: "AI picks failed. Try again later." };
+    return (await res.json()) as AiPicksResponse;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * "Ask AI for picks": the Claude agent's tool-verified picks for Track 2, on
+ * request (each run counts against a daily cap). Cached picks for the same
+ * seed show without asking. Keyed by the pair, so a new pair starts fresh.
+ */
+function AiPicks({
+  seed,
+  pairedWith,
+  shownIds,
+}: {
+  seed: { spotify_id: string; name: string; artist: string; camelot: string; bpm: number };
+  pairedWith?: NextTrackRequest["paired_with"];
+  shownIds: Set<string>;
+}) {
+  const [state, setState] = useState<{ loading: boolean; result: AiPicksResponse | null }>({ loading: false, result: null });
+  const body = JSON.stringify({ seeds: [seed], paired_with: pairedWith ?? null, count: 3 });
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAiPicks(body, true).then((data) => {
+      if (!cancelled && data && data.picks.length > 0) setState({ loading: false, result: data });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [body]);
+
+  async function ask() {
+    setState({ loading: true, result: null });
+    const data = await fetchAiPicks(body, false);
+    setState({ loading: false, result: data ?? { status: "error", picks: [], message: "Couldn’t reach MixInKey. Try again." } });
+  }
+
+  const picks = state.result?.picks.filter((p) => !shownIds.has(p.spotify_id)) ?? [];
+  if (state.loading) return <ListLoading>Claude is finding and checking picks…</ListLoading>;
+  if (picks.length > 0) {
+    return (
+      <div className="flex flex-col">
+        <p className="flex items-center gap-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Sparkles className="size-3.5 text-[#a855f7]" aria-hidden="true" />
+          AI picks
+        </p>
+        <ul className="@container flex flex-col divide-y divide-border/40">
+          {picks.map((track) => (
+            <NextTrackRow key={track.spotify_id} track={track} />
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <button type="button" onClick={() => void ask()} className={QUIET_ACTION_CLASS}>
+        <Sparkles className="size-3.5" aria-hidden="true" />
+        Ask AI for picks
+      </button>
+      {state.result && (
+        <p
+          role="status"
+          className={cn("text-[11px] leading-snug", state.result.status === "paused" ? "text-[#fbbf24]" : "text-muted-foreground")}
+        >
+          {state.result.message ?? "The AI found nothing new that passed MixInKey’s checks."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function NextTrackSection({
   trackBId,
   trackBName,
@@ -733,6 +828,14 @@ function NextTrackSection({
             <NextTrackRow key={track.spotify_id} track={track} />
           ))}
         </ul>
+      )}
+      {bpmB != null && trackBName && trackBArtist && (
+        <AiPicks
+          key={`${trackBId}:${pairedWith?.spotify_id ?? ""}`}
+          seed={{ spotify_id: trackBId, name: trackBName, artist: trackBArtist, camelot: camelotB.label, bpm: bpmB }}
+          pairedWith={pairedWith}
+          shownIds={new Set(tracks.map((t) => t.spotify_id))}
+        />
       )}
       <TracklistImport onAdded={() => void reload()} />
       {!loading &&
