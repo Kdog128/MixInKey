@@ -10,7 +10,8 @@
  *   before it.
  * - Overlapping mutations can be saved in either order, so the newest one to
  *   start may not hold the others' changes. Once the last of them settles,
- *   `reconcile` asks for one fresh read of the server's view.
+ *   `reconcile` asks for one fresh read of the server's view, and polls still
+ *   in flight are dropped so they can't land after it.
  * - A poll's answer is applied only if nothing above happened since it left.
  *
  * Key exports: `viewOrder`, `ViewOrder`.
@@ -43,6 +44,8 @@ export function viewOrder(): ViewOrder {
         const apply = mine === seq;
         if (apply) seq++;
         const reconcile = inFlight === 0 && overlapped;
+        // Polls that left before this read may lack a mutation saved last: only the reconcile read counts.
+        if (reconcile) seq++;
         if (inFlight === 0) overlapped = false;
         return { apply, reconcile };
       };

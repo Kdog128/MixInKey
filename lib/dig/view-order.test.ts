@@ -39,4 +39,15 @@ describe("viewOrder", () => {
     // Settling twice (an answer, then a throw) counts once.
     expect(fourth()).toEqual({ apply: false, reconcile: false });
   });
+
+  it("drops polls still in flight when the reconcile read is asked for, so an older view can't land after it", () => {
+    const order = viewOrder();
+    const older = order.mutation();
+    const newer = order.mutation();
+    expect(newer().apply).toBe(true);
+    const poll = order.poll();
+    expect(older().reconcile).toBe(true);
+    expect(poll()).toBe(false);
+    expect(order.poll()()).toBe(true);
+  });
 });
