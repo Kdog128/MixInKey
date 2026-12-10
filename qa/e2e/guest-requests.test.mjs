@@ -162,6 +162,19 @@ test("a guest's phone requests a track; the DJ sees it scored with its best slot
 
     // The guest's page (polled) says it's in the set.
     await mine.filter({ hasText: "Garage Gospel" }).getByText("In the set").waitFor();
+
+    // It plays: marked played, even when the first try to save that fails (it's tried again).
+    let refused = 0;
+    await dj.page.route(/\/api\/perform\/sessions\/[^/]+\/requests\/[^/]+$/, async (route) => {
+      const body = route.request().postData() ?? "";
+      if (route.request().method() === "PATCH" && body.includes('"played"') && refused++ === 0) return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+      await route.continue();
+    });
+    await dj.panel.getByRole("button", { name: "Close the panel" }).click();
+    for (let i = 0; i < slot; i++) await dj.mode.getByRole("button", { name: "Next", exact: true }).click();
+    await dj.page.waitForFunction((t) => document.querySelector("[data-testid=now-playing-title]")?.textContent === t, "Garage Gospel");
+    await mine.filter({ hasText: "Garage Gospel" }).getByText("Played").waitFor({ timeout: 30_000 });
+    assert.equal(refused >= 1, true);
     assert.deepEqual(dj.errors, []);
     assert.deepEqual(guest.errors, []);
   } finally {

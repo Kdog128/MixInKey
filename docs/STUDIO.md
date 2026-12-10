@@ -63,5 +63,5 @@ Measured on the build VM: headless Chromium, no GPU, so WASM on 4 threads.
 
 - Section detection and the downbeat come from loudness per bar and stem layering. They're good on 4/4 dance music and can be fooled by long ambient intros. If bar 1 is off, move it a beat at a time with ‹ › under the waveform.
 - Stem quality is Demucs' own. On the synthesized test songs the vocal stem is thinner than on real vocals, because the "singer" is a formant synth.
-- The assist's daily caps (`STUDIO_ASSIST_DAILY_LIMIT`, default 20 per visitor, and `STUDIO_ASSIST_GLOBAL_DAILY_LIMIT`, default 500) are kept per server instance. They stop runaway use but aren't a billing guarantee.
+- The assist's daily caps (`STUDIO_ASSIST_DAILY_LIMIT`, default 20 per visitor, and `STUDIO_ASSIST_GLOBAL_DAILY_LIMIT`, default 500) are counted on the shared `recs_ai_usage` counter (migration `20261209030000_recs_research.sql`), so they hold across serverless instances. On Vercel without that table the assist answers with rule-based ideas only. Visitor ids are self-minted, so the site-wide cap is the one that bounds spend.
 - No beat-matched crossfades between edit segments; joins get a 4 ms fade on the bar line.

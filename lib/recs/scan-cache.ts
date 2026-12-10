@@ -6,7 +6,9 @@
  *
  * The tables are optional: if one doesn't exist yet, or Supabase isn't
  * configured, or `MOCK_APIS=1`, results are only memoized in memory. Failed
- * computations (null) are never cached.
+ * computations (null) are never cached. Concurrent misses for one key on an
+ * instance share a single computation, so two requests about the same song
+ * don't each pay for a research run.
  */
 import { isMockMode } from "@/lib/recs/mock/providers";
 import { createSupabaseServerClient } from "@/lib/supabase";
@@ -19,10 +21,12 @@ type CacheTable = (typeof TABLES)[keyof typeof TABLES];
 const MEMORY_MAX = 500;
 
 const memory = new Map<string, { value: unknown; expires: number }>();
+const inFlight = new Map<string, Promise<unknown>>();
 const missingTables = new Set<CacheTable>();
 
 export function resetScanCache(): void {
   memory.clear();
+  inFlight.clear();
   missingTables.clear();
 }
 
@@ -98,12 +102,26 @@ async function cached<T>(
   kind: string,
   source: string,
   key: string,
-  { ttlMs, emptyTtlMs = ttlMs }: Ttl,
+  ttl: Ttl,
   compute: () => Promise<T | null>
 ): Promise<T | null> {
   const hit = memory.get(key);
   if (hit && hit.expires > Date.now()) return hit.value as T;
+  const pending = inFlight.get(key);
+  if (pending) return pending as Promise<T | null>;
+  const run = miss(name, kind, source, key, ttl, compute).finally(() => inFlight.delete(key));
+  inFlight.set(key, run);
+  return run;
+}
 
+async function miss<T>(
+  name: CacheTable,
+  kind: string,
+  source: string,
+  key: string,
+  { ttlMs, emptyTtlMs = ttlMs }: Ttl,
+  compute: () => Promise<T | null>
+): Promise<T | null> {
   const stored = await readStored<T>(name, key);
   if (stored) {
     remember(key, stored.value, stored.expires - Date.now());

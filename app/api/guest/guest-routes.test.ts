@@ -16,6 +16,7 @@ import { fetchTrackAudioAnalysis } from "@/lib/audio-analysis";
 import { loadDigView, type Db } from "@/lib/dig/store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
+import { resetUsage } from "@/lib/recs/ai/usage";
 import { PROFANITY_MESSAGE } from "@/lib/requests/profanity";
 import { REQUESTS_NEEDS_MIGRATION_MESSAGE } from "@/lib/requests/store";
 
@@ -97,6 +98,7 @@ beforeEach(() => {
   vi.stubEnv("MOCK_NOW", "2026-12-09T21:30:00.000Z");
   vi.stubGlobal("fetch", () => Promise.reject(new Error("real network used in a test")));
   resetMockDb();
+  resetUsage();
 });
 
 afterEach(() => {
@@ -254,6 +256,38 @@ describe("guest requests (MOCK_APIS=1)", () => {
     expect((await read(queue())).body.pending).toHaveLength(2);
   });
 
+  it("caps the paid BPM/key lookups a guest link can trigger; cached tracks still get theirs", async () => {
+    vi.stubEnv("GUEST_LOOKUPS_PER_LINK_DAILY", "2");
+    vi.mocked(fetchTrackAudioAnalysis).mockClear();
+    await start();
+    const token = await openRequests();
+    // Fresh phones on fresh IPs: nothing the in-memory limits would stop.
+    for (const [i, id] of ["sp-cap-1", "sp-cap-2", "sp-cap-3"].entries()) {
+      expect((await submit(token, guest(`198.51.100.${30 + i}`), { track: track(id, `Song ${i}`) })).status).toBe(201);
+    }
+    expect(fetchTrackAudioAnalysis).toHaveBeenCalledTimes(2);
+    const readings = Object.fromEntries((await read(queue())).body.pending.map((r: { track: { spotify_id: string; bpm: number | null } }) => [r.track.spotify_id, r.track.bpm]));
+    expect(readings).toEqual({ "sp-cap-1": 124, "sp-cap-2": 124, "sp-cap-3": null });
+
+    // A track already in the shared cache costs nothing, so it still gets its reading.
+    const db = createMockSupabaseClient() as unknown as Db;
+    await db.from("tracks_cache").insert({ spotify_id: "sp-cached", title: "Cached", artist: "Two Step Theory", bpm: 126, musical_key: "C major", camelot_label: "8B" });
+    expect((await submit(token, guest("198.51.100.40"), { track: track("sp-cached", "Cached") })).status).toBe(201);
+    expect(fetchTrackAudioAnalysis).toHaveBeenCalledTimes(2);
+    const cached = (await read(queue())).body.pending.find((r: { track: { spotify_id: string } }) => r.track.spotify_id === "sp-cached");
+    expect(cached.track).toMatchObject({ bpm: 126, musical_key: "C major", camelot_label: "8B" });
+  });
+
+  it("keeps a guest's paid lookups off on Vercel without the shared usage counter", async () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.mocked(fetchTrackAudioAnalysis).mockClear();
+    await start();
+    const token = await openRequests();
+    expect((await submit(token, guest(), { track: track("sp-vercel", "Vercel") })).status).toBe(201);
+    expect(fetchTrackAudioAnalysis).not.toHaveBeenCalled();
+    expect((await read(queue())).body.pending[0].track).toMatchObject({ spotify_id: "sp-vercel", bpm: null, musical_key: null });
+  });
+
   it("crowd reactions count for now playing and land in the set's log", async () => {
     await start();
     const token = await openRequests();
@@ -319,6 +353,12 @@ describe("guest requests (MOCK_APIS=1)", () => {
     expect((await read(queue())).body.pending).toEqual([]);
     expect((await read(view(token, sam))).body.mine[0]).toMatchObject({ id, status: "accepted" });
     expect((await read(submit(token, guest(), { track: REQUESTED }))).body).toMatchObject({ request: { id, status: "accepted" }, duplicate: true });
+
+    // Played is final: an accept that was still on its way when the track started doesn't move it back.
+    expect((await read(decide(id, { status: "played" }))).body.request).toMatchObject({ id, status: "played" });
+    const late = await read(decide(id, { status: "accepted", score: 88 }));
+    expect(late).toMatchObject({ status: 200, body: { request: { id, status: "played" } } });
+    expect((await read(view(token, sam))).body.mine[0]).toMatchObject({ id, status: "played" });
   });
 
   it("party playlist: a link per gig, guest suggestions, approve into the pool (skipping what's there) or reject", async () => {

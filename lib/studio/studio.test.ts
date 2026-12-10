@@ -6,9 +6,13 @@ import {
   arrangedBars,
   describeEdit,
   echoTail,
+  editsFor,
   radioToExtended,
   renderArrangement,
   rollIntoDrop,
+  withEdits,
+  type DeckEdits,
+  type EditOp,
 } from "@/lib/studio/edits";
 import { STUDIO_FIXTURES, renderFixture } from "@/lib/studio/fixtures";
 import {
@@ -296,5 +300,33 @@ describe("export", () => {
     // Sample 3 of the left channel is −1 → 0x800001 in 24-bit little-endian.
     const s = data + 8 + 2 * 3 * 2;
     expect([bytes[s], bytes[s + 1], bytes[s + 2]]).toEqual([0x01, 0x00, 0x80]);
+  });
+});
+
+describe("re-edits per deck", () => {
+  const intro: EditOp = { kind: "extend-intro", bars: 8 };
+  const cut: EditOp = { kind: "cut", from: 32, to: 40 };
+
+  it("keeps Track A's edits when Track B is loaded, replaced or cleared", () => {
+    let state: DeckEdits = {};
+    state = withEdits(state, "a", "hash-a", [intro]);
+    expect(editsFor(state, { a: "hash-a", b: undefined })).toEqual({ a: [intro], b: [] });
+    // B loaded, then replaced, then cleared: A's edits stay.
+    expect(editsFor(state, { a: "hash-a", b: "hash-b" }).a).toEqual([intro]);
+    state = withEdits(state, "b", "hash-b", [cut]);
+    expect(editsFor(state, { a: "hash-a", b: "hash-b" })).toEqual({ a: [intro], b: [cut] });
+    expect(editsFor(state, { a: "hash-a", b: "hash-b2" })).toEqual({ a: [intro], b: [] });
+    expect(editsFor(state, { a: "hash-a", b: undefined })).toEqual({ a: [intro], b: [] });
+    // The next edit on B doesn't overwrite A's.
+    state = withEdits(state, "b", "hash-b2", [cut]);
+    expect(editsFor(state, { a: "hash-a", b: "hash-b2" })).toEqual({ a: [intro], b: [cut] });
+  });
+
+  it("drops a deck's edits when a different file is loaded on that deck", () => {
+    const state = withEdits({}, "a", "hash-a", [intro]);
+    expect(editsFor(state, { a: "other", b: undefined }).a).toEqual([]);
+    expect(editsFor(state, { a: undefined, b: undefined }).a).toEqual([]);
+    // Nothing to key edits on without a file.
+    expect(withEdits(state, "b", undefined, [cut])).toBe(state);
   });
 });
