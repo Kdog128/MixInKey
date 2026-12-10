@@ -14,6 +14,14 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Your cache's tracks are held to What's Next's bar too, so radio-stream uploads, untagged uploads and other genres don't show up.
 - Saving ideas needs the `20261209070000_mashup_ideas.sql` database update. Until it's applied, the finder works and the ideas cards say so.
 
+### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
+
+#### Fixed
+
+- **Recommended Next** on the Set Planner only suggested tracks from the cache, with no reason. It now uses the same engine and sources as What's Next (DJ sets, Beatport charts, playlists, Last.fm, then the cache) and never suggests a track already in the set. Each pick says why, with its source badge and Tracklist/Beatport links.
+- The dice steps through the picks, then looks wider for new ones. When there's nothing, the card says why instead of "No suggestions found in the cache".
+- Dragging the last track's BPM in the Energy Arc asks for new suggestions once it settles, not at every step.
+
 ### Phase 5 — Perform
 
 Kdog128/MixInKey#23 (stacked on Kdog128/MixInKey#22). Built in three passes: Perform mode (5a), the live visualizer and crowd screen (5b), guest requests, crowd reactions, the party playlist and Chill mode (5c).
@@ -148,6 +156,12 @@ Kdog128/MixInKey#12.
 - Database migrations for gigs and the tables later phases need (pool, bench, reactions, taste profile, research runs, perform sessions and events, guest requests, share tokens), with row-level security per visitor; `pnpm test:db` checks them on a throwaway local Postgres.
 - One shared track type and normalizer (`lib/track.ts`) behind favorites, the Set Planner and search; saved favorites and sets load exactly as before.
 - `pnpm test:e2e` starts the app in mock mode by itself; `pnpm typecheck` and `pnpm test:coverage` are new.
+
+### Live APIs centered on Compatibility — Kdog128/MixInKey#29
+
+#### Changed
+
+- On the Compatibility results, the Live APIs badges and stack line are centered, like the Live APIs strip on every other page.
 
 ### What's Next: quality bar, DJ sets and Beatport — Kdog128/MixInKey#9
 
