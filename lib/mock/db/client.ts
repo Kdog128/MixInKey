@@ -29,8 +29,10 @@
  *
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
  *   `claim_research_run` (returns the claimed row in an array, like a
- *   `setof` function) and `heartbeat_research_run` (boolean). Unknown
- *   functions answer PGRST202, like PostgREST before a migration is applied.
+ *   `setof` function), `heartbeat_research_run` (boolean) and
+ *   `recs_record_reaction` (boolean; one synchronous step, so as atomic as
+ *   the transaction it emulates). Unknown functions answer PGRST202, like
+ *   PostgREST before a migration is applied.
  *
  * Per-visitor tables trigger the lazy demo seed for every client_id the query
  * names (an `eq`/`match` on `client_id`, or `client_id` in written rows).
@@ -770,6 +772,38 @@ const RPC: Record<string, RpcFunction> = {
     const stamp = new Date().toISOString();
     const next = { ...held, heartbeat_at: stamp, lease_expires_at: isoIn(leaseSeconds(p_lease_seconds)), updated_at: stamp };
     db.tables = { ...db.tables, research_runs: db.tables.research_runs.map((run) => (run === held ? next : run)) };
+    markDirty();
+    return true;
+  },
+  /**
+   * One 🔥/🧊 change, all or nothing (20261210020000_recs_record_reaction.sql): false, changing nothing, unless the
+   * track's standing recs rows are exactly `p_standing` and (with `p_learned`) the taste is still at `p_taste_updated_at`.
+   */
+  recs_record_reaction({ p_client_id, p_spotify_id, p_standing, p_row, p_learned, p_taste_updated_at }) {
+    const db = mockDb();
+    const standing = (row: Row) =>
+      row.client_id === p_client_id && row.context === "recs" && row.spotify_id === p_spotify_id && (row.reaction === "fire" || row.reaction === "ice");
+    const ids = (list: unknown[]) => list.map(String).sort().join();
+    if (ids(db.tables.track_reactions.filter(standing).map((row) => row.id)) !== ids((p_standing as unknown[] | null) ?? [])) return false;
+    const profile = db.tables.taste_profiles.find((row) => row.client_id === p_client_id);
+    if (p_learned != null && (profile?.updated_at ?? null) !== (p_taste_updated_at ?? null)) return false;
+
+    const gone = new Set(((p_standing as unknown[] | null) ?? []).map(String));
+    const reactions = db.tables.track_reactions.filter((row) => !gone.has(String(row.id)));
+    if (p_row) {
+      const row = p_row as Row;
+      const { reaction, track_key, title, artist, track } = row;
+      reactions.push(
+        materializeRow(MOCK_TABLES.track_reactions, { client_id: p_client_id, context: "recs", spotify_id: p_spotify_id, reaction, track_key, title, artist, track: track ?? {} })
+      );
+    }
+    let profiles = db.tables.taste_profiles;
+    if (p_learned != null) {
+      profiles = profile
+        ? profiles.map((row) => (row === profile ? { ...row, learned: p_learned, updated_at: new Date().toISOString() } : row))
+        : [...profiles, materializeRow(MOCK_TABLES.taste_profiles, { client_id: p_client_id, learned: p_learned })];
+    }
+    db.tables = { ...db.tables, track_reactions: reactions, taste_profiles: profiles };
     markDirty();
     return true;
   },

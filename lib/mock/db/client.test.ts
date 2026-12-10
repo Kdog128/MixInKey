@@ -665,18 +665,6 @@ describe("errors", () => {
   });
 });
 
-describe("recs tables", () => {
-  it("recs_reaction_locks: one lease per visitor and track, and expired ones can be cleared", async () => {
-    const leases = () => db.from("recs_reaction_locks");
-    const lease = { client_id: A, spotify_id: "sp1", token: crypto.randomUUID(), expires_at: "2026-12-10T00:00:05.000Z" };
-    ok(await leases().insert(lease).select("token"));
-    expect((await leases().insert({ ...lease, token: crypto.randomUUID() })).error?.code).toBe("23505");
-    ok(await leases().insert({ ...lease, spotify_id: "sp2", expires_at: "2026-12-10T00:00:15.000Z" }).select("token"));
-    ok(await leases().delete().eq("client_id", A).lt("expires_at", "2026-12-10T00:00:10.000Z").select("token"));
-    expect(ok(await leases().select("spotify_id"))).toEqual([{ spotify_id: "sp2" }]);
-  });
-});
-
 describe("persistence (MOCK_DB_FILE)", () => {
   it("writes JSON and reloads it, including seeded clients", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mock-db-"));
@@ -763,6 +751,31 @@ describe("rpc (research run claims)", () => {
 
     ok(await db.from("research_runs").update({ status: "succeeded" }).eq("id", queued.id).select("id"));
     expect(ok(await claim("w3"))).toEqual([]);
+  });
+
+  it("recs_record_reaction: saves a reaction and the taste together, only from a current read, like the migration", async () => {
+    const save = (args: Record<string, unknown>) =>
+      db.rpc("recs_record_reaction", { p_client_id: A, p_spotify_id: "sp1", p_standing: [], p_row: null, p_learned: null, p_taste_updated_at: null, ...args });
+    const fire = { reaction: "fire", track_key: "t::a", title: "T", artist: "A", track: { applied: { artists: { a: 1 }, styles: {} } } };
+    const learned = { artists: { a: 1 }, styles: {}, notes: [] };
+    const standing = async () => ok(await db.from("track_reactions").select("id, reaction, context, track").eq("client_id", A).eq("spotify_id", "sp1"));
+    const taste = async () => (await db.from("taste_profiles").select("learned, updated_at").eq("client_id", A).maybeSingle()).data as Record<string, unknown> | null;
+
+    expect(ok(await save({ p_row: fire, p_learned: learned }))).toBe(true);
+    const [first] = await standing();
+    expect(first).toMatchObject({ reaction: "fire", context: "recs", track: fire.track });
+    const profile = (await taste())!;
+    expect(profile.learned).toEqual(learned);
+
+    // Worked out from a stale read: the rows or the taste moved on. Nothing changes.
+    expect(await save({ p_row: fire, p_learned: learned })).toMatchObject({ data: false });
+    expect(await save({ p_standing: [first.id], p_learned: {}, p_taste_updated_at: "2000-01-01T00:00:00.000Z" })).toMatchObject({ data: false });
+    expect(await standing()).toHaveLength(1);
+
+    // Taking it back from a current read.
+    expect(ok(await save({ p_standing: [first.id], p_learned: { artists: {}, styles: {}, notes: [] }, p_taste_updated_at: profile.updated_at }))).toBe(true);
+    expect(await standing()).toEqual([]);
+    expect((await taste())!.learned).toEqual({ artists: {}, styles: {}, notes: [] });
   });
 
   it("unknown functions fail like PostgREST before a migration", async () => {
