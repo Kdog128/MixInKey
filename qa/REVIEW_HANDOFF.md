@@ -21,7 +21,7 @@ How to pick up the Dec 8–9 correctness review if this agent stops. Log: `qa/RE
 
 ## Next action
 
-All 46 open fix PRs (`murmur/review-fix-*`; none merged yet) are marked ready to merge; nothing is waiting on this agent. If the owner merges and new CI or review comments arrive on a fix PR, fix them on its branch (new commit, never force-push) and re-post "ready to merge" once Macroscope is clean (`/home/murmur/review-tools/ready.py <n>` refuses unless the check passed).
+All 48 open fix PRs (`murmur/review-fix-*`; none merged yet) are marked ready to merge; nothing is waiting on this agent. If the owner merges and new CI or review comments arrive on a fix PR, fix them on its branch (new commit, never force-push) and re-post "ready to merge" once Macroscope is clean (`/home/murmur/review-tools/ready.py <n>` refuses unless the check passed).
 
 Backlog, by priority:
 1. The account/OAuth findings on Kdog128/MixInKey#31 (`pr31-*`) must be fixed before that rescue merges.
