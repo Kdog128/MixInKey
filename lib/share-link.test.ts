@@ -131,6 +131,29 @@ describe("tracking links whose turn-off failed", () => {
   });
 });
 
+describe("linksToTurnOff", () => {
+  type Link = TrackedLinks & { status: string };
+  const OFF: Link = { status: "off", session: null, token: null, error: null, failedOff: [] };
+
+  it("Stop sharing in a restarted set also turns off the new session's link, which a queued New link makes after the list is taken", () => {
+    // A's link is live; the set restarts as B and the DJ taps New link, then Stop sharing, before either has run.
+    let link: Link = { ...OFF, status: "live", session: "A", token: "tok-a" };
+    const stop = linksToTurnOff(link, "B");
+    expect(stop).toEqual(["A", "B"]);
+    // The queue runs: A off (the restart), New link makes B's, then Stop sharing's turn-offs.
+    link = afterTurnOff(link, "A", true, OFF);
+    link = replaceLink(link, { ...OFF, status: "live", session: "B", token: "tok-b" });
+    for (const session of stop) link = afterTurnOff(link, session, true, OFF);
+    expect(link).toEqual(OFF);
+  });
+
+  it("turns off just the current session's link when nothing else is tracked", () => {
+    const live: Link = { ...OFF, status: "live", session: "A", token: "tok-a" };
+    expect(linksToTurnOff(OFF, "A")).toEqual(["A"]);
+    expect(linksToTurnOff(live, "A")).toEqual(["A"]);
+  });
+});
+
 describe("screensShown", () => {
   it("shows the larger count while a link is live, and none once sharing stopped", () => {
     expect(screensShown({ token: "tok", screens: 1 }, 3)).toBe(3);

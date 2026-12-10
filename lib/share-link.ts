@@ -75,8 +75,13 @@ export function afterTurnOff<T extends TrackedLinks>(links: T, session: string, 
 /** `next` as the live link (or the lack of one), still tracking every link whose turn-off failed. */
 export const replaceLink = <T extends TrackedLinks>(links: T, next: T): T => ({ ...next, failedOff: links.failedOff });
 
-/** Every link Stop sharing turns off: each whose turn-off failed, then the live one. */
-export const linksToTurnOff = (links: TrackedLinks, sessionId: string): string[] => [...new Set([...links.failedOff, links.session ?? sessionId])];
+/**
+ * Every link Stop sharing turns off: each whose turn-off failed, the live one,
+ * and the current session's. That last one may not be live yet: a New link
+ * queued just after a restart makes it after this list is taken.
+ */
+export const linksToTurnOff = (links: TrackedLinks, sessionId: string): string[] =>
+  [...new Set([...links.failedOff, links.session, sessionId])].filter((s): s is string => s != null);
 
 /**
  * The error to show: while any link whose turn-off failed still works, that

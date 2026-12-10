@@ -97,7 +97,7 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
   );
 
   const owner = remote.session;
-  // Every link still known to work: the live one and each an earlier turn-off failed to stop.
+  // Every link still known to work (the live one and each an earlier turn-off failed to stop), and this session's, which a queued New link may be making.
   const stop = useCallback(() => Promise.all(linksToTurnOff(remote, sessionId).map(turnOff)), [turnOff, remote, sessionId]);
 
   // A restarted set is a new session: the old session's link would keep showing the ended set.
