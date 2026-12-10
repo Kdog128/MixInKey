@@ -28,15 +28,17 @@ export async function check<T>(promise: PromiseLike<{ data: T; error: { code?: s
   return data;
 }
 
-/** Writes `rows` back with positions 0…n−1 in the given order. */
+/**
+ * Gives `rows` positions 0…n−1 in the given order. Writes only `position` and
+ * `extra`'s fields, by id, so a lock, reading or removal that landed after the
+ * rows were read isn't undone (and a removed row isn't re-inserted).
+ */
 export async function renumber(db: Db, table: "gig_pool_tracks" | "gig_bench_tracks", clientId: string, rows: Row[], extra: (row: Row, i: number) => Row = () => ({})) {
   const changed = rows
     .map((row, position) => ({ row, position, patch: extra(row, position) }))
     .filter(({ row, position, patch }) => row.position !== position || Object.keys(patch).length > 0);
-  if (changed.length === 0) return;
-  await check(
-    db.from(table).upsert(changed.map(({ row, position, patch }) => ({ ...row, client_id: clientId, position, ...patch }))),
-    `reorder ${table}`
+  await Promise.all(
+    changed.map(({ row, position, patch }) => check(db.from(table).update({ position, ...patch }).eq("id", String(row.id)).eq("client_id", clientId), `reorder ${table}`))
   );
 }
 
