@@ -148,7 +148,7 @@ export const mockProviders: RecsProviders = {
   async searchTrack(title, artist) {
     const wanted = trackKey(title, artist).split("::")[0];
     const items = FIXTURE_TRACKS.filter((track) => trackKey(track.name, "").split("::")[0] === wanted);
-    return pickSearchMatch(items.map(toSpotifyApiTrack), artist);
+    return pickSearchMatch(items.map(toSpotifyApiTrack), artist, title);
   },
   async cachedAnalysis(spotifyIds) {
     return new Map(
@@ -164,6 +164,25 @@ export const mockProviders: RecsProviders = {
   },
   async cachePool() {
     return FIXTURE_TRACKS.filter((track) => track.cached && track.bpm != null).map(toCacheRow);
+  },
+  async labelTracks(label) {
+    const released = BEATPORT_RELEASES.filter((r) => r.label === label).map((r) => trackKey(r.title, r.artists.join(", ")));
+    return FIXTURE_TRACKS.filter((t) => released.includes(trackKey(t.name, t.artists.join(", ")))).map((t) => mapSpotifyTrack(toSpotifyApiTrack(t)));
+  },
+  async remixesBy(artist) {
+    const credit = new RegExp(`[([]\\s*${artist.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+(?:remix|edit)`, "i");
+    return FIXTURE_TRACKS.filter((t) => credit.test(t.name)).map((t) => mapSpotifyTrack(toSpotifyApiTrack(t)));
+  },
+  async newReleases(artists) {
+    // Fixtures flagged `fresh` by one of these artists; always 3 days old, so "new this week" works on any date.
+    const wanted = new Set(artists.map(foldText));
+    const released = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+    return FIXTURE_TRACKS.filter((t) => t.fresh && t.artists.some((a) => wanted.has(foldText(a)))).map((t) =>
+      mapSpotifyTrack(toSpotifyApiTrack({ ...t, release_date: released }))
+    );
+  },
+  async energies(spotifyIds) {
+    return new Map(spotifyIds.flatMap((id) => { const e = byId.get(id)?.energy; return e != null ? [[id, e] as const] : []; }));
   },
   rateLimited: () => false,
 };
