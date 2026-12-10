@@ -167,6 +167,28 @@ describe("getRecommendations", () => {
     }
   });
 
+  it("set: keeps blending in an AI run made with the set so far, on the next request without one", async () => {
+    const setSoFar = [{ spotify_id: "mock-concrete-bloom" }];
+    const request = { mode: "set" as const, seeds: [seedOf(TRACK_2.id)], context: { setSoFar, pairedWith: PAIR }, count: 10 };
+    const fresh = await getRecommendations({ ...request, sources: ["agent"] }, options);
+    expect(fresh.tracks.length).toBeGreaterThan(0);
+    const later = await getRecommendations(request, options);
+    expect(later.tracks.filter((t) => t.sources.includes("agent")).map((t) => t.spotify_id)).toEqual(
+      expect.arrayContaining(fresh.tracks.map((t) => t.spotify_id))
+    );
+  });
+
+  it("next: a re-roll still blends in the plain cached AI answer", async () => {
+    const seed = seedOf(TRACK_2.id);
+    await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR }, sources: ["agent"] }, options);
+    const reroll = await getRecommendations(
+      { mode: "next", seeds: [seed], context: { pairedWith: PAIR, exclude: ["mock-static-bloom"], widen: true }, count: 10 },
+      options
+    );
+    expect(reroll.tracks.some((t) => t.sources.includes("agent"))).toBe(true);
+    expect(reroll.tracks.map((t) => t.spotify_id)).not.toContain("mock-static-bloom");
+  });
+
   it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {
     vi.stubEnv("RECS_AGENT_ENABLED", "0");
     const result = await getRecommendations(

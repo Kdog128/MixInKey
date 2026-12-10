@@ -2,7 +2,9 @@
  * "What's Next" recommendations: tracks that mix well out of a seed.
  *
  * Every source gathers candidates in parallel, and the engine waits at most
- * `budgetMs` for them (a slow source is left out, never waited on):
+ * `budgetMs` for them (a slow source is left out, never waited on). The seed's
+ * style profile is bounded the same way, and finding a mashup's original songs,
+ * which comes first, gets a quarter of the budget:
  *   1. DJ sets: tracks played next to the seed in real tracklists (strongest signal)
  *   2. Beatport charts (DJ and genre) that include the seed
  *   3. The signed-in DJ's own Spotify playlists (co-occurrence with the seed)
@@ -224,6 +226,8 @@ export const POPULARITY_WEIGHT = 0.1;
 export const SOURCE_LIFT: Partial<Record<NextTrackSource, number>> = { own_playlists: 0.1, sets: 0.05 };
 /** Sources gather in parallel for at most this long by default. */
 export const SOURCE_BUDGET_MS = 8_000;
+/** Share of the budget for finding a mashup's original songs, which comes before gathering. */
+const ORIGINALS_SHARE = 0.25;
 /** Verify up to this many times `count` passing picks, so the blend chooses across sources. */
 const OVERFETCH = 2;
 /** Strongest first: order of each verification round, and the primary source of a track found twice. */
@@ -625,29 +629,21 @@ async function similarFor(run: Run, title: string, artist: string): Promise<Last
   return [];
 }
 
-/** Spotify versions of a mashup's original songs, trying the named remixer first. */
-async function resolveOriginals(
-  run: Run,
-  segment: MixSegmentInfo
-): Promise<Array<{ title: string; artist: string }>> {
+/** Spotify versions of a mashup's original songs, trying the named remixer first; no search starts after `until` (epoch ms). */
+async function resolveOriginals(run: Run, segment: MixSegmentInfo, until: number): Promise<SpotifyTrackResult[]> {
   const found = await Promise.all(
     segment.originals.map(async ({ title, remixer }) => {
       const credits = [...new Set([remixer, ...segment.artists].filter((a): a is string => Boolean(a)))];
       for (const artist of credits.slice(0, 4)) {
-        if (run.searchesLeft <= 0) break;
+        if (run.searchesLeft <= 0 || Date.now() > until) break;
         run.searchesLeft--;
         const track = await run.providers.searchTrack(title, artist);
-        if (track) return { title: track.name, artist: track.artist, id: track.id };
+        if (track) return track;
       }
       return null;
     })
   );
-  return found.flatMap((original) => {
-    if (!original) return [];
-    run.seenIds.add(original.id);
-    run.seenKeys.add(trackKey(original.title, original.artist));
-    return [{ title: original.title, artist: original.artist }];
-  });
+  return found.filter((t): t is NonNullable<typeof t> => t !== null);
 }
 
 function interleave<T>(lists: T[][]): T[] {
@@ -952,18 +948,23 @@ function emptyReason(
   };
 }
 
-/** The seed's genres (cache + every credited artist's tags) and Last.fm's similar artists. */
+/**
+ * The seed's genres (cache + every credited artist's tags) and Last.fm's similar artists. With `ms`,
+ * a lookup that takes longer is left out, so a slow Last.fm can't hold up verification.
+ */
 async function styleProfile(
   providers: RecsProviders,
   spotifyId: string,
   title: string,
-  artists: string[]
+  artists: string[],
+  ms?: number
 ): Promise<StyleProfile> {
+  const timely = <T>(label: string, work: Promise<T>, fallback: T) => (ms == null ? work.catch(() => fallback) : inTime(label, ms, work, fallback));
   const [cached, tags, similar] = await Promise.all([
-    providers.trackGenres([spotifyId]).then((m) => m.get(spotifyId) ?? []).catch(() => []),
-    Promise.all(artists.slice(0, 3).map((a) => providers.artistGenres(a).catch(() => []))),
+    timely("seed genres", providers.trackGenres([spotifyId]).then((m) => m.get(spotifyId) ?? []), []),
+    Promise.all(artists.slice(0, 3).map((a) => timely(`genres for ${a}`, providers.artistGenres(a), []))),
     Promise.all(
-      artists.slice(0, 2).map(async (a) => (await providers.similarArtists(a, 15).catch(() => [])).map((s) => ({ ...s, seed: a })))
+      artists.slice(0, 2).map(async (a) => (await timely(`artists like ${a}`, providers.similarArtists(a, 15), [])).map((s) => ({ ...s, seed: a })))
     ),
   ]);
   return { title, artists, genres: [...cached, ...tags.flat()], similar: similar.flat() };
@@ -1051,21 +1052,25 @@ async function newRun(
   return { run, name, artist, album, releaseDate, segment };
 }
 
-/** A source's results, or none (`[]`) if it fails or takes longer than `ms`. */
-async function within<T>(source: NextTrackSource, ms: number, work: () => Promise<T[]>): Promise<T[]> {
+/** `work`'s result, or `fallback` if it fails or takes longer than `ms` (late work carries on, unused). */
+async function inTime<T>(label: string, ms: number, work: Promise<T>, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<T[]>((resolve) => {
+  const late = new Promise<T>((resolve) => {
     timer = setTimeout(() => {
-      console.warn(`[recs] ${source} took longer than ${ms} ms; continuing without it`);
-      resolve([]);
+      console.warn(`[recs] ${label} took longer than ${ms} ms; continuing without it`);
+      resolve(fallback);
     }, ms);
   });
   try {
-    return await Promise.race([work().catch(() => []), late]);
+    return await Promise.race([work.catch(() => fallback), late]);
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** A source's results, or none (`[]`) if it fails or takes longer than `ms`. */
+const within = <T>(source: NextTrackSource, ms: number, work: () => Promise<T[]>): Promise<T[]> =>
+  inTime(source, ms, Promise.resolve().then(work), []);
 
 export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrackOptions): Promise<NextTrackOutcome> {
   const { providers, count = 3, userToken = null, defer, now = Date.now(), target = null, budgetMs = SOURCE_BUDGET_MS } = options;
@@ -1088,7 +1093,16 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
   let originals: Array<{ title: string; artist: string }> = [];
   const lists: Candidate[][] = [];
   if (name && artist) {
-    originals = segment.lowConfidence ? await resolveOriginals(run, segment) : [];
+    if (segment.lowConfidence) {
+      // Gathering waits on these, so they get a share of the budget; without them, the titles stand in.
+      const ms = budgetMs * ORIGINALS_SHARE;
+      const found = await inTime("originals", ms, resolveOriginals(run, segment, Date.now() + ms), []);
+      for (const t of found) {
+        run.seenIds.add(t.id);
+        run.seenKeys.add(trackKey(t.name, t.artist));
+      }
+      originals = found.map((t) => ({ title: t.name, artist: t.artist }));
+    }
     const lookups = segment.lowConfidence
       ? originals.length > 0
         ? [...originals]
@@ -1113,7 +1127,7 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
       : Promise.resolve([]);
     // Every source starts at once under the same budget, so a slow one can't starve the rest.
     const [profile, sets, beatport, ...gathered] = await Promise.all([
-      styleProfile(providers, seed.spotify_id, seedTitle, seedArtists),
+      styleProfile(providers, seed.spotify_id, seedTitle, seedArtists, left()),
       ask("sets", async () =>
         (await Promise.all(lookups.map((l) => providers.djSets(l.title, l.artist, { defer }).catch(() => [])))).flat()
       ),
