@@ -11,8 +11,12 @@
  * and brings tracks back through `POST` (`bringBack`: thaw a Dig 🧊, or add
  * the track to an upcoming gig's pool).
  *
+ * Changes are queued and applied in order, and a reload never overwrites a
+ * newer change's answer (see `writes`).
+ *
  * Used by `components/graveyard/`. Key exports: `useGraveyard`, `setMark`,
- * `markInput`, `MarkInput`, `refreshGraveyard`, `fetchArchive`, `bringBack`.
+ * `markInput`, `MarkInput`, `refreshGraveyard`, `graveyardSnapshot`,
+ * `fetchArchive`, `bringBack`.
  */
 "use client";
 
@@ -71,10 +75,24 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
+/**
+ * Changes run one at a time, in the order they were made, and each applies
+ * the lists the server answered with; `applied` counts them. A reload only
+ * applies when no change landed while it was in flight, so neither an older
+ * change's answer nor a slow reload can put back lists a newer change
+ * replaced.
+ */
+let writes: Promise<unknown> = Promise.resolve();
+let applied = 0;
+
 /** (Re)loads the lists; quietly keeps the current ones when the API can't answer (no database yet). */
 export function refreshGraveyard(): Promise<void> {
+  const startedAt = applied;
   loading = visitorFetch("/api/graveyard")
-    .then(async (res) => (res.ok ? update({ lists: (await res.json()) as GraveyardLists, loaded: true }) : update({ loaded: true })))
+    .then(async (res) => {
+      const lists = res.ok ? ((await res.json()) as GraveyardLists) : null;
+      update(lists && applied === startedAt ? { lists, loaded: true } : { loaded: true });
+    })
     .catch(() => update({ loaded: true }));
   return loading;
 }
@@ -82,10 +100,16 @@ export function refreshGraveyard(): Promise<void> {
 const busyKey = (track: MarkInput) => track.spotify_id ?? `${track.artist}|${track.title}`;
 
 /** Puts `track` on `list` (off the other) or clears it (`null`), then toasts what changed. */
-export async function setMark(track: MarkInput, list: TrackList | null, context: MarkContext): Promise<boolean> {
+export function setMark(track: MarkInput, list: TrackList | null, context: MarkContext): Promise<boolean> {
   const key = busyKey(track);
-  const previous = state.index.listOf(track);
   update({ busy: new Set([...state.busy, key]) });
+  const run = writes.then(() => putMark(track, list, context, key));
+  writes = run.catch(() => undefined);
+  return run;
+}
+
+async function putMark(track: MarkInput, list: TrackList | null, context: MarkContext, key: string): Promise<boolean> {
+  const previous = state.index.listOf(track);
   try {
     const res = await visitorFetch("/api/graveyard", {
       method: "PUT",
@@ -98,6 +122,7 @@ export async function setMark(track: MarkInput, list: TrackList | null, context:
       toast({ title: "Couldn’t change the list", description, variant: "destructive" });
       return false;
     }
+    applied++;
     update({ lists: { never: data.never, always: data.always }, loaded: true });
     const copy = list ? LIST_COPY[list].added : previous ? LIST_COPY[previous].removed : null;
     if (copy) toast({ title: track.title, description: copy });
@@ -111,6 +136,9 @@ export async function setMark(track: MarkInput, list: TrackList | null, context:
     update({ busy });
   }
 }
+
+/** The shared lists as they stand (outside React, and for tests). */
+export const graveyardSnapshot = (): Readonly<State> => state;
 
 /** The page's shared lists (loaded on first use), the lookup, and whether a track's change is on the way. */
 export function useGraveyard() {

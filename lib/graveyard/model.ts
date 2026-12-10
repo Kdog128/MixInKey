@@ -86,8 +86,10 @@ export function readMarks(rows: readonly Record<string, unknown>[]): GraveyardLi
       created_at: String(row.created_at ?? ""),
       track: row.track && typeof row.track === "object" ? (row.track as Record<string, unknown>) : {},
     };
-    latest.delete(spotifyId ?? trackKey);
-    latest.delete(trackKey);
+    // A newer mark replaces every older one for the same track, matched by Spotify id or by track key.
+    for (const [key, existing] of latest) {
+      if ((spotifyId && existing.spotify_id === spotifyId) || existing.track_key === trackKey) latest.delete(key);
+    }
     latest.set(spotifyId ?? trackKey, mark);
   }
   const marks = [...latest.values()].reverse();

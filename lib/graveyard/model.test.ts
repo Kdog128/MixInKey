@@ -26,6 +26,16 @@ describe("never-play / always-play lists", () => {
     expect(lists.never.map((m) => m.title)).toEqual(["Show Me Love"]);
   });
 
+  it("a newer mark without a Spotify id replaces an older one that had it (same track key)", () => {
+    const lists = readMarks([
+      row("never", "Gypsy Woman", "Crystal Waters", "sp1", "2026-12-01T00:00:00Z"),
+      row("always", "Gypsy Woman", "Crystal Waters", null, "2026-12-04T00:00:00Z"),
+    ]);
+    expect(lists.never).toEqual([]);
+    expect(lists.always.map((m) => m.title)).toEqual(["Gypsy Woman"]);
+    expect(graveyardIndex(lists).listOf({ spotify_id: "sp1", title: "Gypsy Woman", artist: "Crystal Waters" })).toBe("always");
+  });
+
   it("matches by Spotify id, else by artist | title | version", () => {
     const lists = readMarks([row("never", "Show Me Love", "Robin S", null, "2026-12-05T00:00:00Z"), row("always", "Finally", "Kings of Tomorrow", "sp2", "2026-12-03T00:00:00Z")]);
     expect(markOf({ spotify_id: "other", title: "Show Me Love", artist: "Robin S." }, lists)).toBe("never");
