@@ -115,6 +115,15 @@ test("plays the set's previews through the visualizer, moves on by itself, plays
     await page.keyboard.press("Space");
     await playing(page);
 
+    // Space on a button reached with Tab presses it: Tab from Pause to Skip, Space skips and the music plays on.
+    const skipped = await nowTitle(page);
+    await mode.getByRole("button", { name: "Pause" }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Skip");
+    await page.keyboard.press("Space");
+    await page.waitForFunction((t) => document.querySelector("[data-testid=chill-now-title]")?.textContent !== t, skipped);
+    await playing(page);
+
     // The log: a chill session, the auto advance, the off-plan pick and the rolling picks.
     await page.locator("[data-testid=log-status][data-log=saved]").waitFor();
     const { session, events } = await readSession(await chillSession(page), clientId);
