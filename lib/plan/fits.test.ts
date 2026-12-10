@@ -52,4 +52,9 @@ describe("rankFits", () => {
   it("honours the limit", () => {
     expect(rankFits(last, Array.from({ length: 20 }, (_, i) => c(`t${i}`, 124, "8A")), { limit: 5 })).toHaveLength(5);
   });
+
+  it("a bench copy without BPM/key doesn't hide the recs engine's complete copy of the same track", () => {
+    const ranked = rankFits(last, [c("same", null, null, { source: "bench" }), c("same", 124, "8A", { source: "recs" })]);
+    expect(ranked.map((r) => [r.track.spotify_id, r.track.source])).toEqual([["same", "recs"]]);
+  });
 });
