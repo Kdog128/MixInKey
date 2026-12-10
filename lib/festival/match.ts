@@ -18,8 +18,9 @@
  *    style weights.
  *
  * An act's score is its best artist's (a b2b with one loved artist is worth
- * seeing); an "&" billing nobody knows as a whole is scored on its sides
- * ("Kayla Strand & Friends" → Kayla Strand).
+ * seeing); an "&" billing is scored as a whole and as each side, each with
+ * its own affinity and Last.fm facts, and the best counts ("Kayla Strand &
+ * Friends" → Kayla Strand).
  *
  * Tiers: **must-see** at ≥ `MUST_SEE_AT` (2.5: a top-8 listening artist, or
  * two good signals); **skip** at ≤ `SKIP_AT` (−1),
@@ -112,20 +113,41 @@ const round = (n: number) => Math.round(n * 10) / 10;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const tone = (points: number): Reason["tone"] => (points > 0 ? "plus" : points < 0 ? "minus" : "info");
 
+const hasFacts = (fact: ArtistFacts | undefined): fact is ArtistFacts => !!fact && (fact.genres.length > 0 || fact.similar.length > 0);
+
+/**
+ * An artist's score. An "&" billing ("Kayla Strand & Friends") is scored as
+ * the whole billing and as each side, each with its own affinity and its own
+ * Last.fm facts, and the best of them counts — never one side's affinity with
+ * another side's sound. Nothing known about any of them → the whole billing's
+ * "no data" answer.
+ */
 function scoreArtist(artist: string, affinities: Map<string, Affinity>, styles: Map<string, number>, facts: Map<string, ArtistFacts>, options: MatchOptions): ArtistScore {
   const key = foldText(artist);
-  const sides = ampersandSides(artist).filter((side) => foldText(side) !== key);
-  let direct = affinities.get(key);
-  let prefix = "";
-  if (!direct) {
-    const side = sides.map((name) => affinities.get(foldText(name))).filter((a): a is Affinity => !!a).sort((a, b) => b.score - a.score)[0];
-    if (side) {
-      direct = side;
-      prefix = `${side.name}: `;
-    }
-  }
-  const lookups = [key, ...sides.map(foldText)];
-  const fact = lookups.map((k) => facts.get(k)).find((f) => f && (f.genres.length > 0 || f.similar.length > 0)) ?? facts.get(key);
+  const candidates = [
+    { key, prefix: "" },
+    ...ampersandSides(artist)
+      .filter((side) => foldText(side) !== key)
+      .map((side) => ({ key: foldText(side), prefix: `${side}: ` })),
+  ];
+  const known = candidates.filter((c) => affinities.has(c.key) || hasFacts(facts.get(c.key)));
+  if (known.length === 0) return scoreOne(artist, key, "", affinities, styles, facts, options);
+  // Stable sort: on a tie the whole billing (first) wins.
+  return known.map((c) => scoreOne(artist, c.key, c.prefix, affinities, styles, facts, options)).sort((a, b) => b.score - a.score)[0];
+}
+
+/** One candidate (the whole billing or one side), with its own affinity and facts; reasons about it carry `prefix`. */
+function scoreOne(
+  artist: string,
+  key: string,
+  prefix: string,
+  affinities: Map<string, Affinity>,
+  styles: Map<string, number>,
+  facts: Map<string, ArtistFacts>,
+  options: MatchOptions
+): ArtistScore {
+  const direct = affinities.get(key);
+  const fact = facts.get(key);
 
   const reasons: Reason[] = (direct?.signals ?? []).map((s) => ({ text: prefix + s.text, tone: tone(s.points) }));
   let evidence = new Set(direct?.signals.map((s) => s.kind)).size;
@@ -141,8 +163,8 @@ function scoreArtist(artist: string, affinities: Map<string, Affinity>, styles: 
   const down = similar.filter((s) => s.points < 0);
   const similarPoints = Math.min(direct ? SIMILAR_MAX_KNOWN : SIMILAR_MAX, up.reduce((sum, s) => sum + s.points, 0)) + Math.max(SIMILAR_MIN, down.reduce((sum, s) => sum + s.points, 0));
   const like = (list: typeof similar) => list.map((s) => `${s.affinity.name} (${s.affinity.signals[0]?.short ?? "in your taste"})`);
-  if (up.length) reasons.push({ text: `Similar to ${like(up.slice(0, 2)).join(" and ")}`, tone: "plus" });
-  if (down.length) reasons.push({ text: `Similar to ${like(down.slice(0, 1)).join("")}`, tone: "minus" });
+  if (up.length) reasons.push({ text: `${prefix}Similar to ${like(up.slice(0, 2)).join(" and ")}`, tone: "plus" });
+  if (down.length) reasons.push({ text: `${prefix}Similar to ${like(down.slice(0, 1)).join("")}`, tone: "minus" });
   evidence += Math.min(1, 0.5 * similar.filter((s) => Math.abs(s.points) >= 0.2).length);
 
   // Their sound against the taste profile.
@@ -157,14 +179,14 @@ function scoreArtist(artist: string, affinities: Map<string, Affinity>, styles: 
     sound = clamp(SOUND_WEIGHT * weighted.reduce((sum, t) => sum + t.weight, 0), SOUND_MIN, SOUND_MAX);
     const fits = weighted.filter((t) => t.weight > 0).sort((a, b) => b.weight - a.weight).map((t) => t.tag);
     const clashes = weighted.filter((t) => t.weight < 0).sort((a, b) => a.weight - b.weight).map((t) => t.tag);
-    if (sound > 0) reasons.push({ text: `Their sound fits your taste: ${named(fits)}`, tone: "plus" });
-    else if (sound < 0) reasons.push({ text: `Their sound is outside your lanes: ${named(clashes)}`, tone: "minus" });
+    if (sound > 0) reasons.push({ text: `${prefix}Their sound fits your taste: ${named(fits)}`, tone: "plus" });
+    else if (sound < 0) reasons.push({ text: `${prefix}Their sound is outside your lanes: ${named(clashes)}`, tone: "minus" });
     evidence += 0.5;
   }
 
   const personal = !!direct || up.length + down.length > 0;
   // A neutral sound only matters when nothing else ties the artist to the DJ (it's then why they're a skip).
-  if (soundKnown && sound === 0 && !personal) reasons.push({ text: `Their sound (${named(tags)}) isn't in your taste profile`, tone: "info" });
+  if (soundKnown && sound === 0 && !personal) reasons.push({ text: `${prefix}Their sound (${named(tags)}) isn't in your taste profile`, tone: "info" });
   if (!personal && !soundKnown) {
     if (tags.length > 0) reasons.push({ text: `Last.fm tags them ${named(tags)}. Take the taste quiz to match on sound.`, tone: "info" });
     else if (!options.lastfm) reasons.push({ text: "No data on them yet: they're not in your history or lists.", tone: "info" });

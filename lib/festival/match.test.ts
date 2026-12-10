@@ -145,6 +145,16 @@ Ezra Holm`;
     "ezra holm": { genres: ["tech house", "minimal tech house"], similar: [] },
   });
 
+  it("scores each side of an & billing with its own Last.fm facts, never one side's affinity with the other's sound", () => {
+    const acts = parseLineup("Gloria Starling & Kayla Strand\nKayla Strand").acts;
+    const { match } = festivalMatch(acts, djTaste(), lastfm, { lastfm: true });
+    const pair = find(match, "Gloria Starling & Kayla Strand");
+    const solo = find(match, "Kayla Strand");
+    expect(pair.tier).toBe(solo.tier);
+    expect(pair.score).toBe(solo.score);
+    expect(pair.reasons.map((r) => r.text)).not.toContainEqual(expect.stringMatching(/outside your lanes/));
+  });
+
   it("scores a b2b on its best artist: a never-play artist doesn't drag an unknown partner into skip", () => {
     const { match } = festivalMatch(parseLineup("Felix Ambrose b2b Unknown Newcomer").acts, djTaste(), new Map(), { lastfm: false });
     const act = find(match, "Felix Ambrose b2b Unknown Newcomer");
