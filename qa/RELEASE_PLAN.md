@@ -1,6 +1,6 @@
 # Release plan: open PRs, merge order, migrations and env vars
 
-Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `140000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
+Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `150000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
 
 ## Where things stand
 
@@ -66,10 +66,11 @@ Never touch `sf7x7_*` tables; none of these files do.
 18. `20261209120000_tracklist_played_plan_only.sql`. Replaces `shared_tracklist()` so a tracklist link no longer returns the Spotify ids of planned tracks that were never played. The page reads the same.
 19. `20261209130000_backup_restore_venues.sql`. Replaces `restore_backup_replace()` so a backup "replace" restore takes venues and each gig's venue (backups now carry them), and so a column a row leaves out gets its default. Until it's applied, a replace of a file with venues answers "needs the database update" (merge still works).
 20. `20261209140000_backup_restore_merge.sql`. Adds `restore_backup_merge()`: a backup "merge" restore adds its rows in one transaction, so a refused row can't leave a set without its tracks. Until it's applied, merge works request by request as before.
+21. `20261209150000_claim_merge_revokes_backup_link.sql`. Replaces `claim_client_data()` so a merge turns the device's visitor-wide backup link off instead of moving it onto the account.
 
 **C. Mashups (Kdog128/MixInKey#37, merged to `main` 2026-12-10) — apply now:**
 
-21. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
+22. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
 
 **Version collisions fixed** (owner request, 2026-12-09 23:33Z): `030000`, `050000` and `060000` were each used twice. Ours were renamed, SQL byte-identical:
 - `030000_dig_research_state` → `030500` (in 07b328f)
@@ -97,8 +98,9 @@ Results:
 
 | Run | Result |
 | --- | --- |
-| Version order (empty DB + inferred production schema) | **387 / 387 passed** (21 files, re-run after adding 140000) |
-| The real apply order: A, then C (already on `main`), then B | **387 / 387 passed** |
+| Version order (empty DB + inferred production schema) | **389 / 389 passed** (22 files, re-run after adding 150000) |
+| The real apply order: A, then C (already on `main`), then B | **389 / 389 passed** |
+| Re-run: the same, then all 12 of #31's files a second time (owner rule: every migration must be safe to run again) | **389 / 389 passed**; the release agent's #100 guards the files already on `main` |
 | On a completely empty database (no production tables) | Fails at `020000_cycle_gigs` (`setlists` doesn't exist), as expected: these migrations extend production's existing tables. |
 
 **Not verified against the real production schema.** The VM has no Supabase credentials, and the live site doesn't ship the anon key, so I couldn't introspect production. To run the same check against the real schema (read-only, nothing applied to production):
@@ -130,7 +132,7 @@ Set before or with the merge that uses them. Values are never in the repo; `docs
 | Variable | Needed for |
 | --- | --- |
 | `SPOTIFY_OAUTH=1`, `SPOTIFY_TOKEN_SECRET` (32+ chars), optional `SPOTIFY_REDIRECT_URI` | Spotify sign-in, recently played, export to playlist. Also add the redirect URIs and allow-list users in the Spotify dashboard (`docs/SPOTIFY_SETUP.md`). |
-| `ACCOUNTS=1`, `ACCOUNT_SESSION_SECRET`, optional `ACCOUNT_OAUTH_PROVIDERS` | Optional accounts. Also configure Supabase Auth (`docs/ACCOUNTS_SETUP.md`). |
+| `ACCOUNTS=1`, `ACCOUNT_SESSION_SECRET`, optional `ACCOUNT_OAUTH_PROVIDERS` | Optional accounts. Also configure Supabase Auth (`docs/ACCOUNTS_SETUP.md`). **Leave `ACCOUNTS` unset until the claim-key follow-up lands** (code review `pr31-3`): today any signed-in account that learns a visitor id can claim it, which locks the real owner out of their data. |
 
 **Remove:** `ACOUSTICBRAINZ_API_URL` (dead provider, code removed in #31).
 
