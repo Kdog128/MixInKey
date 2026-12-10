@@ -221,12 +221,20 @@ describe("parseBackup", () => {
     refused("perform_events", { deck: 7 }, "deck");
     refused("perform_events", { at: "soon" }, "at");
     refused("setlist_tracks", { position: 1.5 }, "position");
+    // jsonb columns keep the shape the app reads: a plan is a list of track snapshots, a payload an object.
+    refused("perform_sessions", { plan: {} }, "plan");
+    refused("perform_sessions", { plan: ["sp-1"] }, "plan");
+    refused("perform_events", { payload: [] }, "payload");
+    refused("gig_pool_tracks", { sources: {} }, "sources");
+    refused("taste_profiles", { learned: "lots" }, "learned");
     // What exports look like (PostgREST and mock mode) passes.
     expect(
       withRow("gig_pool_tracks", { bpm: 124.5, camelot: "8A", confidence: "high", energy: 0.7, genres: ["house"], year: 2024, created_at: "2026-12-09T10:00:00.123456+00:00" })
     ).toMatchObject({ ok: true });
     expect(withRow("gigs", { gig_date: "2026-12-12", start_time: "22:00", end_time: "03:00:00", reviewed_at: "2026-12-13T09:00:00.000Z" })).toMatchObject({ ok: true });
     expect(withRow("perform_events", { deck: 2, confidence: 0.9, at: "2026-12-12T23:10:00+00:00", payload: { request_id: "r" } })).toMatchObject({ ok: true });
+    expect(withRow("perform_sessions", { plan: [{ spotify_id: "sp-1", name: "One" }], settings: {} })).toMatchObject({ ok: true });
+    expect(withRow("perform_events", { track: null })).toMatchObject({ ok: true });
   });
 
   it("knows every NOT NULL column the migrations declare for the backed-up columns", () => {

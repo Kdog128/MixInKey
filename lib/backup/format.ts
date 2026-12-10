@@ -184,6 +184,8 @@ const timestamp = nullable(
     .regex(/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/, "isn't a date and time")
     .refine((value) => !Number.isNaN(Date.parse(value)), "isn't a date and time")
 );
+const jsonObject = z.record(z.string(), z.unknown());
+const jsonArray = z.array(z.unknown());
 const columns = (names: readonly string[], type: z.ZodType) => Object.fromEntries(names.map((name) => [name, type]));
 
 /**
@@ -202,8 +204,12 @@ const COLUMN_TYPES: Record<string, z.ZodType> = {
     ],
     nullable(z.string())
   ),
-  // jsonb holds any JSON value.
-  ...columns(["brief_settings", "prep", "sources", "provider_data", "track", "answers", "learned", "export_settings", "plan", "settings", "payload", "score_detail"], z.unknown().optional()),
+  // jsonb: the shape the app reads (its default's type), so a stored value never breaks a reader.
+  ...columns(["brief_settings", "prep", "provider_data", "track", "answers", "learned", "export_settings", "settings", "payload"], jsonObject.optional()),
+  sources: jsonArray.optional(),
+  // A Perform session's plan: track snapshots (`readSnapshot` reads them).
+  plan: z.array(jsonObject).optional(),
+  score_detail: nullable(jsonObject),
   ...columns(["created_at", "updated_at", "reviewed_at", "saved_at", "compared_at", "quiz_completed_at", "started_at", "ended_at", "at", "decided_at"], timestamp),
   gig_date: nullable(z.iso.date()),
   ...columns(["start_time", "end_time", "peak_time"], nullable(z.iso.time())),
@@ -250,9 +256,10 @@ const OVERRIDES: Partial<Record<BackupTable, z.ZodRawShape>> = {
     note: optionalText,
   },
   perform_sessions: { mode: z.enum(["perform", "chill"]).optional(), status: z.enum(["live", "paused", "ended"]).optional() },
-  perform_events: { type: slug, source: slug.optional(), confidence: fraction },
+  perform_events: { type: slug, source: slug.optional(), confidence: fraction, track: nullable(jsonObject) },
   guest_requests: {
     kind: z.enum(["request", "collab"]).optional(),
+    track: nullable(jsonObject),
     status: z.enum(["pending", "accepted", "dismissed", "played"]).optional(),
     title: nonEmpty,
     artist: nonEmpty,

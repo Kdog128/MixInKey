@@ -99,6 +99,13 @@ describe("readSetLog", () => {
     expect(readSetLog(session, events).played[0].ms).toBe(300_000);
   });
 
+  it("reads a stored plan that isn't a list as no plan instead of throwing", () => {
+    const { events } = played([next, next, end]);
+    const log = readSetLog({ plan: {} as never }, events);
+    expect(log.plan).toEqual([]);
+    expect(log.played.map((p) => p.source)).toEqual(["off_plan", "off_plan"]);
+  });
+
   it("is empty for an empty log", () => {
     const log = readSetLog({ plan: [] }, []);
     expect(log).toMatchObject({ played: [], started_at: null, ended_at: null, requests: [], reactions: { fire: 0, ice: 0, hands: 0 } });

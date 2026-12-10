@@ -139,7 +139,8 @@ export function readSetLog(
   session: { plan?: readonly TrackSnapshot[] | null; ended_at?: string | number | null },
   rawEvents: readonly LogEvent[]
 ): SetLog {
-  const plan = (session.plan ?? []).map(readSnapshot).filter((t): t is TrackSnapshot => t != null);
+  // A stored plan that isn't a list (an old or hand-edited row) reads as no plan rather than breaking the review.
+  const plan = (Array.isArray(session.plan) ? session.plan : []).map(readSnapshot).filter((t): t is TrackSnapshot => t != null);
   const events = rawEvents.map((event) => (event.track ? { ...event, track: readSnapshot(event.track) } : event));
   const timed = events
     .map((event, i) => ({ event, at: ms(event.at), i }))
