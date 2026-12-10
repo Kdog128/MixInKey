@@ -162,6 +162,15 @@ Ezra Holm`;
     expect(act.reasons.map((r) => r.text)).toContain("Felix Ambrose: “Le Weekend” is on your never-play list");
   });
 
+  it("an unknown partner isn't a skip because the other's sound is outside the DJ's lanes, in either order", () => {
+    const acts = parseLineup("Ezra Holm b2b Nova Reyes\nNova Reyes b2b Ezra Holm\nNova Reyes\nEzra Holm").acts;
+    const { match } = festivalMatch(acts, djTaste(), lastfm, { lastfm: true });
+    expect(find(match, "Ezra Holm").tier).toBe("skip");
+    expect(find(match, "Nova Reyes").tier).toBe("maybe");
+    expect(find(match, "Ezra Holm b2b Nova Reyes").tier).toBe("maybe");
+    expect(find(match, "Nova Reyes b2b Ezra Holm").tier).toBe("maybe");
+  });
+
   it("sorts the lineup into must-see, maybe and skip with reasons and confidence", () => {
     const { match } = festivalMatch(parseLineup(LINEUP).acts, djTaste(), lastfm, { lastfm: true });
     expect(match.must_see.map((a) => a.name)).toEqual(["Dex Carrow", "Amani Sol b2b Unknown Newcomer", "Kayla Strand & Friends"]);

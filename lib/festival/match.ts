@@ -27,7 +27,9 @@
  * or when nothing ties the artist to the DJ (no direct or similar evidence)
  * and their known sound scores ≤ 0; **maybe** otherwise — including every
  * artist with no evidence at all, flagged `unknown` with low confidence
- * (we'd rather not tell a DJ to skip someone we know nothing about).
+ * (we'd rather not tell a DJ to skip someone we know nothing about). Each
+ * artist gets their own tier (`soloTier`) and an act takes its best artist's,
+ * so one partner's clashing sound never makes an unknown partner a skip.
  *
  * Confidence counts evidence: 1 per kind of direct signal, 0.5 per similar
  * artist that moved the score (at most 1), 0.5 for a known sound; **high**
@@ -110,6 +112,10 @@ interface ArtistScore {
 }
 
 const round = (n: number) => Math.round(n * 10) / 10;
+
+/** One artist's tier on their own: by score, or a skip when nothing ties them to the DJ and their known sound doesn't fit. */
+const soloTier = (a: ArtistScore): Tier =>
+  round(a.score) >= MUST_SEE_AT ? "must_see" : round(a.score) <= SKIP_AT || (!a.personal && a.soundKnown && a.sound <= 0) ? "skip" : "maybe";
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const tone = (points: number): Reason["tone"] => (points > 0 ? "plus" : points < 0 ? "minus" : "info");
 
@@ -227,11 +233,9 @@ export function matchLineup(
       ? best.reasons
       : [best, ...artists.filter((a) => a !== best)].flatMap((a, i) => (i === 0 ? a.reasons.slice(0, 3) : a.reasons.slice(0, 1)).map((r) => ({ ...r, text: `${a.name}: ${r.text}` })));
     const evidence = round(Math.max(...artists.map((a) => a.evidence)));
-    const personal = artists.some((a) => a.personal);
-    const soundKnown = artists.some((a) => a.soundKnown);
     const score = round(best.score);
-    const tier: Tier =
-      score >= MUST_SEE_AT ? "must_see" : score <= SKIP_AT || (!personal && soundKnown && Math.max(...artists.map((a) => a.sound)) <= 0) ? "skip" : "maybe";
+    // An act is worth what its best artist is on their own: one partner's clashing sound doesn't make an unknown partner a skip.
+    const tier = TIERS.find((t) => artists.some((a) => soloTier(a) === t))!;
     const match: ActMatch = {
       ...act,
       tier,
