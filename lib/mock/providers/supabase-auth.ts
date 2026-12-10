@@ -11,14 +11,16 @@
  * - `POST /auth/v1/token?grant_type=refresh_token`.
  * - `GET /auth/v1/user` — the user behind an access token (HMAC-signed,
  *   expires after an hour; anything else answers 401 `bad_jwt`).
- * - `POST /auth/v1/logout`.
+ * - `POST /auth/v1/logout` — revokes that session: its access token stops
+ *   working at `/user` (403 `session_not_found`) and its refresh token is
+ *   refused, as GoTrue does. Revoked session ids live on `globalThis`.
  *
  * Users are deterministic: the same email is the same user id on every
  * browser, so a second device signs in to the same account.
  *
  * Key exports: `supabaseAuth`, `mockAuthCode`, `mockUserId`.
  */
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { json, type MockProvider, type MockRequest } from "@/lib/mock/http";
 
 const HOST = "mixinkey-mock.supabase.co";
@@ -29,6 +31,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const b64 = (value: string) => Buffer.from(value).toString("base64url");
 const unb64 = (value: string) => Buffer.from(value, "base64url").toString("utf8");
 const sign = (payload: string) => createHmac("sha256", SIGNING_KEY).update(payload).digest("base64url");
+
+/** Session ids signed out (`/logout`), shared by every route module like the mock DB. */
+const revoked: Set<string> = ((globalThis as { __mixinkeyMockRevokedSessions?: Set<string> }).__mixinkeyMockRevokedSessions ??= new Set());
 
 /** A stable uuid (v4 layout) for an email. */
 export function mockUserId(email: string): string {
@@ -55,18 +60,24 @@ function user(email: string) {
   };
 }
 
-function session(email: string) {
+function session(email: string, sid: string = randomUUID()) {
   const now = Math.floor(Date.now() / 1000);
-  const payload = b64(JSON.stringify({ sub: mockUserId(email), email, exp: now + EXPIRES_IN }));
+  const payload = b64(JSON.stringify({ sub: mockUserId(email), email, sid, exp: now + EXPIRES_IN }));
+  const refresh = b64(JSON.stringify({ email, sid }));
   return {
     access_token: `mock-access.${payload}.${sign(payload)}`,
     token_type: "bearer",
     expires_in: EXPIRES_IN,
     expires_at: now + EXPIRES_IN,
-    refresh_token: `mock-refresh.${b64(email)}.${sign(b64(email))}`,
+    refresh_token: `mock-refresh.${refresh}.${sign(refresh)}`,
     user: user(email),
   };
 }
+
+const accessClaims = (token: string) => {
+  const payload = verified(token, "mock-access");
+  return payload ? (JSON.parse(unb64(payload)) as { email: string; sid: string; exp: number }) : null;
+};
 
 function verified(token: string, prefix: string): string | null {
   const [head, payload, signature] = token.split(".");
@@ -109,21 +120,28 @@ function handle(req: MockRequest): Response {
     }
     if (grant === "refresh_token") {
       const payload = verified(String(input.refresh_token ?? ""), "mock-refresh");
-      return payload ? json(session(unb64(payload))) : authError(400, "refresh_token_not_found", "Invalid Refresh Token: Refresh Token Not Found");
+      const refresh = payload ? (JSON.parse(unb64(payload)) as { email: string; sid: string }) : null;
+      return refresh && !revoked.has(refresh.sid)
+        ? json(session(refresh.email, refresh.sid))
+        : authError(400, "refresh_token_not_found", "Invalid Refresh Token: Refresh Token Not Found");
     }
     return authError(400, "validation_failed", "unsupported_grant_type");
   }
 
   const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   if (req.method === "GET" && path === "/auth/v1/user") {
-    const payload = verified(bearer, "mock-access");
-    const claims = payload ? (JSON.parse(unb64(payload)) as { email: string; exp: number }) : null;
+    const claims = accessClaims(bearer);
     if (!claims) return authError(401, "bad_jwt", "invalid JWT: unable to parse or verify signature, token is malformed");
     if (claims.exp * 1000 < Date.now()) return authError(401, "bad_jwt", "invalid JWT: unable to parse or verify signature, token has invalid claims: token is expired");
+    if (revoked.has(claims.sid)) return authError(403, "session_not_found", "Session from session_id claim in JWT does not exist");
     return json(user(claims.email));
   }
 
-  if (req.method === "POST" && path === "/auth/v1/logout") return new Response(null, { status: 204 });
+  if (req.method === "POST" && path === "/auth/v1/logout") {
+    const claims = accessClaims(bearer);
+    if (claims) revoked.add(claims.sid);
+    return new Response(null, { status: 204 });
+  }
 
   return authError(404, "not_found", "Not found");
 }

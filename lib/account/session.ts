@@ -14,11 +14,19 @@
  * Routes that act for the account call `verifiedAccount()`, which refreshes
  * the access token when it's close to expiry and asks Supabase who it belongs
  * to — a revoked or forged session comes back null (and the cookie goes).
+ * The claimed-id binding (`lib/account/visitor.ts`) runs on every request, so
+ * it calls `checkAccountSession()`: the same check, remembered per access
+ * token for at most `VERIFY_TTL_MS` and never past the token's expiry. A
+ * replayed cookie therefore stops working once its session is signed out
+ * (within that window on other server instances; at once on this one) or its
+ * tokens can no longer be refreshed.
  *
  * Key exports: `beginAccountLogin`, `completeAccountLogin`, `verifiedAccount`,
- * `readAccountSession`, `clearAccountSession`, `AccountSession`,
+ * `checkAccountSession`, `SessionCheck`, `readAccountSession`,
+ * `clearAccountSession`, `forgetVerifiedSessions`, `AccountSession`,
  * `AccountLoginStart`, `AccountLoginOutcome`.
  */
+import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { seal, unseal } from "@/lib/sealed-cookie";
 import { createPkce, safeReturnTo } from "@/lib/spotify-oauth";
@@ -41,6 +49,9 @@ const LOGIN_COOKIE = "mik_account_login";
 const SESSION_MAX_AGE = 180 * 24 * 60 * 60;
 const LOGIN_MAX_AGE = 15 * 60;
 const REFRESH_MARGIN_MS = 60_000;
+/** How long a session Supabase accepted is trusted without asking again (per access token). */
+export const VERIFY_TTL_MS = 60_000;
+const MAX_VERIFIED = 5_000;
 export const ACCOUNT_CALLBACK_PATH = "/api/auth/callback/account";
 
 export interface AccountSession {
@@ -121,35 +132,84 @@ export async function readAccountSession(config: AccountsConfig): Promise<Accoun
   return session?.tokens?.access_token && session.tokens.refresh_token && session.user?.id ? session : null;
 }
 
-/**
- * The account behind this request, verified with Supabase (refreshing the
- * access token first when it's within a minute of expiring), or null: not
- * signed in, or a session Supabase no longer accepts (the cookie is cleared).
- */
-export async function verifiedAccount(config: AccountsConfig): Promise<{ user: AuthUser; accessToken: string } | null> {
-  let session = await readAccountSession(config);
-  if (!session) return null;
+type Verified = { status: "ok"; user: AuthUser; session: AccountSession } | { status: "rejected" } | { status: "unreachable" };
+
+/** Refreshes the access token when it's within a minute of expiring, then asks Supabase who it belongs to. */
+async function verifySession(config: AccountsConfig, stored: AccountSession, now: number): Promise<Verified> {
+  let session = stored;
   try {
-    if (session.tokens.expires_at - Date.now() < REFRESH_MARGIN_MS) {
+    if (session.tokens.expires_at - now < REFRESH_MARGIN_MS) {
       const refreshed = await refreshAuthSession(config, session.tokens.refresh_token);
       session = { ...session, ...refreshed };
       await writeSession(session, config);
     }
     const user = await getAuthUser(config, session.tokens.access_token);
-    if (user && user.id === session.user.id) return { user, accessToken: session.tokens.access_token };
+    if (user && user.id === session.user.id) return { status: "ok", user, session };
   } catch (err) {
-    // Supabase unreachable: not signed in for this request, but keep the cookie for a retry.
+    // Supabase unreachable: keep the cookie for a retry.
     if (!(err instanceof AuthError) || err.status >= 500) {
       console.warn("[accounts] Couldn't verify the session:", err instanceof Error ? err.message : String(err));
-      return null;
+      return { status: "unreachable" };
     }
   }
-  await clearAccountSession(config, null);
+  return { status: "rejected" };
+}
+
+/**
+ * The account behind this request, verified with Supabase (refreshing the
+ * access token first when it's within a minute of expiring), or null: not
+ * signed in, Supabase unreachable, or a session Supabase no longer accepts
+ * (the cookie is cleared).
+ */
+export async function verifiedAccount(config: AccountsConfig): Promise<{ user: AuthUser; accessToken: string } | null> {
+  const session = await readAccountSession(config);
+  if (!session) return null;
+  const result = await verifySession(config, session, Date.now());
+  if (result.status === "ok") return { user: result.user, accessToken: result.session.tokens.access_token };
+  if (result.status === "rejected") await clearAccountSession(config, null);
   return null;
 }
 
-/** Sign out: ends the Supabase session (best effort) and forgets the cookie. */
+/** Access-token hash → the user Supabase confirmed, trusted until `until`. */
+const verifiedSessions = new Map<string, { userId: string; until: number }>();
+const tokenKey = (accessToken: string) => createHash("sha256").update(accessToken).digest("base64url");
+
+/** Drops every remembered verification (tests). */
+export function forgetVerifiedSessions(): void {
+  verifiedSessions.clear();
+}
+
+export type SessionCheck = { status: "signed_in"; userId: string } | { status: "signed_out" } | { status: "unreachable" };
+
+/**
+ * `verifiedAccount` for hot paths: a session Supabase accepted is remembered
+ * for `VERIFY_TTL_MS`, never past its access token's expiry, so an expired
+ * or signed-out session is checked again (and refused) on the next request.
+ */
+export async function checkAccountSession(config: AccountsConfig, now = Date.now()): Promise<SessionCheck> {
+  const session = await readAccountSession(config);
+  if (!session) return { status: "signed_out" };
+  const known = verifiedSessions.get(tokenKey(session.tokens.access_token));
+  if (known && known.until > now && known.userId === session.user.id) return { status: "signed_in", userId: known.userId };
+  const result = await verifySession(config, session, now);
+  if (result.status === "unreachable") return result;
+  if (result.status === "rejected") {
+    await clearAccountSession(config, null);
+    return { status: "signed_out" };
+  }
+  const until = Math.min(now + VERIFY_TTL_MS, result.session.tokens.expires_at);
+  verifiedSessions.set(tokenKey(result.session.tokens.access_token), { userId: result.user.id, until });
+  for (const key of verifiedSessions.keys()) {
+    if (verifiedSessions.size <= MAX_VERIFIED) break;
+    verifiedSessions.delete(key);
+  }
+  return { status: "signed_in", userId: result.user.id };
+}
+
+/** Sign out: ends the Supabase session (best effort), forgets its verification here, and clears the cookie. */
 export async function clearAccountSession(config: AccountsConfig, accessToken: string | null): Promise<void> {
+  const stored = await readAccountSession(config);
+  for (const token of [accessToken, stored?.tokens.access_token]) if (token) verifiedSessions.delete(tokenKey(token));
   if (accessToken) await signOutAuth(config, accessToken);
   (await cookies()).set(SESSION_COOKIE, "", cookieOptions(0));
 }

@@ -9,6 +9,9 @@ import { GET as listGigs, POST as createGig } from "@/app/api/gigs/route";
 import { GET as listFavorites } from "@/app/api/favorites/route";
 import { POST as tick } from "@/app/api/dig/runs/[id]/tick/route";
 import { forgetClaimCache, WORKER_HEADER, workerProof } from "@/lib/account/visitor";
+import { forgetVerifiedSessions, VERIFY_TTL_MS, type AccountSession } from "@/lib/account/session";
+import { accountsConfig, signOutAuth } from "@/lib/account/supabase-auth";
+import { unseal } from "@/lib/sealed-cookie";
 import type { AccountStatus } from "@/lib/account/model";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
@@ -74,6 +77,7 @@ beforeEach(async () => {
   vi.stubEnv("MOCK_FAIL", "");
   resetMockDb();
   forgetClaimCache();
+  forgetVerifiedSessions();
   resetRouteLimits(); // every test signs in from the same "IP"
 
   jars.clear();
@@ -224,6 +228,33 @@ describe("claimed visitor ids are bound to their account (Phase 8)", () => {
     const favorites = await listFavorites(req("/api/favorites", { headers: { "x-client-id": LAPTOP } }));
     expect(favorites.status).toBe(401);
     expect(favorites.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("a replayed cookie stops working once its session is signed out", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    const copied = jar.get("mik_account")!;
+    expect(await gigsAs(LAPTOP)).toMatchObject({ status: 200 });
+    expect((await signOut()).status).toBe(200);
+    jar.set("mik_account", copied); // someone kept a copy of the cookie
+    expect(await gigsAs(LAPTOP)).toEqual(DENIED);
+    expect(jar.has("mik_account")).toBe(false); // and it's cleared on sight
+  });
+
+  it("a session revoked elsewhere is refused once this server's check expires", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    expect(await gigsAs(LAPTOP)).toMatchObject({ status: 200 });
+    // Signed out on another server instance: Supabase revokes it, this instance still trusts its last check.
+    const session = unseal<AccountSession>(jar.get("mik_account"), accountsConfig().secret)!;
+    await signOutAuth(accountsConfig(), session.tokens.access_token);
+    expect(await gigsAs(LAPTOP)).toMatchObject({ status: 200 });
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + VERIFY_TTL_MS + 1_000 });
+    try {
+      expect(await gigsAs(LAPTOP)).toEqual(DENIED);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("another account's session doesn't open it", async () => {

@@ -11,8 +11,10 @@
  *   carries that account's sealed `mik_account` session cookie. Anything else
  *   (no session, a stranger's session) gets a 401 `{ code:
  *   "account_required" }` and no data. The cookie is sealed with
- *   `ACCOUNT_SESSION_SECRET` at sign-in, after Supabase verified the user,
- *   so it's checked without a Supabase round trip; signing out clears it.
+ *   `ACCOUNT_SESSION_SECRET`, and its session is confirmed with Supabase
+ *   (`checkAccountSession`: at most once a minute per access token, and again
+ *   once the token expires), so a replayed cookie stops working when its
+ *   session is signed out or can't be refreshed. Supabase unreachable → 503.
  * - Accounts off, the accounts migration not applied, or no database: no
  *   binding (nothing can be claimed, or nobody could sign in to use a claim).
  *
@@ -35,7 +37,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { readAccountSession } from "@/lib/account/session";
+import { checkAccountSession } from "@/lib/account/session";
 import { accountsConfig } from "@/lib/account/supabase-auth";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { createSupabaseServerClient } from "@/lib/supabase";
@@ -132,8 +134,11 @@ export async function readVisitor(
     return { clientId: null, denied: NextResponse.json({ error: "Couldn't check this browser's data. Try again." }, { status: 503, headers: NO_STORE }) };
   }
   if (!owner.owner) return { clientId, denied: null };
-  const session = await readAccountSession(config);
-  if (session?.user.id === owner.owner) return { clientId, denied: null };
+  const session = await checkAccountSession(config, now);
+  if (session.status === "unreachable") {
+    return { clientId: null, denied: NextResponse.json({ error: "Couldn't check your sign-in. Try again." }, { status: 503, headers: NO_STORE }) };
+  }
+  if (session.status === "signed_in" && session.userId === owner.owner) return { clientId, denied: null };
   return {
     clientId: null,
     denied: NextResponse.json(
