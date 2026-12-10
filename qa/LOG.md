@@ -177,6 +177,7 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
   - **Gig card and linked sets:** the card refetches when the gig's linked set ids change (`setIds`), and ignores answers from an earlier request. Unlinking the set now drops its ideas: 1 → 0, where it stayed 1.
   - **Cache row keys:** rows with only `musical_key` (e.g. "Am") were dropped. The key now falls back to it.
   - **Genres on duplicates:** an engine pick that's also cached kept `genres: []` and missed the shared-genre points. It takes the cache row's genres.
+  - **ReccoBeats' 40-id limit** (thread 4865634044, the eleventh finding): the trait lookup sent the seed and every candidate in one `/audio-features` request. Past 40 ids, all traits were lost, so energy was unknown and known instrumentals could pass as vocals. `reccoTraits()` now batches by 40, and a failed batch loses only its own ids. Also flagged for the 0–9 track: `lib/dig/verify.ts` sends a whole pool (up to 50) in one call too.
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 

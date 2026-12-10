@@ -28,6 +28,7 @@ Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `m
 - Linking or unlinking a set on a gig now updates the gig's Mashup ideas right away, without a reload.
 - Cached tracks with a musical key but no Camelot label were never offered. Their key is read now.
 - A recommended track that's also in your cache gets the cache's genres, so it scores the shared-genre points it should.
+- With more than 39 candidates, the finder asked ReccoBeats for too many tracks at once and lost every energy reading, so known instrumentals could slip into vocal results. It asks 40 at a time now.
 
 ### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
 
