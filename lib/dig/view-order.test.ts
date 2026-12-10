@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { viewOrder } from "@/lib/dig/view-order";
 
 describe("viewOrder", () => {
-  it("applies a poll's answer when nothing happened meanwhile", () => {
+  it("applies a poll's answer when nothing happened meanwhile, and a lone mutation's without a reconcile", () => {
     const order = viewOrder();
     expect(order.poll()()).toBe(true);
+    expect(order.mutation()()).toEqual({ apply: true, reconcile: false });
   });
 
   it("drops a poll that was in flight when a mutation started", () => {
@@ -18,21 +19,24 @@ describe("viewOrder", () => {
     const order = viewOrder();
     const mutation = order.mutation();
     const poll = order.poll();
-    expect(mutation()).toBe(true);
+    expect(mutation().apply).toBe(true);
     expect(poll()).toBe(false);
     expect(order.poll()()).toBe(true);
   });
 
-  it("applies only the newest mutation's answer when two overlap, whichever lands first", () => {
+  it("applies only the newest mutation's answer when two overlap, and reads the server once both have settled", () => {
     const order = viewOrder();
     const first = order.mutation();
     const second = order.mutation();
-    expect(second()).toBe(true);
-    expect(first()).toBe(false);
+    // The newer one lands first: shown at once, but the older one may have been saved after it.
+    expect(second()).toEqual({ apply: true, reconcile: false });
+    expect(first()).toEqual({ apply: false, reconcile: true });
 
     const third = order.mutation();
     const fourth = order.mutation();
-    expect(third()).toBe(false);
-    expect(fourth()).toBe(true);
+    expect(third()).toEqual({ apply: false, reconcile: false });
+    expect(fourth()).toEqual({ apply: true, reconcile: true });
+    // Settling twice (an answer, then a throw) counts once.
+    expect(fourth()).toEqual({ apply: false, reconcile: false });
   });
 });

@@ -41,7 +41,8 @@ const failureToast = (err: unknown, fallback: (message: string) => Toast): Toast
  * Mutations swap in the `DigView` they return, show the API's toast, and
  * highlight a replacement for 2.2 s. When polls and mutations overlap, the
  * newest view wins (`viewOrder`): a slow earlier mutation or a poll that
- * left before a mutation landed can't undo it.
+ * left before a mutation landed can't undo it, and overlapping mutations
+ * end with one fresh read of the server's view.
  */
 export function useGigDig(id: string) {
   const [gig, setGig] = useState<Gig | null>(null);
@@ -102,17 +103,21 @@ export function useGigDig(id: string) {
   /** Runs a mutation for `key` (a row id, or "pool"/"research"), applies its DigView and toast. */
   const mutate = useCallback(
     async <T extends { dig: DigView; toast?: Toast | null }>(key: string, run: () => Promise<T>, onError: (message: string) => Toast) => {
-      const current = order.mutation();
+      const settle = order.mutation();
       setBusy(key);
       try {
         const res = await run();
-        if (current()) {
+        const { apply, reconcile } = settle();
+        if (apply) {
           setDig(res.dig);
           if (res.dig.refill?.active) watchedRefills.current.add(res.dig.refill.id);
         }
+        // Overlapping mutations may have been saved in another order: read the server's view once they've all settled.
+        if (reconcile) void refresh();
         if (res.toast) toast(res.toast);
         return res;
       } catch (err) {
+        settle();
         toast(failureToast(err, onError));
         void refresh();
         return null;
