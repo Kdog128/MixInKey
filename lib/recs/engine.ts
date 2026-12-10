@@ -22,7 +22,8 @@
  * every pick is verified (on Spotify, a real release, a BPM and key that mix,
  * the seed's style) and ranked by one blended score (`blendScore`: style, key,
  * BPM fit and energy direction, the sources' evidence, the popularity slider).
- * AI picks (`agent/`) join the blend from cache for free; a fresh agent run
+ * With `context.personal`, the DJ's 🔥/🧊 lift picks after the bar and drop
+ * 🧊'd songs (`personal.ts`). AI picks (`agent/`) join the blend from cache for free; a fresh agent run
  * happens only when `sources` includes `"agent"`, and counts against its caps.
  */
 import { agentRecommend, cachedAgentPicks, type AgentRequest } from "@/lib/recs/agent/run";
@@ -38,6 +39,7 @@ import {
   type PairedTrack,
 } from "@/lib/recs/next-track";
 import { trackKey } from "@/lib/recs/normalize";
+import { personalLift, type PersonalSignals } from "@/lib/recs/personal";
 import type { Defer, RecsProviders } from "@/lib/recs/providers";
 
 export type RecsMode = "next" | "bridge" | "set" | "bench";
@@ -57,6 +59,8 @@ export interface RecsContext extends BlendContext {
   userToken?: string | null;
   /** Who's asking, for AI-pick caps (an IP or client id). */
   visitorKey?: string;
+  /** The DJ's 🔥/🧊 and learned taste (`personal.ts`): reorders verified picks, drops 🧊'd songs. */
+  personal?: PersonalSignals | null;
 }
 
 export interface RecsRequest {
@@ -183,6 +187,7 @@ async function nextFor(
           widen: context.widen,
           userToken: context.userToken,
           context: { energy: context.energy, popularity: context.popularity },
+          personal: context.personal,
           budgetMs: options.budgetMs,
           defer: options.defer,
           now: options.now,
@@ -195,7 +200,9 @@ async function nextFor(
     })),
   ]);
   const excluded = new Set(exclude);
-  const tracks = merge([(outcome?.tracks ?? []).map(ranked), ai.picks.filter((p) => !excluded.has(p.spotify_id))]).slice(0, count);
+  const tracks = merge([(outcome?.tracks ?? []).map(ranked), ai.picks.filter(
+      (p) => !excluded.has(p.spotify_id) && personalLift(context.personal, { id: p.spotify_id, name: p.name, artist: p.artist, genres: [] }) !== "iced"
+    )]).slice(0, count);
   return {
     tracks,
     sourcesUsed: sourcesOf(tracks),
@@ -227,6 +234,7 @@ export async function getRecommendations(request: RecsRequest, options: RecsOpti
         count,
         exclude: context.exclude,
         context: { energy: context.energy, popularity: context.popularity },
+        personal: context.personal,
         budgetMs,
         defer: options.defer,
         now: options.now,

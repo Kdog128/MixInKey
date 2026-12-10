@@ -56,6 +56,7 @@ import {
   titleVariants,
   trackKey,
 } from "@/lib/recs/normalize";
+import { personalLift, type PersonalSignals } from "@/lib/recs/personal";
 import {
   beatportKey,
   chartLabel,
@@ -170,6 +171,8 @@ export interface NextTrackOptions {
   budgetMs?: number;
   /** Only these sources (default: all). */
   sources?: readonly NextTrackSource[];
+  /** The DJ's 🔥/🧊 (`personal.ts`): lifts or drops verified picks after the bar. */
+  personal?: PersonalSignals | null;
 }
 
 /**
@@ -331,6 +334,7 @@ interface Run {
   context: BlendContext;
   /** Bridge mode: the track picks must also mix into. */
   target: { key: CamelotKey; bpm: number } | null;
+  personal: PersonalSignals | null;
   /** Verification stops here (epoch ms), keeping what passed. */
   deadline: number;
 }
@@ -425,6 +429,11 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
     run.rejected++;
     return style < MIN_STYLE ? "doesn't match the seed's style" : "below the quality bar";
   }
+  // Taste reorders what passed the bar; it never lets a weaker pick in.
+  const personal = personalLift(run.personal, { id: track.id, name: track.name, artist: track.artist, genres: tags });
+  if (personal === "iced") return "you 🧊'd it";
+  const fit = chart ? `${fitReason(source, candidate, match)} · on ${chart}` : fitReason(source, candidate, match);
+  const ranked = quality + (SOURCE_LIFT[source] ?? 0) + personal.lift;
 
   return {
     spotify_id: track.id,
@@ -435,11 +444,11 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
     camelot: analysis.camelot.label,
     compatibility,
     source,
-    reason: chart ? `${fitReason(source, candidate, match)} · on ${chart}` : fitReason(source, candidate, match),
+    reason: personal.reason ? `${fit} · ${personal.reason}` : fit,
     ...(candidate.links ? { links: candidate.links } : {}),
-    score: Math.round(Math.min(1, quality + (SOURCE_LIFT[source] ?? 0)) * 1000) / 1000,
+    score: Math.round(Math.max(0, Math.min(1, ranked)) * 1000) / 1000,
     sources: [source, ...alsoFrom],
-    quality: quality + (SOURCE_LIFT[source] ?? 0),
+    quality: ranked,
   };
 }
 
@@ -829,6 +838,7 @@ async function newRun(
     context = {},
     target = null,
     budgetMs = SOURCE_BUDGET_MS,
+    personal = null,
   }: NextTrackOptions
 ) {
   const seedKey = parseMusicalKeyString(seed.camelot);
@@ -872,6 +882,7 @@ async function newRun(
     chartBoost: new Map(),
     context,
     target: targetKey && target ? { key: targetKey, bpm: target.bpm } : null,
+    personal,
     // Verification gets the rest of a generous window after gathering.
     deadline: Date.now() + budgetMs * 2.5,
   };

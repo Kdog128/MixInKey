@@ -50,6 +50,8 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { CamelotWheel } from "@/components/camelot-wheel";
 import { TracklistImport } from "@/components/tracklist-import";
 import { NextTrackEvidence } from "@/components/next-track-evidence";
+import { ReactionButtons } from "@/components/dig/reaction-buttons";
+import { readSetFeedback, useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
 import {
   CollapsibleSection,
   SectionLayoutControl,
@@ -218,10 +220,11 @@ async function fetchNextTracksOnce(
     const url = bust
       ? "/api/recommendations/next-track?bust=1"
       : "/api/recommendations/next-track";
-    const res = await fetch(url, {
+    // The visitor id and the browser's 🔥/🧊 make picks personal (lib/recs/personal.ts).
+    const res = await visitorFetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, reactions: readSetFeedback() }),
     });
 
     if (!res.ok) throw new Error("Next track request failed");
@@ -556,9 +559,21 @@ function BridgeTracksSection({
 
 // ─── What's Next ──────────────────────────────────────────────────────────────
 
-function NextTrackRow({ track, from = "Track 2" }: { track: NextTrackResult; from?: string }) {
+const REC_REACTIONS = ["fire", "ice"] as const;
+const REC_REACTION_HINTS = { fire: "More like this", ice: "Less like this; it won't be suggested again" };
+
+function NextTrackRow({
+  track,
+  from = "Track 2",
+  feedback,
+}: {
+  track: NextTrackResult;
+  from?: string;
+  /** 🔥/🧊 on the pick (What's Next). */
+  feedback?: { reaction: SetReaction | null; busy: boolean; onReact: (reaction: SetReaction | null) => void };
+}) {
   return (
-    <li className="flex items-start gap-3 py-2">
+    <li className="flex flex-wrap items-start gap-x-3 py-2">
       <Artwork src={track.image} className="size-10" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
@@ -581,6 +596,20 @@ function NextTrackRow({ track, from = "Track 2" }: { track: NextTrackResult; fro
         </div>
         <NextTrackEvidence reason={track.reason} source={track.source} sources={track.sources} links={track.links} />
       </div>
+      {feedback && (
+        <>
+          {/* Narrow lists (phones): 🔥/🧊 get a second line under the text, so the title keeps the first, as in the Set Planner. */}
+          <span aria-hidden="true" className="order-last basis-full @md:hidden" />
+          <ReactionButtons
+            track={{ title: track.name, reaction: feedback.reaction }}
+            busy={feedback.busy}
+            onReact={(reaction) => feedback.onReact(reaction === "fire" || reaction === "ice" ? reaction : null)}
+            reactions={REC_REACTIONS}
+            hints={REC_REACTION_HINTS}
+            className="order-last -mb-1 -ml-1 pl-[52px] @md:order-none @md:-mr-1 @md:mb-0 @md:ml-0 @md:pl-0"
+          />
+        </>
+      )}
     </li>
   );
 }
@@ -701,6 +730,8 @@ function NextTrackSection({
   const [result, setResult] = useState<NextTrackResponse | null>(null);
   /** Every track shown for this seed, so re-rolls bring new ones. */
   const seenRef = useRef(new Set<string>());
+  const reactions = useSetFeedback();
+  const [reactingId, setReactingId] = useState<string | null>(null);
 
   const requestKey = `${trackBId}:${camelotB.label}:${bpmB ?? 0}:${trackBName ?? ""}:${trackBArtist ?? ""}:${pairedWith?.spotify_id ?? ""}`;
   const requestBody: NextTrackRequest = {
@@ -728,6 +759,25 @@ function NextTrackSection({
       show(null);
     } finally {
       setLoading(false);
+    }
+  }
+
+  /** 🔥/🧊 a pick: saved in this browser (shared with the Set Planner) and to the visitor's taste, then re-ranked in place. */
+  async function react(track: NextTrackResult, reaction: SetReaction | null) {
+    setReactingId(track.spotify_id);
+    writeSetFeedback(track.spotify_id, reaction);
+    if (reaction === "ice") setResult((r) => r && { ...r, tracks: r.tracks.filter((t) => t.spotify_id !== track.spotify_id) });
+    try {
+      await visitorFetch("/api/recommendations/react", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ track: { spotify_id: track.spotify_id, name: track.name, artist: track.artist }, reaction }),
+      }).catch(() => null);
+      show(await fetchNextTracksOnce(requestKey, requestBody, { bust: true }));
+    } catch {
+      // Keep the current list; the reaction is saved in this browser either way.
+    } finally {
+      setReactingId(null);
     }
   }
 
@@ -849,7 +899,15 @@ function NextTrackSection({
       ) : (
         <ul className="@container flex flex-col divide-y divide-border/40">
           {tracks.map((track) => (
-            <NextTrackRow key={track.spotify_id} track={track} />
+            <NextTrackRow
+              key={track.spotify_id}
+              track={track}
+              feedback={{
+                reaction: reactions[track.spotify_id] ?? null,
+                busy: reactingId !== null,
+                onReact: (reaction) => void react(track, reaction),
+              }}
+            />
           ))}
         </ul>
       )}

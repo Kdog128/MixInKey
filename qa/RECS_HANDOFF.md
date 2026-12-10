@@ -14,7 +14,8 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 | 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | Merged into 2a after 2a reached `main` ([#28](https://github.com/Kdog128/MixInKey/pull/28)); ships to `main` with part 4 |
 | 4. Unified engine | `murmur/recs-4-unified-engine` | `main` | PR open: parts 3 and 4 into `main` ([#65](https://github.com/Kdog128/MixInKey/pull/65); reviewed as [#28](https://github.com/Kdog128/MixInKey/pull/28) and [#32](https://github.com/Kdog128/MixInKey/pull/32)) |
 | 5. Recs lab + golden set | `murmur/recs-5-lab` | `main` | PR open ([#66](https://github.com/Kdog128/MixInKey/pull/66); contains #65, so its diff shrinks to part 5 once #65 merges) |
-| 6+. Reactions, library/history, vibe, label graph, variety, new this week | — | `main` | Not started (owner's list, in that order) |
+| 6. 🔥/🧊 personal ranking | `murmur/recs-6-reactions` | `main` | PR open (contains part 5) |
+| 7+. Library/history, vibe, label graph, variety, new this week | — | `main` | Not started (owner's list, in that order) |
 
 Every part targets `main`; no stacked bases. A part that needs the previous
 one branches from it but still opens its PR against `main`, so merging any
@@ -47,6 +48,7 @@ in a no-key browser session stub `/api/tracks/metadata` and
 - Unified engine: `getRecommendations` in `lib/recs/engine.ts` (modes `next`, `bridge`, `set`, `bench`; weights and the blend table in `lib/recs/README.md`). What's Next (`next-track` route, cache key `next:v5:<seed>:<pair>:<energy>:<popularity>`) and Bridge (`bridge` route: an engine bridge first, then the cache path; cache key `bridge:path:v3:<from>:<to>`) both call it, and so does the Set Planner's Recommended Next (through the `next-track` route, with the whole set excluded). Dig and the bench are the other agent's to wire (`lib/recs-client.ts` still calls `recommendNextTracks`).
 - AI picks: `lib/recs/agent/` (tools, run, guardrails, mock Claude), route `app/api/recommendations/agent/route.ts` (`{ seeds[], paired_with?, context?, count, exclude?, cached_only? }` → `{ status, picks[], dropped[], tool_calls, tokens, model, paused_reason?, message?, cached? }`), UI `AiPicks` in `components/compatibility-card.tsx`.
 - MCP: `app/api/mcp/route.ts` + `lib/recs/mcp-server.ts`; setup and clients in `docs/MCP.md`.
+- Reactions: `lib/recs/personal.ts`; `POST /api/recommendations/react` (`{ track: { spotify_id, name, artist }, reaction: "fire" | "ice" | null }`, needs `x-client-id`); the next-track route reads the visitor's signals (header) and the browser's `reactions` map from the body, and skips the shared `next_track_cache` when there are any. UI: `ReactionButtons` (🔥/🧊 toggles) in `NextTrackRow`; the browser record is `lib/set-feedback.ts`, shared with the Set Planner. Uses the existing Dig tables (`track_reactions`, `taste_profiles`); no new migration.
 - Recs lab: page `app/recs-lab/page.tsx` + `components/recs-lab.tsx`, API `app/api/recs-lab/route.ts` (`GET` → `{ seeds, ratings, runs, engine }`; `POST { action: "run", seed_id }`, `{ action: "rate", seed_id, pick, rating: 1 | -1 | 0 }`, `{ action: "score" }`; header `x-recs-lab-token`), code in `lib/recs/lab/`. Score every engine change with `pnpm recs:score` (fixture set) and, once deployed, **Score engine** in the lab (real set); put both in the PR.
 - Playlist co-occurrence: `lib/recs/playlists.ts` (+ `deezer-playlists.ts`, `scan-cache.ts`). Spotify access facts: `qa/SPOTIFY_ACCESS.md`.
 

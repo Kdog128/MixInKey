@@ -4,10 +4,12 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { isMockMode } from "@/lib/recs/mock/providers";
 import { getRecommendations } from "@/lib/recs/engine";
+import { hasSignals, loadPersonalSignals, noSignals, type PersonalReaction, type PersonalSignals } from "@/lib/recs/personal";
 import type { NextTrackOutcome, NextTrackSeed, PairedTrack } from "@/lib/recs/next-track";
 import { getProviders } from "@/lib/recs/providers";
 import { getUserAccessToken } from "@/lib/spotify-session";
 import { createSupabaseServerClient } from "@/lib/supabase";
+import { readVisitorClientId } from "@/lib/visitor-id";
 
 export const maxDuration = 60;
 
@@ -137,6 +139,28 @@ function parseExcludeIds(raw: unknown): string[] {
   ];
 }
 
+/** The browser's 🔥/🧊 (`lib/set-feedback.ts`): Spotify id → reaction, at most 300. */
+function parseReactions(raw: unknown): Record<string, PersonalReaction> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw)
+      .filter((entry): entry is [string, PersonalReaction] => entry[0].length <= 64 && (entry[1] === "fire" || entry[1] === "ice"))
+      .slice(0, 300)
+  );
+}
+
+/** The visitor's 🔥/🧊 and learned taste; only the browser's record without a client id or database. */
+async function personalSignals(request: NextRequest, local: Record<string, PersonalReaction>): Promise<PersonalSignals> {
+  const browserOnly = { ...noSignals(), ids: local };
+  const clientId = readVisitorClientId(request);
+  const db = clientId ? createSupabaseServerClient() : null;
+  if (!clientId || !db) return browserOnly;
+  return loadPersonalSignals(db, clientId, local).catch((err) => {
+    console.warn("[next-track] Couldn't load reactions:", err instanceof Error ? err.message : err);
+    return browserOnly;
+  });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
@@ -146,6 +170,7 @@ export async function POST(request: NextRequest) {
       paired_with?: unknown;
       energy?: unknown;
       popularity?: unknown;
+      reactions?: unknown;
     };
     const seed = parseSeed(body.track2);
 
@@ -159,9 +184,12 @@ export async function POST(request: NextRequest) {
 
     const excludeIds = parseExcludeIds(body.exclude_spotify_ids);
     const widen = body.widen === true;
-    const userToken = await getUserAccessToken().catch(() => null);
-    // A signed-in DJ's own playlists make results personal: don't serve or store them via the shared cache.
-    const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken;
+    const [userToken, personal] = await Promise.all([
+      getUserAccessToken().catch(() => null),
+      personalSignals(request, parseReactions(body.reactions)),
+    ]);
+    // A signed-in DJ's own playlists and anyone's 🔥/🧊 make results personal: don't serve or store them via the shared cache.
+    const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken && !hasSignals(personal);
     const pairedWith = parsePaired(body.paired_with);
     const energy = body.energy === "up" || body.energy === "down" || body.energy === "steady" ? body.energy : undefined;
     const popularity =
@@ -179,7 +207,7 @@ export async function POST(request: NextRequest) {
       {
         mode: "next",
         seeds: [seed],
-        context: { pairedWith, exclude: excludeIds, widen, userToken, energy, popularity },
+        context: { pairedWith, exclude: excludeIds, widen, userToken, energy, popularity, personal },
       },
       // DJ-set and Beatport research runs after the response; results show up next time.
       { providers: getProviders(), defer: (task) => after(task) }

@@ -4,6 +4,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### 🔥/🧊 on What's Next (recs part 6)
+
+#### Added
+
+- **🔥 / 🧊 on every What's Next pick.** 🔥 ("more like this") moves the track up and lifts its artist and styles in later suggestions; the reason line says so ("You 🔥'd this", "You 🔥'd Duskline"). 🧊 ("less like this") takes the track out and never suggests it again. Taste reorders tracks that already meet the bar; it never lets a weaker one in.
+- The reactions are the same ones Dig and the Set Planner use. A 🔥 in What's Next teaches the Taste page and Dig's ranking, and a 🔥/🧊 on a Set Planner track counts in What's Next on the same device.
+
 ### Recs lab and golden set (recs part 5)
 
 #### Added
