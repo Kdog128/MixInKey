@@ -10,8 +10,9 @@
  * ±5; notes are newest first, at most 30. `relearn` also keeps what the cap
  * holds back (`taste_profiles.learned_overflow`), so taking reactions back in
  * any order lands where the ones still standing put the scores; `forgotten`
- * says whether a reaction predates the last reset (`learned_reset_at`), so
- * taking it back takes nothing.
+ * says whether a reset has cleared a reaction's learning since (each reaction
+ * notes the `learned_reset_at` it was learned under), so taking it back takes
+ * nothing.
  *
  * Weights: a chosen quiz answer's tags weigh +1, the other answer's tags
  * −0.5 (picking "Keep it four-on-the-floor" steers away from dubstep and
@@ -198,9 +199,15 @@ export function relearn(
   return { learned, overflow };
 }
 
-/** Whether a reaction made at `at` predates the last reset of learned taste (`resetAt`), so it no longer counts. */
-export function forgotten(at: string | null | undefined, resetAt: string | null | undefined): boolean {
-  return at != null && resetAt != null && Date.parse(at) <= Date.parse(resetAt);
+/**
+ * Whether a reset has cleared a reaction's learning since: it was learned under
+ * `learnedUnder` (the profile's `learned_reset_at` then; missing for reactions
+ * from before resets were noted) and the profile has been reset to `resetAt`
+ * since. Equality, not time order, so no clock is involved.
+ */
+export function forgotten(learnedUnder: string | null | undefined, resetAt: string | null | undefined): boolean {
+  const when = (at: string | null | undefined) => (at ? Date.parse(at) : null);
+  return when(learnedUnder) !== when(resetAt);
 }
 
 export interface LearnedEntry {

@@ -3,13 +3,16 @@
 -- Add-only: one new function and two new columns on taste_profiles
 -- (learned_overflow, learned_reset_at).
 --
--- lib/recs/personal.ts (recordReaction) works out a change from what it read:
--- the track's standing recs reactions in track_reactions and the visitor's
--- learned taste in taste_profiles. This saves it all or nothing: the old rows
--- out, the new row in and the learned taste. If what it was worked out from is
--- no longer current (a double tap, another tab, a Dig reaction in between), it
--- saves nothing and returns false, and the app reads again and retries. So each
--- reaction is learned once, and a request that dies half way leaves nothing.
+-- What's Next (lib/recs/personal.ts recordReaction, context 'recs') and Dig
+-- (lib/dig/pool.ts reactToTrack, context 'dig', per gig) work out a change from
+-- what they read: the track's standing reactions in track_reactions (recs:
+-- 🔥/🧊; Dig: 🔥/👍 in the gig) and the visitor's learned taste in
+-- taste_profiles. This saves it all or nothing: the old rows out, the new row
+-- in and the learned taste. If what it was worked out from is no longer
+-- current (a double tap, another tab or server, a reaction elsewhere in
+-- between), it saves nothing and returns false, and the app reads again and
+-- retries. So each reaction is learned once, and a request that dies half way
+-- leaves nothing.
 --
 -- Learned scores stay within ±5, so a plain −1 undo isn't the inverse of a
 -- 🔥 the cap held back. learned_overflow keeps, per artist and style, what the
@@ -17,8 +20,9 @@
 -- writers of learned (What's Next here, and Dig's lib/dig/pool.ts) move the
 -- total and re-clamp (lib/dig/taste.ts relearn), so taking reactions back in
 -- any order lands where the remaining ones put it. learned_reset_at is when
--- the Taste page last cleared learned taste: reactions from before it no longer
--- count, so taking one back takes nothing.
+-- the Taste page last cleared learned taste. Each reaction notes the value it
+-- was learned under (track.taste_reset_at); one learned under an earlier value
+-- was cleared by a reset since, so taking it back takes nothing.
 --
 -- Only the server calls the function, with the secret key (service_role); anon
 -- and authenticated can't execute it. Security invoker: it writes the same rows
@@ -33,12 +37,15 @@ alter table public.taste_profiles
 comment on column public.taste_profiles.learned_overflow is
   'Per artist and style, what the ±5 cap on learned holds back from the uncapped total of 🔥/🧊 (lib/dig/taste.ts relearn).';
 comment on column public.taste_profiles.learned_reset_at is
-  'When learned taste was last cleared: 🔥/🧊 made before it no longer count, so undoing one takes nothing back.';
+  'When learned taste was last cleared. A 🔥/🧊 learned under an earlier value (its track.taste_reset_at) no longer counts.';
 
 create or replace function public.recs_record_reaction(
   p_client_id text,
+  p_context text,                 -- 'recs' or 'dig'
+  p_gig_id uuid,                  -- Dig's gig; null for recs
   p_spotify_id text,
-  p_standing uuid[],              -- ids of the track's standing recs reactions the change was worked out from
+  p_kinds text[],                 -- the reactions that stand (recs: fire, ice; Dig: fire, keep)
+  p_standing uuid[],              -- ids of the track's standing reactions the change was worked out from
   p_row jsonb,                    -- the new reaction: {reaction, track_key, title, artist, track}; null takes it back
   p_learned jsonb,                -- the learned taste after it; null leaves the taste alone
   p_overflow jsonb,               -- learned_overflow after it, saved with p_learned
@@ -58,8 +65,8 @@ begin
 
   if (select coalesce(array_agg(id order by id), '{}')
         from public.track_reactions
-       where client_id = p_client_id and context = 'recs' and spotify_id = p_spotify_id
-         and reaction in ('fire', 'ice'))
+       where client_id = p_client_id and context = p_context and spotify_id = p_spotify_id
+         and gig_id is not distinct from p_gig_id and reaction = any(p_kinds))
      is distinct from
      (select coalesce(array_agg(s order by s), '{}') from unnest(coalesce(p_standing, '{}')) s) then
     return false;
@@ -90,13 +97,13 @@ begin
 
   delete from public.track_reactions where client_id = p_client_id and id = any(coalesce(p_standing, '{}'));
   if p_row is not null then
-    insert into public.track_reactions (client_id, context, reaction, spotify_id, track_key, title, artist, track)
-    values (p_client_id, 'recs', p_row->>'reaction', p_spotify_id, p_row->>'track_key', p_row->>'title',
+    insert into public.track_reactions (client_id, gig_id, context, reaction, spotify_id, track_key, title, artist, track)
+    values (p_client_id, p_gig_id, p_context, p_row->>'reaction', p_spotify_id, p_row->>'track_key', p_row->>'title',
             p_row->>'artist', coalesce(p_row->'track', '{}'::jsonb));
   end if;
   return true;
 end;
 $$;
 
-revoke all on function public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz) from public, anon, authenticated;
-grant execute on function public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz) to service_role;
+revoke all on function public.recs_record_reaction(text, text, uuid, text, text[], uuid[], jsonb, jsonb, jsonb, timestamptz) from public, anon, authenticated;
+grant execute on function public.recs_record_reaction(text, text, uuid, text, text[], uuid[], jsonb, jsonb, jsonb, timestamptz) to service_role;

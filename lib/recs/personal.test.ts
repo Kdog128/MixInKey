@@ -124,6 +124,17 @@ describe("reactions in the shared Krate model", () => {
     expect(Object.keys(loaded.songs)).toHaveLength(1201);
   });
 
+  it("this browser's 🔥 gives way to a newer 🧊 on another release (another device), but not to an older one", async () => {
+    const lift = (signals: PersonalSignals) =>
+      personalLift(signals, { id: holdTheFloor.spotify_id, name: holdTheFloor.name, artist: holdTheFloor.artist, genres: [] });
+    const local = { [holdTheFloor.spotify_id]: "fire" as const };
+    const before = new Date(Date.now() - 60_000).toISOString();
+    await recordReaction(db, CLIENT, { ...holdTheFloor, spotify_id: "hold-the-floor-extended", name: "Hold The Floor (Extended Mix)" }, "ice");
+    const after = new Date(Date.now() + 60_000).toISOString();
+    expect(lift(await loadPersonalSignals(db, CLIENT, local, { [holdTheFloor.spotify_id]: before }))).toBe("iced");
+    expect(lift(await loadPersonalSignals(db, CLIENT, local, { [holdTheFloor.spotify_id]: after }))).toMatchObject({ reason: "You 🔥'd this" });
+  });
+
   it("a 🧊 on another release of a song outranks an older 🔥 on this one", async () => {
     await recordReaction(db, CLIENT, holdTheFloor, "fire");
     await new Promise((resolve) => setTimeout(resolve, 2)); // newest first, by created_at
@@ -360,36 +371,88 @@ describe("reactions in the shared Krate model", () => {
       expect((await db.from("track_reactions").select("id").eq("client_id", CLIENT)).data).toEqual([]);
     });
 
-    it("without the migration, two take-backs at once undo the 🔥 once", async () => {
+    it("without the migration, two take-backs at once on two servers undo the 🔥 once", async () => {
       await recordReaction(unmigrated(db), CLIENT, holdTheFloor, "fire");
       // Both read the 🔥 before either deletes it: the first delete waits until the second is sent.
       let arrived = 0;
       let both!: () => void;
       const together = new Promise<void>((resolve) => (both = resolve));
-      const steps = unmigrated(
-        new Proxy(db, {
-          get(target, key) {
-            if (key !== "from") return Reflect.get(target, key);
-            return (name: string) => {
-              const query = target.from(name);
-              if (name !== "track_reactions" || arrived >= 2) return query;
-              const remove = query.delete.bind(query);
-              return Object.assign(query, {
-                delete: () => {
-                  const builder = remove();
-                  if (++arrived === 2) both();
-                  const run = builder.then.bind(builder);
-                  // The builder's filters return it, so this `then` is the one the chain ends on.
-                  return Object.assign(builder, { then: (...args: Parameters<typeof run>) => together.then(() => run(...args)) });
-                },
-              });
-            };
-          },
-        })
-      );
-      await Promise.all([recordReaction(steps, CLIENT, holdTheFloor, null), recordReaction(steps, CLIENT, holdTheFloor, null)]);
+      // One database client per server; on one server they'd take turns instead.
+      const server = () =>
+        unmigrated(
+          new Proxy(db, {
+            get(target, key) {
+              if (key !== "from") return Reflect.get(target, key);
+              return (name: string) => {
+                const query = target.from(name);
+                if (name !== "track_reactions" || arrived >= 2) return query;
+                const remove = query.delete.bind(query);
+                return Object.assign(query, {
+                  delete: () => {
+                    const builder = remove();
+                    if (++arrived === 2) both();
+                    const run = builder.then.bind(builder);
+                    // The builder's filters return it, so this `then` is the one the chain ends on.
+                    return Object.assign(builder, { then: (...args: Parameters<typeof run>) => together.then(() => run(...args)) });
+                  },
+                });
+              };
+            },
+          })
+        );
+      await Promise.all([recordReaction(server(), CLIENT, holdTheFloor, null), recordReaction(server(), CLIENT, holdTheFloor, null)]);
       expect(await taste()).toEqual({ artists: {}, styles: {} });
       expect((await db.from("track_reactions").select("id").eq("client_id", CLIENT)).data).toEqual([]);
+    });
+
+    it("without the migration, a visitor's changes on one server take turns, so the taste matches what stands", async () => {
+      // 🔥 then a take-back, the take-back sent as soon as the 🔥's row is in and its taste write slow to land.
+      const server = unmigrated(db);
+      let takeBack: Promise<unknown> | null = null;
+      let slowed = false;
+      const racing = new Proxy(server, {
+        get(target, key) {
+          if (key !== "from") return Reflect.get(target, key);
+          return (name: string) => {
+            const query = target.from(name);
+            if (name === "track_reactions") {
+              const insert = query.insert.bind(query);
+              return Object.assign(query, {
+                insert: (...args: Parameters<typeof insert>) => {
+                  const builder = insert(...args);
+                  if (!takeBack) {
+                    const run = builder.then.bind(builder);
+                    Object.assign(builder, {
+                      then: (...done: Parameters<typeof run>) =>
+                        run((value) => ((takeBack = recordReaction(racing, CLIENT, holdTheFloor, null)), value)).then(...done),
+                    });
+                  }
+                  return builder;
+                },
+              });
+            }
+            if (name === "taste_profiles") {
+              const insert = query.insert.bind(query);
+              return Object.assign(query, {
+                insert: (...args: Parameters<typeof insert>) => {
+                  const builder = insert(...args);
+                  if (slowed) return builder;
+                  slowed = true;
+                  const run = builder.then.bind(builder);
+                  return Object.assign(builder, {
+                    then: (...done: Parameters<typeof run>) => new Promise((r) => setTimeout(r, 30)).then(() => run(...done)),
+                  });
+                },
+              });
+            }
+            return query;
+          };
+        },
+      });
+      await recordReaction(racing, CLIENT, holdTheFloor, "fire");
+      await takeBack;
+      expect((await db.from("track_reactions").select("id").eq("client_id", CLIENT)).data).toEqual([]);
+      expect(await taste()).toEqual({ artists: {}, styles: {} });
     });
 
     it("if the save fails, nothing is saved, and it says so", async () => {

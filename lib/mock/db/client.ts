@@ -784,13 +784,19 @@ const RPC: Record<string, RpcFunction> = {
     return true;
   },
   /**
-   * One 🔥/🧊 change, all or nothing (20261210020000_recs_record_reaction.sql): false, changing nothing, unless the
-   * track's standing recs rows are exactly `p_standing` and (with `p_learned`) the taste is still at `p_taste_updated_at`.
+   * One reaction change (What's Next's or Dig's), all or nothing (20261210020000_recs_record_reaction.sql): false,
+   * changing nothing, unless the track's standing rows (`p_kinds` in `p_context`, and `p_gig_id`) are exactly
+   * `p_standing` and (with `p_learned`) the taste is still at `p_taste_updated_at`.
    */
-  recs_record_reaction({ p_client_id, p_spotify_id, p_standing, p_row, p_learned, p_overflow, p_taste_updated_at }) {
+  recs_record_reaction({ p_client_id, p_context, p_gig_id, p_spotify_id, p_kinds, p_standing, p_row, p_learned, p_overflow, p_taste_updated_at }) {
     const db = mockDb();
+    const kinds = new Set((p_kinds as unknown[] | null) ?? []);
     const standing = (row: Row) =>
-      row.client_id === p_client_id && row.context === "recs" && row.spotify_id === p_spotify_id && (row.reaction === "fire" || row.reaction === "ice");
+      row.client_id === p_client_id &&
+      row.context === p_context &&
+      row.spotify_id === p_spotify_id &&
+      (row.gig_id ?? null) === (p_gig_id ?? null) &&
+      kinds.has(row.reaction);
     const ids = (list: unknown[]) => list.map(String).sort().join();
     if (ids(db.tables.track_reactions.filter(standing).map((row) => row.id)) !== ids((p_standing as unknown[] | null) ?? [])) return false;
     const profile = db.tables.taste_profiles.find((row) => row.client_id === p_client_id);
@@ -802,7 +808,17 @@ const RPC: Record<string, RpcFunction> = {
       const row = p_row as Row;
       const { reaction, track_key, title, artist, track } = row;
       reactions.push(
-        materializeRow(MOCK_TABLES.track_reactions, { client_id: p_client_id, context: "recs", spotify_id: p_spotify_id, reaction, track_key, title, artist, track: track ?? {} })
+        materializeRow(MOCK_TABLES.track_reactions, {
+          client_id: p_client_id,
+          gig_id: p_gig_id ?? null,
+          context: p_context,
+          spotify_id: p_spotify_id,
+          reaction,
+          track_key,
+          title,
+          artist,
+          track: track ?? {},
+        })
       );
     }
     let profiles = db.tables.taste_profiles;
