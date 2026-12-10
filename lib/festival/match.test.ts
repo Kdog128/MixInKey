@@ -145,6 +145,13 @@ Ezra Holm`;
     "ezra holm": { genres: ["tech house", "minimal tech house"], similar: [] },
   });
 
+  it("scores a b2b on its best artist: a never-play artist doesn't drag an unknown partner into skip", () => {
+    const { match } = festivalMatch(parseLineup("Felix Ambrose b2b Unknown Newcomer").acts, djTaste(), new Map(), { lastfm: false });
+    const act = find(match, "Felix Ambrose b2b Unknown Newcomer");
+    expect(act.tier).toBe("maybe");
+    expect(act.reasons.map((r) => r.text)).toContain("Felix Ambrose: “Le Weekend” is on your never-play list");
+  });
+
   it("sorts the lineup into must-see, maybe and skip with reasons and confidence", () => {
     const { match } = festivalMatch(parseLineup(LINEUP).acts, djTaste(), lastfm, { lastfm: true });
     expect(match.must_see.map((a) => a.name)).toEqual(["Dex Carrow", "Amani Sol b2b Unknown Newcomer", "Kayla Strand & Friends"]);

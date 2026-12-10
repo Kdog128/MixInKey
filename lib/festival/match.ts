@@ -199,7 +199,7 @@ export function matchLineup(
   const scored = acts.map((act, index) => {
     const artists = act.artists.map((artist) => scoreArtist(artist, affinities, styles, facts, options));
     const ranked = [...artists].sort((a, b) => b.score - a.score);
-    const best = ranked[0].score > 0 ? ranked[0] : ranked.at(-1)!;
+    const best = ranked[0];
     const solo = artists.length === 1;
     const reasons = solo
       ? best.reasons
