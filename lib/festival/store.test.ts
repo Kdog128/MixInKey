@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/lib/dig/store";
 import { FestivalError } from "@/lib/festival/copy";
 import { parseLineup } from "@/lib/festival/lineup";
-import { artistFacts, clearArtistFacts, factNames, loadFestivalTaste, lookupFestival, MAX_LOOKUPS, researchStatus } from "@/lib/festival/store";
+import { artistFacts, clearArtistFacts, EMPTY_FACTS_TTL_MS, factNames, loadFestivalTaste, lookupFestival, MAX_LOOKUPS, researchStatus } from "@/lib/festival/store";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const MISSING = { code: "42P01", message: 'relation "public.x" does not exist', details: null, hint: null };
@@ -94,6 +94,24 @@ describe("artistFacts", () => {
     const calls = fetchMock.mock.calls.length;
     await artistFacts(names.slice(0, 3));
     expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+
+  it("asks again soon after an empty answer (an outage looks the same as an unknown artist)", async () => {
+    vi.stubEnv("LASTFM_API_KEY", "k");
+    let down = true;
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      if (down) return new Response("Service Unavailable", { status: 503 });
+      const method = new URL(String(input)).searchParams.get("method");
+      return new Response(JSON.stringify(method === "artist.getsimilar" ? { similarartists: { artist: [] } } : { artist: { tags: { tag: [{ name: "house" }] } } }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const t0 = Date.now();
+    expect((await artistFacts(["Nova Reyes"], t0)).facts.get("nova reyes")).toEqual({ genres: [], similar: [] });
+    down = false;
+    const calls = fetchMock.mock.calls.length;
+    await artistFacts(["Nova Reyes"], t0 + 60_000); // still within the short window: cached
+    expect(fetchMock.mock.calls.length).toBe(calls);
+    expect((await artistFacts(["Nova Reyes"], t0 + EMPTY_FACTS_TTL_MS + 1)).facts.get("nova reyes")).toEqual({ genres: ["house"], similar: [] });
   });
 
   it("asks nothing without a key", async () => {

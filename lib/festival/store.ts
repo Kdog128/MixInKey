@@ -8,7 +8,9 @@
  *   lineup always scores against whatever exists — favorites at least.
  * - `artistFacts` asks Last.fm (`lib/lastfm.ts`, read-only) for each
  *   artist's tags and similar artists: the first `MAX_LOOKUPS` (60) distinct
- *   names, `CONCURRENCY` (6) at a time, cached in memory for a day. No
+ *   names, `CONCURRENCY` (6) at a time, cached in memory for a day — an
+ *   empty answer only for `EMPTY_FACTS_TTL_MS` (10 min), since Last.fm's
+ *   helpers can't tell an unknown artist from an outage. No
  *   `LASTFM_API_KEY` → no lookups (`lastfm: false`).
  * - `lookupFestival` reads a festival page's lineup: a succeeded lookup of
  *   the same page (`checkFestivalUrl`'s key, any visitor) from the last
@@ -25,7 +27,7 @@
  *
  * Used by `app/api/festival/**`. Key exports: `loadFestivalTaste`,
  * `artistFacts`, `factNames`, `lookupFestival`, `researchStatus`,
- * `clearArtistFacts`, `MAX_LOOKUPS`.
+ * `clearArtistFacts`, `MAX_LOOKUPS`, `EMPTY_FACTS_TTL_MS`.
  */
 import { createHash } from "node:crypto";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
@@ -100,12 +102,20 @@ export function factNames(acts: readonly LineupAct[]): string[] {
   return [...names.values()];
 }
 
+/**
+ * How long an empty answer (no tags, no similar artists) is trusted. Last.fm's
+ * helpers (`lib/lastfm.ts`) answer [] for an unknown artist and for an outage
+ * alike, so an empty answer is asked again after minutes, not a day.
+ */
+export const EMPTY_FACTS_TTL_MS = 10 * 60 * 1000;
+
 const factsCache = new Map<string, { at: number; facts: ArtistFacts }>();
 
 async function lookUp(name: string, now: number): Promise<ArtistFacts> {
   const key = foldText(name);
   const hit = factsCache.get(key);
-  if (hit && now - hit.at < FACTS_TTL_MS) return hit.facts;
+  const empty = hit && hit.facts.genres.length === 0 && hit.facts.similar.length === 0;
+  if (hit && now - hit.at < (empty ? EMPTY_FACTS_TTL_MS : FACTS_TTL_MS)) return hit.facts;
   // Last.fm is cooling down after a 429 (`lib/http/backoff.ts`): nothing known this time, and nothing cached.
   if (!providerAvailable("lastfm")) return { genres: [], similar: [] };
   const [genres, similar] = await Promise.all([fetchLastFmArtistGenres(name), fetchLastFmSimilarArtists(name, SIMILAR_LIMIT)]);
