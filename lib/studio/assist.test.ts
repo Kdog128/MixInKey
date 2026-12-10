@@ -74,6 +74,24 @@ describe("ruleBasedSuggestions", () => {
     expect(s.length).toBeLessThanOrEqual(5);
   });
 
+  it("sizes the vocal to what's left of B after its drop, at double time too", () => {
+    const lateDrop: AssistInput = {
+      a: { ...input.a, bpm: 70 },
+      b: {
+        ...input.b,
+        bpm: 140,
+        sections: [
+          { label: "intro", start: 0, bars: 56, vocals: false, drums: true },
+          { label: "drop", start: 56, bars: 8, vocals: false, drums: true },
+        ],
+      },
+    };
+    // 8 bars of B are left; at double time each bar of A covers 2 of B, so 4 bars of A fit.
+    const pair = ruleBasedSuggestions(lateDrop).find((s) => s.kind === "pair");
+    expect(pair).toMatchObject({ vocalStart: 4, bars: 4, landing: 56 });
+    expect(validateSuggestions({ suggestions: [raw({ vocalStart: 4, bars: 4, landing: 56 })] }, lateDrop)).toHaveLength(1);
+  });
+
   it("copes with a track that has no vocal section", () => {
     const noVocal = { ...input, a: { ...input.a, sections: input.a.sections.map((x) => ({ ...x, vocals: false })) } };
     expect(ruleBasedSuggestions(noVocal)[0]).toMatchObject({ kind: "pair", vocalStart: 4, landing: 16 });
@@ -114,6 +132,20 @@ describe("validateSuggestions", () => {
     );
     expect(out).toEqual([]);
     expect(validateSuggestions({ nope: [] }, input)).toEqual([]);
+  });
+
+  it("drops a pair whose vocal would run past B's end, counting double and half time", () => {
+    const fits = (over: Record<string, unknown>, tracks = input) => validateSuggestions({ suggestions: [raw(over)] }, tracks).length === 1;
+    // Straight time: 8 bars of A cover 8 bars of B.
+    expect(fits({ vocalStart: 4, bars: 8, landing: 56 })).toBe(true);
+    expect(fits({ vocalStart: 4, bars: 8, landing: 60 })).toBe(false); // lands inside B, ends 4 bars past it
+    // A at 70 BPM on B at 140 is counted at double time: 8 bars of A cover 16 of B.
+    const double = { ...input, a: { ...input.a, bpm: 70 }, b: { ...input.b, bpm: 140 } };
+    expect(fits({ vocalStart: 4, bars: 8, landing: 48 }, double)).toBe(true);
+    expect(fits({ vocalStart: 4, bars: 8, landing: 56 }, double)).toBe(false);
+    // A at 140 on B at 70, half time: 8 bars of A cover 4 of B.
+    const half = { ...input, a: { ...input.a, bpm: 140 }, b: { ...input.b, bpm: 70 } };
+    expect(fits({ vocalStart: 4, bars: 8, landing: 60 }, half)).toBe(true);
   });
 });
 

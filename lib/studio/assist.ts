@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import type { EditOp } from "@/lib/studio/edits";
+import { tempoMatch } from "@/lib/studio/mashup";
 import type { SectionLabel } from "@/lib/studio/structure";
 
 const SECTION_LABELS = ["intro", "groove", "build", "drop", "breakdown", "outro"] as const;
@@ -87,7 +88,21 @@ const ClaudeSuggestion = z.object({
 });
 
 /**
- * Keeps only suggestions that fit the tracks: pairs inside A and B, edits with
+ * Bars of B that `bars` of A's vocal cover once it's tempo-matched as the
+ * mashup editor does: the same at straight time, twice as many when the
+ * vocal is counted at double time, half as many at half time.
+ */
+function barsOnB(input: AssistInput, bars: number): number {
+  const { mode } = tempoMatch(input.a.bpm, input.b.bpm);
+  return mode === "double" ? bars * 2 : mode === "half" ? bars / 2 : bars;
+}
+
+/** Most bars of A's vocal that fit on B from bar `landing` to B's end. */
+const barsToEndOfB = (input: AssistInput, landing: number) => Math.floor((input.b.bars - landing) / barsOnB(input, 1));
+
+/**
+ * Keeps only suggestions that fit the tracks: pairs inside A and B (the whole
+ * tempo-matched vocal, not just where it lands), edits with
  * sane lengths and ranges. Anything else is dropped, never "fixed".
  */
 export function validateSuggestions(raw: unknown, input: AssistInput): AssistSuggestion[] {
@@ -101,7 +116,7 @@ export function validateSuggestions(raw: unknown, input: AssistInput): AssistSug
     if (v.kind === "pair") {
       const { vocalStart, bars, landing } = v;
       if (vocalStart == null || bars == null || landing == null || bars < 1) continue;
-      if (vocalStart < 0 || vocalStart + bars > input.a.bars || landing < 0 || landing >= input.b.bars) continue;
+      if (vocalStart < 0 || vocalStart + bars > input.a.bars || landing < 0 || landing + barsOnB(input, bars) > input.b.bars) continue;
       out.push({ kind: "pair", title: v.title, reason: v.reason, vocalStart, bars, landing });
     } else {
       const track = v.track ? input[v.track] : null;
@@ -139,8 +154,8 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
   const vocal =
     [...a.sections].filter((s) => s.vocals).sort((x, y) => y.bars - x.bars)[0] ?? first(a, "drop", "groove");
   const drop = first(b, "drop", "groove");
-  if (vocal && drop) {
-    const bars = Math.min(vocal.bars, b.bars - drop.start);
+  if (vocal && drop && barsToEndOfB(input, drop.start) >= 1) {
+    const bars = Math.min(vocal.bars, barsToEndOfB(input, drop.start));
     out.push({
       kind: "pair",
       title: `Drop A's vocal (bars ${vocal.start + 1}–${vocal.start + bars}) on bar ${drop.start + 1} of B`,
@@ -150,7 +165,7 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
       landing: drop.start,
     });
     const build = first(b, "build");
-    if (build && build.start + 4 <= b.bars) {
+    if (build && barsToEndOfB(input, build.start) >= 4) {
       out.push({
         kind: "pair",
         title: `Tease 4 bars of A's vocal at bar ${build.start + 1} of B`,
