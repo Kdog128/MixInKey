@@ -21,6 +21,16 @@ describe("resumeAudio", () => {
     expect(answer).toHaveBeenCalledWith(false);
   });
 
+  it("resumes WebKit's interrupted context too (after a call or backgrounding on an iPhone)", async () => {
+    vi.stubGlobal("AudioContext", class {
+      state = "interrupted";
+      resume = async () => void (this.state = "running");
+    });
+    const { resumeAudio, audioSuspended } = await import("@/lib/visualizer/audio");
+    expect(await resumeAudio()).toBe(true);
+    expect(audioSuspended()).toBe(false);
+  });
+
   it("says running once the browser lets it resume", async () => {
     vi.stubGlobal("AudioContext", class {
       state = "suspended";
