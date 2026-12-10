@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, MapPin } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { WaysIn } from "@/components/dig/ways-in";
 import { GigFeedCard } from "@/components/gig-feed/gig-feed-card";
 import { GigCard } from "@/components/gigs/gig-card";
@@ -45,15 +45,7 @@ export default function GigsPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader
-          icon="shovel"
-          title="Gigs"
-          description="Every set starts with a gig. Brief the night, dig its pool of 50, and link the set you'll play."
-        />
-        <Link href="/gigs/venues" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
-          <MapPin className="size-3.5" />
-          Venues
-        </Link>
+        <PageHeader icon="calendar" title="Gigs" />
 
         {unavailable ? (
           <GigsUnavailable error={unavailable} />
