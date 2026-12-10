@@ -1,7 +1,20 @@
+/**
+ * Bridge tracks through MixInKey's cache: the shortest chain of cached tracks
+ * from Track 1 to Track 2 where every hop mixes (same, relative or ±1 key and
+ * a BPM within 6%, widening to 8% and 10% only as needed), with at most
+ * `MAX_INTERMEDIATE_HOPS` tracks between. Among chains of that length it takes
+ * the one whose tracks best share the two ends' style (`styleMatch`: artists,
+ * genres), then the smoothest key moves, so an amapiano pair bridges through
+ * amapiano rather than through whichever house tracks were cached first. When
+ * no chain reaches Track 2, it returns the partial path to the reachable track
+ * closest to it.
+ */
 import {
   getKeyCompatibility,
   type CamelotKey,
 } from "@/lib/camelot";
+import { splitArtists } from "@/lib/recs/normalize";
+import { styleMatch, type StyleProfile } from "@/lib/recs/style";
 
 export const BPM_TOLERANCES = [0.06, 0.08, 0.10] as const;
 export const MAX_INTERMEDIATE_HOPS = 4;
@@ -21,6 +34,8 @@ export interface BridgeGraphNode {
   image: string | null;
   bpm: number;
   camelot: CamelotKey;
+  /** Genre tags (from the cache), used to keep a bridge in the ends' style. */
+  genres?: string[];
 }
 
 export interface BridgePathSearchResult {
@@ -83,6 +98,35 @@ function reconstructPath(
   return indexes.map((index) => nodes[index]);
 }
 
+/** Hops from `from` to every node within `limit` hops (−1 beyond). */
+function distances(adj: number[][], from: number, limit: number): number[] {
+  const depth: number[] = Array(adj.length).fill(-1);
+  depth[from] = 0;
+  const queue = [from];
+  while (queue.length > 0) {
+    const index = queue.shift()!;
+    if (depth[index] >= limit) continue;
+    for (const next of adj[index]) {
+      if (depth[next] !== -1) continue;
+      depth[next] = depth[index] + 1;
+      queue.push(next);
+    }
+  }
+  return depth;
+}
+
+/** How well a track fits the two ends' style: `styleMatch` against each end, summed (0–2). */
+function styleAffinity(start: BridgeGraphNode, end: BridgeGraphNode): (node: BridgeGraphNode) => number {
+  const profile = (n: BridgeGraphNode): StyleProfile => ({ title: n.name, artists: splitArtists(n.artist), genres: n.genres ?? [], similar: [] });
+  const profiles = [profile(start), profile(end)];
+  return (node) => profiles.reduce((sum, p) => sum + styleMatch(p, { artist: node.artist, genres: node.genres ?? [] }).score, 0);
+}
+
+/**
+ * The shortest path from start to end within the hop limit. Among paths of
+ * that length: the most in the ends' style, then the smoothest key moves, then
+ * the first found.
+ */
 function shortestPathBfs(
   nodes: BridgeGraphNode[],
   startIndex: number,
@@ -92,28 +136,36 @@ function shortestPathBfs(
   if (startIndex === endIndex) return [nodes[startIndex]];
 
   const adj = buildAdjacency(nodes, tolerance);
-  const maxNodes = MAX_INTERMEDIATE_HOPS + 2;
-  const parent: Array<number | null> = Array(nodes.length).fill(null);
-  const depth = Array(nodes.length).fill(-1);
-  const queue: number[] = [startIndex];
-  depth[startIndex] = 0;
+  const limit = MAX_INTERMEDIATE_HOPS + 1;
+  const fromStart = distances(adj, startIndex, limit);
+  const length = fromStart[endIndex];
+  if (length < 0) return null;
+  const toEnd = distances(adj, endIndex, limit);
+  const onPath = (i: number) => fromStart[i] >= 0 && toEnd[i] >= 0 && fromStart[i] + toEnd[i] === length;
 
-  while (queue.length > 0) {
-    const index = queue.shift()!;
-    if (index === endIndex) {
-      return reconstructPath(nodes, parent, startIndex, endIndex);
-    }
-    if (depth[index] >= maxNodes - 1) continue;
-
-    for (const next of adj[index]) {
-      if (depth[next] !== -1) continue;
-      depth[next] = depth[index] + 1;
-      parent[next] = index;
-      queue.push(next);
+  // Best way to reach each node on a shortest path, layer by layer: [style, smoothness], compared in order.
+  const affinity = styleAffinity(nodes[startIndex], nodes[endIndex]);
+  const best = new Map<number, { style: number; smooth: number; parent: number | null }>([[startIndex, { style: 0, smooth: 0, parent: null }]]);
+  for (let layer = 1; layer <= length; layer++) {
+    for (let v = 0; v < nodes.length; v++) {
+      if (fromStart[v] !== layer || !onPath(v)) continue;
+      const own = v === endIndex ? 0 : affinity(nodes[v]);
+      for (const u of adj[v]) {
+        const from = best.get(u);
+        if (!from || fromStart[u] !== layer - 1) continue;
+        const style = from.style + own;
+        const smooth = from.smooth + getKeyCompatibility(nodes[u].camelot, nodes[v].camelot).score;
+        const current = best.get(v);
+        if (!current || style > current.style + 1e-9 || (Math.abs(style - current.style) <= 1e-9 && smooth > current.smooth)) {
+          best.set(v, { style, smooth, parent: u });
+        }
+      }
     }
   }
 
-  return null;
+  const path: BridgeGraphNode[] = [];
+  for (let i: number | null = endIndex; i != null; i = best.get(i)?.parent ?? null) path.push(nodes[i]);
+  return path.reverse();
 }
 
 function closenessToTarget(node: BridgeGraphNode, target: BridgeGraphNode): number {
