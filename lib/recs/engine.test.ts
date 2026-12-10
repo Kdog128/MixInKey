@@ -401,6 +401,22 @@ describe("getRecommendations", () => {
     expect(result.tracks.map((t) => t.spotify_id)).not.toContain("mock-concrete-bloom");
   });
 
+  it("bench: a track that fits several seeds gets its bonus even when one seed has a better pick by the same artist", async () => {
+    const row = (id: string, bpm: number, camelot: string, artist = "Act A") =>
+      toCacheRow({ ...TRACK_2, id, name: id, artists: [artist], album: id, bpm, camelot, cached: true, genres: ["tech house", "house"] });
+    // Seeds 8A/126 and 10A/116. "both" (9A, 121) fits both. "first-only" (7A, 126), by the same artist, fits only the
+    // first, where it ranks above "both", so a one-per-artist cut per seed hid "both" there and it lost its bonus.
+    const rows = [row("both", 121, "9A"), row("first-only", 126, "7A"), row("other-1", 124, "8A", "Act B"), row("other-2", 118, "10A", "Act C")];
+    const providers = { ...mockProviders, cachePool: async () => rows };
+    const first = seedOf(TRACK_2.id);
+    const second = { spotify_id: "seed-two", camelot: "10A", bpm: 116, name: "Seed Two", artist: "John Summit" };
+    const alone = await getRecommendations({ mode: "next", seeds: [second], count: 5, sources: ["cache"] }, { ...options, providers });
+    const bench = await getRecommendations({ mode: "bench", seeds: [first, second], count: 5, sources: ["cache"] }, { ...options, providers });
+    const byActA = bench.tracks.filter((t) => t.artist === "Act A");
+    expect(byActA.map((t) => t.spotify_id)).toEqual(["both"]);
+    expect(byActA[0].score).toBeCloseTo(alone.tracks.find((t) => t.spotify_id === "both")!.score + 0.05, 3);
+  });
+
   it("bench: never offers the paired track", async () => {
     const result = await getRecommendations(
       { mode: "bench", seeds: [seedOf("mock-concrete-bloom"), seedOf(TRACK_2.id)], context: { pairedWith: PAIR }, count: 5 },
