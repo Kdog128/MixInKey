@@ -15,8 +15,15 @@
  *   venue, when the file doesn't carry venues). Tables the file doesn't carry
  *   (`missing`) are left as they are. Without that migration, replace answers
  *   "needs the database update" rather than risk a half-done swap.
- * - `merge` only adds rows, parents first, so it needs no transaction; a
- *   database error part-way through leaves the rows already added.
+ * - `merge` hands the planned rows to `restore_backup_merge`
+ *   (20261209140000), which adds them in one transaction: a refused row
+ *   changes nothing, so a retry starts over cleanly (a merge skips the
+ *   children of parents the visitor has, so a half-done merge would leave a
+ *   set without its tracks for good). Before that migration, merge adds rows
+ *   request by request, parents first, as it used to.
+ *
+ * A table the database doesn't have is found by its first read, or by a
+ * probe (`probe`) when there's nothing to read (set tracks of no sets).
  *
  * Also the visitor-wide `backup` share token (`lib/share-tokens.ts`):
  * `backupToken`, `revokeBackupToken`, `resolveBackupToken`.
@@ -78,8 +85,7 @@ async function readAll(table: string, query: (from: number, to: number) => Promi
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await query(from, from + PAGE - 1);
     if (error) {
-      // Before 20261209130000 the function refuses `venues`: the same missing update.
-      if (isMissingSchemaError(error) || /venues is not a backed-up table/.test(error.message)) {
+      if (isMissingSchemaError(error)) {
         warnMissingSchemaOnce("backup", error);
         throw new MissingTable(table);
       }
@@ -91,12 +97,16 @@ async function readAll(table: string, query: (from: number, to: number) => Promi
   }
 }
 
+/** Throws `MissingTable` when the database doesn't have `table`; reads no rows. */
+const probe = (db: Db, table: BackupTable) => readAll(table, () => db.from(table).select(TABLE_SPECS[table].columns[0]).limit(0));
+
 /** The visitor's rows of `table` with `columns`; set tracks come through the visitor's sets. */
 async function visitorRows(db: Db, clientId: string, table: BackupTable, columns: string, setlistIds: readonly string[]): Promise<BackupRow[]> {
   const order = TABLE_SPECS[table].order;
   if (table !== "setlist_tracks") {
     return readAll(table, (from, to) => db.from(table).select(columns).eq("client_id", clientId).order(order).order(TABLE_SPECS[table].id ? "id" : order).range(from, to));
   }
+  if (setlistIds.length === 0) return probe(db, table);
   const rows: BackupRow[] = [];
   for (const ids of chunks(setlistIds, CHUNK)) {
     rows.push(...(await readAll(table, (from, to) => db.from(table).select(columns).in("setlist_id", ids).order("setlist_id").order(order).range(from, to))));
@@ -137,7 +147,11 @@ async function existingRows(db: Db, clientId: string, table: BackupTable, fileRo
   const own = new Set<string>();
   const keys = new Set<string>();
   const keyIds = new Map<string, string>();
-  if (columns.length === 0) return { own, taken: new Set(), keys, keyIds };
+  // Nothing to compare (set tracks have no id or unique key): still find out whether the table exists.
+  if (columns.length === 0) {
+    await probe(db, table);
+    return { own, taken: new Set(), keys, keyIds };
+  }
   for (const row of await visitorRows(db, clientId, table, columns.join(", "), setlistIds)) {
     if (spec.id) own.add(row.id as string);
     const key = spec.unique ? uniqueKey(row, spec.unique) : null;
@@ -186,13 +200,11 @@ export async function restoreBackup(db: Db, clientId: string, backup: Backup, mo
   const skipped = BACKUP_TABLES.filter((table) => missing.includes(table) || backup.missing?.includes(table));
   const plan = planRestore({ backup, clientId, mode, existing, taste, skipTables: skipped });
   const present = BACKUP_TABLES.filter((table) => !skipped.includes(table));
+  const tables = Object.fromEntries(present.map((table) => [table, table === "taste_profiles" ? (plan.taste ? [plan.taste] : []) : plan.inserts[table]]));
   if (mode === "replace") {
     // One transaction in the database (20261209090000_backup_restore_replace.sql):
     // a refused row leaves the visitor's data as it was, and gigs that come back
     // keep their feed publication, share links and venue.
-    const tables = Object.fromEntries(
-      present.map((table) => [table, table === "taste_profiles" ? (plan.taste ? [plan.taste] : []) : plan.inserts[table]])
-    );
     const { error } = await db.rpc("restore_backup_replace", { p_client_id: clientId, p_tables: tables });
     if (error) {
       // Before 20261209130000 the function refuses `venues`: the same missing update.
@@ -206,6 +218,15 @@ export async function restoreBackup(db: Db, clientId: string, backup: Backup, mo
     return { mode, tables: plan.counts, missing };
   }
 
+  // One transaction (20261209140000_backup_restore_merge.sql): all of it or none, so a retry can finish the job.
+  const merged = await db.rpc("restore_backup_merge", { p_client_id: clientId, p_tables: tables });
+  if (!merged.error) return { mode, tables: plan.counts, missing };
+  if (!isMissingSchemaError(merged.error)) {
+    console.error("[backup] merge restore failed:", merged.error.message);
+    throw new BackupError(500, `The database refused the restore, so nothing was changed (${merged.error.message}).`);
+  }
+  // Before that migration: request by request, parents first.
+  warnMissingSchemaOnce("backup", merged.error);
   for (const table of present) {
     if (table === "taste_profiles") {
       if (!plan.taste) continue;

@@ -9,7 +9,7 @@ elsewhere or from a scheduled job. Krate's backup/restore (`qa/KRATE_SPEC.md`
 | --- | --- |
 | `format.ts` | The file format: `{ app: "mixinkey", version: 1, exported_at, missing?, data }`, one array per table in `BACKUP_TABLES` (parents first), a fixed column list per table (`TABLE_SPECS`), Zod row checks mirroring the migrations' constraints, caps (25 MB, 50 000 rows a table, 150 000 in all). `parseBackup` explains what's wrong in plain English. Pure. |
 | `plan.ts` | `planRestore`: which rows to write, with which ids (see below), and `mergeTaste`. Pure apart from hashing. |
-| `store.ts` | `exportBackup` (paged reads, partial when a table is missing), `restoreBackup` (plan → replace wipes children first → inserts parents first), the backup link (`backupToken`, `currentBackupToken`, `revokeBackupToken`, `resolveBackupToken`). |
+| `store.ts` | `exportBackup` (paged reads, partial when a table is missing), `restoreBackup` (plan → one transaction per restore: `restore_backup_replace` or `restore_backup_merge`), the backup link (`backupToken`, `currentBackupToken`, `revokeBackupToken`, `resolveBackupToken`). |
 | `http.ts` | Route plumbing: `withBackupDb`, `backupDownload` (`mixinkey-backup-YYYY-MM-DD.json`), `readRestoreBody` (JSON or gzip via `x-backup-encoding: gzip`, capped), rate limits. |
 | `client.ts` | Browser calls for the Settings page (`visitorFetch`), `tokenFromLink`, `restoreSummary`. |
 
@@ -72,6 +72,11 @@ Rows never carry `client_id`: a backup belongs to whoever restores it.
   left as they are, and then gigs that come back keep their venue.
 - **Idempotent:** restoring the same file again changes nothing (derived ids
   are stable, so a second merge recognises the rows from the first).
+- **Merge is one transaction too** (`restore_backup_merge`,
+  `20261209140000_backup_restore_merge.sql`): a refused row adds nothing, so
+  a retry starts over. Merge skips the children of parents you already have,
+  so a half-done merge would otherwise leave a set without its tracks for
+  good. Before that migration, merge adds rows request by request.
 - **Missing tables** (migrations not applied yet): export lists them in
   `missing`; restore skips their rows and reports them, and leaves out
   references into them (a gig's `venue_id`). Favorites, sets and history
@@ -83,10 +88,8 @@ Rows never carry `client_id`: a backup belongs to whoever restores it.
 
 ## Limits
 
-- A merge goes through Supabase's API, which has no transactions: everything
-  is validated and planned before the first write, but a database error
-  part-way through a merge leaves what was written so far. A replace is one
-  transaction.
+- Before `20261209140000`, a merge goes through Supabase's API request by
+  request: a database error part-way through leaves what was written so far.
 - Vercel caps a function's request and response at about 4.5 MB. Uploads are
   gzipped in the browser (`CompressionStream`, ~7× smaller); the download is
   not, so a visitor with roughly 100+ dug gigs may outgrow the download on

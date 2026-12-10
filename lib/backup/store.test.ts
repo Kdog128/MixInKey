@@ -45,6 +45,20 @@ describe("backup store without the database update", () => {
     expect(backup.data.gigs).toEqual([]);
   });
 
+  it("finds a missing set-tracks table even when there's nothing to read from it", async () => {
+    const db = createMockSupabaseClient();
+    const full = await exportBackup(db, A);
+    const fresh = "33333333-3333-4333-8333-333333333333";
+    await db.from("setlists").delete().eq("client_id", fresh); // no sets of their own: nothing to read set tracks through
+    const noTracks = withoutTables(db, ["setlist_tracks"]);
+    expect((await exportBackup(noTracks, fresh)).missing).toEqual(["setlist_tracks"]);
+    for (const mode of ["merge", "replace"] as const) {
+      const result = await restoreBackup(noTracks, fresh, full, mode);
+      expect(result.missing, mode).toEqual(["setlist_tracks"]);
+      expect(result.tables.setlist_tracks, mode).toEqual({ added: 0, skipped: 0 });
+    }
+  });
+
   it("restores what the database can take and reports the rest", async () => {
     const db = createMockSupabaseClient();
     const full = await exportBackup(db, A);
@@ -53,6 +67,26 @@ describe("backup store without the database update", () => {
     expect(result.tables.favorites.added + result.tables.favorites.skipped).toBe(full.data.favorites.length);
     expect(result.tables.setlists.added).toBe(full.data.setlists.length);
     expect(result.tables.gigs).toEqual({ added: 0, skipped: 0 });
+  });
+});
+
+describe("merge restore is all or nothing (restore_backup_merge)", () => {
+  it("a merge the database refuses part-way changes nothing, so a retry brings the sets with their tracks", async () => {
+    const db = createMockSupabaseClient();
+    const backup = await exportBackup(db, A);
+    const [first, ...rest] = backup.data.setlist_tracks;
+    const bad: Backup = { ...backup, data: { ...backup.data, setlist_tracks: [...rest, { ...first, position: null }] } };
+    await db.from("setlists").select("id").eq("client_id", B); // B's own demo seed
+    const before = JSON.stringify(mockDb().tables);
+    await expect(restoreBackup(db, B, bad, "merge")).rejects.toMatchObject({ status: 500, message: expect.stringContaining("nothing was changed") });
+    expect(JSON.stringify(mockDb().tables)).toBe(before);
+
+    const result = await restoreBackup(db, B, backup, "merge");
+    expect(result.tables.setlist_tracks.added).toBe(backup.data.setlist_tracks.length);
+    for (const set of backup.data.setlists) {
+      const tracks = mockDb().tables.setlist_tracks.filter((t) => t.setlist_id === derivedId(B, set.id as string));
+      expect(tracks, set.name as string).toHaveLength(backup.data.setlist_tracks.filter((t) => t.setlist_id === set.id).length);
+    }
   });
 });
 
@@ -143,7 +177,7 @@ describe("replace restore is all or nothing (restore_backup_replace)", () => {
   it("without the database update, replace is refused before anything is deleted; merge still works", async () => {
     const { db, backup } = await seeded();
     const before = snapshot();
-    const old = withoutTables(db, [], ["restore_backup_replace"]);
+    const old = withoutTables(db, [], ["restore_backup_replace", "restore_backup_merge"]);
     await expect(restoreBackup(old, A, backup, "replace")).rejects.toMatchObject({ status: 503, code: "needs_migration" });
     expect(snapshot()).toBe(before);
     expect((await restoreBackup(old, A, backup, "merge")).mode).toBe("merge");
