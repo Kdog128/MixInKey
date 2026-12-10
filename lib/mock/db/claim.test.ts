@@ -77,6 +77,33 @@ describe("mock claim_client_data (same rules as the migration)", () => {
     expect(await preview(U1, D)).toMatchObject({ claim: { mine: true, mode: "merge", canonical_client_id: C }, device: null });
   });
 
+  it("moves the phases 10–18 tables too: venues dedupe by seed_key (gigs repointed), the account's feed wins, publications follow", async () => {
+    const client = db();
+    await client.from("venues").insert([
+      { id: "c3000000-0000-4000-8000-000000000001", client_id: C, name: "The Blue Light", seed_key: "the-blue-light" },
+      { id: "d3000000-0000-4000-8000-000000000001", client_id: D, name: "The Blue Light", seed_key: "the-blue-light" },
+      { id: "d3000000-0000-4000-8000-000000000002", client_id: D, name: "Warehouse 9" },
+    ]);
+    await client.from("gigs").update({ venue_id: "d3000000-0000-4000-8000-000000000001" }).eq("id", "d1000000-0000-4000-8000-000000000001");
+    await client.from("gig_feeds").insert([
+      { client_id: C, token: "account-feed-token-0123456789", title: "DJ KYN" },
+      { client_id: D, token: "device-feed-token-0123456789a", title: "Old" },
+    ]);
+    await client.from("gig_publications").insert({ gig_id: "d1000000-0000-4000-8000-000000000001", client_id: D });
+    await claim(U1, C);
+    expect(await preview(U1, D)).toMatchObject({ device: { venues: 2, gig_feeds: 1, gig_publications: 1 } });
+
+    expect(await claim(U1, D, "merge")).toMatchObject({
+      moved: { venues: 1, gig_feeds: 0, gig_publications: 1 },
+      kept: { venues: 1, gig_feeds: 1 },
+    });
+    const tables = mockDb().tables;
+    expect(tables.gigs.find((g) => g.name === "D gig")).toMatchObject({ client_id: C, venue_id: "c3000000-0000-4000-8000-000000000001" });
+    expect(tables.venues.filter((v) => v.client_id === C).map((v) => v.name).sort()).toEqual(["The Blue Light", "Warehouse 9"]);
+    expect(tables.gig_feeds.find((f) => f.client_id === C)?.title).toBe("DJ KYN");
+    expect(tables.gig_publications[0].client_id).toBe(C);
+  });
+
   it("concurrent claims can't interleave: two accounts → one wins; one account's two devices → one canonical id", async () => {
     const [a, b] = await Promise.all([claim(U1, C), claim(U2, C)]);
     expect([a.status, b.status]).toEqual(["claimed", "taken"]);

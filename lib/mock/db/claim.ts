@@ -17,7 +17,7 @@
  * Used by `lib/mock/db/client.ts` (`RPC`). Key exports: `CLAIM_RPC`, `RpcError`.
  */
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
-import type { MockTables, Row, TableName } from "@/lib/mock/db/schema";
+import { MOCK_TABLES, type MockTables, type Row, type TableName } from "@/lib/mock/db/schema";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -27,10 +27,13 @@ const MOVED_TABLES = [
   "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs", "festival_lookups",
 ] as const satisfies readonly TableName[];
 
-const COUNTED_TABLES = [
-  "gigs", "setlists", "favorites", "comparison_history", "gig_pool_tracks", "gig_bench_tracks", "track_reactions",
-  "taste_profiles", "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs", "festival_lookups",
-] as const satisfies readonly TableName[];
+/** Tables with their own merge rules (20261209080000): one feed per visitor; seeded residencies dedupe by seed_key. */
+const SPECIAL_TABLES = new Set<string>(["favorites", "taste_profiles", "gig_feeds", "venues", ...MOVED_TABLES]);
+
+/** Every per-visitor table, as `client_data_counts` finds them: each one with a client_id column. */
+const COUNTED_TABLES = (Object.keys(MOCK_TABLES) as TableName[]).filter(
+  (name) => (MOCK_TABLES[name].columns as readonly string[]).includes("client_id") && name !== "account_links" && name !== "client_claims"
+);
 
 export class RpcError extends Error {
   constructor(
@@ -134,6 +137,27 @@ export const CLAIM_RPC: Record<string, (args: Row) => unknown> = {
 
     moved.setlist_tracks = counts(tables, p_client_id).setlist_tracks;
     for (const table of MOVED_TABLES) {
+      moved[table] = tables[table].filter((row) => row.client_id === p_client_id).length;
+      tables[table] = tables[table].map((row) => (row.client_id === p_client_id ? rekey(row) : row));
+    }
+
+    // The phases 10–18 track's tables (20261209080000_accounts_claim_all_tables.sql).
+    const deviceFeeds = tables.gig_feeds.filter((f) => f.client_id === p_client_id).length;
+    if (tables.gig_feeds.some((f) => f.client_id === canonical)) {
+      kept.gig_feeds = deviceFeeds;
+      moved.gig_feeds = 0;
+    } else {
+      moved.gig_feeds = deviceFeeds;
+      tables.gig_feeds = tables.gig_feeds.map((f) => (f.client_id === p_client_id ? rekey(f) : f));
+    }
+    const accountVenue = new Map(tables.venues.filter((v) => v.client_id === canonical && v.seed_key).map((v) => [v.seed_key, v.id]));
+    const duplicateVenue = (v: Row) => v.client_id === p_client_id && v.seed_key != null && accountVenue.has(v.seed_key);
+    const repoint = new Map(tables.venues.filter(duplicateVenue).map((v) => [v.id, accountVenue.get(v.seed_key)]));
+    tables.gigs = tables.gigs.map((g) => (g.client_id === canonical && repoint.has(g.venue_id) ? { ...g, venue_id: repoint.get(g.venue_id) } : g));
+    kept.venues = tables.venues.filter(duplicateVenue).length;
+    moved.venues = tables.venues.filter((v) => v.client_id === p_client_id && !duplicateVenue(v)).length;
+    tables.venues = tables.venues.map((v) => (v.client_id === p_client_id && !duplicateVenue(v) ? rekey(v) : v));
+    for (const table of COUNTED_TABLES.filter((name) => !SPECIAL_TABLES.has(name))) {
       moved[table] = tables[table].filter((row) => row.client_id === p_client_id).length;
       tables[table] = tables[table].map((row) => (row.client_id === p_client_id ? rekey(row) : row));
     }
