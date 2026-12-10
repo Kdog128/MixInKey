@@ -21,22 +21,25 @@ function rand(seed: number) {
  */
 function transitionTimes(series: { at: number; lum: number; marked?: boolean }[], delta = FLASH_DELTA): number[] {
   // `marked` (default true): a change counts only when either end is marked (WCAG's red flashes need a saturated red at one end).
+  // Extremes are kept over all values and over marked ones, so a change is measured from whichever end can count it.
   const transitions: number[] = [];
   let dir: "up" | "down" | null = null;
-  let lo = { lum: series[0]?.lum ?? 0, marked: series[0]?.marked ?? true };
-  let hi = { ...lo };
+  const fresh = () => ({ lo: Infinity, markedLo: Infinity, hi: -Infinity, markedHi: -Infinity });
+  let e = fresh();
   for (const { at, lum, marked = true } of series) {
-    if (dir !== "up" && lum - lo.lum >= delta - 1e-12 && (marked || lo.marked)) {
+    const rises = lum - (marked ? e.lo : e.markedLo) >= delta - 1e-12;
+    const falls = (marked ? e.hi : e.markedHi) - lum >= delta - 1e-12;
+    if (dir !== "up" && rises) {
       dir = "up";
-      hi = { lum, marked };
+      e = { ...e, hi: lum, markedHi: marked ? lum : -Infinity };
       transitions.push(at);
-    } else if (dir !== "down" && hi.lum - lum >= delta - 1e-12 && (marked || hi.marked)) {
+    } else if (dir !== "down" && falls) {
       dir = "down";
-      lo = { lum, marked };
+      e = { ...e, lo: lum, markedLo: marked ? lum : Infinity };
       transitions.push(at);
     } else {
-      if (dir !== "up" && lum < lo.lum) lo = { lum, marked };
-      if (dir !== "down" && lum > hi.lum) hi = { lum, marked };
+      if (dir !== "up") e = { ...e, lo: Math.min(e.lo, lum), markedLo: marked ? Math.min(e.markedLo, lum) : e.markedLo };
+      if (dir !== "down") e = { ...e, hi: Math.max(e.hi, lum), markedHi: marked ? Math.max(e.markedHi, lum) : e.markedHi };
     }
   }
   return transitions;
@@ -183,6 +186,14 @@ describe("photosensitivity limiter: never more than 3 flashes a second", () => {
     // (70, 0, 0) is a saturated red, (124, 64, 0) isn't; (R − G − B) × 320 goes 19.6 ↔ 48.1, a change over 20.
     const { pixels } = runFrames((_x, _y, i) => (i % 2 ? [70, 0, 0] : [124, 64, 0]));
     expect(maxFlashesPerSecond(pixels[0].slice(0, 2).map(wcagRed), 20)).toBe(1);
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(wcagRed), 20)).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+  });
+
+  it("an unmarked peak doesn't hide the red flashes after it", () => {
+    // Dark red, then one frame of a non-saturated (170, 113, 0) above everything after it, then saturated red (124, 0, 0)
+    // against brown (124, 89, 0) every frame: the peak is within 20 of the red, so only the red ↔ brown changes are flashes.
+    const { pixels } = runFrames((_x, _y, i) => (i < 3 ? [70, 0, 0] : i === 3 ? [170, 113, 0] : i % 2 ? [124, 0, 0] : [124, 89, 0]));
+    expect(maxFlashesPerSecond(pixels[0].slice(0, 12).map(wcagRed), 20)).toBeGreaterThan(SAFE_FLASHES_PER_SECOND - 1);
     for (const series of pixels) expect(maxFlashesPerSecond(series.map(wcagRed), 20)).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
   });
 

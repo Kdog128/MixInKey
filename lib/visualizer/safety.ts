@@ -85,13 +85,19 @@ export function redFlashSignal(r: number, g: number, b: number): { value: number
   return { value: (R - G - B) * RED_SCALE, saturated: saturatedRed(R, G, B) };
 }
 
-/** One region's flash limiter: `peek` what may show, then `commit` what did. */
+/**
+ * One signal's flash limiter: ask its `ceiling`, then `commit` what showed.
+ * A value can be `marked` (for red: a saturated red); a change counts when
+ * either end is marked, so the lows and highs are kept twice, over every
+ * value and over the marked ones only, and an unmarked extreme can't hide a
+ * marked flash. For luminance every value is marked.
+ */
 export class FlashLimiter {
   private direction: "up" | "down" | null = null;
   private low = Number.POSITIVE_INFINITY;
+  private markedLow = Number.POSITIVE_INFINITY;
   private high = Number.NEGATIVE_INFINITY;
-  private lowMarked = true;
-  private highMarked = true;
+  private markedHigh = Number.NEGATIVE_INFINITY;
   private changes: number[] = [];
 
   constructor(private readonly options: { perSecond?: number; delta?: number } = {}) {}
@@ -108,16 +114,20 @@ export class FlashLimiter {
     return this.changes.filter((t) => at - t < WINDOW_MS);
   }
 
+  /** The lowest value a rise to a `marked` (or unmarked) value counts from. */
+  private riseFrom(marked: boolean) {
+    return marked ? this.low : this.markedLow;
+  }
+
   /**
    * The most this signal may show at `at` if it wants `wanted`: Infinity when
-   * anything goes, else just under a rise. `marked` says whether a change
-   * to this value can count (for red, whether it's a saturated red; a change
-   * counts when either end is), so a rise counts only if it or the low is.
+   * anything goes, else just under a rise that would count.
    */
   ceiling(wanted: number, at: number, marked = true): number {
-    if (this.direction === "up" || wanted < this.low + this.delta || !(marked || this.lowMarked)) return Number.POSITIVE_INFINITY;
+    const from = this.riseFrom(marked);
+    if (this.direction === "up" || wanted < from + this.delta) return Number.POSITIVE_INFINITY;
     if (this.recent(at).length <= 2 * this.budget - 2) return Number.POSITIVE_INFINITY;
-    return this.low + this.delta * HOLD;
+    return from + this.delta * HOLD;
   }
 
   /** The brightest this region may be at `at`, given it wants `wanted`. */
@@ -125,20 +135,26 @@ export class FlashLimiter {
     return Math.min(wanted, this.ceiling(wanted, at));
   }
 
-  /** Records what was shown at `at` (at most what `ceiling` allowed), `marked` as for `ceiling`. */
+  /** Records what was shown at `at` (at most what `ceiling` allowed). */
   commit(shown: number, at: number, marked = true): void {
     this.changes = this.recent(at);
-    if (this.direction !== "up" && shown >= this.low + this.delta && (marked || this.lowMarked)) {
+    if (this.direction !== "up" && shown >= this.riseFrom(marked) + this.delta) {
       this.direction = "up";
-      [this.high, this.highMarked] = [shown, marked];
+      [this.high, this.markedHigh] = [shown, marked ? shown : Number.NEGATIVE_INFINITY];
       this.changes.push(at);
-    } else if (this.direction !== "down" && shown <= this.high - this.delta && (marked || this.highMarked)) {
+    } else if (this.direction !== "down" && shown <= (marked ? this.high : this.markedHigh) - this.delta) {
       this.direction = "down";
-      [this.low, this.lowMarked] = [shown, marked];
+      [this.low, this.markedLow] = [shown, marked ? shown : Number.POSITIVE_INFINITY];
       this.changes.push(at);
     } else {
-      if (this.direction !== "up" && shown < this.low) [this.low, this.lowMarked] = [shown, marked];
-      if (this.direction !== "down" && shown > this.high) [this.high, this.highMarked] = [shown, marked];
+      if (this.direction !== "up") {
+        this.low = Math.min(this.low, shown);
+        if (marked) this.markedLow = Math.min(this.markedLow, shown);
+      }
+      if (this.direction !== "down") {
+        this.high = Math.max(this.high, shown);
+        if (marked) this.markedHigh = Math.max(this.markedHigh, shown);
+      }
     }
   }
 
