@@ -126,7 +126,16 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
     const known = merged[at];
     if (known) {
       const best = pick.score > known.score ? pick : known;
-      merged[at] = { ...best, sources: credit(best.source, [...known.sources, ...pick.sources]), repeats: known.repeats + 1 };
+      const other = best === pick ? known : pick;
+      // The winner's fields, plus evidence only the other had (its tracklist or Beatport link, its label).
+      const links = { ...other.links, ...best.links };
+      merged[at] = {
+        ...best,
+        ...(Object.keys(links).length > 0 ? { links } : {}),
+        label: best.label ?? other.label,
+        sources: credit(best.source, [...known.sources, ...pick.sources]),
+        repeats: known.repeats + 1,
+      };
     } else {
       merged.push({ ...pick, repeats: 0 });
     }

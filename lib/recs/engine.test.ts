@@ -98,6 +98,7 @@ describe("getRecommendations", () => {
 
   it("next: blends in cached AI picks, crediting the AI on a track the engine found too", async () => {
     const seed = seedOf(TRACK_2.id);
+    const engineOnly = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR }, count: 10 }, options);
     await agentRecommend(
       {
         seeds: [{ spotify_id: seed.spotify_id, name: seed.name!, artist: seed.artist!, camelot: seed.camelot, bpm: seed.bpm }],
@@ -108,6 +109,13 @@ describe("getRecommendations", () => {
     );
     const result = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR }, count: 10 }, options);
     expect(result.tracks.some((t) => t.sources.includes("agent"))).toBe(true);
+    // Whichever pick wins a merge, the engine's evidence (tracklist and Beatport links, label) stays.
+    for (const before of engineOnly.tracks) {
+      const after = result.tracks.find((t) => t.spotify_id === before.spotify_id);
+      if (!after) continue;
+      if (before.links) expect(after.links).toMatchObject(before.links);
+      if (before.label) expect(after.label).toBe(before.label);
+    }
     // The pick's own source first (its reason is about that one), then the rest strongest first, so the
     // two badges What's Next shows are the strongest evidence.
     for (const t of result.tracks) {
