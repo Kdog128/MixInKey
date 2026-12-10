@@ -96,6 +96,21 @@ describe("rankSetCooccurrence", () => {
     expect(ranked.map((n) => [n.title, n.after])).toEqual([["Fever Logic", 2]]);
   });
 
+  it("merges neighbours a joint credit connects: A, then B, then A & B is one song in three sets", () => {
+    const set = (url: string, artist: string): DjSet => ({
+      url,
+      title: url,
+      dj: null,
+      date: null,
+      notability: 0.5,
+      origin: "pasted",
+      tracks: [SEED, { title: "Fever Logic", artist }],
+    });
+    const ranked = rankSetCooccurrence([set("a", "Mara Vey"), set("b", "Duskline"), set("c", "Mara Vey & Duskline")], [SEED], NOW);
+    expect(ranked.map((n) => [n.title, n.after, n.sets.length])).toEqual([["Fever Logic", 3, 3]]);
+    expect(ranked[0].score).toBeCloseTo(3 * rankSetCooccurrence([set("a", "Mara Vey")], [SEED], NOW)[0].score, 6);
+  });
+
   it("names a set where the relation actually happened", () => {
     const base = { title: "T", artist: "A", score: 1, strength: 0.3, after: 0, before: 1 };
     const sets = [
@@ -170,6 +185,16 @@ describe("extractTracklist", () => {
     expect(set.tracks).toEqual([
       { artist: "Oto Ferro", title: "Don't Stop" },
       { artist: "Mara Vey", title: 'The "Big" One' },
+    ]);
+  });
+
+  it("keeps a 1001Tracklists row whose title has a > in it", () => {
+    const html = `<meta itemprop="name" content="Oto Ferro - Back > Forth">
+      <meta itemprop="name" content="Mara Vey - Fever Logic">`;
+    const set = extractTracklist(new URL("https://www.1001tracklists.com/tracklist/abc"), html);
+    expect(set.tracks).toEqual([
+      { artist: "Oto Ferro", title: "Back > Forth" },
+      { artist: "Mara Vey", title: "Fever Logic" },
     ]);
   });
 

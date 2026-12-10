@@ -41,6 +41,12 @@ describe("rankChartNeighbours", () => {
     expect(chartReason(static_)).toBe("On Mara Vey's April chart with it");
   });
 
+  it("merges neighbours a joint credit connects across charts", () => {
+    const chart = (url: string, artist: string) => ({ url, name: url, curator: "Mara Vey", genre: null, date: "2026-04-28", tracks: [SEED, { title: "Fever Logic", artist }] });
+    const ranked = rankChartNeighbours([chart("a", "Mara Vey"), chart("b", "Duskline"), chart("c", "Mara Vey & Duskline")], [SEED]);
+    expect(ranked.map((n) => [n.title, n.charts.length, n.score])).toEqual([["Fever Logic", 3, 3]]);
+  });
+
   it("ignores charts that don't contain the seed", () => {
     expect(rankChartNeighbours(BEATPORT_CHARTS, [{ title: "Unknown", artist: "Nobody" }])).toEqual([]);
   });

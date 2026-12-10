@@ -53,20 +53,20 @@ const DJ_CHART = 1;
 const GENRE_CHART = 0.6;
 
 export function rankChartNeighbours(charts: BeatportChart[], seeds: SetTrack[]): ChartNeighbour[] {
-  const index = songIndex<ChartNeighbour>();
+  const index = songIndex<ChartNeighbour>((into, from) => {
+    for (const chart of from.charts) if (!into.charts.some((c) => c.url === chart.url)) into.charts.push(chart);
+    into.score = into.charts.reduce((sum, c) => sum + (c.curator ? DJ_CHART : GENRE_CHART), 0);
+  });
   for (const chart of [...new Map(charts.map((c) => [c.url, c])).values()]) {
     if (!chart.tracks.some((t) => seeds.some((s) => sameSong(s, t)))) continue;
     const weight = chart.curator ? DJ_CHART : GENRE_CHART;
-    // An original and its remix on one chart are one appearance.
-    const seen = new Set<ChartNeighbour>();
     for (const track of chart.tracks) {
       if (seeds.some((s) => sameSong(s, track))) continue;
       const keys = songKeys(track.title, track.artist);
       if (keys.length === 0) continue;
-      const entry = index.get(keys) ?? { title: track.title, artist: track.artist, score: 0, strength: 0, charts: [] };
-      index.set(keys, entry);
-      if (seen.has(entry)) continue;
-      seen.add(entry);
+      const entry = index.entry(keys, () => ({ title: track.title, artist: track.artist, score: 0, strength: 0, charts: [] }));
+      // An original and its remix on one chart are one appearance.
+      if (entry.charts.some((c) => c.url === chart.url)) continue;
       entry.score += weight;
       entry.charts.push({ name: chart.name, url: chart.url, curator: chart.curator, date: chart.date });
     }
