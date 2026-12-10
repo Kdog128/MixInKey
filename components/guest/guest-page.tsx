@@ -95,7 +95,7 @@ function GuestBody({ token, view, onSent }: { token: string; view: GuestView; on
           {copy.eyebrow}
           {date && view.kind === "collab" && <span className="text-muted-foreground"> · {date}</span>}
         </p>
-        <h1 className="text-3xl font-semibold tracking-tight">{view.title ?? copy.heading}</h1>
+        <h1 className="brand-gradient-text text-3xl font-semibold tracking-tight">{view.title ?? copy.heading}</h1>
         {view.title && view.kind === "collab" && <p className="text-sm text-muted-foreground">{copy.heading}</p>}
       </header>
 

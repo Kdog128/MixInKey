@@ -8,7 +8,7 @@ import { useStartDig } from "@/components/dig/use-start-dig";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import type { CamelotKey } from "@/lib/camelot";
 import { VIBE_QUESTIONS, vibeBrief, type VibeAnswers, type VibeSeed } from "@/lib/dig/vibe";
-import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 /** How long a picked answer stays highlighted before the next question (Krate's quiz used 140 ms). */
@@ -159,7 +159,7 @@ export function SeedTrackFlow() {
                   type="button"
                   disabled={!draft || pending}
                   onClick={() => draft && void start(draft)}
-                  className={cn(ACCENT_BUTTON_CLASS, "flex-shrink-0 whitespace-nowrap px-5 py-3 text-base")}
+                  className={cn(PRIMARY_BUTTON_CLASS, "flex-shrink-0 whitespace-nowrap px-5 py-3 text-base")}
                 >
                   {pending ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
                   {pending ? "Starting research…" : status?.paused ? "Save the gig" : "Build the 50"}

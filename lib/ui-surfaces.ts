@@ -2,12 +2,13 @@
  * The app's surface language: flat, neutral dark cards and fields, page and
  * section layout classes, buttons, fields, and the album-artwork card
  * background (`artworkBackdrop`). Colour is kept for meaning (the accent,
- * mix verdicts, key badges); surfaces stay grey.
+ * mix verdicts, key badges); surfaces stay grey. The brand gradient marks page
+ * identity only: `PageHeader`'s title, the active nav item and `PRIMARY_BUTTON_CLASS`.
  *
  * Used by every page and card. Key exports: `COHESIVE_SURFACE_STYLE`,
  * `cohesiveSurfaceStyle`, `cohesiveCardStyle`, `COHESIVE_CARD_CLASS`,
  * `COHESIVE_INNER_CARD_CLASS`, `PAGE_CONTENT_CLASS`, `PAGE_SECTION_CARD_CLASS`,
- * `ACCENT_BUTTON_CLASS`, `SECONDARY_BUTTON_CLASS`, `FIELD_CLASS`,
+ * `PRIMARY_BUTTON_CLASS`, `ACCENT_BUTTON_CLASS`, `SECONDARY_BUTTON_CLASS`, `FIELD_CLASS`,
  * `EYEBROW_CLASS`, `artworkBackdrop`.
  */
 import type { CSSProperties } from "react";
@@ -51,7 +52,15 @@ export function cohesiveCardStyle(): typeof COHESIVE_SURFACE_STYLE {
   return COHESIVE_SURFACE_STYLE;
 }
 
-/** Accent call-to-action button (Load, Save name, Perform this set). */
+/** The page's one primary action (Build the 50, Build the set, Perform this set…): the brand gradient fill. */
+export const PRIMARY_BUTTON_CLASS = cn(
+  "brand-gradient-fill inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white transition-[filter]",
+  "hover:brightness-110",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c084fc] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100"
+);
+
+/** Accent call-to-action button (Load, Save name, Add to set). */
 export const ACCENT_BUTTON_CLASS = cn(
   "inline-flex items-center justify-center gap-2 rounded-md border border-[#a855f7]/40 bg-[#a855f7]/15 px-3 py-2 text-sm font-medium text-[#d8b4fe] transition-colors",
   "hover:border-[#a855f7]/60 hover:bg-[#a855f7]/25",

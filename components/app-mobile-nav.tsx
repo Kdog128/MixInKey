@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 const NAV_ICON_WRAPPER_CLASS = "flex h-7 w-12 shrink-0 items-center justify-center rounded-full transition-colors";
 
-const NAV_ICON_ACTIVE_CLASS = "bg-white/[0.1] text-foreground";
+const NAV_ICON_ACTIVE_CLASS = "brand-gradient-fill text-white";
 
 const NAV_ICON_INACTIVE_CLASS = "text-muted-foreground";
 
@@ -170,7 +170,7 @@ function SlotLabel({ active, children }: { active: boolean; children: React.Reac
     <span
       className={cn(
         "w-full truncate text-center text-[10px] font-medium leading-tight",
-        active ? "text-foreground" : "text-muted-foreground"
+        active ? "brand-gradient-text" : "text-muted-foreground"
       )}
     >
       {children}

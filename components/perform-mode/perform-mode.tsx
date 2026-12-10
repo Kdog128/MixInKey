@@ -26,7 +26,7 @@ import { formatDuration, mixCue, setClock } from "@/lib/perform/timing";
 import type { PerformSessionApi } from "@/lib/perform/use-perform-session";
 import { useFullscreen, useWakeLock } from "@/lib/perform/use-screen";
 import type { PacingAlert } from "@/lib/plan/pacing";
-import { ACCENT_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { ACCENT_BUTTON_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 /** Re-renders every `ms` while `active`; returns the time and a way to read it again now (after a step). */
@@ -216,7 +216,7 @@ export function PerformMode({
             <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-foreground/60 md:text-xs">Perform · {source}</p>
-                <h1 className="truncate text-lg font-semibold tracking-tight md:text-2xl">{title}</h1>
+                <h1 className="brand-gradient-text truncate text-lg font-semibold tracking-tight md:text-2xl">{title}</h1>
               </div>
               <div className="order-last w-full md:order-none md:w-auto">
                 <StatusChips
@@ -331,7 +331,7 @@ export function PerformMode({
                       <Shuffle className="size-5 text-muted-foreground" />
                       Off-plan
                     </button>
-                    <button type="button" onClick={() => step({ type: "next" })} disabled={next == null} className={cn(ACCENT_BUTTON_CLASS, TRANSPORT, "gap-1 text-lg md:order-3 md:w-72")}>
+                    <button type="button" onClick={() => step({ type: "next" })} disabled={next == null} className={cn(PRIMARY_BUTTON_CLASS, TRANSPORT, "gap-1 text-lg md:order-3 md:w-72")}>
                       {playing == null ? <Play className="size-5" /> : null}
                       {playing == null ? "Start set" : "Next"}
                       {playing != null && <ChevronRight className="size-5" />}

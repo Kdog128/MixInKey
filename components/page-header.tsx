@@ -27,7 +27,7 @@ export function PageHeader({ title, meta, back, titleExtra, className }: PageHea
         </Link>
       ) : null}
       <div className="flex min-w-0 max-w-full items-center gap-2">
-        <h1 className="line-clamp-2 text-2xl font-semibold tracking-tight break-words text-foreground">{title}</h1>
+        <h1 className="brand-gradient-text line-clamp-2 text-2xl font-semibold tracking-tight break-words">{title}</h1>
         {titleExtra}
       </div>
       {meta ? <p className="text-sm text-muted-foreground">{meta}</p> : null}

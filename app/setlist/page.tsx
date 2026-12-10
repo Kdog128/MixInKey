@@ -48,12 +48,12 @@ import { planTrackFromRow } from "@/lib/plan/client";
 import type { PacingAlert } from "@/lib/plan/pacing";
 import { visitorFetch, visitorRequestHeaders } from "@/lib/visitor-id";
 import {
-  ACCENT_BUTTON_CLASS,
   COHESIVE_CARD_CLASS,
   COHESIVE_CONTROL_SURFACE_CLASS,
   COHESIVE_INNER_CARD_CLASS,
   PAGE_CONTENT_CLASS,
   PAGE_SECTION_CARD_CLASS,
+  PRIMARY_BUTTON_CLASS,
   cohesiveCardStyle,
   cohesiveSurfaceStyle,
 } from "@/lib/ui-surfaces";
@@ -870,12 +870,12 @@ export default function SetlistPage() {
               </button>
 
               {tracks.length > 0 ? (
-                <Link href={performHref({ kind: "local" }, setlistName)} className={ACCENT_BUTTON_CLASS}>
+                <Link href={performHref({ kind: "local" }, setlistName)} className={PRIMARY_BUTTON_CLASS}>
                   Perform this set
                   <ArrowRight className="size-4" />
                 </Link>
               ) : (
-                <button type="button" disabled className={ACCENT_BUTTON_CLASS}>
+                <button type="button" disabled className={PRIMARY_BUTTON_CLASS}>
                   Perform this set
                   <ArrowRight className="size-4" />
                 </button>

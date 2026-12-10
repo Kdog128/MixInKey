@@ -18,7 +18,7 @@ export default function NotFound() {
         <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-5")} style={cohesiveCardStyle()}>
           <div>
             <p className={EYEBROW_CLASS}>404</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">This page doesn&apos;t exist</h1>
+            <h1 className="brand-gradient-text mt-1 w-fit text-2xl font-semibold tracking-tight">This page doesn&apos;t exist</h1>
             <p className="mt-2 text-sm text-muted-foreground">The link may be old or mistyped. Pick up from here:</p>
           </div>
           <ul className="grid gap-2 sm:grid-cols-2">

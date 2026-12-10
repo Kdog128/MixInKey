@@ -181,6 +181,26 @@
   transition: opacity 0.3s ease;
 }
 
+/**
+ * The brand gradient, for page identity only (docs/DESIGN_SYSTEM.md §2.5): the page
+ * title, the active nav item and the page's one primary action. Static, no glow.
+ */
+:root {
+  --gradient-brand-text: linear-gradient(90deg, #c084fc 0%, #60a5fa 100%);
+  --gradient-brand-fill: linear-gradient(135deg, #9333ea 0%, #2563eb 100%);
+}
+
+.brand-gradient-text {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-gradient-fill {
+  background-image: var(--gradient-brand-fill);
+}
+
 @media (max-width: 767px) {
   .camelot-wheel-svg .camelot-label-primary {
     font-size: 13px;

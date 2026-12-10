@@ -16,11 +16,11 @@ import { getVisitorClientId } from "@/lib/visitor-id";
 import { APP_ICONS } from "@/lib/app-icons";
 import { cn } from "@/lib/utils";
 
-/** Icon slot: the active item's is filled, the rest go bright on hover. */
+/** Icon slot: the active item's carries the brand gradient (page identity), the rest go bright on hover. */
 const NAV_ICON_WRAPPER_CLASS =
   "flex size-8 shrink-0 items-center justify-center rounded-md transition-colors [@media(max-height:760px)]:size-7";
 
-const NAV_ICON_ACTIVE_CLASS = "bg-white/[0.08] text-foreground";
+const NAV_ICON_ACTIVE_CLASS = "brand-gradient-fill text-white";
 
 const NAV_ICON_INACTIVE_CLASS = "text-muted-foreground group-hover/nav:text-foreground";
 
@@ -142,7 +142,7 @@ function NavGroup({
               className={cn(
                 "min-w-0 text-sm font-medium leading-none",
                 labelRevealClass,
-                active ? "text-foreground" : "text-muted-foreground group-hover/nav:text-foreground"
+                active ? "brand-gradient-text" : "text-muted-foreground group-hover/nav:text-foreground"
               )}
             >
               {itemLabel}

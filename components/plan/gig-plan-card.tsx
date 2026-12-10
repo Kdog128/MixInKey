@@ -14,7 +14,7 @@ import { ARC_SHAPES, DEFAULT_CUSTOM_CURVE, autoBuild, shapeForVibe, type ArcShap
 import { planTrackFromPool } from "@/lib/plan/client";
 import { isRoughTransition } from "@/lib/plan/transition";
 import { buildSetlistTrack, formatSetDuration, getSetlistTracks, setSetlistGig, setSetlistTracks } from "@/lib/setlist";
-import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 type LengthUnit = "minutes" | "tracks";
@@ -136,7 +136,7 @@ export function GigPlanCard({ gig, pool, onImported }: { gig: Gig; pool: readonl
 
           {!result ? (
             <div>
-              <button type="button" onClick={() => setBuilt(true)} className={cn(ACCENT_BUTTON_CLASS, "px-4 py-2.5")}>
+              <button type="button" onClick={() => setBuilt(true)} className={cn(PRIMARY_BUTTON_CLASS, "px-4 py-2.5")}>
                 <Wand2 className="size-4" />
                 {seeded ? "Build the starting set" : "Build the set"}
               </button>

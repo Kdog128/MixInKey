@@ -21,9 +21,9 @@ import { enterFullscreen } from "@/lib/perform/use-screen";
 import { parsePerformMode, type LaunchMode } from "@/lib/perform-pick";
 import { formatSetDuration, type SetlistTrack } from "@/lib/setlist";
 import {
-  ACCENT_BUTTON_CLASS,
   COHESIVE_INNER_CARD_CLASS,
   PAGE_SECTION_CARD_CLASS,
+  PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
   cohesiveCardStyle,
   cohesiveSurfaceStyle,
@@ -142,7 +142,7 @@ export function PerformSession({
           )}
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-          <button type="button" onClick={enter} className={cn(ACCENT_BUTTON_CLASS, "h-12 px-5 text-base")}>
+          <button type="button" onClick={enter} className={cn(PRIMARY_BUTTON_CLASS, "h-12 px-5 text-base")}>
             <Play className="size-4" />
             {live ? "Resume Perform mode" : "Start Perform mode"}
           </button>

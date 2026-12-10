@@ -7,10 +7,8 @@ uses the neutral system below. Companion audit: `qa/UI_AUDIT.md` (finding ids `U
 
 **Update, Kdog128/MixInKey#109 (calmer look):** flat zinc cards, no coloured glows, solid accent
 fills, plain Lucide icons, a lighter `--muted-foreground`, `PageHeader` on Compatibility, and no
-infinite animations are now implemented. `#109:` marks what changed. **Open owner decision:** #109
-also takes the gradient off the three page-identity uses (§2.5), so the app has no brand gradient.
-Either this rule changes to "no gradient", or a static gradient comes back on the page title, the
-active nav item and the primary action.
+infinite animations are now implemented. `#109:` marks what changed. The brand gradient survives only on
+the three page-identity uses, static (§2.5).
 
 How numbers were taken: class counts are `grep` over `components/ app/ lib/` (`*.ts, *.tsx`).
 Contrast ratios are WCAG 2.x, computed from the token values and from pixels sampled on the
@@ -208,11 +206,12 @@ Everything else (progress bars, sliders, chips, empty states, cards, stepper dot
 sparklines) uses `--accent` solid or neutral. Data encodings (energy cool→warm, deck colours, arc
 segments) are not the brand gradient and stay.
 
-**Open decision (#109).** #109 removes every brand gradient, including the three allowed uses
-above: page titles are plain `text-foreground`, the active nav item is a filled grey square, and
-no button uses the fill. The owner reviews #109 with that look; if the page-identity rule stays,
-the follow-up adds `--gradient-brand-text`/`--gradient-brand-fill` (static) to `PageHeader`, the
-active nav item and one primary button per page.
+`#109:` implemented as above, static. `--gradient-brand-text` and `--gradient-brand-fill` are in
+`app/globals.css` with the `.brand-gradient-text` and `.brand-gradient-fill` classes. The text form is on
+`PageHeader`'s h1, the Perform, Chill, guest and 404 h1s, and the active nav label. The fill form is
+on the active nav icon and `PRIMARY_BUTTON_CLASS` (`lib/ui-surfaces.ts`): Build the 50 (brief and
+seed track), Build the set, Perform this set, Start Perform mode, Next in Perform mode, and Find
+vocals/instrumentals.
 
 `#109:` the three definitions below are deleted. Before #109 there were **three** definitions: the flowing text gradient `#c084fc → #60a5fa → #a78bfa
 → #60a5fa → #c084fc`, 200% wide, animated 5 s infinite (`app/globals.css:236-269`, no reduced-motion

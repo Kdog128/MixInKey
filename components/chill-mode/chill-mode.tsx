@@ -132,7 +132,7 @@ export function ChillMode({
               <header className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-foreground/65 md:text-xs">Chill mode · {source}</p>
-                  <h1 className="truncate text-lg font-semibold tracking-tight md:text-2xl">{title}</h1>
+                  <h1 className="brand-gradient-text truncate text-lg font-semibold tracking-tight md:text-2xl">{title}</h1>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Status">
                     <Chip tone={wake === "on" ? "ok" : "warn"} title={wake === "on" ? "The screen won't dim or lock while Chill mode is open." : "This browser didn't keep the screen awake. Turn off auto-lock for the party."}>
                       <span data-testid="wake-lock" data-wake={wake}>

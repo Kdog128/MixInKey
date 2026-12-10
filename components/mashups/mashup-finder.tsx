@@ -6,7 +6,7 @@ import { MashupMatchRow, type SaveTargets } from "@/components/mashups/mashup-ma
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import { findMashups } from "@/lib/mashups/client";
 import { storableImage, type FindResult, type MashupIdea, type Want } from "@/lib/mashups/model";
-import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
+import { EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, PRIMARY_BUTTON_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 interface Features {
@@ -162,7 +162,7 @@ export function MashupFinder({
           </p>
         )}
         {picked && features && !ready && <p className="text-sm text-amber-300">No BPM and key for this track yet, so there&rsquo;s nothing to match. Try another one.</p>}
-        <button type="button" onClick={() => void find()} disabled={!ready || busy} className={cn(ACCENT_BUTTON_CLASS, "w-full sm:w-fit")}>
+        <button type="button" onClick={() => void find()} disabled={!ready || busy} className={cn(PRIMARY_BUTTON_CLASS, "w-full sm:w-fit")}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
           {want === "vocals" ? "Find vocals" : "Find instrumentals"}
         </button>

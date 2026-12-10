@@ -12,7 +12,7 @@ import { WantedTracks, type WantedPick } from "@/components/dig/wanted-tracks";
 import { PopularitySlider } from "@/components/popularity-slider";
 import { EXAMPLE_BRIEFS, autoTitle, settingsSummary, type BriefSettings } from "@/lib/dig/brief";
 import { fetchTaste } from "@/lib/dig/client";
-import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
+import { EYEBROW_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, PRIMARY_BUTTON_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const MIN_BRIEF = 5;
@@ -149,7 +149,7 @@ export function BriefComposer() {
       <div className="flex flex-col gap-3 border-t border-border/60 pt-5">
         {status && <ResearchPaused status={status} />}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button type="submit" disabled={!ready} className={cn(ACCENT_BUTTON_CLASS, "flex-shrink-0 whitespace-nowrap px-5 py-3 text-base")}>
+          <button type="submit" disabled={!ready} className={cn(PRIMARY_BUTTON_CLASS, "flex-shrink-0 whitespace-nowrap px-5 py-3 text-base")}>
             {pending ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
             {pending ? "Starting research…" : status?.paused ? "Save the gig" : "Build the 50"}
           </button>
