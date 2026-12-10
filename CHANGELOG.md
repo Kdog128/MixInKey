@@ -38,7 +38,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Dig and What's Next keep one running total of your taste. Taking back What's Next 🔥s no longer cancels a Dig 🔥 for the same artist when you'd gone past the maximum.
 - After **Reset learned signals** on the Taste page, taking back (or switching) a 🔥/🧊 you made before the reset no longer marks the artist down, even one saved while the reset was under way. Those reactions stopped counting at the reset.
 - A 🔥 tapped twice in Dig, or in two tabs, counts once.
-- What's Next goes by your latest 🔥/🧊 on a song across devices: a 🧊 on another release from your phone is no longer outweighed by an older 🔥 this browser remembers.
+- What's Next goes by your latest 🔥/🧊 on a song across devices: a 🧊 on another release from your phone is no longer outweighed by an older 🔥 this browser remembers. If the Set Planner can't save a 🔥/🧊 to the gig and puts the old one back, that doesn't count as a new reaction.
 - 🔥/🧊 now move AI picks too, not just the engine's, by the styles you lean into or away from as well as by song and artist.
 - A 🧊 on one release of a song (say the Extended Mix) is no longer outranked by an older 🔥 on another release of it.
 - If a 🔥/🧊 can't be fully saved, none of it is, so trying again saves it properly instead of leaving your taste out of step with your reactions.
