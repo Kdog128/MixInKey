@@ -73,6 +73,13 @@ describe("set feedback (🔥/🧊 kept on this device)", () => {
     }
   });
 
+  it("keeps the newest reaction last, switched ones included", () => {
+    writeSetFeedback("t1", "fire");
+    writeSetFeedback("t2", "fire");
+    writeSetFeedback("t1", "ice");
+    expect(Object.keys(readSetFeedback())).toEqual(["t2", "t1"]);
+  });
+
   it("returns the same object until the stored value changes", () => {
     writeSetFeedback("t1", "fire");
     expect(readSetFeedback()).toBe(readSetFeedback());
