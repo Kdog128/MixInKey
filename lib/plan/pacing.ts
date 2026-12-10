@@ -157,9 +157,9 @@ function wheelSpan(numbers: number[]): number {
 /**
  * Maximal runs [from, to] of consecutive tracks whose readings all pass
  * `fits(readings)`, longer than `minutes`, without overlap. A null reading
- * breaks a run. With `trailing`, also the longest qualifying run that ends at
- * the last track, even where it overlaps an earlier run (Perform mode asks
- * "is what's playing now part of a long run?").
+ * breaks a run. With `trailing`, the run ending at the last track is the
+ * longest qualifying one, even where it overlaps an earlier run (Perform mode
+ * asks "how long has what's playing now been part of a run?").
  */
 function longRuns<R>(tracks: readonly PacingTrack[], read: (t: PacingTrack) => R | null, fits: (readings: R[]) => boolean, minutes: number, trailing = false) {
   const runs: { from: number; to: number; minutes: number }[] = [];
@@ -186,7 +186,7 @@ function longRuns<R>(tracks: readonly PacingTrack[], read: (t: PacingTrack) => R
     }
   }
   const last = tracks.length - 1;
-  if (trailing && last >= 0 && read(tracks[last]) != null && !runs.some((run) => run.to === last)) {
+  if (trailing && last >= 0 && read(tracks[last]) != null) {
     let start = last;
     const readings = [read(tracks[last]) as R];
     while (start > 0) {
@@ -196,7 +196,13 @@ function longRuns<R>(tracks: readonly PacingTrack[], read: (t: PacingTrack) => R
       start -= 1;
     }
     const length = tracks.slice(start, last + 1).reduce((sum, t) => sum + trackMinutes(t), 0);
-    if (length > minutes + 1e-9) runs.push({ from: start, to: last, minutes: length });
+    // The forward scan may already end a run at the last track, but start it later (after an earlier run took the overlap).
+    const existing = runs.findIndex((run) => run.to === last);
+    if (length > minutes + 1e-9 && (existing === -1 || length > runs[existing].minutes + 1e-9)) {
+      const run = { from: start, to: last, minutes: length };
+      if (existing === -1) runs.push(run);
+      else runs[existing] = run;
+    }
   }
   return runs;
 }

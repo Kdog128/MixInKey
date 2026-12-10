@@ -91,6 +91,19 @@ describe("BPM fatigue", () => {
     expect(live[0].from).toBeLessThan(last - 3);
   });
 
+  it("live (trailing): the run ending at the last track is the longest one, not the forward scan's shorter tail", () => {
+    // 120s then 124s (one forward run), then 126–128 to the end: the forward scan's last run starts at the 126s,
+    // but the longest run ending now reaches back into the 124s.
+    const played = [120, 120, 120, 120, 120, 124, 124, 124, 124, 126, 128, 128, 126, 128, 128].map((bpm, i) => t(`p${i}`, bpm, "8A"));
+    const window = { ...DEFAULT_THRESHOLDS, keyMinutes: 999, setMinutes: 999 };
+    const last = played.length - 1;
+    const forward = pacingAlerts(played, { thresholds: window }).find((a) => a.kind === "bpm" && a.to === last);
+    expect(forward?.from).toBe(9);
+    const live = pacingAlerts(played, { thresholds: window, trailing: true }).filter((a) => a.kind === "bpm" && a.to === last);
+    expect(live).toHaveLength(1);
+    expect(live[0].from).toBe(5);
+  });
+
   it("a wider window catches more", () => {
     expect(kinds(SET.slice(0, 4).concat(SET.slice(9)), { thresholds: { ...DEFAULT_THRESHOLDS, bpmWindow: 2, bpmMinutes: 20 } })).toContain("bpm");
   });
