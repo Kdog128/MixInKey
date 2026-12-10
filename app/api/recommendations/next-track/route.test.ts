@@ -84,6 +84,26 @@ describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
     }
   });
 
+  it("keeps the newest 300 of the browser's reactions, so a fresh 🧊 always counts", async () => {
+    const engine = await import("@/lib/recs/engine");
+    const spy = vi.spyOn(engine, "getRecommendations");
+    const ids = Array.from({ length: 301 }, (_, i) => `t-${i}`);
+    const reactions = Object.fromEntries(ids.map((id) => [id, "ice"]));
+    // By time: the newest is t-0 here, though the browser sent it first.
+    const reacted_at = Object.fromEntries(ids.map((id, i) => [id, new Date(Date.UTC(2026, 0, 1) + (i === 0 ? 10_000 : i) * 1000).toISOString()]));
+    await post({ track2, reactions, reacted_at });
+    const timed = spy.mock.calls[0][0].context!.personal!;
+    expect(Object.keys(timed.ids)).toHaveLength(300);
+    expect(timed.ids).toHaveProperty("t-0", "ice");
+    expect(timed.ids).not.toHaveProperty("t-1");
+    expect(timed.localAt["t-0"]).toBe(reacted_at["t-0"]);
+    // Without times, by order: the browser's store adds the newest last.
+    await post({ track2, reactions });
+    const ordered = spy.mock.calls[1][0].context!.personal!;
+    expect(ordered.ids).toHaveProperty("t-300", "ice");
+    expect(ordered.ids).not.toHaveProperty("t-0");
+  });
+
   it("leaves the Set Planner's set out in any release, by the names it sends", async () => {
     const engine = await import("@/lib/recs/engine");
     const spy = vi.spyOn(engine, "getRecommendations");

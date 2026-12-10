@@ -150,24 +150,33 @@ function parseExcludeIds(raw: unknown): string[] {
   ];
 }
 
-/** The browser's 🔥/🧊 (`lib/set-feedback.ts`): Spotify id → reaction, at most 300. */
-function parseReactions(raw: unknown): Record<string, PersonalReaction> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  return Object.fromEntries(
-    Object.entries(raw)
-      .filter((entry): entry is [string, PersonalReaction] => entry[0].length <= 64 && (entry[1] === "fire" || entry[1] === "ice"))
-      .slice(0, 300)
-  );
-}
+/** Browser reactions read per request. */
+const MAX_LOCAL_REACTIONS = 300;
 
-/** When the browser made each of `reactions` (`lib/set-feedback.ts`): Spotify id → ISO time, where it knows. */
-function parseReactedAt(raw: unknown, reactions: Record<string, PersonalReaction>): Record<string, string> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  return Object.fromEntries(
-    Object.entries(raw).filter(
-      (entry): entry is [string, string] => entry[0] in reactions && typeof entry[1] === "string" && entry[1].length <= 40 && Number.isFinite(Date.parse(entry[1]))
-    )
-  );
+const isRecord = (raw: unknown): raw is Record<string, unknown> => Boolean(raw) && typeof raw === "object" && !Array.isArray(raw);
+
+/**
+ * The browser's 🔥/🧊 (`lib/set-feedback.ts`, Spotify id → reaction) and when
+ * it made them (`reacted_at`, where it knows): the newest
+ * `MAX_LOCAL_REACTIONS`, by that time, then by order (the store adds the
+ * newest last), so a fresh 🧊 is never the one left out.
+ */
+function parseReactions(raw: unknown, rawAt: unknown): { reactions: Record<string, PersonalReaction>; reactedAt: Record<string, string> } {
+  if (!isRecord(raw)) return { reactions: {}, reactedAt: {} };
+  const times = isRecord(rawAt) ? rawAt : {};
+  const newest = Object.entries(raw)
+    .filter((entry): entry is [string, PersonalReaction] => entry[0].length <= 64 && (entry[1] === "fire" || entry[1] === "ice"))
+    .map(([id, reaction], order) => {
+      const at = times[id];
+      const when = typeof at === "string" && at.length <= 40 ? Date.parse(at) : NaN;
+      return { id, reaction, order, at: Number.isFinite(when) ? (at as string) : null, when: Number.isFinite(when) ? when : -Infinity };
+    })
+    .sort((a, b) => b.when - a.when || b.order - a.order)
+    .slice(0, MAX_LOCAL_REACTIONS);
+  return {
+    reactions: Object.fromEntries(newest.map((r) => [r.id, r.reaction])),
+    reactedAt: Object.fromEntries(newest.flatMap((r) => (r.at ? [[r.id, r.at]] : []))),
+  };
 }
 
 /** The visitor's 🔥/🧊 and learned taste; only the browser's record without a client id or database. */
@@ -208,10 +217,10 @@ export async function POST(request: NextRequest) {
     const excludeIds = parseExcludeIds(body.exclude_spotify_ids);
     const setSoFar = parseSetSoFar(body.set_so_far);
     const widen = body.widen === true;
-    const reactions = parseReactions(body.reactions);
+    const { reactions, reactedAt } = parseReactions(body.reactions, body.reacted_at);
     const [userToken, personal] = await Promise.all([
       getUserAccessToken().catch(() => null),
-      personalSignals(request, reactions, parseReactedAt(body.reacted_at, reactions)),
+      personalSignals(request, reactions, reactedAt),
     ]);
     // A signed-in DJ's own playlists and anyone's 🔥/🧊 make results personal: don't serve or store them via the shared cache.
     const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && setSoFar.length === 0 && !userToken && !hasSignals(personal);

@@ -54,6 +54,9 @@ export const PERSONAL = { song: 0.15, artist: 0.03, artistCap: 0.12, style: 0.01
 
 /** Reactions read per request, newest first: Supabase's default cap on rows per request. */
 const REACTION_PAGE = 1000;
+
+/** A PostgREST filter value, quoted so a timestamp's `:`, `+` and `.` read as one value. */
+const quoted = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
 /** `track_reactions.context` for reactions made on recommendations. */
 const CONTEXT = "recs";
 
@@ -109,19 +112,24 @@ type ReactionRow = { id: unknown; spotify_id: string | null; title: string; arti
 /**
  * Every 🔥/🧊 row of the visitor's, in every context (Dig's too), newest
  * first, a page at a time: a song's first row is its reaction, so however
- * many newer ones there are, an old 🧊 still counts.
+ * many newer ones there are, an old 🧊 still counts. Each page starts after
+ * the last row read, by (`created_at`, `id`), not at an offset, so a reaction
+ * taken back while paging can't shift a row past the next page.
  */
 async function latestReactions(db: Db, clientId: string): Promise<ReactionRow[]> {
   const rows: ReactionRow[] = [];
   for (;;) {
-    const page = await db
+    let query = db
       .from("track_reactions")
       .select("id, spotify_id, title, artist, reaction, created_at")
       .eq("client_id", clientId)
-      .in("reaction", ["fire", "ice"])
-      .order("created_at", { ascending: false })
-      .order("id")
-      .range(rows.length, rows.length + REACTION_PAGE - 1);
+      .in("reaction", ["fire", "ice"]);
+    const last = rows.at(-1);
+    if (last) {
+      const at = quoted(last.created_at);
+      query = query.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${quoted(String(last.id))})`);
+    }
+    const page = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(REACTION_PAGE);
     if (page.error) throw new Error(`load reactions: ${page.error.message}`);
     const data = (page.data ?? []) as ReactionRow[];
     rows.push(...data);

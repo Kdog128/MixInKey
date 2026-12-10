@@ -76,8 +76,9 @@ export function readSetFeedbackTimes(): Readonly<Record<string, string>> {
 export function writeSetFeedback(spotifyId: string, reaction: SetReaction | null, at: string | null = new Date().toISOString()): SetFeedback {
   const next: Record<string, SetReaction> = { ...readSetFeedback() };
   const times: Record<string, string> = { ...readSetFeedbackTimes() };
+  // Out and back in, so the newest reaction is last (What's Next keeps the newest when there are too many to send).
+  delete next[spotifyId];
   if (reaction) next[spotifyId] = reaction;
-  else delete next[spotifyId];
   if (reaction && at) times[spotifyId] = at;
   else delete times[spotifyId];
   try {
