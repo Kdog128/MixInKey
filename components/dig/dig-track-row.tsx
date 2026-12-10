@@ -106,8 +106,12 @@ function TrackBody({ track, why, aside, children }: { track: DigTrack; why: stri
   );
 }
 
-/** BPM + Camelot, inline on narrow rows and as columns on wide ones; the BPM opens tap tempo. */
-function TempoKey({ track, wide }: { track: DigTrack; wide?: boolean }) {
+/**
+ * BPM + Camelot, inline on narrow rows and as columns on wide ones; the BPM
+ * opens tap tempo. `className` on the inline one: a row that switches to the
+ * columns when wide hides it there (bench rows keep it at every width).
+ */
+function TempoKey({ track, wide, className }: { track: DigTrack; wide?: boolean; className?: string }) {
   return wide ? (
     <>
       <span className="w-14 text-right font-mono text-sm tabular-nums text-foreground">
@@ -119,7 +123,7 @@ function TempoKey({ track, wide }: { track: DigTrack; wide?: boolean }) {
       <span className="flex w-11 justify-center">{track.camelot ? <CamelotBadge label={track.camelot} /> : <span className="text-muted-foreground">—</span>}</span>
     </>
   ) : (
-    <span className="flex items-center gap-2 @2xl:hidden">
+    <span className={cn("flex items-center gap-2", className)}>
       <span className="font-mono text-xs tabular-nums text-foreground">
         <TapTempo bpm={track.bpm} title={track.title}>
           {bpmText(track.bpm)}
@@ -222,7 +226,7 @@ export function PoolTrackRow({
             why={track.reason}
             aside={<TrackMarkMenu track={markInput(track)} context="pool" className="-my-2 -mr-1.5 ml-auto size-11 @2xl:hidden" />}
           >
-            <TempoKey track={track} />
+            <TempoKey track={track} className="@2xl:hidden" />
           </TrackBody>
         </div>
         <div className="hidden items-center gap-2 [grid-area:tempo] @2xl:flex">
