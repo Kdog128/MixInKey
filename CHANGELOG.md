@@ -6,7 +6,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Ranking fixes from the code review
 
-Kdog128/MixInKey#PRNUM, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/MixInKey#52 and #53).
+Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/MixInKey#52 and #53).
 
 #### Fixed
 
