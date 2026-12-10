@@ -92,6 +92,15 @@ describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
     expect(capped.tracks.length).toBeLessThanOrEqual(10);
   });
 
+  it("leaves the Set Planner's set out in any release, by the names it sends", async () => {
+    const engine = await import("@/lib/recs/engine");
+    const spy = vi.spyOn(engine, "getRecommendations");
+    const set_so_far = [{ spotify_id: "mock-static-bloom", name: "Static Bloom", artist: "Kilo Harbor" }];
+    const data = await (await post({ track2, set_so_far })).json();
+    expect(spy.mock.calls[0][0].context).toMatchObject({ setSoFar: set_so_far });
+    for (const track of data.tracks) expect(track.name).not.toMatch(/^Static Bloom/);
+  });
+
   it("rejects bad input", async () => {
     expect((await post({ track2: { ...track2, camelot: "nope" } })).status).toBe(400);
     expect((await post({ track2: { name: "x" } })).status).toBe(400);

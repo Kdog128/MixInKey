@@ -11,7 +11,9 @@
  * ```
  *
  * Modes:
- * - `next`: tracks that mix out of the last seed (What's Next).
+ * - `next`: tracks that mix out of the last seed (What's Next), at most one
+ *   per artist. Neither the pair nor the set so far comes back in any
+ *   release: they're left out by song as well as by Spotify id.
  * - `bridge`: tracks that mix out of `seeds[0]` and into `seeds[1]` (Bridge tracks).
  * - `set`: the next track for a set; `context.setSoFar` is excluded and the
  *   previous seed is treated as the paired track.
@@ -28,6 +30,7 @@
  */
 import { agentRecommend, cachedAgentPicks, type AgentRequest } from "@/lib/recs/agent/run";
 import {
+  isSameSong,
   recommendNextTracks,
   sameRecording,
   SOURCE_BUDGET_MS,
@@ -39,7 +42,7 @@ import {
   type NextTrackSource,
   type PairedTrack,
 } from "@/lib/recs/next-track";
-import { trackKey } from "@/lib/recs/normalize";
+import { foldText, splitArtists, trackKey } from "@/lib/recs/normalize";
 import { personalLift, type PersonalSignals } from "@/lib/recs/personal";
 import type { Defer, RecsProviders } from "@/lib/recs/providers";
 
@@ -154,6 +157,17 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
     .sort((a, b) => b.score - a.score);
 }
 
+/** At most one pick per artist (by any credited artist, ignoring case and accents), keeping the best. */
+function onePerArtist<T extends { artist: string }>(ranked: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return ranked.filter((pick) => {
+    const artists = splitArtists(pick.artist).map(foldText);
+    if (artists.some((a) => seen.has(a))) return false;
+    artists.forEach((a) => seen.add(a));
+    return true;
+  });
+}
+
 function sourcesOf(tracks: RankedTrack[]): RecsSource[] {
   const used = new Set(tracks.flatMap((t) => t.sources));
   return SOURCE_PRIORITY.filter((s) => used.has(s));
@@ -200,6 +214,8 @@ async function nextFor(
   const previous = seeds.at(-2);
   const exclude = [...(context.exclude ?? []), ...(context.setSoFar ?? []).map((t) => t.spotify_id), ...seeds.map((s) => s.spotify_id)];
   const pairedWith = context.pairedWith ?? (previous ? { spotify_id: previous.spotify_id, name: previous.name, artist: previous.artist } : null);
+  // The set so far (and in set mode, the seeds) stays out in every release, not just under the ids it was added with.
+  const excludeSongs = [...(context.setSoFar ?? []), ...seeds].flatMap((t) => (t.name && t.artist ? [{ name: t.name, artist: t.artist }] : []));
   const engineSources = sources?.filter((s) => s !== "agent");
   const [outcome, ai] = await Promise.all([
     !sources || engineSources!.length > 0
@@ -207,7 +223,10 @@ async function nextFor(
           providers: options.providers,
           pairedWith,
           count,
+          // Twice as many to choose from, so one per artist doesn't leave gaps.
+          pool: count * 2,
           exclude,
+          excludeSongs,
           widen: context.widen,
           userToken: context.userToken,
           context: { energy: context.energy, popularity: context.popularity },
@@ -224,9 +243,16 @@ async function nextFor(
     })),
   ]);
   const excluded = new Set(exclude);
-  const tracks = merge([(outcome?.tracks ?? []).map(ranked), ai.picks.filter(
-      (p) => !excluded.has(p.spotify_id) && personalLift(context.personal, { id: p.spotify_id, name: p.name, artist: p.artist, genres: [] }) !== "iced"
-    )]).slice(0, count);
+  // The DJ's taste moves AI picks as it moves the engine's, on copies (the AI cache is shared), so that
+  // an AI pick can't outrank a demoted engine pick of the same song, and a 🔥 lifts it too.
+  const aiShown = ai.picks.flatMap((p) => {
+    if (excluded.has(p.spotify_id) || excludeSongs.some((song) => isSameSong(song, p))) return [];
+    const personal = personalLift(context.personal, { id: p.spotify_id, name: p.name, artist: p.artist, genres: [] });
+    if (personal === "iced") return [];
+    const score = Math.round(Math.max(0, Math.min(1, p.score + personal.lift)) * 1000) / 1000;
+    return [{ ...p, score, ...(personal.reason ? { reason: `${p.reason} · ${personal.reason}` } : {}) }];
+  });
+  const tracks = onePerArtist(merge([(outcome?.tracks ?? []).map(ranked), aiShown])).slice(0, count);
   return {
     tracks,
     sourcesUsed: sourcesOf(tracks),
