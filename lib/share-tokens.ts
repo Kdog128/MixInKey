@@ -65,6 +65,9 @@ export async function currentShareToken(db: Db, clientId: string, owner: ShareOw
   return ((data ?? []) as { token: string; revoked_at: string | null; expires_at: string | null }[]).find((row) => isLive(row, now))?.token ?? null;
 }
 
+/** Mints for a rotation whose token a rotation alongside revoked, before giving up. */
+const ROTATE_ATTEMPTS = 3;
+
 /**
  * The live token (minted when there is none), or a fresh one with the old ones
  * revoked when `rotate`; rotations that overlap all end on the newest token.
@@ -78,23 +81,32 @@ export async function liveShareToken(
   fail: DbFail,
   { rotate = false, now = new Date() }: { rotate?: boolean; now?: Date } = {}
 ): Promise<string> {
-  if (rotate) await revokeShareTokens(db, clientId, owner, scope, fail, now);
-  else {
-    const current = await currentShareToken(db, clientId, owner, scope, fail, now);
-    if (current) return current;
+  if (!rotate) return (await currentShareToken(db, clientId, owner, scope, fail, now)) ?? mint(db, clientId, owner, scope, fail);
+  await revokeShareTokens(db, clientId, owner, scope, fail, now);
+  // A rotation alongside can revoke this token before it's read back: mint again (its own token then competes as the newest).
+  for (let attempt = 1; ; attempt++) {
+    await mint(db, clientId, owner, scope, fail);
+    const winner = await newestWins(db, clientId, owner, scope, fail, now);
+    if (winner) return winner;
+    if (attempt === ROTATE_ATTEMPTS) fail({ message: "Overlapping rotations kept revoking the new link" }, "rotate token");
   }
+}
+
+async function mint(db: Db, clientId: string, owner: ShareOwner, scope: ShareScope, fail: DbFail): Promise<string> {
   const token = newToken();
   const { error } = await db.from("share_tokens").insert({ token, client_id: clientId, scope, ...Object.fromEntries([ownerColumn(owner)]) });
   if (error) fail(error, "mint token");
-  return rotate ? newestWins(db, clientId, owner, scope, fail, now) : token;
+  return token;
 }
 
 /**
- * After a rotation: a rotation running alongside could have minted its token
- * after this one's revoke. Keeps the newest live token (ties go to the higher
- * token, so every caller picks the same one), revokes the rest, returns it.
+ * After a rotation mints: a rotation running alongside could have minted its
+ * token after this one's revoke. Keeps the newest live token (ties go to the
+ * higher token, so every caller picks the same one), revokes the rest and
+ * returns it; null when none is live (the alongside rotation revoked this
+ * one's token and hasn't minted yet).
  */
-async function newestWins(db: Db, clientId: string, owner: ShareOwner, scope: ShareScope, fail: DbFail, now: Date): Promise<string> {
+async function newestWins(db: Db, clientId: string, owner: ShareOwner, scope: ShareScope, fail: DbFail, now: Date): Promise<string | null> {
   const [column, id] = ownerColumn(owner);
   const { data, error } = await db
     .from("share_tokens")
@@ -106,8 +118,7 @@ async function newestWins(db: Db, clientId: string, owner: ShareOwner, scope: Sh
     .order("created_at", { ascending: false })
     .order("token", { ascending: false });
   if (error) fail(error, "load tokens");
-  const [winner, ...rest] = ((data ?? []) as { token: string; revoked_at: string | null; expires_at: string | null }[]).filter((row) => isLive(row, now)).map((row) => row.token);
-  if (!winner) fail({ message: "The new link was revoked as it was made" }, "rotate token");
+  const [winner = null, ...rest] = ((data ?? []) as { token: string; revoked_at: string | null; expires_at: string | null }[]).filter((row) => isLive(row, now)).map((row) => row.token);
   if (rest.length > 0) {
     const { error: revokeError } = await db.from("share_tokens").update({ revoked_at: now.toISOString() }).in("token", rest).is("revoked_at", null);
     if (revokeError) fail(revokeError, "revoke tokens");
