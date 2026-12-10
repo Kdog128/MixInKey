@@ -58,6 +58,9 @@ export function LastfmConnection() {
   }
 
   const name = username.trim();
+  // The first load fills in the saved username and period: no edits until then, so none get overwritten.
+  // (Not while saving: a refused username keeps its focus for the fix.)
+  const locked = synced === undefined;
   const userProblem = problem?.code === "not_found" || problem?.code === "empty";
 
   return (
@@ -81,6 +84,7 @@ export function LastfmConnection() {
           <span className="text-xs font-medium text-foreground">Last.fm username</span>
           <input
             value={username}
+            disabled={locked}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="your-username"
             autoComplete="off"
@@ -92,7 +96,7 @@ export function LastfmConnection() {
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-foreground">Top artists from</span>
-          <select value={period} onChange={(e) => setPeriod(e.target.value as LastfmPeriod)} className={FIELD_CLASS}>
+          <select value={period} disabled={locked} onChange={(e) => setPeriod(e.target.value as LastfmPeriod)} className={FIELD_CLASS}>
             {LASTFM_PERIODS.map((p) => (
               <option key={p} value={p}>
                 {capitalize(periodLabel(p))}
