@@ -242,6 +242,7 @@ export async function runAgent(
   const tokens = { input: 0, output: 0 };
   let status: AgentStatus = "ok";
   let message: string | undefined;
+  let verified: Pick<AgentOutcome, "picks" | "dropped"> | null = null;
 
   try {
     const runner = client.beta.messages.toolRunner({ ...params, stream: false }, { signal: controller.signal });
@@ -259,6 +260,8 @@ export async function runAgent(
         break;
       }
     }
+    // Grading runs inside the same deadline, and a failure in it ends the run like any other.
+    if (submitted) verified = await Promise.race([verifyPicks(submitted, tools.ledger, request, providers), aborted]);
   } catch (err) {
     if (err instanceof Anthropic.APIUserAbortError) {
       status = "timeout";
@@ -273,10 +276,9 @@ export async function runAgent(
   }
 
   const outcome = { ...base, tool_calls: toolCalls, tokens };
-  if (!submitted) {
+  if (!verified) {
     return { ...outcome, status: status === "ok" ? "error" : status, message: message ?? "Claude didn't submit any picks." };
   }
-  const verified = await verifyPicks(submitted, tools.ledger, request, providers);
   return {
     ...outcome,
     ...verified,

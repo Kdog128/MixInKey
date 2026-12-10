@@ -66,6 +66,19 @@ describe("runAgent (scripted Claude, real tools and verification)", () => {
     expect(outcome.picks).toEqual([]);
     expect(outcome.message).toMatch(/longer than/);
   });
+
+  it("keeps the deadline while grading the submitted picks", async () => {
+    // Only grading reads track genres, so the tools finish and grading stalls.
+    const stalled = { ...mockProviders, trackGenres: () => new Promise<never>(() => {}) };
+    const run = runAgent(REQUEST, { providers: stalled, config: { ...agentConfig(), timeoutMs: 1000 } });
+    const outcome = await Promise.race([run, new Promise<"still running">((r) => setTimeout(() => r("still running"), 3000))]);
+    expect(outcome).toMatchObject({ status: "timeout", picks: [], message: expect.stringMatching(/longer than/) });
+  });
+
+  it("returns an outcome, not an exception, when grading fails", async () => {
+    const outcome = await runAgent({ ...REQUEST, seeds: [{ ...REQUEST.seeds[0], camelot: "13A" }] }, { providers: mockProviders });
+    expect(outcome).toMatchObject({ status: "error", picks: [], message: "AI picks failed." });
+  });
 });
 
 describe("agentRecommend guardrails", () => {
