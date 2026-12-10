@@ -4,8 +4,8 @@
  * The gig page's stage tabs (`app/gigs/[id]/(tabs)/`), each reading the open
  * gig from `useGigPage()`: Dig (its pool, bench and party playlist, plus the
  * gig's details, venue, public listing and delete), Plan (build a set from
- * the pool, the linked set), Prep (the checklist and exports) and Perform
- * (into the `/perform` launcher with the gig's set).
+ * the pool, the linked set), Prep (the checklist, exports and the gig's
+ * mashup ideas) and Perform (into the `/perform` launcher with the gig's set).
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -16,6 +16,7 @@ import { GigPublicationCard } from "@/components/gig-feed/gig-publication-card";
 import { useGigPage } from "@/components/gigs/gig-detail";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
+import { GigMashupIdeasCard } from "@/components/mashups/mashup-ideas";
 import { PartySection } from "@/components/party/party-section";
 import { GigPlanCard } from "@/components/plan/gig-plan-card";
 import { PrepSection } from "@/components/prep/prep-section";
@@ -69,7 +70,12 @@ export function GigPlanTab() {
 
 export function GigPrepTab() {
   const { gig, dig, refresh, save } = useGigPage();
-  return <PrepSection gig={gig} pool={dig?.pool ?? null} onSave={save} onDigChanged={() => void refresh()} />;
+  return (
+    <>
+      <PrepSection gig={gig} pool={dig?.pool ?? null} onSave={save} onDigChanged={() => void refresh()} />
+      <GigMashupIdeasCard gigId={gig.id} />
+    </>
+  );
 }
 
 export function GigPerformTab() {

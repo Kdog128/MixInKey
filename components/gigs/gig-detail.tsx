@@ -1,9 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
 import { useGigDig } from "@/components/dig/use-gig-dig";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
@@ -59,14 +58,6 @@ export function GigDetail({ id, children }: { id: string; children: ReactNode })
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "max-w-7xl gap-4")}>
-        <Link
-          href="/gigs"
-          className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]"
-        >
-          <ArrowLeft className="size-3.5" />
-          All gigs
-        </Link>
-
         {load.kind === "loading" && (
           <div className="flex justify-center py-16">
             <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Loading gig" />
@@ -79,9 +70,10 @@ export function GigDetail({ id, children }: { id: string; children: ReactNode })
         {load.kind === "ready" && gig && (
           <GigPageContext.Provider value={{ ...page, gig, save }}>
             <PageHeader
-              icon="shovel"
+              icon="calendar"
               title={gig.name}
-              description={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
+              back={{ href: "/gigs", label: "Gigs" }}
+              meta={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
             />
             <StageCard gig={gig} open={open?.id ?? null} onChange={save} />
             {children}

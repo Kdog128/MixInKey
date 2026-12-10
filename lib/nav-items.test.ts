@@ -48,7 +48,13 @@ describe("nav items", () => {
         ],
       ],
       ["Gigs", [["Gigs", "/gigs"]]],
-      ["Create", [["Studio", "/studio"]]],
+      [
+        "Create",
+        [
+          ["Studio", "/studio"],
+          ["Mashups", "/mashups"],
+        ],
+      ],
       [
         "You",
         [
@@ -76,6 +82,7 @@ describe("nav items", () => {
     ["/gigs/venues", "/gigs/venues"],
     [`/gigs/venues/${GIG}`, "/gigs/venues"],
     ["/studio?task=x", "/studio"],
+    ["/mashups", "/mashups"],
     ["/favorites/", "/favorites"],
     ["/history", "/history"],
     ["/taste", "/taste"],
@@ -90,7 +97,7 @@ describe("mobileNavLayout", () => {
     const { bar, sheet } = mobileNavLayout();
     expect(bar.map((i) => i.mobileLabel)).toEqual(["Mix", "Planner", "Recs", "Favs", "History", "Gigs"]);
     expect(sheet.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
-      ["Create", ["Studio"]],
+      ["Create", ["Studio", "Mashups"]],
       ["You", ["Taste profile", "Venues"]],
     ]);
   });

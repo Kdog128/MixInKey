@@ -1,8 +1,8 @@
 /**
  * App navigation, in four groups: Core (the everyday tools, led by
  * Compatibility), Gigs (the gig list; a gig's Dig → Review cycle lives in
- * tabs on its page, `lib/cycle.ts`), Create (the Studio, with RMX inside) and
- * You (taste profile and venues).
+ * tabs on its page, `lib/cycle.ts`), Create (the Studio, with RMX inside, and
+ * Mashups) and You (taste profile and venues).
  *
  * Used by `components/app-sidebar.tsx` (desktop: the groups top to bottom,
  * You pinned to the bottom), `components/app-mobile-nav.tsx` (phone:
@@ -89,7 +89,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         href: "/gigs",
         label: "Gigs",
         mobileLabel: "Gigs",
-        icon: "shovel",
+        icon: "calendar",
         description: "Each gig from Dig to Review",
         // `/dig`, `/prep` and `/perform` are the old stage pages: they open a gig's tab (or Perform mode).
         match: (path) => ["/gigs", "/dig", "/prep", "/perform"].some((href) => under(href)(path)),
@@ -107,6 +107,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: "audio-waveform",
         description: "Stems, mashups, re-edits and RMX",
         match: under("/studio"),
+      },
+      {
+        href: "/mashups",
+        label: "Mashups",
+        mobileLabel: "Mashups",
+        icon: "blend",
+        description: "Find a vocal for a beat, or a beat for a vocal",
+        match: under("/mashups"),
       },
     ],
   },
@@ -127,7 +135,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         label: "Venues",
         mobileLabel: "Venues",
         icon: "map-pin",
-        description: "Every room you play, and what it taught you",
+        description: "The rooms you play and what works there",
         match: under("/gigs/venues"),
       },
     ],

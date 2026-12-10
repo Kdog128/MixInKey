@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Archive, ArchiveRestore, ArrowLeft, CalendarDays, Check, Gauge, Loader2, Save } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, Check, Gauge, Loader2, Save } from "lucide-react";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { LabeledField } from "@/components/labeled-field";
 import { PageHeader } from "@/components/page-header";
@@ -68,12 +68,14 @@ export function VenueDetail({ id }: { id: string }) {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <Link href="/gigs/venues" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
-          <ArrowLeft className="size-3.5" />
-          All venues
-        </Link>
 
-        {load.kind === "loading" && <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" aria-label="Loading venue" />}
+        {load.kind === "loading" && (
+          <div className="flex flex-col gap-4" role="status" aria-label="Loading venue">
+            <div className="h-[60px] w-64 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />
+            <div className="h-48 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" />
+            <div className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" />
+          </div>
+        )}
         {load.kind === "unavailable" && <GigsUnavailable error={load.error} />}
         {(load.kind === "missing" || load.kind === "error") && (
           <section className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()} role="status">
@@ -84,7 +86,7 @@ export function VenueDetail({ id }: { id: string }) {
 
         {load.kind === "ready" && detail && (
           <>
-            <PageHeader icon="map-pin" title={detail.venue.name} description={venueLine(detail.venue) || "Venue"} />
+            <PageHeader icon="map-pin" title={detail.venue.name} meta={venueLine(detail.venue) || undefined} back={{ href: "/gigs/venues", label: "Venues" }} />
             {detail.venue.archived && <p className="text-xs text-amber-300">Archived: hidden from venue lists. Its gigs keep it.</p>}
             <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="venue-profile-title">
               <div className="flex items-center gap-2.5">

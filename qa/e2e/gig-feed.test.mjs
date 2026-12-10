@@ -51,12 +51,17 @@ test("turn the feed on, publish gigs, read them as JSON and iCal, replace the li
     assert.equal(await blueLight.getByLabel("Tracklist link").count(), 0);
 
     // A past gig, published with its times hidden and a tracklist link.
+    // Phase 2's way in: describe the night (the old "New gig" form moved to /gigs/new).
     await page.goto("/gigs");
-    const form = page.getByRole("form", { name: "New gig" });
-    await form.getByLabel("Name").fill("Question Mark Tavern Thursday");
+    await page.getByRole("navigation", { name: "Ways to start a gig" }).getByRole("link", { name: /Describe the night/ }).click();
+    const form = page.getByRole("form", { name: "Describe the night" });
+    await form.getByLabel("The brief").fill("Thursday residency at Question Mark Tavern: UK garage and house.");
+    await form.getByLabel("Gig name (optional)").fill("Question Mark Tavern Thursday");
     await form.getByLabel("Date (optional)").fill("2026-12-03");
-    await form.getByRole("button", { name: "Create gig" }).click();
+    await form.getByRole("button", { name: "Build the 50" }).click();
     await page.getByRole("heading", { level: 1, name: "Question Mark Tavern Thursday" }).waitFor();
+    // Dig's research refreshes the page while it builds the pool; wait for it before editing the feed card.
+    await page.getByRole("region", { name: "Research" }).getByText("Pool ready", { exact: true }).first().waitFor({ timeout: 60_000 });
     const bad = page.getByRole("form", { name: "Public feed" });
     await bad.getByLabel("Show this gig on my public feed").check();
     await bad.getByLabel("Tracklist link").fill("ftp://example.com/x");

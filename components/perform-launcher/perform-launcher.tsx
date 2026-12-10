@@ -119,7 +119,6 @@ export function PerformLauncher({
         <PageHeader
           icon="audio-lines"
           title="Perform"
-          description="Pick a set and connect your controller: now playing follows your decks."
         />
 
         <section className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()} aria-label="Choose a set">

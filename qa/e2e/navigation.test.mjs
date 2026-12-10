@@ -35,7 +35,10 @@ test("desktop sidebar: Core, Gigs, Create, then You at the bottom", async () => 
       ["History", "/history"],
     ]);
     assert.deepEqual(await links("Gigs"), [["Gigs", "/gigs"]]);
-    assert.deepEqual(await links("Create"), [["Studio", "/studio"]]);
+    assert.deepEqual(await links("Create"), [
+      ["Studio", "/studio"],
+      ["Mashups", "/mashups"],
+    ]);
     assert.deepEqual(await links("You"), [
       ["Taste profile", "/taste"],
       ["Venues", "/gigs/venues"],
@@ -89,7 +92,7 @@ test("phone bar: Core and Gigs, then a More sheet with Create and You", async ()
     await more.click();
     const sheet = page.getByRole("dialog", { name: "More" });
     const sheetLinks = async (name) => sheet.getByRole("group", { name }).getByRole("link").allInnerTexts().then((t) => t.map((s) => s.split("\n")[0]));
-    assert.deepEqual(await sheetLinks("Create"), ["Studio"]);
+    assert.deepEqual(await sheetLinks("Create"), ["Studio", "Mashups"]);
     assert.deepEqual(await sheetLinks("You"), ["Taste profile", "Venues"]);
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
@@ -165,6 +168,7 @@ test("every page loads without page errors", async () => {
       ["/taste", /^(Taste quiz|What MixInKey knows about you)$/],
       ["/gigs/venues", "Venues"],
       ["/perform?set=local", "Perform"],
+      ["/mashups", "Mashups"],
     ]) {
       const res = await page.goto(path);
       assert.equal(res?.status(), 200, path);

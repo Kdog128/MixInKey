@@ -75,6 +75,10 @@ copyStretchPublicAsset();
 /** @type {import('next').NextConfig} */
 // DJ Track Compatibility Tool
 const nextConfig = {
+  async redirects() {
+    // `/dig` itself opens the current gig's Dig tab (`app/dig/page.tsx`); deeper old links go to /gigs.
+    return [{ source: "/dig/:path*", destination: "/gigs/:path*", permanent: false }];
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
