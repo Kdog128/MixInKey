@@ -5,7 +5,7 @@ import { agentRecommend, runAgent, type AgentRequest } from "@/lib/recs/agent/ru
 import { resetUsage } from "@/lib/recs/ai/usage";
 import { TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
-import { bpmFit } from "@/lib/recs/next-track";
+import { bpmFit, energyFit } from "@/lib/recs/next-track";
 
 const REQUEST: AgentRequest = {
   seeds: [{ spotify_id: TRACK_2.id, name: TRACK_2.name, artist: TRACK_2.artists.join(", "), camelot: "8A", bpm: 126 }],
@@ -53,20 +53,26 @@ describe("runAgent (scripted Claude, real tools and verification)", () => {
     expect(names).not.toMatch(/Radiohead|Armada Stream|Witch Doctor|DON.T BELIEVE IT/i);
   });
 
-  it("scores picks for the energy direction asked for, like the engine's", async () => {
+  it("scores picks for the energy direction asked for, like the engine's, by audio energy when known", async () => {
     const run = async (energy: "up" | "down") =>
       new Map((await runAgent({ ...REQUEST, count: 10, context: { energy } }, { providers: mockProviders })).picks.map((p) => [p.spotify_id, p]));
     const [up, down] = await Promise.all([run("up"), run("down")]);
     const shared = [...up.values()].filter((p) => down.has(p.spotify_id));
     expect(shared.length).toBeGreaterThan(0);
+    const seedBpm = REQUEST.seeds[0].bpm;
+    const energies = await mockProviders.energies([REQUEST.seeds[0].spotify_id, ...shared.map((p) => p.spotify_id)]);
+    const seedEnergy = energies.get(REQUEST.seeds[0].spotify_id)!;
     for (const pick of shared) {
-      const fit = (energy: "up" | "down") => bpmFit(REQUEST.seeds[0].bpm, pick.bpm, pick.compatibility.type, energy);
-      // The score moves by the blend's share of the tempo fit, so a building track ranks higher for "up".
+      // With both energies known the vibe decides the direction (as for the engine's picks), else tempo and key do.
+      const energy = energies.get(pick.spotify_id);
+      const fit = (to: "up" | "down") =>
+        energy != null ? energyFit(seedEnergy, energy, to) : bpmFit(seedBpm, pick.bpm, pick.compatibility.type, to);
       const [onUp, onDown] = [up.get(pick.spotify_id)!.score!, down.get(pick.spotify_id)!.score!];
       if (fit("up") !== fit("down")) expect((onUp - onDown) * Math.sign(fit("up") - fit("down"))).toBeGreaterThan(0);
       else expect(onUp).toBe(onDown);
+      if (energy != null && energyFit(seedEnergy, energy, "up") >= 0.8) expect(up.get(pick.spotify_id)!.reason).toMatch(/^Lifts the energy · /);
     }
-    expect(shared.some((p) => up.get(p.spotify_id)!.score !== down.get(p.spotify_id)!.score)).toBe(true);
+    expect(shared.some((p) => energies.has(p.spotify_id))).toBe(true);
   });
 
   it("scores picks for the popularity asked for, by Spotify's popularity from the tools", async () => {
