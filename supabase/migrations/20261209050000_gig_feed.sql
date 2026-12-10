@@ -41,10 +41,18 @@ create or replace trigger gig_feeds_set_updated_at
 
 alter table public.gig_feeds enable row level security;
 
-create policy gig_feeds_visitor on public.gig_feeds
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (client_id = public.mixinkey_client_id());
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'gig_feeds' and policyname = 'gig_feeds_visitor'
+  ) then
+    create policy gig_feeds_visitor on public.gig_feeds
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (client_id = public.mixinkey_client_id());
+  end if;
+end $$;
 
 create table if not exists public.gig_publications (
   gig_id uuid primary key references public.gigs (id) on delete cascade,
@@ -72,10 +80,18 @@ create or replace trigger gig_publications_set_updated_at
 
 alter table public.gig_publications enable row level security;
 
-create policy gig_publications_visitor on public.gig_publications
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'gig_publications' and policyname = 'gig_publications_visitor'
+  ) then
+    create policy gig_publications_visitor on public.gig_publications
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
+      );
+  end if;
+end $$;
