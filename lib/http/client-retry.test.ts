@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchWaitingOutLimits, rateLimitWait, waitSeconds } from "@/lib/http/client-retry";
+import { fetchWaitingOutLimits, jsonOrEmpty, rateLimitWait, waitSeconds } from "@/lib/http/client-retry";
 
 const limited = (seconds: string) => new Response("{}", { status: 429, headers: { "retry-after": seconds } });
 
@@ -48,5 +48,21 @@ describe("fetchWaitingOutLimits", () => {
     const pending = fetchWaitingOutLimits("/x", { signal: controller.signal });
     setTimeout(() => controller.abort(new DOMException("stop", "AbortError")), 10);
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("jsonOrEmpty", () => {
+  it("reads JSON, answers {} for a body that isn't JSON, and rethrows an abort while reading", async () => {
+    expect(await jsonOrEmpty(Response.json({ tracks: [1] }))).toEqual({ tracks: [1] });
+    expect(await jsonOrEmpty(new Response("<html>busy</html>"))).toEqual({});
+    // The import dialog was closed while a body was still arriving: the import must stop, not carry on with {}.
+    const aborted = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new DOMException("The user aborted a request.", "AbortError"));
+        },
+      })
+    );
+    await expect(jsonOrEmpty(aborted)).rejects.toMatchObject({ name: "AbortError" });
   });
 });

@@ -14,6 +14,8 @@ import { normalizeTrack, type Track } from "@/lib/track";
 
 /** The pool always holds this many tracks once research has filled it. */
 export const POOL_SIZE = 50;
+/** Most tracks one pool import takes (`POST /api/gigs/[id]/pool/import`); a longer playlist is cut to its first ones before any lookup. */
+export const POOL_IMPORT_MAX = 500;
 /** Research overflow and refills aim for this many bench tracks. */
 export const BENCH_TARGET = 15;
 /** Below this the bench refills automatically. */

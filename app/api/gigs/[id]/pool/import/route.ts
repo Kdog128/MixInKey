@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isUuid, notFound, withDigDb } from "@/lib/dig/http";
 import { importToPool } from "@/lib/dig/pool";
+import { POOL_IMPORT_MAX } from "@/lib/dig/model";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { readVisitor } from "@/lib/account/visitor";
 
@@ -32,7 +33,7 @@ const trackSchema = z.object({
     .default([]),
 });
 
-const bodySchema = z.object({ tracks: z.array(trackSchema).min(1).max(500), playlist: text(200).min(1) }).strict();
+const bodySchema = z.object({ tracks: z.array(trackSchema).min(1).max(POOL_IMPORT_MAX), playlist: text(200).min(1) }).strict();
 
 /**
  * Imports tracks into the gig's pool (Phase 3, Rekordbox): up to 50 in the

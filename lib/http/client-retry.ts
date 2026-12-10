@@ -6,7 +6,11 @@
  * `maxWaitMs`, telling `onWait`) and tries again, for batch work like the
  * Rekordbox import that should slow down rather than fail.
  *
- * Key exports: `rateLimitWait`, `fetchWaitingOutLimits`, `waitSeconds`.
+ * `jsonOrEmpty` reads a body that may not be JSON without swallowing an
+ * abort, so cancelled batch work stops instead of carrying on with `{}`.
+ *
+ * Key exports: `rateLimitWait`, `fetchWaitingOutLimits`, `waitSeconds`,
+ * `jsonOrEmpty`.
  */
 import { retryAfterMs } from "@/lib/http/retry-after";
 
@@ -14,6 +18,16 @@ import { retryAfterMs } from "@/lib/http/retry-after";
 export function rateLimitWait(res: Response): number | null {
   if (res.status !== 429) return null;
   return retryAfterMs(res.headers.get("retry-after")) ?? 5000;
+}
+
+/** A response's JSON, or `{}` when the body isn't JSON; an abort while reading the body still throws. */
+export async function jsonOrEmpty<T extends object>(res: Response): Promise<Partial<T>> {
+  try {
+    return (await res.json()) as T;
+  } catch (err) {
+    if ((err as Error | null)?.name === "AbortError") throw err;
+    return {};
+  }
 }
 
 /** "12 s" for a wait in ms (at least 1 s). */
