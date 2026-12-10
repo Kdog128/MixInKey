@@ -5,6 +5,7 @@ import { POST as lockRoute } from "@/app/api/gigs/[id]/pool/[trackId]/lock/route
 import { POST as readingRoute } from "@/app/api/gigs/[id]/pool/[trackId]/reading/route";
 import { POST as promoteRoute } from "@/app/api/gigs/[id]/bench/[trackId]/promote/route";
 import { POST as orderRoute } from "@/app/api/gigs/[id]/order/route";
+import { reactToTrack } from "@/lib/dig/pool";
 import { seedDugGig } from "@/lib/dig/pool.fixture";
 import { stepRun } from "@/lib/dig/research";
 import { getTaste, loadDigView, type Db } from "@/lib/dig/store";
@@ -15,6 +16,7 @@ import { installMockMode } from "@/lib/mock/install";
 import { runInBackground } from "@/lib/dig/schedule";
 import { getRecommendations } from "@/lib/recs-client";
 import { MOCK_TRACKS } from "@/lib/mock/catalog";
+import { recordReaction } from "@/lib/recs/personal";
 
 vi.mock("@/lib/dig/schedule", () => ({ runInBackground: vi.fn(), requestNextStep: vi.fn() }));
 // The recommendation engine is another agent's (lib/recs/); since Kdog128/MixInKey#9 its
@@ -128,6 +130,37 @@ describe("reactions (KRATE_SPEC §6)", () => {
 
     const undone = await react(gigId, track.id, null);
     expect(undone.body.dig.pool[0].reaction).toBeNull();
+  });
+
+  it("🔥 learns on top of a What's Next 🔥 saved while it was working, not over it", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    const elsewhere = { spotify_id: "whats-next-only", name: "Elsewhere", artist: "Only In Whats Next", genres: [] };
+    // What's Next saves its 🔥 (in one transaction) just after Dig has read the taste.
+    let raced = false;
+    const racing = new Proxy(db, {
+      get(target, key) {
+        if (key !== "from") return Reflect.get(target, key);
+        return (name: string) => {
+          const query = target.from(name);
+          if (name !== "taste_profiles" || raced) return query;
+          const loose = query as unknown as { maybeSingle: () => PromiseLike<unknown> };
+          const single = loose.maybeSingle.bind(loose);
+          return Object.assign(query, {
+            maybeSingle: () => {
+              raced = true;
+              const read = single();
+              return { then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) => read.then(async (r: unknown) => (await recordReaction(target, A, elsewhere, "fire"), r)).then(resolve, reject) };
+            },
+          });
+        };
+      },
+    }) as Db;
+    await reactToTrack(racing, A, gigId, track.id, "fire");
+    expect(raced).toBe(true);
+    const { artists } = (await getTaste(db, A)).learned;
+    expect(artists["only in whats next"]).toBe(1);
+    expect(Object.values(artists)).toEqual([1, 1]);
   });
 
   it("un-🔥 undoes its learned signal", async () => {
