@@ -804,7 +804,8 @@ describe("rpc (share reads, like 20261209020300_cycle_share.sql and 202612090400
     const view = ok(await db.rpc("shared_tracklist", { p_token: tok })) as SharedTracklistRow;
     expect(Object.keys(view).sort()).toEqual(["events", "gig", "session"]);
     expect(view.gig).toEqual({ name: "Played Night", gig_date: null, start_time: null, end_time: null, status: "digging", mix_url: "https://soundcloud.com/dj/set" });
-    expect(view.session).toMatchObject({ started_at: "2026-12-05T22:00:00Z", status: "ended", plan: ["s1", "unplayed"] });
+    // The plan keeps only what was played (the never-played entry stays private).
+    expect(view.session).toMatchObject({ started_at: "2026-12-05T22:00:00Z", status: "ended", plan: ["s1"] });
     expect(view.events.map((e) => `${e.type}:${e.track?.name ?? ""}`)).toEqual(["track_started:One", "track_started:Request", "track_started:Off", "session_ended:"]);
     expect(view.events[1].payload).toEqual({ off_plan: null, request: true });
     expect(view.events[2].payload).toEqual({ off_plan: "bench", request: false });

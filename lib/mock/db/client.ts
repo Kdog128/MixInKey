@@ -821,7 +821,7 @@ const RPC: Record<string, RpcFunction> = {
       pool: pool.map((p) => pick(p, POOL_SHARE_COLUMNS)),
     };
   },
-  /** A gig's public fields and its played set for a live tracklist token (20261209040000_review_share.sql), else null. */
+  /** A gig's public fields and its played set for a live tracklist token (20261209040000_review_share.sql; the plan cut to played tracks by 20261209120000), else null. */
   shared_tracklist({ p_token }) {
     const found = sharedGigRow(p_token, ["tracklist"]);
     if (!found) return null;
@@ -840,6 +840,9 @@ const RPC: Record<string, RpcFunction> = {
           ]
         )
       : [];
+    const started = new Set(
+      events.filter((e) => e.type === "track_started").map((e) => textOrNull(asObject(e.track)?.spotify_id) ?? textOrNull(e.spotify_id))
+    );
     return {
       gig: pick(gig, ["name", "gig_date", "start_time", "end_time", "status", "mix_url"]),
       session: session
@@ -847,7 +850,9 @@ const RPC: Record<string, RpcFunction> = {
             started_at: session.started_at,
             ended_at: session.ended_at ?? null,
             status: session.status,
-            plan: (Array.isArray(session.plan) ? session.plan : []).map((item) => textOrNull(asObject(item)?.spotify_id)),
+            plan: (Array.isArray(session.plan) ? session.plan : [])
+              .map((item) => textOrNull(asObject(item)?.spotify_id))
+              .filter((id) => id != null && started.has(id)),
           }
         : null,
       events: events.map((e) => {

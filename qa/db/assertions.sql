@@ -764,9 +764,9 @@ select qa.scalar_is('shared_tracklist: the played-order events of that set only,
   $sql$select string_agg(concat_ws(':', e ->> 'type', e #>> '{track,name}'), ' | ' order by ord)
          from jsonb_array_elements(public.shared_tracklist('tok-a9-tracklist-0123456789ab') -> 'events') with ordinality x(e, ord)$sql$,
   'track_started:Planned One | track_started:Requested | track_started:Off Plan Pick | session_ended');
-select qa.scalar_is('shared_tracklist: the plan is spotify ids only',
+select qa.scalar_is('shared_tracklist: the plan is spotify ids of played tracks only (unplayed plan entries stay private, 20261209120000)',
   $sql$select public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{session,plan}'$sql$,
-  '["sp-p1", "sp-p2", "sp-unplayed"]');
+  '["sp-p1"]');
 select qa.scalar_is('shared_tracklist: a track keeps BPM, key, artwork and length; payload says off-plan source and request yes/no',
   $sql$select concat_ws('/',
     public.shared_tracklist('tok-a9-tracklist-0123456789ab') #>> '{events,0,track,bpm}',
@@ -786,6 +786,8 @@ select qa.ok('shared_tracklist: no client ids, row ids, notes, guests, request i
   and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%private%'
   and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%Guest Name Secret%'
   and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%Never Played Secret%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%sp-unplayed%'
+  and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%sp-p2%'
   and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%x-secret-field%'
   and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%"score"%'
   and public.shared_tracklist('tok-a9-tracklist-0123456789ab')::text not like '%"counts"%'
