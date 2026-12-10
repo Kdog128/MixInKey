@@ -56,8 +56,9 @@ export function SetlistRecommendedNext({
   onAdd,
   adding = false,
 }: SetlistRecommendedNextProps) {
-  const [loading, setLoading] = useState(true);
-  const [result, setResult] = useState<NextTrackOutcome | null>(null);
+  const [fetching, setFetching] = useState(false);
+  /** The engine's answer and the request it answers: picks for an older set or BPM are never shown. */
+  const [loaded, setLoaded] = useState<{ request: NextTrackRequest; result: NextTrackOutcome | null } | null>(null);
   const [index, setIndex] = useState(0);
   /** Every pick shown for this set, so re-rolls bring new ones. */
   const seenRef = useRef(new Set<string>());
@@ -77,26 +78,29 @@ export function SetlistRecommendedNext({
     [spotify_id, camelot, bpm, name, artist, album, excludeKey]
   );
 
-  /** Shows what `fetchPicks` returns, unless a newer load has started since. */
-  const load = useCallback(async (fetchPicks: () => Promise<NextTrackOutcome>) => {
+  /** Shows what `fetchPicks` returns for `forRequest`, unless a newer load has started since. */
+  const load = useCallback(async (forRequest: NextTrackRequest, fetchPicks: () => Promise<NextTrackOutcome>) => {
     const id = ++loadIdRef.current;
-    setLoading(true);
+    setFetching(true);
     const next = await fetchPicks().catch(() => null);
     if (id !== loadIdRef.current) return;
     for (const track of next?.tracks ?? []) seenRef.current.add(track.spotify_id);
-    setResult(next);
+    setLoaded({ request: forRequest, result: next });
     setIndex(0);
-    setLoading(false);
+    setFetching(false);
   }, []);
 
   useEffect(() => {
     seenRef.current = new Set();
     loadIdRef.current++; // picks for the previous set are stale
     if (!request) return;
-    const timer = setTimeout(() => void load(() => fetchNextTracks(request)), REQUEST_DEBOUNCE_MS);
+    const timer = setTimeout(() => void load(request, () => fetchNextTracks(request)), REQUEST_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [request, load]);
 
+  // From the moment the set or BPM changes, through the debounce and the request, show loading.
+  const loading = fetching || loaded?.request !== request;
+  const result = loaded?.result ?? null;
   const picks = result?.tracks ?? [];
   const suggestion = picks[index] ?? null;
   const emptyMessage = result
@@ -109,7 +113,7 @@ export function SetlistRecommendedNext({
       return;
     }
     if (!request) return;
-    void load(async () => {
+    void load(request, async () => {
       const shown = [...seenRef.current];
       const widened = { ...request, widen: true };
       const next = await fetchNextTracks({
