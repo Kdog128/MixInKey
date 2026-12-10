@@ -6,6 +6,8 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### One recommendation engine (recs part 4)
 
+Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `main`).
+
 #### Changed
 
 - What's Next asks every source at once (DJ sets, Beatport charts, your playlists, public playlists, Last.fm, the cache, and AI picks you've already asked for). It ranks the results with one blended score: style first, then key, BPM fit and how strongly the sources back the track. Results come back after at most about 8 s of gathering, even if a source is slow.
@@ -17,6 +19,8 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - `getRecommendations({ seeds, context, mode, count, sources })` in `lib/recs/engine.ts` with `next`, `bridge`, `set` and `bench` modes. The context takes an energy direction (`up`, `down`, `steady`) and a popularity slider; the What's Next API accepts both as `energy` and `popularity`.
 
 ### AI picks and MCP server (recs part 3)
+
+Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#28, which never reached `main`).
 
 #### Added
 
