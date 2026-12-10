@@ -77,6 +77,12 @@ export function restartSync(sync: SyncState): SyncState {
   return { ...sync, now: null, deckTrack: { 1: null, 2: null }, started: { 1: false, 2: false } };
 }
 
+/** The running order changed (Play next, Swap, Skip, an off-plan pick): `at` gives each old set position's new one, or null once its track left the set. */
+export function remapSync(sync: SyncState, at: (position: number) => number | null): SyncState {
+  const move = (position: number | null) => (position == null ? null : at(position));
+  return { ...sync, now: move(sync.now), deckTrack: { 1: move(sync.deckTrack[1]), 2: move(sync.deckTrack[2]) } };
+}
+
 /** The set position after everything already playing or loaded, or null past the end. */
 function nextPosition(sync: SyncState, deck: DeckId, set: SetInfo): number | null {
   const base = Math.max(sync.now ?? -1, sync.deckTrack[otherDeck(deck)] ?? -1);

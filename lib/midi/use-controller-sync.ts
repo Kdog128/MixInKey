@@ -18,6 +18,7 @@ import {
   applyEvent,
   initialSync,
   refresh,
+  remapSync,
   restartSync,
   setNowPlaying,
   upNext,
@@ -186,6 +187,13 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
     setSync(restarted);
   }, []);
 
+  /** Moves the decks' set positions with their tracks after the running order changed (`remapSync`). */
+  const remap = useCallback((at: (position: number) => number | null) => {
+    const moved = remapSync(syncRef.current, at);
+    syncRef.current = moved;
+    setSync(moved);
+  }, []);
+
   return {
     status,
     connect,
@@ -206,6 +214,7 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
     readPositions: builtIn ? readPositions : null,
     sync,
     reset,
+    remap,
     now: sync.now,
     next: upNext(sync, set),
     setNow,

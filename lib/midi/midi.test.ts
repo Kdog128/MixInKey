@@ -32,6 +32,7 @@ import {
   describePerformEvent,
   initialSync,
   refresh,
+  remapSync,
   restartSync,
   setNowPlaying,
   upNext,
@@ -344,6 +345,24 @@ describe("set sync", () => {
       ["now_playing_changed", 4_000, 1, 0, null],
     ]);
     expect(sync.now).toBe(0);
+  });
+
+  it("follows a loaded track to its new position when the running order changes", () => {
+    const loaded = play([
+      [0, [...ddj400.crossfader(64), ...ddj400.fader(1, 127), ...ddj400.fader(2, 0)]],
+      [100, [...ddj400.load(1), ...ddj400.load(2), ...ddj400.play(1)]],
+    ]).sync;
+    expect(loaded.deckTrack).toEqual({ 1: 0, 2: 1 });
+
+    // Swap: the track at 2 comes up next, so deck 2's track moves from 1 to 2.
+    const swapped = remapSync(loaded, (p) => [0, 2, 1][p] ?? null);
+    const { events } = play([[1_000, [...ddj400.play(2), ...ddj400.fader(2, 127)]], [2_000, ddj400.fader(1, 0)]], swapped);
+    expect(brief(events).filter(([type]) => type === "track_started" || type === "now_playing_changed")).toEqual([
+      ["track_started", 1_000, 2, 2, null],
+      ["now_playing_changed", 2_000, 2, 2, 0],
+    ]);
+    // A track that left the set (skipped) no longer names a position.
+    expect(remapSync(loaded, (p) => (p === 1 ? null : p)).deckTrack).toEqual({ 1: 0, 2: null });
   });
 
   it("advances on a hard crossfader cut", () => {

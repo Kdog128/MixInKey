@@ -12,7 +12,8 @@
  *   (controller inference, or the Live sync panel's own Back/Next) become
  *   `go_to` steps, its deck events are logged (`controllerLogEvent`), and
  *   after our own steps its now playing is set to ours (`setNow`), so the
- *   next LOAD puts the right track on a deck.
+ *   next LOAD puts the right track on a deck. When the running order changes,
+ *   the decks' set positions move with their tracks (`remap`).
  * - The live state is kept in this browser per set (`LIVE_KEY`), so a reload
  *   or a crash in the booth carries on where the set was. Ending the set
  *   clears it; `restart` begins a fresh session.
@@ -135,7 +136,15 @@ export function usePerformSession(set: PerformSetInfo) {
   const liveSet = useMemo(() => ({ length: order.length, durationAt: (p: number) => order[p]?.duration_ms || null }), [order]);
   const controller = useControllerSync(liveSet, onControllerEvent);
   const playing = playingIndex(live.state);
-  const { now: controllerNow, setNow, reset: resetController } = controller;
+  const { now: controllerNow, setNow, reset: resetController, remap } = controller;
+  // The controller knows the decks by set position: when the running order changes (Play next, Swap, Skip, an off-plan pick, a request), they move with their tracks.
+  const keysRef = useRef(order.map((t) => t.key));
+  useEffect(() => {
+    const before = keysRef.current;
+    keysRef.current = order.map((t) => t.key);
+    const at = new Map(keysRef.current.map((key, i) => [key, i]));
+    remap((position) => at.get(before[position]) ?? null);
+  }, [order, remap]);
   useEffect(() => {
     if (playing != null && live.state.endedAt == null && controllerNow !== playing) setNow(playing);
   }, [playing, controllerNow, setNow, live.state.endedAt]);

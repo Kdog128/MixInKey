@@ -8,7 +8,7 @@ Used by the Set Planner's **Live sync** panel (`components/perform/live-sync-pan
 | --- | --- | --- |
 | `mapping.ts` | MIDI bytes → controls. Holds the built-in DDJ-400 map and learn mode. | `parseMidi`, `readControl`, `DDJ_400`, `DDJ_400_POSITION_QUERY`, `builtInMapping`, `LEARN_CONTROLS`, `bindingFromMessage`, `learnFrom`, `withBinding`, `isCompleteMapping`, `load/saveLearnedMapping` |
 | `mixer.ts` | Deck transport (Rekordbox rules), levels, and the live-deck inference with its confidence score. | `applyControl`, `deckLevel`, `readLive`, `confidenceLabel`, `SILENT_LEVEL`, `SWITCH_MARGIN`, `OVERRUN_MS` |
-| `sync.ts` | Set tracking: LOAD assigns the next set position, a deck going live advances now-playing, and every step emits `PerformEvent`s. | `applyEvent`, `setNowPlaying` (manual override), `upNext`, `refresh`, `describePerformEvent`, `PerformEvent` |
+| `sync.ts` | Set tracking: LOAD assigns the next set position, a deck going live advances now-playing, and every step emits `PerformEvent`s. | `applyEvent`, `setNowPlaying` (manual override), `upNext`, `refresh`, `restartSync`, `remapSync` (the running order changed), `describePerformEvent`, `PerformEvent` |
 | `web-midi.ts` | Browser access: support check, input list, listening to an input (closing the port when done), watching devices, message timestamps, SysEx sending. | `webMidiSupported`, `listInputs`, `listenToInput`, `watchPorts`, `messageTime`, `sendSysex` |
 | `use-controller-sync.ts` | The React hook that composes everything above. | `useControllerSync`, `ControllerSync` |
 
