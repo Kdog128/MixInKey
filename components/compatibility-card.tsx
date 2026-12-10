@@ -259,7 +259,7 @@ async function fetchBridgeTracksOnce(
     if (existing) return existing;
   }
 
-  const promise = (async () => {
+  const promise = (async (): Promise<BridgeTracksResponse> => {
     const url = bust
       ? "/api/recommendations/bridge?bust=1"
       : "/api/recommendations/bridge";
