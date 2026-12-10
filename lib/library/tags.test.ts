@@ -24,6 +24,23 @@ function countingBlob(b: Uint8Array) {
   return { blob: fake, bytesRead: () => ranges.reduce((n, r) => n + r, 0), reads: () => ranges.length };
 }
 
+describe("read failures", () => {
+  it("passes on a failed read after the first bytes instead of an empty result the scan would keep", async () => {
+    // A FLAC with large artwork before its comments: the comments are read in a second range, which fails.
+    const inner = blob(flac(["TITLE=Behind the art"], { picture: 200_000 }));
+    const failing = {
+      size: inner.size,
+      slice(start = 0, end?: number) {
+        const part = inner.slice(start, end);
+        return start === 0 ? part : ({ arrayBuffer: () => Promise.reject(new DOMException("The file could not be read.", "NotReadableError")) } as Blob);
+      },
+    } as Blob;
+    await expect(readTags(failing)).rejects.toThrow("could not be read");
+    // Garbage still reads as empty.
+    expect(await read(utf8("not audio at all"))).toEqual({ format: null, ...empty });
+  });
+});
+
 describe("parseBpm", () => {
   it.each([
     ["124", 124], ["124.00", 124], ["124,5", 124.5], [" 128 ", 128], ["123.456", 123.46], [126, 126],
