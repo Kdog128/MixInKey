@@ -47,7 +47,7 @@ ranked by `blendScore` (`next-track.ts`):
 A pick needs style ≥ `MIN_STYLE` (0.4) and score ≥ `MIN_QUALITY` (0.55). After
 the bar, `SOURCE_LIFT` ranks the DJ's own playlists (+0.1) and DJ sets (+0.05)
 first, a vibe (`context.energy` with known energies) moves picks by
-(`energyFit` − 0.5) × `VIBE_WEIGHT` (0.3), then the DJ's 🔥/🧊 (`personal.ts`, below) lift picks they lean towards
+(`energyFit` − 0.5) × `VIBE_WEIGHT` (0.3), AI picks included (`gradeTracks` reads their energies), then the DJ's 🔥/🧊 (`personal.ts`, below) lift picks they lean towards
 and drop songs they 🧊'd (AI picks too; their style tags are read with
 `styleTags`, as grading reads them), and tracks from their last 3 Perform sets sink by 0.25.
 In the browser, owned tracks (the Prep library scan) get +0.1 (`library.ts`).
