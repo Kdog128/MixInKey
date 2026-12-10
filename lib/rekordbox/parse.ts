@@ -139,6 +139,7 @@ export function parseRekordboxXml(xml: string): RekordboxLibrary {
   const pending: { name: string; path: string[]; byLocation: boolean; keys: string[] }[] = [];
   const nodes: OpenNode[] = [];
   const stack: string[] = [];
+  let selfClosed = false;
   let product: RekordboxLibrary["product"] = null;
   let root: string | null = null;
 
@@ -163,8 +164,14 @@ export function parseRekordboxXml(xml: string): RekordboxLibrary {
           if (node?.playlist && attributes.Key != null) node.keys.push(attributes.Key);
         }
         if (!selfClosing) stack.push(name);
+        selfClosed = selfClosing;
       },
       close(name) {
+        // scanXml closes a self-closing tag right after opening it; it never opened a NODE here, so it mustn't close the parent one.
+        if (selfClosed) {
+          selfClosed = false;
+          return;
+        }
         if (stack[stack.length - 1] === name) stack.pop();
         if (name === "NODE" && nodes.length > 0) {
           const node = nodes.pop()!;
