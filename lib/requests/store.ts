@@ -163,9 +163,11 @@ interface SessionRow {
   settings: Record<string, unknown> | null;
 }
 
+const sessionNotFound = () => new GigStoreError("not_found", "Session not found. Start the set first: requests need the set saved on the server.");
+
 async function ownSession(db: Db, clientId: string, sessionId: string): Promise<SessionRow> {
   const data = await rows(db.from("perform_sessions").select("id, gig_id, status, settings").eq("id", sessionId).eq("client_id", clientId).maybeSingle(), "load session");
-  if (!data) throw new GigStoreError("not_found", "Session not found. Start the set first: requests need the set saved on the server.");
+  if (!data) throw sessionNotFound();
   return data as SessionRow;
 }
 
@@ -181,11 +183,35 @@ export async function closeRequests(db: Db, clientId: string, sessionId: string)
 
 const nowOf = (settings: Record<string, unknown> | null): NowPlaying | null => (settings?.requests_now as NowPlaying | null | undefined) ?? null;
 
+/** Tries at writing now playing before giving up on a session whose settings keep changing under it. */
+const SETTINGS_ATTEMPTS = 5;
+
+/**
+ * Writes `requests_now` into the session's settings, leaving every other key
+ * as it is on the server. The crowd screen's publish shares `settings` and
+ * also writes on every track change, so the write only lands if the row is
+ * unchanged since it was read (`updated_at`, bumped by a trigger); otherwise
+ * it reads again and retries.
+ */
 export async function publishNowPlaying(db: Db, clientId: string, sessionId: string, now: NowPlaying | null): Promise<void> {
-  const session = await ownSession(db, clientId, sessionId);
-  const settings = { ...(session.settings ?? {}), requests_now: now };
-  const { error } = await db.from("perform_sessions").update({ settings }).eq("id", sessionId).eq("client_id", clientId);
-  if (error) fail(error, "publish now playing");
+  for (let attempt = 0; attempt < SETTINGS_ATTEMPTS; attempt++) {
+    const session = (await rows(db.from("perform_sessions").select("settings, updated_at").eq("id", sessionId).eq("client_id", clientId).maybeSingle(), "load session")) as {
+      settings: Record<string, unknown> | null;
+      updated_at: string;
+    } | null;
+    if (!session) throw sessionNotFound();
+    const settings = { ...(session.settings ?? {}), requests_now: now };
+    const { data, error } = await db
+      .from("perform_sessions")
+      .update({ settings })
+      .eq("id", sessionId)
+      .eq("client_id", clientId)
+      .eq("updated_at", session.updated_at)
+      .select("id");
+    if (error) fail(error, "publish now playing");
+    if ((data ?? []).length > 0) return;
+  }
+  fail({ message: "the session's settings kept changing" }, "publish now playing");
 }
 
 async function reactionTotals(db: Db, clientId: string, sessionId: string, position: number): Promise<ReactionCounts> {
