@@ -75,7 +75,11 @@ function seedMemory(): void {
   if (isMockMode()) for (const r of MOCK_GOLDEN_RATINGS) memory.ratings.set(keyOf(r), r);
 }
 
-/** The golden seeds in lab order: the table's rows, or `GOLDEN_SEEDS` until it exists. */
+/**
+ * The golden seeds in lab order: the table's rows, or `GOLDEN_SEEDS` until it
+ * exists (or while it's empty). Throws `GoldenStoreError` if it can't be read:
+ * seeds the owner added to it would be missing, and scoring would drop them.
+ */
 export async function listSeeds(): Promise<GoldenSeed[]> {
   if (isMockMode()) return MOCK_GOLDEN_SEEDS;
   const supabase = db();
@@ -91,7 +95,7 @@ export async function listSeeds(): Promise<GoldenSeed[]> {
         ...(paired_with ? { paired_with } : {}),
       })) as GoldenSeed[];
     }
-    if (error) tablesAreMissing(error.message);
+    if (error) checkRead(error, "golden seeds");
   }
   return GOLDEN_SEEDS;
 }
