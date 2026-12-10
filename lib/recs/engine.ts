@@ -46,7 +46,7 @@ import {
 } from "@/lib/recs/next-track";
 import { trackKey } from "@/lib/recs/normalize";
 import { personalLift, type PersonalSignals } from "@/lib/recs/personal";
-import { varied } from "@/lib/recs/variety";
+import { onePerArtist, varied } from "@/lib/recs/variety";
 import type { Defer, RecsProviders } from "@/lib/recs/providers";
 
 export type RecsMode = "next" | "bridge" | "set" | "bench";
@@ -196,13 +196,18 @@ async function aiPicks(
   return { picks: (outcome?.picks ?? []).map(ranked), ...(outcome?.message && outcome.status !== "ok" ? { message: outcome.message } : {}) };
 }
 
-/** `next` and `set`: picks out of the last seed, blended with AI picks. */
+/**
+ * `next` and `set`: picks out of the last seed, blended with AI picks, one
+ * per artist. `vary: false` returns the plain ranking, for bench to merge
+ * across seeds before it picks one per artist.
+ */
 async function nextFor(
   seeds: NextTrackSeed[],
   context: RecsContext,
   count: number,
   sources: RecsSource[] | undefined,
-  options: RecsOptions
+  options: RecsOptions,
+  { vary = true }: { vary?: boolean } = {}
 ): Promise<RecsResult> {
   const seed = seeds.at(-1)!;
   const previous = seeds.at(-2);
@@ -248,7 +253,8 @@ async function nextFor(
     const score = Math.round(Math.max(0, Math.min(1, p.score + personal.lift)) * 1000) / 1000;
     return [{ ...p, score, ...(personal.reason ? { reason: `${p.reason} · ${personal.reason}` } : {}) }];
   });
-  const tracks = varied(merge([(outcome?.tracks ?? []).map(ranked), aiShown]), count);
+  const blended = merge([(outcome?.tracks ?? []).map(ranked), aiShown]);
+  const tracks = vary ? varied(blended, count) : blended.slice(0, count);
   return {
     tracks,
     sourcesUsed: sourcesOf(tracks),
@@ -296,13 +302,18 @@ export async function getRecommendations(request: RecsRequest, options: RecsOpti
         recent.map((seed) =>
           // Wider than `count` per seed, so a track that fits several seeds survives to get its bonus.
           // Every seed stays out by song (another release of one is still that track), not just by id.
-          nextFor([seed], { ...context, setSoFar: [...(context.setSoFar ?? []), ...seeds], exclude, pairedWith: context.pairedWith ?? null }, count * recent.length, sources, {
-            ...options,
-            budgetMs,
-          })
+          nextFor(
+            [seed],
+            { ...context, setSoFar: [...(context.setSoFar ?? []), ...seeds], exclude, pairedWith: context.pairedWith ?? null },
+            count * recent.length,
+            sources,
+            { ...options, budgetMs },
+            // Each seed's full ranking: one per artist comes after the merge, so a track that fits several seeds gets its bonus.
+            { vary: false }
+          )
         )
       );
-      const tracks = merge(results.map((r) => r.tracks), BENCH_MULTI_SEED_BONUS).slice(0, count);
+      const tracks = onePerArtist(merge(results.map((r) => r.tracks), BENCH_MULTI_SEED_BONUS)).slice(0, count);
       return {
         tracks,
         sourcesUsed: sourcesOf(tracks),
