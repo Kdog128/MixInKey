@@ -1,8 +1,10 @@
 /**
  * Serves the public gigs feed (`/feeds/<token>/gigs.json` and `.ics`): no
  * visitor header, CORS open so any site can fetch the JSON from the browser,
- * cached for 5 minutes, and kept out of search engines. An unknown token is
- * a 404; a database without the feed tables is a 503.
+ * cached for a minute (never served stale, so a replaced or turned-off link,
+ * or an unpublished gig, is gone within a minute), and kept out of search
+ * engines. An unknown token is a 404; a database without the feed tables is
+ * a 503.
  *
  * Used by `app/feeds/[token]/gigs.{json,ics}/route.ts`. Key export:
  * `serveGigFeed`.
@@ -15,7 +17,7 @@ import { createSupabaseServerClient } from "@/lib/supabase";
 
 const HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=3600",
+  "Cache-Control": "public, max-age=60, s-maxage=60",
   "X-Robots-Tag": "noindex",
 };
 

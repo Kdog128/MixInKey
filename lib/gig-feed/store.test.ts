@@ -10,6 +10,8 @@ import {
   savePublication,
 } from "@/lib/gig-feed/store";
 import { createGig, deleteGig, GigStoreError, listGigs } from "@/lib/gigs/store";
+import { NextRequest } from "next/server";
+import { serveGigFeed } from "@/lib/gig-feed/serve";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 
@@ -196,5 +198,23 @@ describe("before the migration", () => {
     expect(await code(loadPublicFeed(noFeed, "whatever-0123456789abcdef", ORIGIN))).toBe("needs_migration");
     expect(await code(getPublication(noFeed, A, await gigId(A, "Blue Light Friday"), ORIGIN))).toBe("needs_migration");
     expect((await listGigs(noFeed, A)).length).toBe(3);
+  });
+});
+
+describe("serveGigFeed", () => {
+  it("lets caches keep the feed for a minute, never stale, so a replaced or turned-off link is gone within a minute", async () => {
+    vi.stubEnv("MOCK_APIS", "1");
+    const feed = await saveFeed(db, A, { title: "DJ KYN" }, ORIGIN);
+    const token = tokenOf(feed.json_url);
+    const res = await serveGigFeed(new NextRequest(`${ORIGIN}/feeds/${token}/gigs.json`), token, "json");
+    expect(res.status).toBe(200);
+    const cache = res.headers.get("Cache-Control")!;
+    expect(cache).not.toMatch(/stale-while-revalidate|stale-if-error/);
+    for (const [, seconds] of cache.matchAll(/max-age=(\d+)/g)) expect(Number(seconds)).toBeLessThanOrEqual(60);
+
+    await deleteFeed(db, A);
+    const gone = await serveGigFeed(new NextRequest(`${ORIGIN}/feeds/${token}/gigs.json`), token, "json");
+    expect(gone.status).toBe(404);
+    expect(gone.headers.get("Cache-Control")).toBe("no-store");
   });
 });
