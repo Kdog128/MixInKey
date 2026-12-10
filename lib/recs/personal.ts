@@ -18,8 +18,8 @@
  * Used by `next-track.ts` (grading), the next-track route
  * (`loadPersonalSignals`) and `app/api/recommendations/react` (`recordReaction`).
  */
-import { getTaste, saveTaste, type Db } from "@/lib/dig/store";
-import { learnFromReaction, splitArtistNames, type LearnedSignals } from "@/lib/dig/taste";
+import { getTaste, type Db } from "@/lib/dig/store";
+import { emptyLearned, learnFromReaction, readLearned, splitArtistNames, type LearnedSignals, type ReactedTrack } from "@/lib/dig/taste";
 import { foldText } from "@/lib/dig/text";
 import { trackKey } from "@/lib/recs/normalize";
 
@@ -111,10 +111,35 @@ export async function loadPersonalSignals(
   return signals;
 }
 
+/** Attempts at writing learned taste before giving up on a visitor whose taste keeps changing underneath. */
+const LEARN_ATTEMPTS = 5;
+
+/**
+ * `change` applied to the visitor's learned taste as one compare-and-swap on
+ * `updated_at`: if another write lands between the read and the write (a
+ * second 🔥 in another tab), re-read and apply it again, so neither is lost.
+ */
+async function updateLearned(db: Db, clientId: string, change: (learned: LearnedSignals) => LearnedSignals): Promise<LearnedSignals> {
+  for (let attempt = 0; attempt < LEARN_ATTEMPTS; attempt++) {
+    const read = await db.from("taste_profiles").select("learned, updated_at").eq("client_id", clientId).maybeSingle();
+    if (read.error) throw new Error(`load taste: ${read.error.message}`);
+    const row = read.data as { learned: unknown; updated_at: string } | null;
+    const learned = change(row ? readLearned(row.learned) : emptyLearned());
+    const write = row
+      ? await db.from("taste_profiles").update({ learned }).eq("client_id", clientId).eq("updated_at", row.updated_at).select("client_id")
+      : await db.from("taste_profiles").insert({ client_id: clientId, learned }).select("client_id");
+    // No row matched (or another request created it first): someone else wrote. Try again on their result.
+    if (!write.error && (write.data ?? []).length > 0) return learned;
+    if (write.error && write.error.code !== "23505") throw new Error(`save taste: ${write.error.message}`);
+  }
+  throw new Error("save taste: it kept changing; try again");
+}
+
 /**
  * 🔥/🧊 on a recommended track, or `null` to take it back, as Dig records
  * one: a `track_reactions` row (context `recs`) and the learned artist and
- * style scores. A changed reaction undoes the old one's learning first.
+ * style scores. A changed reaction undoes the old one's learning first, with
+ * the artist and genres it was learned from (the row's snapshot).
  */
 export async function recordReaction(
   db: Db,
@@ -124,7 +149,7 @@ export async function recordReaction(
 ): Promise<LearnedSignals> {
   const standing = await db
     .from("track_reactions")
-    .select("reaction")
+    .select("reaction, title, artist, track")
     .eq("client_id", clientId)
     .eq("context", CONTEXT)
     .eq("spotify_id", track.spotify_id)
@@ -132,14 +157,21 @@ export async function recordReaction(
     .order("created_at", { ascending: false })
     .limit(1);
   if (standing.error) throw new Error(`load reaction: ${standing.error.message}`);
-  const current = ((standing.data ?? [])[0] as { reaction: PersonalReaction } | undefined)?.reaction ?? null;
-  const taste = await getTaste(db, clientId);
-  if (current === reaction) return taste.learned;
+  type Standing = { reaction: PersonalReaction; title: string; artist: string; track: { genres?: unknown } | null };
+  const row = (standing.data ?? [])[0] as Standing | undefined;
+  const current = row?.reaction ?? null;
+  if (current === reaction) return (await getTaste(db, clientId)).learned;
 
-  const learning = { title: track.name, artist: track.artist, genres: track.genres };
-  let learned = taste.learned;
+  const learning: ReactedTrack = { title: track.name, artist: track.artist, genres: track.genres };
+  // Undo exactly what was learned then: today's request may carry other genres.
+  const learnt: ReactedTrack | null = row
+    ? {
+        title: row.title,
+        artist: row.artist,
+        genres: Array.isArray(row.track?.genres) ? row.track.genres.filter((g): g is string => typeof g === "string") : track.genres,
+      }
+    : null;
   if (current) {
-    learned = learnFromReaction(learned, learning, current, { undo: true });
     const removed = await db
       .from("track_reactions")
       .delete()
@@ -150,7 +182,6 @@ export async function recordReaction(
     if (removed.error) throw new Error(`undo reaction: ${removed.error.message}`);
   }
   if (reaction) {
-    learned = learnFromReaction(learned, learning, reaction);
     const saved = await db.from("track_reactions").insert({
       client_id: clientId,
       context: CONTEXT,
@@ -163,5 +194,8 @@ export async function recordReaction(
     });
     if (saved.error) throw new Error(`save reaction: ${saved.error.message}`);
   }
-  return (await saveTaste(db, clientId, { learned })).learned;
+  return updateLearned(db, clientId, (learned) => {
+    const undone = current && learnt ? learnFromReaction(learned, learnt, current, { undo: true }) : learned;
+    return reaction ? learnFromReaction(undone, learning, reaction) : undone;
+  });
 }
