@@ -72,6 +72,11 @@ export function initialSync(): SyncState {
   };
 }
 
+/** The set starting again: no deck holds a set position and nothing is playing. The mixer keeps its faders, since the hardware hasn't moved. */
+export function restartSync(sync: SyncState): SyncState {
+  return { ...sync, now: null, deckTrack: { 1: null, 2: null }, started: { 1: false, 2: false } };
+}
+
 /** The set position after everything already playing or loaded, or null past the end. */
 function nextPosition(sync: SyncState, deck: DeckId, set: SetInfo): number | null {
   const base = Math.max(sync.now ?? -1, sync.deckTrack[otherDeck(deck)] ?? -1);

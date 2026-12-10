@@ -32,6 +32,7 @@ import {
   describePerformEvent,
   initialSync,
   refresh,
+  restartSync,
   setNowPlaying,
   upNext,
   type PerformEvent,
@@ -325,6 +326,24 @@ describe("set sync", () => {
     expect(sync.now).toBe(1);
     expect(upNext(sync, set)).toBe(2);
     expect(events.every((e) => e.source === "controller")).toBe(true);
+  });
+
+  it("starts again from track 1 after a restart, with the faders where they are", () => {
+    const played = play([
+      [0, [...ddj400.crossfader(64), ...ddj400.fader(1, 127), ...ddj400.fader(2, 0)]],
+      [100, [...ddj400.load(1), ...ddj400.load(2), ...ddj400.play(1)]],
+      [1_000, [...ddj400.play(2), ...ddj400.fader(2, 127)]],
+      [2_000, [...ddj400.fader(1, 0), ...ddj400.play(1)]],
+    ]).sync;
+    expect(played.now).toBe(1);
+
+    const { sync, events } = play([[3_000, [...ddj400.load(1), ...ddj400.fader(1, 127), ...ddj400.play(1)]], [4_000, ddj400.fader(2, 0)]], restartSync(played));
+    expect(brief(events).filter(([type]) => type !== "transition_started" && type !== "transition_ended" && type !== "track_stopped")).toEqual([
+      ["track_loaded", 3_000, 1, 0, null],
+      ["track_started", 3_000, 1, 0, null],
+      ["now_playing_changed", 4_000, 1, 0, null],
+    ]);
+    expect(sync.now).toBe(0);
   });
 
   it("advances on a hard crossfader cut", () => {

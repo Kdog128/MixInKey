@@ -18,6 +18,7 @@ import {
   applyEvent,
   initialSync,
   refresh,
+  restartSync,
   setNowPlaying,
   upNext,
   type PerformEvent,
@@ -178,6 +179,13 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
     }
   }, [input, builtIn]);
 
+  /** Starts the set again from track 1 (`restartSync`); the connection, mapping and faders stay. */
+  const reset = useCallback(() => {
+    const restarted = restartSync(syncRef.current);
+    syncRef.current = restarted;
+    setSync(restarted);
+  }, []);
+
   return {
     status,
     connect,
@@ -197,6 +205,7 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
     lastMessage,
     readPositions: builtIn ? readPositions : null,
     sync,
+    reset,
     now: sync.now,
     next: upNext(sync, set),
     setNow,

@@ -135,13 +135,17 @@ export function usePerformSession(set: PerformSetInfo) {
   const liveSet = useMemo(() => ({ length: order.length, durationAt: (p: number) => order[p]?.duration_ms || null }), [order]);
   const controller = useControllerSync(liveSet, onControllerEvent);
   const playing = playingIndex(live.state);
-  const { now: controllerNow, setNow } = controller;
+  const { now: controllerNow, setNow, reset: resetController } = controller;
   useEffect(() => {
     if (playing != null && live.state.endedAt == null && controllerNow !== playing) setNow(playing);
   }, [playing, controllerNow, setNow, live.state.endedAt]);
 
   const act = useCallback((action: PerformAction) => apply(action), [apply]);
-  const restart = useCallback(() => commit(fresh(setRef.current.tracks)), [commit]);
+  // A restart starts the set again, controller included: its old deck positions would send the next LOAD past track 1.
+  const restart = useCallback(() => {
+    commit(fresh(setRef.current.tracks));
+    resetController();
+  }, [commit, resetController]);
 
   return { state: live.state, sessionId: live.sessionId, act, restart, controller, log };
 }
