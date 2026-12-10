@@ -80,7 +80,7 @@ export function GigDetail({ id }: { id: string }) {
             </div>
             {/* Keyed on the brief, so a brief started from the venue shows in the form. */}
             <GigDetailsForm key={gig.brief} gig={gig} onSave={save} />
-            <GigMashupIdeasCard gigId={gig.id} />
+            <GigMashupIdeasCard gigId={gig.id} setIds={gig.sets.map((s) => s.id)} />
             <GigPublicationCard gig={gig} />
             <DeleteGig gig={gig} />
           </>
