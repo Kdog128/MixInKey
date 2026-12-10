@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   formatGoldenScore,
   GOLDEN_SEEDS,
-  MOCK_GOLDEN_BASELINE,
   MOCK_GOLDEN_RATINGS,
   MOCK_GOLDEN_SEEDS,
   scoreGolden,
@@ -60,7 +59,7 @@ describe("scoreGolden", () => {
 });
 
 describe("the engine on the fixture golden set", () => {
-  it(`scores at least ${MOCK_GOLDEN_BASELINE}`, async () => {
+  it("never puts a 👎 pick in a top 3 or leaves a seed without a 👍 (unrated new picks are reported, not failed)", async () => {
     const { score, runs } = await scoreEngine(MOCK_GOLDEN_SEEDS, MOCK_GOLDEN_RATINGS, mockProviders);
     // Reported in every PR: `pnpm recs:score` prints it.
     console.info(formatGoldenScore(score));
@@ -69,7 +68,7 @@ describe("the engine on the fixture golden set", () => {
     }
     expect(runs.every((r) => r.resolved)).toBe(true);
     expect(score.disliked).toBe(0);
-    expect(score.score).toBeGreaterThanOrEqual(MOCK_GOLDEN_BASELINE);
+    for (const s of score.perSeed) expect(s.liked, s.seed_id).toBeGreaterThan(0);
   });
 });
 

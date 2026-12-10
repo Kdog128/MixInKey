@@ -114,9 +114,9 @@ describe("getRecommendations", () => {
       getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR, energy } }, options);
     const [up, down] = await Promise.all([run("up"), run("down")]);
     // Seed energy 0.78. Build: Static Bloom 0.84, the John Summit remix 0.80, Pressure Point 0.90.
-    // Cool down: Late Checkout 0.74 and Hold The Floor 0.62 lead.
+    // Cool down: Late Checkout 0.74 and Concrete Bloom 0.66 lead.
     for (const t of up.tracks.filter((t) => !t.wildcard)) expect(t.reason).toMatch(/^Lifts the energy · /);
-    expect(down.tracks.slice(0, 2).map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)"]);
+    expect(down.tracks.slice(0, 2).map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Concrete Bloom"]);
     for (const t of down.tracks.slice(0, 2)) expect(t.reason).toMatch(/^Brings the energy down · /);
   });
 
@@ -125,8 +125,8 @@ describe("getRecommendations", () => {
     const artists = result.tracks.flatMap((t) => t.artist.split(", "));
     expect(new Set(artists).size).toBe(artists.length); // Late Checkout gives way: Static Bloom is Kilo Harbor too
     expect(result.tracks.map((t) => Boolean(t.wildcard))).toEqual([false, false, true]);
-    // Static Bloom (9A, a boost) and the remix (8A, same key) leave Hold The Floor's energy drop (7A) as the new direction.
-    expect(result.tracks[2]).toMatchObject({ name: "Hold The Floor (Extended Mix)", compatibility: { type: "energy_drop" } });
+    // Static Bloom (DJ sets) and the John Summit remix (label graph) leave Warehouse Prayer, found in playlists, as the new source.
+    expect(result.tracks[2]).toMatchObject({ name: "Warehouse Prayer", source: "playlists" });
     expect(result.tracks[2].reason).toMatch(/^Wildcard · /);
   });
 
@@ -362,6 +362,28 @@ describe("getRecommendations", () => {
     const result = await getRecommendations({ mode: "bench", seeds: [radioEdit, seedOf(TRACK_2.id)], count: 6 }, options);
     expect(result.tracks.length).toBeGreaterThan(0);
     expect(result.tracks.map((t) => t.name).join("\n")).not.toMatch(/Static Bloom/);
+  });
+
+  it("next: one per artist still fills the list when one artist dominates the best picks", async () => {
+    const seed = seedOf(TRACK_2.id);
+    const real = await mockProviders.cachePool();
+    const like = real.find((r) => r.title?.startsWith("Late Checkout")) ?? real[0];
+    // Eight close matches by one artist come first in the cache's own order.
+    const prolific = Array.from({ length: 8 }, (_, i) => ({
+      ...like,
+      spotify_id: `prolific-${i}`,
+      title: `Prolific Cut ${i + 1}`,
+      artist: "Prolific DJ",
+      bpm: seed.bpm,
+      camelot_label: seed.camelot,
+    }));
+    const providers = { ...mockProviders, cachePool: async () => [...prolific, ...real] };
+    const result = await getRecommendations(
+      { mode: "next", seeds: [seed], context: { pairedWith: PAIR }, count: 3, sources: ["cache"] },
+      { ...options, providers }
+    );
+    expect(result.tracks).toHaveLength(3);
+    expect(new Set(result.tracks.map((t) => t.artist)).size).toBe(3);
   });
 
   it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {
