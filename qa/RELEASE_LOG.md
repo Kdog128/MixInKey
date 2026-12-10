@@ -68,3 +68,4 @@ The release agent's timestamped steps, blockers and judgment calls (Murmur agent
   - #118: unit tests pass; e2e matches `main`'s known failures.
   - #125: build passes; gig-feed, prep and full-screen e2e 9/9.
   - Added a CHANGELOG entry for the review fixes now live.
+- **23:16** Post-merge check of #104 on production (read-only, fake token, phone): an expired `/request/<token>` page polls once in 16 s (was every 5 s), loads 0 cover images, renders no app nav, and sends no writes. `main` 5f34bca deploy is green.
