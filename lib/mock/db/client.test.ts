@@ -765,13 +765,13 @@ describe("rpc (research run claims)", () => {
     const learned = { artists: { a: 1 }, styles: {}, notes: [] };
     const standing = async () => ok(await db.from("track_reactions").select("id, reaction, context, track").eq("client_id", A).eq("spotify_id", "sp1"));
     const taste = async () =>
-      (await db.from("taste_profiles").select("learned, recs_overflow, updated_at").eq("client_id", A).maybeSingle()).data as Record<string, unknown> | null;
+      (await db.from("taste_profiles").select("learned, learned_overflow, updated_at").eq("client_id", A).maybeSingle()).data as Record<string, unknown> | null;
 
     expect(ok(await save({ p_row: fire, p_learned: learned, p_overflow: { artists: { a: 2 }, styles: {} } }))).toBe(true);
     const [first] = await standing();
     expect(first).toMatchObject({ reaction: "fire", context: "recs", track: fire.track });
     const profile = (await taste())!;
-    expect(profile).toMatchObject({ learned, recs_overflow: { artists: { a: 2 }, styles: {} } });
+    expect(profile).toMatchObject({ learned, learned_overflow: { artists: { a: 2 }, styles: {} } });
 
     // Worked out from a stale read: the rows or the taste moved on. Nothing changes.
     expect(await save({ p_row: fire, p_learned: learned })).toMatchObject({ data: false });

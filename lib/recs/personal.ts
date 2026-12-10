@@ -6,9 +6,10 @@
  * browser's 🔥/🧊 from the Set Planner and What's Next (`lib/set-feedback.ts`).
  * A 🔥 in What's Next teaches Dig and the Taste page too, and the other way round.
  * `recordReaction` saves a reaction and its learning in one transaction
- * (`recs_record_reaction`), so a double tap is learned from once, and keeps
- * what the ±5 cap holds back (`taste_profiles.recs_overflow`), so taking
- * reactions back in any order leaves exactly what the rest teach.
+ * (`recs_record_reaction`), so a double tap is learned from once. It learns
+ * with Dig's `relearn`, keeping what the ±5 cap holds back, so taking
+ * reactions back in any order (Dig's too) leaves exactly what the rest teach,
+ * and a reaction from before a taste reset takes nothing back.
  *
  * `personalLift` is added to a pick's score after the quality bar, so taste
  * reorders verified picks but never lets a weaker one in:
@@ -24,8 +25,8 @@
  * Used by `next-track.ts` (grading), `engine.ts` (AI picks), the next-track route
  * (`loadPersonalSignals`) and `app/api/recommendations/react` (`recordReaction`).
  */
-import { getTaste, type Db } from "@/lib/dig/store";
-import { emptyLearned, learnFromReaction, MAX_SCORE, readLearned, splitArtistNames, type LearnedSignals, type ReactedTrack } from "@/lib/dig/taste";
+import { getTaste, readLearnedProfile, type Db } from "@/lib/dig/store";
+import { forgotten, relearn, splitArtistNames, type LearnedScores, type LearnedSignals, type ReactedTrack } from "@/lib/dig/taste";
 import { foldText } from "@/lib/dig/text";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { trackKey } from "@/lib/recs/normalize";
@@ -135,38 +136,6 @@ async function superseded(db: Db, clientId: string, row: { id: unknown; title: s
   return latest != null && latest.id !== row.id && latest.reaction !== row.reaction;
 }
 
-/** Learned artist and style scores, or what the ±`MAX_SCORE` cap held back from them (`taste_profiles.recs_overflow`). */
-type Scores = Pick<LearnedSignals, "artists" | "styles">;
-
-/** ±1 per artist and style that 🔥/🧊 on `track` teaches (`undo`: takes back), as Dig's `learnFromReaction` picks them. */
-const teaching = (track: ReactedTrack, reaction: PersonalReaction, undo = false): Scores => learnFromReaction(emptyLearned(), track, reaction, { undo });
-
-/**
- * `learned` moved by `changes` with nothing lost to the cap: each score's
- * uncapped total (score + overflow + changes) is clamped to ±`MAX_SCORE`, and
- * what the clamp held back is kept as overflow. So undoing reactions in any
- * order, past either cap, lands exactly where the reactions left standing put it.
- */
-function shift(learned: LearnedSignals, overflow: Scores, changes: Scores[]): { learned: LearnedSignals; overflow: Scores } {
-  const next = { learned: { ...learned }, overflow: { artists: {}, styles: {} } as Scores };
-  for (const kind of ["artists", "styles"] as const) {
-    const totals: Record<string, number> = {};
-    for (const map of [learned[kind], overflow[kind], ...changes.map((c) => c[kind])]) {
-      for (const [key, value] of Object.entries(map)) totals[key] = (totals[key] ?? 0) + value;
-    }
-    const scores: Record<string, number> = {};
-    const held: Record<string, number> = {};
-    for (const [key, total] of Object.entries(totals)) {
-      const score = Math.max(-MAX_SCORE, Math.min(MAX_SCORE, total));
-      if (score !== 0) scores[key] = score;
-      if (score !== total) held[key] = total - score;
-    }
-    next.learned[kind] = scores;
-    next.overflow[kind] = held;
-  }
-  return next;
-}
-
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** Tracks started in the DJ's last `HISTORY_SETS` Perform sets: Spotify id and `trackKey` → when. None if the tables are missing. */
@@ -226,7 +195,9 @@ type StandingRow = {
   reaction: PersonalReaction;
   title: string;
   artist: string;
-  track: { genres?: unknown } | null;
+  created_at?: string;
+  /** `learned_at`: when a re-saved row was first learned from (else `created_at`). */
+  track: { genres?: unknown; learned_at?: unknown } | null;
 } & Record<string, unknown>;
 
 /** One reaction change, worked out from what was read: what it replaces, adds and makes the learned taste. */
@@ -238,9 +209,9 @@ interface Change {
   /** The learned taste after it, or null to leave the taste alone. */
   learned: LearnedSignals | null;
   /** What the cap holds back after it (saved with `learned`). */
-  overflow: Scores;
-  /** Whether `taste_profiles` has `recs_overflow` (the migration): without it, the overflow isn't kept. */
-  keepsOverflow: boolean;
+  overflow: LearnedScores;
+  /** Whether `taste_profiles` has `learned_overflow` (the migration): without it, the overflow isn't kept. */
+  tracked: boolean;
   /** `taste_profiles.updated_at` the change was worked out from (null: no profile yet). */
   tasteUpdatedAt: string | null;
 }
@@ -249,9 +220,9 @@ type Row = Record<string, unknown>;
 /**
  * What 🔥/🧊 (or `null`) on `track` changes, or just the current taste when
  * it changes nothing. A changed reaction undoes the old one's learning first,
- * with the artist and genres it was learned from (the row's snapshot), and
- * both move the uncapped totals (`shift`), so undoing is exact in any order
- * even past the ±5 cap. The reaction a release already has changes
+ * with the artist and genres it was learned from (the row's snapshot), unless
+ * it predates a taste reset, and both move the uncapped totals (`relearn`),
+ * so undoing is exact in any order even past the ±5 cap. The reaction a release already has changes
  * nothing, unless another release of the song (or Dig) reacted differently
  * since: then the release's row moves to the front, so the song goes by the
  * latest tap, learning nothing new.
@@ -271,25 +242,23 @@ async function planReaction(
       .eq("spotify_id", track.spotify_id)
       .in("reaction", ["fire", "ice"])
       .order("created_at", { ascending: false }),
-    // `*`: `recs_overflow` is there once the migration is.
+    // `*`: `learned_overflow` and `learned_reset_at` are there once the migration is.
     db.from("taste_profiles").select("*").eq("client_id", clientId).maybeSingle(),
   ]);
   if (standing.error) throw new Error(`load reaction: ${standing.error.message}`);
   if (taste.error) throw new Error(`load taste: ${taste.error.message}`);
   const before = (standing.data ?? []) as StandingRow[];
-  const profile = taste.data as { learned: unknown; updated_at: string; recs_overflow?: unknown } | null;
-  const learned = profile ? readLearned(profile.learned) : emptyLearned();
-  const { artists, styles } = readLearned(profile?.recs_overflow);
-  const overflow: Scores = { artists, styles };
-  const keepsOverflow = profile != null && "recs_overflow" in profile;
-  const tasteUpdatedAt = profile?.updated_at ?? null;
+  const profile = readLearnedProfile(taste.data as Record<string, unknown> | null);
+  const { overflow, tracked, updatedAt: tasteUpdatedAt } = profile;
   const row = before[0];
   const current = row?.reaction ?? null;
+  // When the standing reaction was learned from: a re-saved row keeps its first time, so a reset still forgets it.
+  const learnedAt = typeof row?.track?.learned_at === "string" ? row.track.learned_at : row?.created_at;
 
   if (current === reaction) {
-    if (!current || !(await superseded(db, clientId, row))) return learned;
+    if (!current || !(await superseded(db, clientId, row))) return profile.learned;
     const { id: _id, created_at: _createdAt, ...again } = row;
-    return { standing: before, row: again, learned: null, overflow, keepsOverflow, tasteUpdatedAt };
+    return { standing: before, row: { ...again, track: { ...row.track, learned_at: learnedAt } }, learned: null, overflow, tracked, tasteUpdatedAt };
   }
 
   // Undo what was learned then: today's request may carry other genres.
@@ -301,13 +270,11 @@ async function planReaction(
       }
     : null;
   const learning: ReactedTrack = { title: track.name, artist: track.artist, genres: track.genres };
-  const next = shift(learned, overflow, [
-    ...(current && learnt ? [teaching(learnt, current, true)] : []),
-    ...(reaction ? [teaching(learning, reaction)] : []),
-  ]);
-  // A new reaction adds its note, as Dig's does.
-  const notes = reaction ? learnFromReaction(learned, learning, reaction).notes : learned.notes;
-  const after = { learned: { ...next.learned, notes }, overflow: next.overflow, keepsOverflow, tasteUpdatedAt };
+  const next = relearn(profile, {
+    undo: current && learnt && !forgotten(learnedAt, profile.resetAt) ? { track: learnt, reaction: current } : null,
+    apply: reaction ? { track: learning, reaction } : null,
+  });
+  const after = { ...next, tracked, tasteUpdatedAt };
   if (!reaction) return { standing: before, row: null, ...after };
   return {
     standing: before,
@@ -390,7 +357,7 @@ async function saveInSteps(db: Db, clientId: string, change: Change): Promise<bo
       added = (saved.data as { id: unknown }).id;
     }
     if (!change.learned) return true;
-    const taste = { learned: change.learned, ...(change.keepsOverflow ? { recs_overflow: change.overflow } : {}) };
+    const taste = { learned: change.learned, ...(change.tracked ? { learned_overflow: change.overflow } : {}) };
     const write = change.tasteUpdatedAt
       ? await db
           .from("taste_profiles")

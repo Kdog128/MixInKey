@@ -8,7 +8,7 @@ import { POST as orderRoute } from "@/app/api/gigs/[id]/order/route";
 import { reactToTrack } from "@/lib/dig/pool";
 import { seedDugGig } from "@/lib/dig/pool.fixture";
 import { stepRun } from "@/lib/dig/research";
-import { getTaste, loadDigView, type Db } from "@/lib/dig/store";
+import { getTaste, loadDigView, resetLearned, type Db } from "@/lib/dig/store";
 import type { DigView } from "@/lib/dig/model";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
@@ -161,6 +161,33 @@ describe("reactions (KRATE_SPEC §6)", () => {
     const { artists } = (await getTaste(db, A)).learned;
     expect(artists["only in whats next"]).toBe(1);
     expect(Object.values(artists)).toEqual([1, 1]);
+  });
+
+  it("What's Next and Dig keep one uncapped total: taking back What's Next's 🔥s leaves Dig's", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    const artist = track.artist.split(",")[0].trim();
+    const key = artist.toLowerCase();
+    const picks = Array.from({ length: 5 }, (_, i) => ({ spotify_id: `wn-${i}`, name: `What's Next ${i}`, artist, genres: [] }));
+    for (const pick of picks) await recordReaction(db, A, pick, "fire");
+    await react(gigId, track.id, "fire"); // the 6th: held back by the cap
+    expect((await getTaste(db, A)).learned.artists[key]).toBe(5);
+    for (const pick of picks) await recordReaction(db, A, pick, null);
+    expect((await getTaste(db, A)).learned.artists[key]).toBe(1);
+    await react(gigId, track.id, null);
+    expect((await getTaste(db, A)).learned.artists[key]).toBeUndefined();
+  });
+
+  it("un-🔥 of a 🔥 from before a taste reset takes nothing back", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    await react(gigId, track.id, "fire");
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await resetLearned(db, A);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await react(gigId, track.id, null);
+    const { artists, styles } = (await getTaste(db, A)).learned;
+    expect({ artists, styles }).toEqual({ artists: {}, styles: {} });
   });
 
   it("un-🔥 undoes its learned signal", async () => {
