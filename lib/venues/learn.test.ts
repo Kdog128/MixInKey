@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { briefFromVenue, briefWithVenue, orderForVenue, startsFromVenue, venueBriefSentences } from "@/lib/venues/brief";
+import { briefFromVenue, briefWithVenue, orderForVenue, hasVenueOpening, venueBriefSentences } from "@/lib/venues/brief";
 import { learnVenueProfile, type GigLog } from "@/lib/venues/learn";
 import { effectiveProfile, toVenue } from "@/lib/venues/model";
 
@@ -169,7 +169,7 @@ describe("briefWithVenue", () => {
     expect(out.endsWith(`\n\n${own}`)).toBe(true);
     expect(out.startsWith("The Blue Light, San Francisco.")).toBe(true);
     expect(out.split("\n\n")[0].endsWith(".")).toBe(true);
-    expect(startsFromVenue(out, long)).toBe(true);
+    expect(hasVenueOpening(out, long)).toBe(true);
     expect(briefWithVenue("y".repeat(3990), long)).toBeNull();
   });
 
@@ -178,8 +178,10 @@ describe("briefWithVenue", () => {
     const stPaul = toVenue({ id: "v4", name: "St. Paul Club", city: "St. Paul" });
     const empty = effectiveProfile({}, learnVenueProfile([]));
     const added = briefWithVenue("", venueBriefSentences(stLouis, empty))!;
-    expect(startsFromVenue(added, venueBriefSentences(stLouis, empty))).toBe(true);
-    expect(startsFromVenue(added, venueBriefSentences(stPaul, empty))).toBe(false);
+    expect(hasVenueOpening(added, venueBriefSentences(stLouis, empty))).toBe(true);
+    expect(hasVenueOpening(added, venueBriefSentences(stPaul, empty))).toBe(false);
+    // Text the DJ wrote above it later doesn't make the card offer the venue again.
+    expect(hasVenueOpening(`Bring the vinyl.\n\n${added}`, venueBriefSentences(stLouis, empty))).toBe(true);
   });
 });
 

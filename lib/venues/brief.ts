@@ -5,14 +5,14 @@
  *   room, the crowd, the usual hours, when and at what tempo it peaks, what
  *   works, what got iced), for the DJ to edit.
  * - `venueBriefSentences`: the same opening as sentences, the room first.
- * - `briefWithVenue` / `startsFromVenue`: that opening put in front of the
+ * - `briefWithVenue` / `hasVenueOpening`: that opening put in front of the
  *   gig's brief within the brief's 4,000 characters, and whether it's there.
  * - `orderForVenue`: applies a venue's profile to recommendations from
  *   `lib/recs` without changing the engine: tracks iced at the venue go, and
  *   tracks in the room's peak BPM range come first (stable otherwise).
  *
  * Used by `components/venues/*`. Key exports: `briefFromVenue`,
- * `venueBriefSentences`, `briefWithVenue`, `startsFromVenue`, `orderForVenue`.
+ * `venueBriefSentences`, `briefWithVenue`, `hasVenueOpening`, `orderForVenue`.
  */
 import { trackKey } from "@/lib/recs/normalize";
 import type { Venue, VenueProfile } from "@/lib/venues/model";
@@ -60,8 +60,12 @@ export function briefWithVenue(existing: string, opening: string[]): string | nu
   return own ? `${fitted}\n\n${own}` : fitted;
 }
 
-/** Whether the brief already starts from the venue: its whole room sentence is in it, even if the rest was cut to fit. */
-export const startsFromVenue = (brief: string, opening: string[]): boolean => opening.length > 0 && brief.includes(opening[0]);
+/**
+ * Whether the brief already has the venue's opening: its whole room sentence
+ * appears anywhere in it (even if the rest was cut to fit, or the DJ has since
+ * written above it), so the card doesn't add it twice.
+ */
+export const hasVenueOpening = (brief: string, opening: string[]): boolean => opening.length > 0 && brief.includes(opening[0]);
 
 /** Recommendations with the venue as context: iced tracks dropped, the room's peak tempo first. */
 export function orderForVenue<T extends { name: string; artist: string; bpm: number | null }>(picks: T[], profile: VenueProfile): T[] {
