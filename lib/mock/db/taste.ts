@@ -6,7 +6,13 @@
  * creates the profile with its defaults when there's none. Answers the new
  * `learned`.
  *
- * Used by `lib/mock/db/client.ts` (`RPC`). Key export: `updateTasteLearned`.
+ * `thawTrackRpc` emulates `thaw_track` (`20261209160000_thaw_track.sql`):
+ * refuses a stale plan (40001: the profile was Reset, a newer Dig 🔥/🧊
+ * exists, or the 🧊 rows aren't all there), else deletes the 🧊 rows and sets
+ * the scores, all or nothing.
+ *
+ * Used by `lib/mock/db/client.ts` (`RPC`). Key exports: `updateTasteLearned`,
+ * `thawTrackRpc`.
  */
 import { RpcError } from "@/lib/mock/db/claim";
 import { MOCK_TABLES, materializeRow, type Row } from "@/lib/mock/db/schema";
@@ -44,4 +50,37 @@ export function updateTasteLearned({ p_client_id, p_set = {}, p_scores = {} }: R
   db.tables = { ...db.tables, taste_profiles: index >= 0 ? rows.map((row, i) => (i === index ? next : row)) : [...rows, next] };
   markDirty();
   return learned;
+}
+
+export function thawTrackRpc({ p_client_id, p_reaction_ids, p_reset_at, p_seen_until, p_scores = {} }: Row): number {
+  const clientId = typeof p_client_id === "string" ? p_client_id : "";
+  if (!UUID_RE.test(clientId)) throw new RpcError("22023", "thaw_track: a visitor id (uuid) is required");
+  const ids = new Set(Array.isArray(p_reaction_ids) ? p_reaction_ids.map(String) : []);
+  const seenUntil = typeof p_seen_until === "string" ? Date.parse(p_seen_until) : NaN;
+  if (ids.size === 0 || Number.isNaN(seenUntil)) throw new RpcError("22023", "thaw_track: the reactions to thaw and the time they were read are required");
+
+  const db = mockDb();
+  const before = db.tables;
+  try {
+    const profile = db.tables.taste_profiles.find((row) => row.client_id === clientId);
+    const learned = isObject(profile?.learned) ? profile.learned : {};
+    if ((typeof learned.reset_at === "string" ? learned.reset_at : "") !== (typeof p_reset_at === "string" ? p_reset_at : "")) {
+      throw new RpcError("40001", "thaw_track: the taste profile was reset meanwhile");
+    }
+    const mine = (row: Row) => row.client_id === clientId && row.context === "dig";
+    if (db.tables.track_reactions.some((row) => mine(row) && (row.reaction === "fire" || row.reaction === "ice") && !ids.has(String(row.id)) && Date.parse(String(row.created_at)) > seenUntil)) {
+      throw new RpcError("40001", "thaw_track: a reaction landed meanwhile");
+    }
+    const doomed = (row: Row) => mine(row) && row.reaction === "ice" && ids.has(String(row.id));
+    const count = db.tables.track_reactions.filter(doomed).length;
+    if (count !== ids.size) throw new RpcError("40001", "thaw_track: the track's reactions changed meanwhile");
+    db.tables = { ...db.tables, track_reactions: db.tables.track_reactions.filter((row) => !doomed(row)) };
+    updateTasteLearned({ p_client_id: clientId, p_set: {}, p_scores });
+    markDirty();
+    return count;
+  } catch (err) {
+    db.tables = before;
+    markDirty();
+    throw err;
+  }
 }

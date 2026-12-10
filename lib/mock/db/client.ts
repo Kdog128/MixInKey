@@ -33,7 +33,7 @@
  *   reads `shared_gig` / `shared_tracklist` (JSON or null), the accounts
  *   claim functions from `claim.ts`, the backup's all-or-nothing
  *   `restore_backup_replace` / `restore_backup_merge` from `restore.ts` (each run in one go), and the taste
- *   profile's partial `update_taste_learned` from `taste.ts`. Unknown
+ *   profile's partial `update_taste_learned` and the graveyard's `thaw_track` from `taste.ts`. Unknown
  *   functions answer PGRST202, like PostgREST before a migration is applied.
  *
  * Per-visitor tables trigger the lazy demo seed for every client_id the query
@@ -56,7 +56,7 @@ import {
 } from "@/lib/mock/db/schema";
 import { CLAIM_RPC, RpcError } from "@/lib/mock/db/claim";
 import { restoreBackupMerge, restoreBackupReplace } from "@/lib/mock/db/restore";
-import { updateTasteLearned } from "@/lib/mock/db/taste";
+import { thawTrackRpc, updateTasteLearned } from "@/lib/mock/db/taste";
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
 
 export interface MockResult {
@@ -892,6 +892,7 @@ const RPC: Record<string, RpcFunction> = {
   restore_backup_replace: (args: Row) => restoreBackupReplace((table) => new MockQuery(table), args),
   restore_backup_merge: (args: Row) => restoreBackupMerge((table) => new MockQuery(table), args),
   update_taste_learned: updateTasteLearned,
+  thaw_track: thawTrackRpc,
 };
 
 function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {

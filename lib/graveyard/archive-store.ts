@@ -12,7 +12,8 @@
  *   benches. Before the Dig tables exist it answers what it can (no ices,
  *   pools or lists) rather than failing.
  * - `thawTrack`: deletes the track's standing Dig 🧊s (every gig) and takes
- *   them back out of the learned taste, so research stops steering away.
+ *   them back out of the learned taste, so research stops steering away, in
+ *   one transaction that a concurrent Reset or reaction can't race.
  * - `reviveToPool`: `importToPool` with "Brought back from the graveyard"
  *   (into the pool, or onto the bench when the pool is full).
  *
@@ -114,44 +115,80 @@ const reactedTrack = (row: Row) => ({
   genres: Array.isArray((row.track as Row | null)?.genres) ? ((row.track as Row).genres as string[]) : [],
 });
 
+type Scores = Record<"artists" | "styles", Record<string, number>>;
+
 /**
- * Deletes the track's Dig 🧊s and undoes what they taught the taste profile;
- * answers how many it thawed. Scores are capped at ±5 as reactions add up,
- * so ten 🧊s can't be undone one by one (that would swing −5 to +5): the
- * artists and styles they touched are worked out again from the 🔥/🧊 that
- * remain since the last Reset, in order, and only those entries are written.
+ * What thawing `spotifyId` would do, read without writing: the Dig 🧊 rows to
+ * delete, and the artist / style scores they touched worked out again from
+ * the 🔥/🧊 that remain since the last Reset, in order. Scores are capped at
+ * ±5 as reactions add up, so ten 🧊s can't be undone one by one (that would
+ * swing −5 to +5). Null when the track has no Dig 🧊.
  */
-export async function thawTrack(db: Db, clientId: string, spotifyId: string): Promise<number> {
+async function planThaw(db: Db, clientId: string, spotifyId: string) {
   const { data, error } = await db
     .from("track_reactions")
-    .delete()
+    .select("id, title, artist, track, created_at")
     .eq("client_id", clientId)
     .eq("context", "dig")
     .eq("reaction", "ice")
-    .eq("spotify_id", spotifyId)
-    .select("title, artist, track");
+    .eq("spotify_id", spotifyId);
   if (error) fail(error, "thaw the track");
   const thawed = (data ?? []) as Row[];
-  if (thawed.length === 0) return 0;
+  if (thawed.length === 0) return null;
+  const ids = new Set(thawed.map((row) => String(row.id)));
 
-  const touched = thawed.reduce((acc, row) => learnFromReaction(acc, reactedTrack(row), "ice"), emptyLearned());
   const { learned } = await getTaste(db, clientId);
   let query = db
     .from("track_reactions")
-    .select("title, artist, track, reaction")
+    .select("id, title, artist, track, reaction, created_at")
     .eq("client_id", clientId)
     .eq("context", "dig")
     .in("reaction", ["fire", "ice"]);
   if (learned.reset_at) query = query.gt("created_at", learned.reset_at);
-  const { data: remaining, error: readError } = await query.order("created_at", { ascending: true });
+  const { data: all, error: readError } = await query.order("created_at", { ascending: true });
   if (readError) fail(readError, "thaw the track");
-  const replayed = ((remaining ?? []) as Row[]).reduce(
-    (acc, row) => learnFromReaction(acc, reactedTrack(row), row.reaction === "fire" ? "fire" : "ice"),
-    emptyLearned()
-  );
+  const remaining = ((all ?? []) as Row[]).filter((row) => !ids.has(String(row.id)));
+
+  const touched = thawed.reduce((acc, row) => learnFromReaction(acc, reactedTrack(row), "ice"), emptyLearned());
+  const replayed = remaining.reduce((acc, row) => learnFromReaction(acc, reactedTrack(row), row.reaction === "fire" ? "fire" : "ice"), emptyLearned());
   const scores = (kind: "artists" | "styles") => Object.fromEntries(Object.keys(touched[kind]).map((key) => [key, replayed[kind][key] ?? 0]));
-  await patchLearned(db, clientId, { scores: { artists: scores("artists"), styles: scores("styles") } });
-  return thawed.length;
+  // The newest reaction this plan saw: one landing after it means the plan is stale.
+  const seenUntil = [...thawed, ...remaining].map((row) => String(row.created_at)).reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b));
+  return { ids: [...ids], resetAt: learned.reset_at ?? null, seenUntil, scores: { artists: scores("artists"), styles: scores("styles") } satisfies Scores };
+}
+
+/** Plans that went stale (a Reset or a new reaction landed between the read and the write) are planned again this many times. */
+const THAW_ATTEMPTS = 3;
+
+/**
+ * Deletes the track's Dig 🧊s and undoes what they taught the taste profile
+ * (`planThaw`); answers how many it thawed. The deletion and the score update
+ * are one transaction (`thaw_track`, 20261209160000) that first checks
+ * nothing changed since the plan was read — the profile wasn't Reset, no
+ * 🔥/🧊 landed — so a failure changes nothing (a retry starts over) and a
+ * concurrent Reset is never undone. Before that migration: delete, then
+ * patch, as it used to.
+ */
+export async function thawTrack(db: Db, clientId: string, spotifyId: string): Promise<number> {
+  for (let attempt = 1; ; attempt++) {
+    const plan = await planThaw(db, clientId, spotifyId);
+    if (!plan) return 0;
+    const { error } = await db.rpc("thaw_track", {
+      p_client_id: clientId,
+      p_reaction_ids: plan.ids,
+      p_reset_at: plan.resetAt,
+      p_seen_until: plan.seenUntil,
+      p_scores: plan.scores,
+    });
+    if (!error) return plan.ids.length;
+    if (error.code === "40001" && attempt < THAW_ATTEMPTS) continue;
+    if (!isMissingSchemaError(error)) fail(error, "thaw the track");
+    warnMissingSchemaOnce("dig", error);
+    const { error: deleteError } = await db.from("track_reactions").delete().eq("client_id", clientId).in("id", plan.ids);
+    if (deleteError) fail(deleteError, "thaw the track");
+    await patchLearned(db, clientId, { scores: plan.scores });
+    return plan.ids.length;
+  }
 }
 
 /** Adds the track to an upcoming gig's pool (or bench when the pool is full). */

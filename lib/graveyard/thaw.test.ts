@@ -59,6 +59,79 @@ describe("thawTrack", () => {
   });
 });
 
+describe("thawTrack, atomically", () => {
+  /** `db` with a hook that runs once, just before the first write that would apply a thaw. */
+  function racing(beforeWrite: () => Promise<void>) {
+    let fired = false;
+    const fire = async () => {
+      if (fired) return;
+      fired = true;
+      await beforeWrite();
+    };
+    return {
+      rpc: async (fn: string, args: object) => {
+        if (fn === "thaw_track" || fn === "update_taste_learned") await fire();
+        return db.rpc(fn, args);
+      },
+      from: (table: string) => {
+        const query = db.from(table);
+        if (table !== "track_reactions") return query;
+        return new Proxy(query, {
+          get: (target, key) =>
+            key === "delete"
+              ? (...args: unknown[]) => {
+                  // The old thaw deleted first: the hook runs right after.
+                  const deleting = (target.delete as (...a: unknown[]) => PromiseLike<unknown>)(...args);
+                  return new Proxy(deleting as object, {
+                    get: (t, k) => (k === "then" ? (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => fire().then(() => (t as PromiseLike<unknown>).then(ok, ko)) : typeof Reflect.get(t, k) === "function" ? (...a: unknown[]) => (Reflect.get(t, k) as (...x: unknown[]) => unknown).apply(t, a) : Reflect.get(t, k)),
+                  });
+                }
+              : Reflect.get(target, key, target),
+        });
+      },
+    } as unknown as Db;
+  }
+
+  it("a Reset landing mid-thaw isn't undone by scores replayed from before it", async () => {
+    await db.from("track_reactions").insert([...times(3, 0).map((at) => ice("sp-old", "Old", at)), ...times(2, 10).map((at) => ice("sp-drop", "Drop", at))]);
+    await saveTaste(db, A, { learned: iceTimes(emptyLearned(), 5) });
+    const reset = () => saveTaste(db, A, { learned: { ...emptyLearned(), reset_at: new Date().toISOString() } }).then(() => undefined);
+    expect(await thawTrack(racing(reset), A, "sp-drop")).toBe(2);
+    const { learned } = await getTaste(db, A);
+    expect(learned.artists).toEqual({});
+    expect(learned.styles).toEqual({});
+    expect(learned.reset_at).toBeTruthy();
+  });
+
+  it("a failure before the write leaves the 🧊s and the scores as they were, so a retry can still thaw", async () => {
+    await db.from("track_reactions").insert(times(4, 0).map((at) => ice("sp-drop", "Drop", at)));
+    await saveTaste(db, A, { learned: iceTimes(emptyLearned(), 4) });
+    const broken = racing(async () => {
+      throw new Error("connection reset");
+    });
+    await expect(thawTrack(broken, A, "sp-drop")).rejects.toThrow("connection reset");
+    const ices = ((await db.from("track_reactions").select("id").eq("spotify_id", "sp-drop")).data ?? []) as unknown[];
+    expect(ices).toHaveLength(4);
+    expect((await getTaste(db, A)).learned.artists["big room bro"]).toBe(-4);
+    expect(await thawTrack(db, A, "sp-drop")).toBe(4);
+    expect((await getTaste(db, A)).learned.artists["big room bro"]).toBeUndefined();
+  });
+});
+
+describe("thawTrack before the database update", () => {
+  it("still thaws without thaw_track (delete, then patch)", async () => {
+    await db.from("track_reactions").insert(times(2, 0).map((at) => ice("sp-drop", "Drop", at)));
+    await saveTaste(db, A, { learned: iceTimes(emptyLearned(), 2) });
+    const old = {
+      from: db.from.bind(db),
+      rpc: (fn: string, args: object) =>
+        fn === "thaw_track" ? Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function public.thaw_track" } }) : db.rpc(fn, args),
+    } as unknown as Db;
+    expect(await thawTrack(old, A, "sp-drop")).toBe(2);
+    expect((await getTaste(db, A)).learned.artists["big room bro"]).toBeUndefined();
+  });
+});
+
 describe("feedTaste", () => {
   it("changes only learned.sets, so a Reset at the same moment isn't undone", async () => {
     vi.stubEnv("MOCK_SEED", "demo");
