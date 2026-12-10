@@ -63,6 +63,8 @@ export function useAudioSource({
   const input = useRef<AudioInput | null>(null);
   const audibleRef = useRef(audible);
   const previewId = preview?.id ?? null;
+  // Only a preview source opens again when the track changes; the microphone keeps listening.
+  const previewKey = source === "preview" ? previewId : null;
   const previewRef = useRef(preview);
   useEffect(() => {
     previewRef.current = preview;
@@ -103,7 +105,7 @@ export function useAudioSource({
       opened.current?.stop();
       if (input.current === opened.current) input.current = null;
     };
-  }, [source, deviceId, previewId]);
+  }, [source, deviceId, previewKey]);
 
   useEffect(() => {
     audibleRef.current = audible;

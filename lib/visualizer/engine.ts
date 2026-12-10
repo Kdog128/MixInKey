@@ -218,13 +218,20 @@ export class VisualizerEngine {
     this.lastFrame = 0;
     this.raf = requestAnimationFrame(this.loop);
     this.statsTimer = window.setInterval(() => this.publishStats(), 500);
+    document.addEventListener("visibilitychange", this.onVisibility);
   }
 
   stop(): void {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     window.clearInterval(this.statsTimer);
+    document.removeEventListener("visibilitychange", this.onVisibility);
   }
+
+  /** A tab coming back isn't a slow frame: the frame clock starts again. */
+  private onVisibility = () => {
+    this.lastFrame = 0;
+  };
 
   destroy(): void {
     this.stop();
