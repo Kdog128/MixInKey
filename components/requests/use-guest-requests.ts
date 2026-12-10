@@ -12,12 +12,15 @@
  * an accepted request is marked played once it plays: `playingRequest`).
  *
  * Requests stay open across a reload: remembered per session in this
- * browser and picked up again once the session is on the server.
+ * browser and picked up again once the session is on the server. Closing
+ * forgets the link only once the server confirms it's revoked
+ * (`lib/share-link.ts`).
  *
  * Key exports: `useGuestRequests`, `GuestRequests`, `RequestsStatus`.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EMPTY_COUNTS, type GuestRequest, type NowPlaying, type ReactionCounts } from "@/lib/requests/model";
+import { turnOffShareLink } from "@/lib/share-link";
 import { visitorFetch } from "@/lib/visitor-id";
 
 export type RequestsStatus = "off" | "starting" | "live" | "needs-migration" | "unavailable" | "error";
@@ -69,12 +72,18 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
     [base, sessionId]
   );
 
-  const close = useCallback(async () => {
-    remember(sessionId, false);
-    setLink(OFF);
-    setPending([]);
-    await visitorFetch(base, { method: "DELETE" }).catch(() => null);
-  }, [base, sessionId]);
+  const close = useCallback(
+    () =>
+      turnOffShareLink(() => visitorFetch(base, { method: "DELETE" }), {
+        onRevoked: () => {
+          remember(sessionId, false);
+          setLink(OFF);
+          setPending([]);
+        },
+        onFailed: (error) => setLink((l) => ({ ...l, error })),
+      }),
+    [base, sessionId]
+  );
 
   // Pick requests up again after a reload, once the session is on the server.
   useEffect(() => {

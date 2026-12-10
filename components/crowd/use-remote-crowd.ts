@@ -9,13 +9,17 @@
  * publish also nudges the screens to fetch at once, and presence counts them.
  *
  * Sharing survives a reload: it is remembered per session in this browser
- * and picked up again (the server hands back the same live link).
+ * and picked up again (the server hands back the same live link). Stop
+ * sharing forgets the link only once the server confirms it's revoked
+ * (`lib/share-link.ts`); a restarted set (a new session) turns the old
+ * session's link off.
  *
  * Key exports: `useRemoteCrowd`, `RemoteCrowd`, `RemoteStatus`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { REMOTE_HEARTBEAT_MS, type CrowdState } from "@/lib/crowd/protocol";
 import { openCrowdRealtime, type CrowdRealtime } from "@/lib/crowd/realtime";
+import { supersededLink, turnOffShareLink } from "@/lib/share-link";
 import { visitorFetch } from "@/lib/visitor-id";
 
 export type RemoteStatus = "off" | "starting" | "live" | "needs-migration" | "unavailable" | "error";
@@ -23,14 +27,25 @@ export type RemoteStatus = "off" | "starting" | "live" | "needs-migration" | "un
 interface Remote {
   status: RemoteStatus;
   token: string | null;
+  /** The session the token belongs to. */
+  session: string | null;
   realtime: boolean;
   /** Screens that polled lately (server) or are present (Realtime), whichever is more. */
   screens: number;
   error: string | null;
 }
 
-const OFF: Remote = { status: "off", token: null, realtime: false, screens: 0, error: null };
+const OFF: Remote = { status: "off", token: null, session: null, realtime: false, screens: 0, error: null };
 const SHARE_KEY = (sessionId: string) => `mixinkey:crowd-share:${sessionId}`;
+const tokenUrl = (sessionId: string) => `/api/perform/sessions/${sessionId}/crowd-token`;
+
+function forget(sessionId: string) {
+  try {
+    localStorage.removeItem(SHARE_KEY(sessionId));
+  } catch {
+    // Nothing remembered.
+  }
+}
 
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -52,7 +67,7 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
         } catch {
           // Storage blocked: sharing just won't resume after a reload.
         }
-        return setRemote({ status: "live", token: body.token, realtime: body.realtime === true, screens: 0, error: null });
+        return setRemote({ status: "live", token: body.token, session: sessionId, realtime: body.realtime === true, screens: 0, error: null });
       }
       const status: RemoteStatus = body?.code === "needs_migration" ? "needs-migration" : res?.status === 404 ? "unavailable" : "error";
       setRemote({ ...OFF, status, error: body?.error ?? "Couldn't reach MixInKey." });
@@ -60,15 +75,27 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
     [base, sessionId]
   );
 
-  const stop = useCallback(async () => {
-    try {
-      localStorage.removeItem(SHARE_KEY(sessionId));
-    } catch {
-      // Nothing remembered.
-    }
-    setRemote(OFF);
-    await visitorFetch(`${base}/crowd-token`, { method: "DELETE" }).catch(() => null);
-  }, [base, sessionId]);
+  /** Revokes `owner`'s crowd link; the screen forgets it only once the server confirms. */
+  const turnOff = useCallback(
+    (owner: string) =>
+      turnOffShareLink(() => visitorFetch(tokenUrl(owner), { method: "DELETE" }), {
+        onRevoked: () => {
+          forget(owner);
+          setRemote((r) => (r.session === owner || r.session == null ? OFF : r));
+        },
+        onFailed: (error) => setRemote((r) => (r.session === owner || r.session == null ? { ...r, error } : r)),
+      }),
+    []
+  );
+
+  const owner = remote.session;
+  const stop = useCallback(() => turnOff(owner ?? sessionId), [turnOff, owner, sessionId]);
+
+  // A restarted set is a new session: the old session's link would keep showing the ended set.
+  useEffect(() => {
+    const stale = supersededLink(owner, sessionId);
+    if (stale) void turnOff(stale);
+  }, [owner, sessionId, turnOff]);
 
   // Pick sharing up again after a reload, once the session is on the server.
   useEffect(() => {
