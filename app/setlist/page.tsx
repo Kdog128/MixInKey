@@ -948,7 +948,7 @@ export default function SetlistPage() {
             {tracks.length > 0 && (
               <SetlistRecommendedNext
                 lastTrack={tracks[tracks.length - 1]}
-                excludeIds={tracks.map((track) => track.spotify_id)}
+                setTracks={tracks}
                 onAdd={handleAddRecommended}
               />
             )}

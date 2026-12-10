@@ -25,6 +25,8 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 - Beatport's BPM and key re-rank the pick, and its tempo must stay within the same ±10% as the analysed one (±16% on a re-roll).
 - A slow Last.fm or Spotify lookup no longer leaves What's Next empty. That covers the lookup that finds a mashup's original songs and the seed's style profile: each is now cut off within the time budget, like the sources already were.
 - AI picks asked for with a set so far keep showing in the blend on the next request, instead of disappearing until asked for again.
+- What's Next shows at most one track per artist ("MEDUZA", "Meduza" and "MEDUZA, Becky Hill" count as one). The next-best track by another artist takes the slot, so the list stays full.
+- Neither track of the pair comes back as a suggestion under another Spotify release, even when only its id is known. The Set Planner also leaves out every track already in the set, in any release.
 
 ### AI picks and MCP server (recs part 3)
 
