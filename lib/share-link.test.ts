@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { LINK_STILL_ON, supersededLink, turnOffShareLink } from "@/lib/share-link";
+import { LINK_STILL_ON, linkQueue, shownError, supersededLink, turnOffShareLink } from "@/lib/share-link";
 
 /** A share link's state as the DJ's screen keeps it, with the steps `turnOffShareLink` takes, in order. */
 function screen() {
@@ -56,5 +56,56 @@ describe("supersededLink", () => {
     expect(supersededLink("session-a", "session-b")).toBe("session-a");
     expect(supersededLink("session-a", "session-a")).toBeNull();
     expect(supersededLink(null, "session-b")).toBeNull();
+  });
+});
+
+describe("linkQueue", () => {
+  it("a new link asked for while the old one is being turned off ends up on screen and on", async () => {
+    const queue = linkQueue();
+    // The server: which tokens work. The screen: which token it shows.
+    const server = new Set(["old-token"]);
+    let screen: string | null = "old-token";
+    let answerDelete!: () => void;
+    const deleteAnswered = new Promise<void>((resolve) => (answerDelete = resolve));
+
+    // Close: the server revokes at once, but its answer arrives late.
+    const close = queue(() =>
+      turnOffShareLink(
+        async () => {
+          server.clear();
+          await deleteAnswered;
+          return new Response("{}");
+        },
+        { onRevoked: () => (screen = null), onFailed: () => undefined }
+      )
+    );
+    // New link, pressed right after.
+    const rotate = queue(async () => {
+      server.clear();
+      server.add("new-token");
+      screen = "new-token";
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    answerDelete();
+    await Promise.all([close, rotate]);
+
+    expect(screen).toBe("new-token");
+    expect([...server]).toEqual(["new-token"]);
+  });
+
+  it("keeps going after a change that throws", async () => {
+    const queue = linkQueue();
+    await expect(queue(async () => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
+    expect(await queue(async () => "next")).toBe("next");
+  });
+});
+
+describe("shownError", () => {
+  it("keeps a failed turn-off on screen after the next publish succeeds", () => {
+    let link = { error: null as string | null, revokeError: null as string | null };
+    link = { ...link, revokeError: LINK_STILL_ON }; // Stop sharing failed
+    link = { ...link, error: null }; // the heartbeat publish went through
+    expect(shownError(link)).toBe(LINK_STILL_ON);
+    expect(shownError({ error: "Couldn't update the crowd link; retrying.", revokeError: null })).toBe("Couldn't update the crowd link; retrying.");
   });
 });

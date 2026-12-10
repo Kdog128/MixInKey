@@ -6,7 +6,7 @@
  *
  * Client-safe. Used by `components/crowd/use-remote-crowd.ts` and
  * `components/requests/use-guest-requests.ts`. Key exports:
- * `turnOffShareLink`, `supersededLink`, `LINK_STILL_ON`.
+ * `turnOffShareLink`, `linkQueue`, `shownError`, `supersededLink`, `LINK_STILL_ON`.
  */
 
 export const LINK_STILL_ON = "Couldn't turn the link off, so it still works. Check the connection and try again.";
@@ -36,3 +36,24 @@ export async function turnOffShareLink(
  */
 export const supersededLink = (linkSession: string | null, sessionId: string): string | null =>
   linkSession && linkSession !== sessionId ? linkSession : null;
+
+/**
+ * Runs a link's changes (open, new link, turn off) one at a time, in the
+ * order asked, so a slow answer to an earlier change can't land after a newer
+ * one and undo it on screen while the server holds the newer state.
+ */
+export function linkQueue(): <T>(change: () => Promise<T>) => Promise<T> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (change) => {
+    const next = last.then(change, change);
+    last = next.catch(() => undefined);
+    return next;
+  };
+}
+
+/**
+ * The error to show under a link: a failed turn-off (`revokeError`: the link
+ * still works) stays until the link is turned off or replaced, whatever
+ * later publishes say.
+ */
+export const shownError = ({ error, revokeError }: { error: string | null; revokeError: string | null }): string | null => revokeError ?? error;

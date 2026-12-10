@@ -20,7 +20,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EMPTY_COUNTS, type GuestRequest, type NowPlaying, type ReactionCounts } from "@/lib/requests/model";
-import { turnOffShareLink } from "@/lib/share-link";
+import { linkQueue, turnOffShareLink } from "@/lib/share-link";
 import { visitorFetch } from "@/lib/visitor-id";
 
 export type RequestsStatus = "off" | "starting" | "live" | "needs-migration" | "unavailable" | "error";
@@ -56,33 +56,38 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
   const [skewMs, setSkewMs] = useState(0);
   const base = `/api/perform/sessions/${sessionId}/requests`;
   const { token } = link;
+  // Open, new link and close run one at a time, so a slow answer can't undo a newer change on screen.
+  const [queue] = useState(linkQueue);
 
   const open = useCallback(
-    async (rotate = false) => {
-      setLink((l) => ({ ...l, status: l.token ? l.status : "starting", error: null }));
-      const res = await visitorFetch(base, { method: "POST", ...json({ rotate }) }).catch(() => null);
-      const body = (await res?.json().catch(() => null)) as { token?: string; code?: string; error?: string } | null;
-      if (res?.ok && body?.token) {
-        remember(sessionId, true);
-        return setLink({ status: "live", token: body.token, error: null });
-      }
-      const status: RequestsStatus = body?.code === "needs_migration" ? "needs-migration" : res?.status === 404 ? "unavailable" : "error";
-      setLink({ ...OFF, status, error: body?.error ?? "Couldn't reach MixInKey." });
-    },
-    [base, sessionId]
+    (rotate = false) =>
+      queue(async () => {
+        setLink((l) => ({ ...l, status: l.token ? l.status : "starting", error: null }));
+        const res = await visitorFetch(base, { method: "POST", ...json({ rotate }) }).catch(() => null);
+        const body = (await res?.json().catch(() => null)) as { token?: string; code?: string; error?: string } | null;
+        if (res?.ok && body?.token) {
+          remember(sessionId, true);
+          return setLink({ status: "live", token: body.token, error: null });
+        }
+        const status: RequestsStatus = body?.code === "needs_migration" ? "needs-migration" : res?.status === 404 ? "unavailable" : "error";
+        setLink({ ...OFF, status, error: body?.error ?? "Couldn't reach MixInKey." });
+      }),
+    [base, sessionId, queue]
   );
 
   const close = useCallback(
     () =>
-      turnOffShareLink(() => visitorFetch(base, { method: "DELETE" }), {
-        onRevoked: () => {
-          remember(sessionId, false);
-          setLink(OFF);
-          setPending([]);
-        },
-        onFailed: (error) => setLink((l) => ({ ...l, error })),
-      }),
-    [base, sessionId]
+      queue(() =>
+        turnOffShareLink(() => visitorFetch(base, { method: "DELETE" }), {
+          onRevoked: () => {
+            remember(sessionId, false);
+            setLink(OFF);
+            setPending([]);
+          },
+          onFailed: (error) => setLink((l) => ({ ...l, error })),
+        })
+      ),
+    [base, sessionId, queue]
   );
 
   // Pick requests up again after a reload, once the session is on the server.

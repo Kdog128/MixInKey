@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { REMOTE_HEARTBEAT_MS, type CrowdState } from "@/lib/crowd/protocol";
 import { openCrowdRealtime, type CrowdRealtime } from "@/lib/crowd/realtime";
-import { supersededLink, turnOffShareLink } from "@/lib/share-link";
+import { linkQueue, shownError, supersededLink, turnOffShareLink } from "@/lib/share-link";
 import { visitorFetch } from "@/lib/visitor-id";
 
 export type RemoteStatus = "off" | "starting" | "live" | "needs-migration" | "unavailable" | "error";
@@ -33,9 +33,11 @@ interface Remote {
   /** Screens that polled lately (server) or are present (Realtime), whichever is more. */
   screens: number;
   error: string | null;
+  /** Stop sharing failed, so the link still works: shown until it's turned off or replaced. */
+  revokeError: string | null;
 }
 
-const OFF: Remote = { status: "off", token: null, session: null, realtime: false, screens: 0, error: null };
+const OFF: Remote = { status: "off", token: null, session: null, realtime: false, screens: 0, error: null, revokeError: null };
 const SHARE_KEY = (sessionId: string) => `mixinkey:crowd-share:${sessionId}`;
 const tokenUrl = (sessionId: string) => `/api/perform/sessions/${sessionId}/crowd-token`;
 
@@ -55,37 +57,42 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
   const realtime = useRef<CrowdRealtime | null>(null);
   const id = useMemo(() => crypto.randomUUID(), []);
   const base = `/api/perform/sessions/${sessionId}`;
+  // Share, new link and stop run one at a time, so a slow answer can't undo a newer change on screen.
+  const [queue] = useState(linkQueue);
 
   const share = useCallback(
-    async (rotate = false) => {
-      setRemote((r) => ({ ...r, status: r.token ? r.status : "starting", error: null }));
-      const res = await visitorFetch(`${base}/crowd-token`, { method: "POST", ...json({ rotate }) }).catch(() => null);
-      const body = (await res?.json().catch(() => null)) as { token?: string; realtime?: boolean; code?: string; error?: string } | null;
-      if (res?.ok && body?.token) {
-        try {
-          localStorage.setItem(SHARE_KEY(sessionId), "1");
-        } catch {
-          // Storage blocked: sharing just won't resume after a reload.
+    (rotate = false) =>
+      queue(async () => {
+        setRemote((r) => ({ ...r, status: r.token ? r.status : "starting", error: null }));
+        const res = await visitorFetch(`${base}/crowd-token`, { method: "POST", ...json({ rotate }) }).catch(() => null);
+        const body = (await res?.json().catch(() => null)) as { token?: string; realtime?: boolean; code?: string; error?: string } | null;
+        if (res?.ok && body?.token) {
+          try {
+            localStorage.setItem(SHARE_KEY(sessionId), "1");
+          } catch {
+            // Storage blocked: sharing just won't resume after a reload.
+          }
+          return setRemote({ status: "live", token: body.token, session: sessionId, realtime: body.realtime === true, screens: 0, error: null, revokeError: null });
         }
-        return setRemote({ status: "live", token: body.token, session: sessionId, realtime: body.realtime === true, screens: 0, error: null });
-      }
-      const status: RemoteStatus = body?.code === "needs_migration" ? "needs-migration" : res?.status === 404 ? "unavailable" : "error";
-      setRemote({ ...OFF, status, error: body?.error ?? "Couldn't reach MixInKey." });
-    },
-    [base, sessionId]
+        const status: RemoteStatus = body?.code === "needs_migration" ? "needs-migration" : res?.status === 404 ? "unavailable" : "error";
+        setRemote({ ...OFF, status, error: body?.error ?? "Couldn't reach MixInKey." });
+      }),
+    [base, sessionId, queue]
   );
 
   /** Revokes `owner`'s crowd link; the screen forgets it only once the server confirms. */
   const turnOff = useCallback(
     (owner: string) =>
-      turnOffShareLink(() => visitorFetch(tokenUrl(owner), { method: "DELETE" }), {
-        onRevoked: () => {
-          forget(owner);
-          setRemote((r) => (r.session === owner || r.session == null ? OFF : r));
-        },
-        onFailed: (error) => setRemote((r) => (r.session === owner || r.session == null ? { ...r, error } : r)),
-      }),
-    []
+      queue(() =>
+        turnOffShareLink(() => visitorFetch(tokenUrl(owner), { method: "DELETE" }), {
+          onRevoked: () => {
+            forget(owner);
+            setRemote((r) => (r.session === owner || r.session == null ? OFF : r));
+          },
+          onFailed: (revokeError) => setRemote((r) => (r.session === owner || r.session == null ? { ...r, revokeError } : r)),
+        })
+      ),
+    [queue]
   );
 
   const owner = remote.session;
@@ -140,7 +147,7 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
     if (token) void publish();
   }, [token, publish, changeKey]);
 
-  return { ...remote, screens: Math.max(remote.screens, present), share, stop };
+  return { ...remote, error: shownError(remote), screens: Math.max(remote.screens, present), share, stop };
 }
 
 export type RemoteCrowd = ReturnType<typeof useRemoteCrowd>;
