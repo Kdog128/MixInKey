@@ -25,6 +25,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Two 🔥/🧊 sent at once (two tabs, a quick double tap) both count; one used to overwrite the other's learning.
 - 🔥/🧊 now move AI picks too, not just the engine's.
 - A 🧊 on one release of a song (say the Extended Mix) is no longer outranked by an older 🔥 on another release of it.
+- If a 🔥/🧊 can't be fully saved, none of it is, so trying again saves it properly instead of leaving your taste out of step with your reactions.
 
 ### Recs lab and golden set (recs part 5)
 

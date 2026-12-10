@@ -110,6 +110,56 @@ describe("reactions in the shared Krate model", () => {
     expect(personalLift(browser, { id: holdTheFloor.spotify_id, name: holdTheFloor.name, artist: holdTheFloor.artist, genres: [] })).toMatchObject({ lift: expect.any(Number) });
   });
 
+  describe("a failed save leaves the reaction and its learning in step", () => {
+    /** `db`, but the first `times` writes to `table` fail as if the database were down; reads still work. */
+    const failingWrites = (table: string, times = Infinity) =>
+      new Proxy(db, {
+        get(target, key) {
+          if (key !== "from") return Reflect.get(target, key);
+          return (name: string) => {
+            const query = target.from(name);
+            if (name !== table || times <= 0) return query;
+            const down: unknown = new Proxy(() => {}, {
+              get: (_, k) => (k === "then" ? (resolve: (v: unknown) => void) => resolve({ data: null, error: { message: "down", code: "08006" } }) : () => down),
+            });
+            const fail = () => (times-- > 0 ? down : undefined);
+            return Object.assign(query, {
+              insert: (...args: Parameters<typeof query.insert>) => fail() ?? target.from(name).insert(...args),
+              update: (...args: Parameters<typeof query.update>) => fail() ?? target.from(name).update(...args),
+              upsert: (...args: Parameters<typeof query.upsert>) => fail() ?? target.from(name).upsert(...args),
+            });
+          };
+        },
+      });
+    const state = async () => ({
+      reaction: (await loadPersonalSignals(db, CLIENT)).songs["hold the floor::duskline"] ?? null,
+      duskline: (await getTaste(db, CLIENT)).learned.artists.duskline ?? 0,
+    });
+
+    it("when the learning can't be saved, the reaction isn't either, and a retry saves both", async () => {
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      await expect(recordReaction(failingWrites("taste_profiles"), CLIENT, holdTheFloor, "ice")).rejects.toThrow(/save taste/);
+      expect(await state()).toEqual({ reaction: "fire", duskline: 1 });
+      await recordReaction(db, CLIENT, holdTheFloor, "ice");
+      expect(await state()).toEqual({ reaction: "ice", duskline: -1 });
+
+      // Taking it back, the same way.
+      await expect(recordReaction(failingWrites("taste_profiles"), CLIENT, holdTheFloor, null)).rejects.toThrow(/save taste/);
+      expect(await state()).toEqual({ reaction: "ice", duskline: -1 });
+      await recordReaction(db, CLIENT, holdTheFloor, null);
+      expect(await state()).toEqual({ reaction: null, duskline: 0 });
+    });
+
+    it("when the new reaction can't be saved, the old one stays, with its learning", async () => {
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      // The 🧊's insert fails once; putting the 🔥 back works.
+      await expect(recordReaction(failingWrites("track_reactions", 1), CLIENT, holdTheFloor, "ice")).rejects.toThrow(/save reaction/);
+      expect(await state()).toEqual({ reaction: "fire", duskline: 1 });
+      await recordReaction(db, CLIENT, holdTheFloor, "ice");
+      expect(await state()).toEqual({ reaction: "ice", duskline: -1 });
+    });
+  });
+
   it("undoes a reaction with the genres it was learned from, not the ones sent now", async () => {
     await recordReaction(db, CLIENT, holdTheFloor, "fire");
     // The card sends whatever genres it has today; the 🔥 was learned from "tech house".
