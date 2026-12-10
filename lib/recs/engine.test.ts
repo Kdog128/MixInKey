@@ -321,6 +321,41 @@ describe("getRecommendations", () => {
     });
   });
 
+  it("next: keeps out an AI pick that's one song of a mashup already in the set", async () => {
+    const seed = seedOf(TRACK_2.id);
+    const pick = {
+      spotify_id: "ai-hold-the-floor",
+      name: "Hold The Floor",
+      artist: "Duskline",
+      image: null,
+      bpm: 124,
+      camelot: "7A",
+      compatibility: getKeyCompatibility(parseMusicalKeyString("8A")!, parseMusicalKeyString("7A")!),
+      source: "agent" as const,
+      sources: ["agent" as const],
+      reason: "DJs play it after this",
+      score: 1,
+      confidence: 0.9,
+    };
+    const request = {
+      seeds: [{ spotify_id: seed.spotify_id, name: seed.name!, artist: seed.artist!, camelot: seed.camelot, bpm: seed.bpm }],
+      paired_with: PAIR,
+      count: 3,
+    };
+    const config = agentConfig();
+    await writeCachedResult(agentCacheKey(request, config.model), { status: "ok", picks: [pick], dropped: [], tool_calls: 0, tokens: { input: 0, output: 0 }, model: config.model }, config.cacheTtlMs);
+    const setSoFar = [{ spotify_id: "set-mashup", name: "Static Bloom / Hold The Floor", artist: "Kilo Harbor, Duskline" }];
+    const result = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR, setSoFar } }, options);
+    expect(result.tracks.map((t) => t.spotify_id)).not.toContain("ai-hold-the-floor");
+  });
+
+  it("bench: never offers another release of one of the seeds", async () => {
+    const radioEdit = { spotify_id: "static-bloom-radio", name: "Static Bloom (Radio Edit)", artist: "Kilo Harbor", camelot: "9A", bpm: 126, album: "Static Bloom", release_date: "2026-01-01" };
+    const result = await getRecommendations({ mode: "bench", seeds: [radioEdit, seedOf(TRACK_2.id)], count: 6 }, options);
+    expect(result.tracks.length).toBeGreaterThan(0);
+    expect(result.tracks.map((t) => t.name).join("\n")).not.toMatch(/Static Bloom/);
+  });
+
   it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {
     vi.stubEnv("RECS_AGENT_ENABLED", "0");
     const result = await getRecommendations(
