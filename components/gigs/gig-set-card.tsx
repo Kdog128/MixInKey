@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Link2, ListMusic, Loader2, Unlink } from "lucide-react";
 import type { Gig, GigSet, UpdateGigInput } from "@/lib/gigs/model";
-import { performHref } from "@/lib/perform-pick";
+import { performHref, type PerformPick } from "@/lib/perform-pick";
 import { visitorFetch } from "@/lib/visitor-id";
 import {
   ACCENT_BUTTON_CLASS,
@@ -49,8 +49,15 @@ export function GigSetCard({ gig, onChange }: { gig: Gig; onChange: (patch: Upda
 
       {gig.sets.length > 0 ? (
         <ul className="flex flex-col gap-2">
-          {gig.sets.map((set) => (
-            <LinkedSet key={set.id} gigId={gig.id} set={set} busy={busy} onUnlink={() => run({ unlink_set_id: set.id })} />
+          {gig.sets.map((set, i) => (
+            <LinkedSet
+              key={set.id}
+              // Perform opens a gig's first set; any other row opens its own.
+              pick={i === 0 ? { kind: "gig", id: gig.id } : { kind: "set", id: set.id }}
+              set={set}
+              busy={busy}
+              onUnlink={() => run({ unlink_set_id: set.id })}
+            />
           ))}
         </ul>
       ) : (
@@ -61,7 +68,7 @@ export function GigSetCard({ gig, onChange }: { gig: Gig; onChange: (patch: Upda
   );
 }
 
-function LinkedSet({ gigId, set, busy, onUnlink }: { gigId: string; set: GigSet; busy: boolean; onUnlink: () => void }) {
+function LinkedSet({ pick, set, busy, onUnlink }: { pick: PerformPick; set: GigSet; busy: boolean; onUnlink: () => void }) {
   return (
     <li
       className={cn(COHESIVE_INNER_CARD_CLASS, "flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center")}
@@ -78,7 +85,7 @@ function LinkedSet({ gigId, set, busy, onUnlink }: { gigId: string; set: GigSet;
           <Unlink className="size-4" />
           Unlink
         </button>
-        <Link href={performHref({ kind: "gig", id: gigId })} className={ACCENT_BUTTON_CLASS}>
+        <Link href={performHref(pick)} className={ACCENT_BUTTON_CLASS}>
           Perform this set
           <ArrowRight className="size-4" />
         </Link>

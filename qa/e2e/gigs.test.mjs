@@ -165,3 +165,30 @@ test("saved sets that fail to load say so, with Try again, instead of 'No saved 
     await context.close();
   }
 });
+
+test("a gig with two linked sets: each row's Perform this set opens that set", async () => {
+  const key = `two-sets:${Date.now()}`;
+  const clientId = clientIdFor(`e2e-gigs:${key}`);
+  const api = (path, init = {}) => fetch(`${BASE_URL}${path}`, { ...init, headers: { "Content-Type": "application/json", "x-client-id": clientId } });
+  const { gig } = await (await api("/api/gigs", { method: "POST", body: JSON.stringify({ name: "Two Sets", gig_date: "2026-12-22" }) })).json();
+  const { setlists } = await (await api("/api/setlists")).json();
+  const names = ["Friday Warm-up — Deep & Afro", "UKG Peak Hour"];
+  // The page only offers linking while a gig has no set; a second one comes from the API.
+  for (const name of names) {
+    const res = await api(`/api/gigs/${gig.id}`, { method: "PATCH", body: JSON.stringify({ link_set_id: setlists.find((s) => s.name === name).id }) });
+    assert.equal(res.status, 200);
+  }
+
+  const { context, page } = await open("desktop", key);
+  try {
+    for (const name of names) {
+      await page.goto(`/gigs/${gig.id}`);
+      const row = page.getByRole("region", { name: "Set", exact: true }).getByRole("listitem").filter({ hasText: name });
+      await row.getByRole("link", { name: "Perform this set" }).click();
+      await page.waitForURL("**/perform?**");
+      await page.getByRole("heading", { level: 2, name }).waitFor();
+    }
+  } finally {
+    await context.close();
+  }
+});
