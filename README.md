@@ -79,6 +79,7 @@ pnpm test:e2e     # Playwright e2e in mock mode; starts the app itself (E2E_SERV
 pnpm test:db      # every migration applied twice on a throwaway local Postgres 15, then the RLS assertions and qa/db/check-schema.sql
 pnpm typecheck    # tsc --noEmit
 pnpm lint         # ESLint
+pnpm cache:build round --dry-run   # grow the shared track cache in rounds (docs/CACHE_BUILDER.md)
 ```
 
 QA tooling: `qa/run-capture.sh --phase=<phase> [--pairs]` (a Playwright walk of the app in mock mode; console log in `qa/console/`). The UI audit and design tokens are in `qa/UI_AUDIT.md` and `docs/DESIGN_SYSTEM.md`.

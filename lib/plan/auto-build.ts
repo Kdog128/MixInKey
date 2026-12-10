@@ -305,8 +305,8 @@ function greedy<T extends PlanTrack>(pool: Prepared<T>[], slots: number | null, 
     if (slots != null) {
       if (order.length >= slots && lockedLeft.length === 0) break;
     } else if (lockedLeft.length === 0) {
-      // Minutes: stop when one more (average) track would land further from the target.
-      if (Math.abs(elapsed + avgMs - plannedMs) >= Math.abs(elapsed - plannedMs)) break;
+      // Minutes: stop when no track left would bring the set closer to the target (an average track can overshoot where a short one fits).
+      if (!unused.some((p) => Math.abs(elapsed + p.ms - plannedMs) < Math.abs(elapsed - plannedMs))) break;
     }
     if (unused.length === 0) break;
     const slotsLeft = slots != null ? slots - order.length : Math.max(1, Math.round((plannedMs - elapsed) / avgMs));

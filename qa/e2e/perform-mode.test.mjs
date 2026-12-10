@@ -151,6 +151,35 @@ test("opens from /perform for the demo gig; Next, Back and Swap by buttons and k
   }
 });
 
+test("Space presses a button reached with Tab; on a clicked one it stays Next, so it can't confirm End set", async () => {
+  const { context, page, errors } = await open("space-on-buttons");
+  try {
+    const mode = await startPerformMode(page);
+    await page.keyboard.press("Space");
+    await expectTracks(page, SET[0], SET[1]);
+    await page.keyboard.press("ArrowRight");
+    await expectTracks(page, SET[1], SET[2]);
+
+    // Keyboard users: Shift+Tab from Swap reaches Back, and Space presses it.
+    await mode.getByRole("button", { name: "Swap" }).focus();
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Back");
+    await page.keyboard.press("Space");
+    await expectTracks(page, SET[0], SET[1]);
+
+    // A clicked button keeps focus, but Space is still Next: after a click on End set it moves on and doesn't end the set.
+    await mode.getByRole("button", { name: "End set" }).click();
+    await mode.getByRole("button", { name: "Tap again to end" }).waitFor();
+    await page.keyboard.press("Space");
+    await expectTracks(page, SET[1], SET[2]);
+    await mode.getByRole("button", { name: "End set" }).waitFor();
+    assert.equal(await mode.getByRole("region", { name: "Set done" }).count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test("off-plan: the best fit from the gig's pool and bench goes in as up next, and everything is logged and readable via the API", async () => {
   const { context, page, clientId, errors } = await open("off-plan");
   try {

@@ -26,9 +26,10 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `caps.ts` | server | Daily caps (checked when a dig starts, and again with the run counted just before it searches), `GET /api/dig/status`, brief cache | `digStatus`, `checkCaps`, `overCaps`, `briefHash`, `findCachedRun` |
 | `store.ts` | server | Data access, always scoped by client_id; `needs_migration` errors | `loadDigView`, `getTaste`, `claimRun`, `digSummaries` |
 | `schedule.ts`, `http.ts` | server | `after()` + self-fetch between steps; route plumbing | `runInBackground`, `requestNextStep`, `withDigDb`, `digForGigPage` |
-| `text.ts` | both | Text folding for dedupe and signals | `foldText` |
+| `text.ts` | both | Text folding for dedupe, signals, the brief cache key and the library match (letters of every script kept) | `foldText` |
 | `client.ts` | browser | The Dig API from the UI (`visitorFetch`); failures throw `DigApiError` with `code`, `paused` and the route's `toast` | `fetchGigDig`, `startResearch`, `reactToTrack`, `lockTrack`, `promoteTrack`, `reorderPool`, `sortPool`, `fetchDigStatus`, `fetchTaste`, `saveTaste`, `resetTaste` |
 | `view.ts` | both | What the UI derives from the API shapes: status line, counters, skeleton rows, gig meta line, reaction copy, confidence/preview labels, optimistic reorder | `REACTIONS`, `researchStatus`, `countsLine`, `checkedCount`, `skeletonRows`, `gigMetaLine`, `moveItem` |
+| `advance.ts` | browser | One pending advance at a time for the quiz and seed-track questions: a double-click can't skip a question, Back/Clear/leaving cancel it | `advancer` |
 
 Outside this folder: `lib/recs-client.ts` (the recommendation-engine adapter), `lib/mix-badges.ts` (multi-factor transition badges), `lib/popularity.ts` (the popularity slider's filter for search and Recommendations), the Perplexity mock (`lib/mock/providers/perplexity.ts`) and the demo pool seed (`lib/mock/db/seed-dig.ts`).
 

@@ -76,6 +76,15 @@ describe("mix cue", () => {
     const short = track(row("S", 60, "8A", 1));
     expect(mixCue(short, track(SET[0]), 0).cueAtMs).toBe(0.6 * MIN);
   });
+
+  it("counts the bars a shortened blend really has", () => {
+    // A 2-minute radio edit at 120 BPM (2 s bars) into a Smooth Mix: 32 bars would be 64 s, but the blend stops at 48 s.
+    const [edit, into] = [track(row("Radio edit", 120, "8A", 2)), track(row("Into", 120, "8A", 5))];
+    expect(blendBars(edit, into)).toBe(32);
+    expect(mixCue(edit, into, 0)).toMatchObject({ cueAtMs: 72_000, bars: 24 });
+    // Uncapped, it's the badge's count.
+    expect(mixCue(track(row("Full", 120, "8A", 5)), into, 0).bars).toBe(32);
+  });
 });
 
 describe("formatDuration", () => {

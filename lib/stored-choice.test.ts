@@ -37,4 +37,20 @@ describe("stored choice", () => {
     expect(readStoredChoice(KEY, MODES, "energy")).toBe("energy");
     expect(() => writeStoredChoice(KEY, "phases")).not.toThrow();
   });
+
+  it("keeps a choice storage refused for the rest of the page's life, instead of snapping back", () => {
+    store.set(KEY, "energy");
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    });
+    writeStoredChoice(KEY, "phases");
+    expect(readStoredChoice(KEY, MODES, "energy")).toBe("phases");
+    // Once storage takes a write again, the stored value is the one that counts.
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+    writeStoredChoice(KEY, "energy");
+    expect(readStoredChoice(KEY, MODES, "phases")).toBe("energy");
+  });
 });
