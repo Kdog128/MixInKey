@@ -108,13 +108,16 @@ export function readControl(mapping: ControllerMapping, message: MidiMessage): C
   if (binding.control === "crossfader") return { control: "crossfader", value: message.value / 127 };
   const deck = binding.deck!;
   if (binding.control === "fader") return { control: "fader", deck, value: message.value / 127 };
-  return { control: binding.control, deck, pressed: message.value > 63 };
+  // A note is pressed at any velocity (soft pad hits included); a CC button above half travel.
+  return { control: binding.control, deck, pressed: message.kind === "note" ? message.value > 0 : message.value > 63 };
 }
 
 /**
  * The binding learned from the first message after "Learn" is armed.
  * Buttons may arrive as notes or CCs; a button's release (value 0) is ignored
- * so the press is what gets recorded.
+ * so the press is what gets recorded. A note release never starts a binding,
+ * whatever the target: learn moves on as a button goes down, so the previous
+ * button's release arrives while the next control (a fader) is armed.
  */
 export function bindingFromMessage(
   control: ControlName,
@@ -122,8 +125,28 @@ export function bindingFromMessage(
   message: MidiMessage
 ): Binding | null {
   const isButton = control === "play" || control === "cue" || control === "load";
-  if (isButton && message.value === 0) return null;
+  if (message.value === 0 && (isButton || message.kind === "note")) return null;
   return { control, deck, kind: message.kind, channel: message.channel, number: message.number };
+}
+
+/**
+ * One message in learn mode, with `LEARN_CONTROLS[index]` armed: the mapping
+ * with that control bound and the next unbound control to arm (null when
+ * done), or null when the message doesn't bind (a release).
+ */
+export function learnFrom(
+  mapping: ControllerMapping,
+  index: number,
+  message: MidiMessage
+): { mapping: ControllerMapping; next: number | null } | null {
+  const target = LEARN_CONTROLS[index];
+  const binding = bindingFromMessage(target.control, target.deck, message);
+  if (!binding) return null;
+  const learned = withBinding(mapping, binding);
+  const next = LEARN_CONTROLS.findIndex(
+    (c, i) => i > index && !learned.bindings.some((b) => b.control === c.control && b.deck === c.deck)
+  );
+  return { mapping: learned, next: next === -1 ? null : next };
 }
 
 /** `mapping` with `binding` replacing any earlier binding of the same control. */
