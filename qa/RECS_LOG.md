@@ -129,6 +129,7 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
 
   `claim` still returns one recording per song. 3 new tests fail on the old code.
 - 2026-12-10T05:55Z Macroscope on Kdog128/MixInKey#115 (Part 10's `varied`, same flaw here with `onePerArtist`): bench ran each seed through `nextFor`, which kept one pick per artist before bench merged the seeds. A track that fits several seeds but loses its artist slot to a better pick for one seed was missing from that seed's list, so it never got `BENCH_MULTI_SEED_BONUS`, and two tracks by one artist could still reach the bench. `nextFor` takes `vary: false` for bench, which merges the full per-seed rankings, adds the bonus, and then keeps one per artist. 1 new test fails on the old code.
+- 2026-12-10T05:45Z Macroscope on Kdog128/MixInKey#66 (Set Planner, `parseSetSoFar` from #65's code): the route kept only the first 200 entries of `set_so_far`, so in a longer set the rest (by Spotify id, since the client sorts the set) could come back as picks. The cap is gone. The route keeps every entry, the same as `exclude_spotify_ids`, and the request size is bounded by the platform's body limit. Kept this server-side rather than having the client repeat the ids in `exclude_spotify_ids` (Macroscope's suggestion), because that would cover only the ids, not the other releases the names catch. 1 new route test fails on the old code.
 
 ## Set Planner recommendations (`murmur/w/mixinkey/github/291210863/fix-set-planner-recommendations`)
 
