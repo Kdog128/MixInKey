@@ -6,7 +6,8 @@
  * browser's 🔥/🧊 from the Set Planner and What's Next (`lib/set-feedback.ts`).
  * A 🔥 in What's Next teaches Dig and the Taste page too, and the other way round.
  * `recordReaction` changes one track's reaction at a time per visitor (a short
- * lease in `recs_reaction_locks`), so a double tap is learned from once.
+ * lease in `recs_reaction_locks`), so a double tap is learned from once, and
+ * takes back exactly what a reaction changed, even past the ±5 cap.
  *
  * `personalLift` is added to a pick's score after the quality bar, so taste
  * reorders verified picks but never lets a weaker one in:
@@ -23,7 +24,7 @@
  * (`loadPersonalSignals`) and `app/api/recommendations/react` (`recordReaction`).
  */
 import { getTaste, type Db } from "@/lib/dig/store";
-import { emptyLearned, learnFromReaction, readLearned, splitArtistNames, type LearnedSignals, type ReactedTrack } from "@/lib/dig/taste";
+import { emptyLearned, learnFromReaction, MAX_SCORE, readLearned, splitArtistNames, type LearnedSignals, type ReactedTrack } from "@/lib/dig/taste";
 import { foldText } from "@/lib/dig/text";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { sleep } from "@/lib/recs/limiter";
@@ -102,6 +103,53 @@ export function personalLift(
   return { lift: Math.round(lift * 1000) / 1000, reason };
 }
 
+/** The visitor's newest 🔥/🧊 rows in every context (Dig's too), newest first: a song's first row is its reaction. */
+const latestReactions = (db: Db, clientId: string) =>
+  db
+    .from("track_reactions")
+    .select("id, spotify_id, title, artist, reaction")
+    .eq("client_id", clientId)
+    .in("reaction", ["fire", "ice"])
+    .order("created_at", { ascending: false })
+    .limit(REACTION_LIMIT);
+
+/** Whether the song `row` reacts to has a newer, different 🔥/🧊 since, on another release or in Dig. */
+async function superseded(db: Db, clientId: string, row: { id: unknown; title: string; artist: string; reaction: PersonalReaction }): Promise<boolean> {
+  const recent = await latestReactions(db, clientId);
+  if (recent.error) throw new Error(`load reactions: ${recent.error.message}`);
+  const song = trackKey(row.title, row.artist);
+  const latest = ((recent.data ?? []) as Array<{ id: unknown; title: string; artist: string; reaction: string }>).find(
+    (r) => trackKey(r.title, r.artist) === song
+  );
+  return latest != null && latest.id !== row.id && latest.reaction !== row.reaction;
+}
+
+/** What one reaction changed in learned taste: ±1 per artist and style, less where the ±`MAX_SCORE` cap stopped it. */
+type Applied = Pick<LearnedSignals, "artists" | "styles">;
+
+function changed(from: Record<string, number>, to: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(
+    [...new Set([...Object.keys(from), ...Object.keys(to)])].flatMap((key) => {
+      const delta = (to[key] ?? 0) - (from[key] ?? 0);
+      return delta ? [[key, delta]] : [];
+    })
+  );
+}
+
+/** `learned` without what a reaction `applied`: an exact undo, where a capped 🔥 (+0) takes nothing back. */
+function unapply(learned: LearnedSignals, applied: Applied): LearnedSignals {
+  const back = (scores: Record<string, number>, deltas: Record<string, number>) => {
+    const next = { ...scores };
+    for (const [key, delta] of Object.entries(deltas)) {
+      const score = Math.max(-MAX_SCORE, Math.min(MAX_SCORE, (next[key] ?? 0) - delta));
+      if (score === 0) delete next[key];
+      else next[key] = score;
+    }
+    return next;
+  };
+  return { ...learned, artists: back(learned.artists, applied.artists), styles: back(learned.styles, applied.styles) };
+}
+
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** Tracks started in the DJ's last `HISTORY_SETS` Perform sets: Spotify id and `trackKey` → when. None if the tables are missing. */
@@ -140,13 +188,7 @@ export async function loadPersonalSignals(
   const [taste, played, rows] = await Promise.all([
     getTaste(db, clientId),
     recentlyPlayed(db, clientId).catch(() => ({})),
-    db
-      .from("track_reactions")
-      .select("spotify_id, title, artist, reaction")
-      .eq("client_id", clientId)
-      .in("reaction", ["fire", "ice"])
-      .order("created_at", { ascending: false })
-      .limit(REACTION_LIMIT),
+    latestReactions(db, clientId),
   ]);
   if (rows.error) throw new Error(`load reactions: ${rows.error.message}`);
   const signals: PersonalSignals = { artists: taste.learned.artists, styles: taste.learned.styles, songs: {}, ids: { ...local }, played };
@@ -224,8 +266,13 @@ async function leaseReaction(db: Db, clientId: string, spotifyId: string): Promi
 /**
  * 🔥/🧊 on a recommended track, or `null` to take it back, as Dig records
  * one: a `track_reactions` row (context `recs`) and the learned artist and
- * style scores. A changed reaction undoes the old one's learning first, with
- * the artist and genres it was learned from (the row's snapshot).
+ * style scores. A changed reaction undoes the old one's learning first:
+ * exactly what it changed (`track.applied` on its row, so 🔥s past the ±5
+ * cap take nothing back), or for older rows, a −1 per artist and genre it was
+ * learned from (the row's snapshot). Sending the reaction a release already
+ * has learns nothing, but if another release of the song (or Dig) reacted
+ * differently since, the release's row moves to the front, so the song goes
+ * by the latest tap.
  *
  * The rows are written first, then the learning. If either fails, the rows go
  * back exactly as they were, so the reaction and its learning are saved
@@ -261,14 +308,16 @@ async function changeReaction(
     .in("reaction", ["fire", "ice"])
     .order("created_at", { ascending: false });
   if (standing.error) throw new Error(`load reaction: ${standing.error.message}`);
-  type Standing = { reaction: PersonalReaction; title: string; artist: string; track: { genres?: unknown } | null };
+  type Standing = { id: unknown; reaction: PersonalReaction; title: string; artist: string; track: { genres?: unknown; applied?: unknown } | null };
   const before = (standing.data ?? []) as Array<Standing & Record<string, unknown>>;
   const row = before[0];
   const current = row?.reaction ?? null;
-  if (current === reaction) return (await getTaste(db, clientId)).learned;
+  const refresh = current !== null && current === reaction && (await superseded(db, clientId, row));
+  if (current === reaction && !refresh) return (await getTaste(db, clientId)).learned;
 
   const learning: ReactedTrack = { title: track.name, artist: track.artist, genres: track.genres };
-  // Undo exactly what was learned then: today's request may carry other genres.
+  // Undo exactly what was learned then: today's request may carry other genres, and the cap may have held some back.
+  const prior: Applied | null = row?.track?.applied ? readLearned(row.track.applied) : null;
   const learnt: ReactedTrack | null = row
     ? {
         title: row.title,
@@ -287,23 +336,46 @@ async function changeReaction(
   };
   try {
     if (current) await clear();
-    if (reaction) {
-      const saved = await table().insert({
-        client_id: clientId,
-        context: CONTEXT,
-        reaction,
-        spotify_id: track.spotify_id,
-        track_key: trackKey(track.name, track.artist),
-        title: track.name,
-        artist: track.artist,
-        track: { spotify_id: track.spotify_id, title: track.name, artist: track.artist, genres: track.genres },
-      });
+    if (refresh) {
+      // The same reaction again, now the song's latest: the row moves to the front with what it learned.
+      const { id: _id, created_at: _createdAt, ...again } = row;
+      const saved = await table().insert(again);
       if (saved.error) throw new Error(`save reaction: ${saved.error.message}`);
+      return (await getTaste(db, clientId)).learned;
     }
-    return await updateLearned(db, clientId, (learned) => {
-      const undone = current && learnt ? learnFromReaction(learned, learnt, current, { undo: true }) : learned;
-      return reaction ? learnFromReaction(undone, learning, reaction) : undone;
+    const snapshot = { spotify_id: track.spotify_id, title: track.name, artist: track.artist, genres: track.genres };
+    let savedId: unknown = null;
+    if (reaction) {
+      const saved = await table()
+        .insert({
+          client_id: clientId,
+          context: CONTEXT,
+          reaction,
+          spotify_id: track.spotify_id,
+          track_key: trackKey(track.name, track.artist),
+          title: track.name,
+          artist: track.artist,
+          track: snapshot,
+        })
+        .select("id")
+        .single();
+      if (saved.error) throw new Error(`save reaction: ${saved.error.message}`);
+      savedId = (saved.data as { id: unknown }).id;
+    }
+    const applied: { value?: Applied } = {};
+    const learned = await updateLearned(db, clientId, (learned) => {
+      const undone = !current ? learned : prior ? unapply(learned, prior) : learnt ? learnFromReaction(learned, learnt, current, { undo: true }) : learned;
+      if (!reaction) return undone;
+      const next = learnFromReaction(undone, learning, reaction);
+      applied.value = { artists: changed(undone.artists, next.artists), styles: changed(undone.styles, next.styles) };
+      return next;
     });
+    if (savedId != null && applied.value) {
+      // So undoing it takes back exactly this. If it can't be saved, an undo falls back to −1 per artist and genre.
+      const noted = await table().update({ track: { ...snapshot, applied: applied.value } }).eq("id", savedId);
+      if (noted.error) console.warn("[recs/personal] Couldn't note what a reaction changed:", noted.error.message);
+    }
+    return learned;
   } catch (err) {
     // Put the rows back as they were (same ids and times), so the stored reaction matches the learning again.
     await clear()
