@@ -78,8 +78,11 @@ export interface RecsProviders {
   djSets(title: string, artist: string, options?: { defer?: Defer }): Promise<DjSet[]>;
   /** Beatport charts with the song and its release, if researched (researching in the background otherwise). */
   beatportCharts(title: string, artist: string, options?: { defer?: Defer }): Promise<BeatportFindings | null>;
-  /** Known canonical Beatport releases, keyed by `trackKey` (researching missing ones in the background). */
-  beatportReleases(tracks: SetTrack[], options?: { defer?: Defer }): Promise<Map<string, BeatportRelease>>;
+  /**
+   * Known canonical Beatport releases, keyed by `trackKey`, researching missing
+   * ones in the background (paid, capped) unless `research: false`.
+   */
+  beatportReleases(tracks: SetTrack[], options?: { defer?: Defer; research?: boolean }): Promise<Map<string, BeatportRelease>>;
   searchTrack(title: string, artist: string): Promise<SpotifyTrackResult | null>;
   /** BPM/key already in `tracks_cache`, by Spotify id. */
   cachedAnalysis(spotifyIds: string[]): Promise<Map<string, TrackAnalysis>>;
@@ -241,9 +244,9 @@ export const liveProviders: RecsProviders = {
     if (!found) schedule(defer, () => researchBeatportCharts(title, artist));
     return found;
   },
-  async beatportReleases(tracks, { defer } = {}) {
+  async beatportReleases(tracks, { defer, research = true } = {}) {
     const found = await cachedBeatportReleases(tracks);
-    if (found.size < tracks.length) schedule(defer, () => researchBeatportReleases(tracks));
+    if (research && found.size < tracks.length) schedule(defer, () => researchBeatportReleases(tracks));
     return found;
   },
   searchTrack: searchSpotifyTrack,
