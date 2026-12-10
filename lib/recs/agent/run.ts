@@ -257,7 +257,8 @@ export async function runAgent(
       if (reply.content.some((b) => b.type === "tool_use" && b.name === "submit_picks")) {
         // Run submit_picks (and any other calls in this reply) without a wasted follow-up turn.
         await runner.generateToolResponse(controller.signal);
-        break;
+        // A submission that failed validation goes back to Claude as a tool error to correct.
+        if (submitted) break;
       }
     }
     // Grading runs inside the same deadline, and a failure in it ends the run like any other.
