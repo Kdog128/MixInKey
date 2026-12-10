@@ -31,10 +31,13 @@
  *
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
  *   `claim_research_run` (returns the claimed row in an array, like a
- *   `setof` function), `heartbeat_research_run` (boolean) and
- *   `recs_record_reaction` (boolean; one synchronous step, so as atomic as
- *   the transaction it emulates). Unknown functions answer PGRST202, like
- *   PostgREST before a migration is applied.
+ *   `setof` function), `heartbeat_research_run` (boolean), `dig_renumber`
+ *   (rows updated) and `recs_record_reaction` (boolean; one synchronous step,
+ *   so as atomic as the transaction it emulates). Unknown functions answer
+ *   PGRST202, like PostgREST before a migration is applied.
+ * - Upserts check NOT NULL on the proposed row (values + defaults) before
+ *   ON CONFLICT, like Postgres: leaving out a required column fails even
+ *   when the row exists.
  *
  * Per-visitor tables trigger the lazy demo seed for every client_id the query
  * names (an `eq`/`match` on `client_id`, or `client_id` in written rows).
@@ -307,9 +310,9 @@ function project(tables: MockTables, table: TableName, row: Row, items: SelectIt
 // ─── Constraints ─────────────────────────────────────────────────────────────
 
 /** Checks `changed` rows (already placed in `next`, the table's new contents). */
-function checkConstraints(tables: MockTables, table: TableName, next: Row[], changed: Row[]): void {
+function checkNotNull(table: TableName, rows: Row[]): void {
   const schema = MOCK_TABLES[table] as TableSchema;
-  for (const row of changed) {
+  for (const row of rows) {
     for (const column of [...schema.primaryKey, ...(schema.notNull ?? [])]) {
       if (isNull(row[column])) {
         throw new DbError(
@@ -319,6 +322,13 @@ function checkConstraints(tables: MockTables, table: TableName, next: Row[], cha
         );
       }
     }
+  }
+}
+
+function checkConstraints(tables: MockTables, table: TableName, next: Row[], changed: Row[]): void {
+  const schema = MOCK_TABLES[table] as TableSchema;
+  checkNotNull(table, changed);
+  for (const row of changed) {
     for (const key of [schema.primaryKey, ...(schema.unique ?? [])]) {
       if (key.some((column) => isNull(row[column]))) continue;
       if (
@@ -648,6 +658,9 @@ class MockQuery implements PromiseLike<MockResult> {
             "there is no unique or exclusion constraint matching the ON CONFLICT specification"
           );
         }
+        // Like Postgres, the proposed row (values + defaults) must pass NOT NULL before ON CONFLICT is
+        // considered, so an upsert that leaves out a required column fails even when the row exists.
+        checkNotNull(table, this.values.map((value) => materializeRow(schema, value)));
         const next = [...current];
         const rows: Row[] = [];
         for (const value of this.values) {
@@ -770,6 +783,24 @@ const RPC: Record<string, RpcFunction> = {
     markDirty();
     return [claimed];
   },
+  /** One visitor's pool or bench positions (bench: plus rank fields) in one write; rows that are gone stay gone (20261210000000_dig_renumber.sql). */
+  dig_renumber({ p_table, p_client_id, p_rows }) {
+    if (p_table !== "gig_pool_tracks" && p_table !== "gig_bench_tracks") throw new DbError(400, "22023", `dig_renumber: unknown table ${String(p_table)}`);
+    const db = mockDb();
+    const byId = new Map(((p_rows ?? []) as Row[]).map((r) => [String(r.id), r]));
+    const stamp = new Date().toISOString();
+    let updated = 0;
+    const rows = db.tables[p_table].map((row) => {
+      const r = row.client_id === p_client_id ? byId.get(String(row.id)) : undefined;
+      if (!r) return row;
+      updated++;
+      const ranks = p_table === "gig_bench_tracks" ? { ...("rank_score" in r && { rank_score: r.rank_score }), ...("rank_reason" in r && { rank_reason: r.rank_reason }) } : {};
+      return { ...row, position: Number(r.position), ...ranks, updated_at: stamp };
+    });
+    db.tables = { ...db.tables, [p_table]: rows };
+    markDirty();
+    return updated;
+  },
   /** Extends the lease while `p_worker` holds it on a running run; false when the lease was lost. */
   heartbeat_research_run({ p_run_id, p_worker, p_lease_seconds }) {
     const db = mockDb();
@@ -847,7 +878,13 @@ function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {
       };
       return { data: null, error, count: null, status: 404, statusText: STATUS_TEXT[404] };
     }
-    return { data: wire(call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
+    try {
+      return { data: wire(call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
+    } catch (err) {
+      if (!(err instanceof DbError)) throw err;
+      const error = { message: err.message, code: err.code, details: err.details, hint: null };
+      return { data: null, error, count: null, status: err.status, statusText: STATUS_TEXT[err.status] };
+    }
   });
 }
 
