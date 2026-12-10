@@ -26,7 +26,7 @@
  * the seed's style) and ranked by one blended score (`blendScore`: style, key,
  * BPM fit and energy direction, the sources' evidence, the popularity slider).
  * With `context.personal`, the DJ's 🔥/🧊 lift picks after the bar and drop
- * 🧊'd songs (`personal.ts`). AI picks (`agent/`) join the blend from cache for free; a fresh agent run
+ * 🧊'd songs (`personal.ts`), AI picks included, by song, artist and style. AI picks (`agent/`) join the blend from cache for free; a fresh agent run
  * happens only when `sources` includes `"agent"`, and counts against its caps.
  */
 import { agentRecommend, cachedAgentPicks, type AgentRequest } from "@/lib/recs/agent/run";
@@ -37,6 +37,7 @@ import {
   songsIn,
   SOURCE_BUDGET_MS,
   SOURCE_PRIORITY,
+  styleTags,
   type BlendContext,
   type NextTrackOutcome,
   type NextTrackPick,
@@ -45,7 +46,7 @@ import {
   type PairedTrack,
 } from "@/lib/recs/next-track";
 import { trackKey } from "@/lib/recs/normalize";
-import { personalLift, type PersonalSignals } from "@/lib/recs/personal";
+import { hasSignals, personalLift, type PersonalSignals } from "@/lib/recs/personal";
 import { onePerArtist, varied } from "@/lib/recs/variety";
 import type { Defer, RecsProviders } from "@/lib/recs/providers";
 
@@ -197,6 +198,25 @@ async function aiPicks(
 }
 
 /**
+ * The DJ's taste moves AI picks as it moves the engine's, on copies (the AI cache is shared), so an AI
+ * pick can't outrank a demoted engine pick of the same song, artist or style, and a 🔥 lifts it too.
+ * Cached picks don't keep their style tags, so they're read again when the DJ has learned styles.
+ */
+async function withTaste(picks: RankedTrack[], personal: PersonalSignals | null | undefined, providers: RecsProviders): Promise<RankedTrack[]> {
+  if (!hasSignals(personal)) return picks;
+  const tags =
+    Object.keys(personal.styles).length > 0
+      ? await Promise.all(picks.map((p) => styleTags(providers, { id: p.spotify_id, artist: p.artist }).catch(() => [])))
+      : [];
+  return picks.flatMap((p, i) => {
+    const taste = personalLift(personal, { id: p.spotify_id, name: p.name, artist: p.artist, genres: tags[i] ?? [] });
+    if (taste === "iced") return [];
+    const score = Math.round(Math.max(0, Math.min(1, p.score + taste.lift)) * 1000) / 1000;
+    return [{ ...p, score, ...(taste.reason ? { reason: `${p.reason} · ${taste.reason}` } : {}) }];
+  });
+}
+
+/**
  * `next` and `set`: picks out of the last seed, blended with AI picks, one
  * per artist. `vary: false` returns the plain ranking, for bench to merge
  * across seeds before it picks one per artist.
@@ -215,6 +235,9 @@ async function nextFor(
   const pairedWith = context.pairedWith ?? (previous ? { spotify_id: previous.spotify_id, name: previous.name, artist: previous.artist } : null);
   // The set so far (and in set mode, the seeds) stays out in every release, not just under the ids it was added with.
   const excludeSongs = [...(context.setSoFar ?? []), ...seeds].flatMap((t) => (t.name && t.artist ? [{ name: t.name, artist: t.artist }] : []));
+  const excluded = new Set(exclude);
+  // The same songs the engine keeps out, mashups' parts included, apply to AI picks.
+  const blocked = excludeSongs.flatMap((song) => songsIn(song));
   const engineSources = sources?.filter((s) => s !== "agent");
   const [outcome, ai] = await Promise.all([
     !sources || engineSources!.length > 0
@@ -238,24 +261,19 @@ async function nextFor(
           sources: engineSources,
         })
       : null,
-    aiPicks([seed], { ...context, pairedWith }, Boolean(sources?.includes("agent")), options).catch(() => ({
-      picks: [],
-      message: undefined,
-    })),
+    // Taste's tag lookups overlap the engine's gather.
+    aiPicks([seed], { ...context, pairedWith }, Boolean(sources?.includes("agent")), options)
+      .then(async ({ picks, message }) => ({
+        picks: await withTaste(
+          picks.filter((p) => !excluded.has(p.spotify_id) && !inBlocked(blocked, p.name, p.artist)),
+          context.personal,
+          options.providers
+        ),
+        message,
+      }))
+      .catch(() => ({ picks: [], message: undefined })),
   ]);
-  const excluded = new Set(exclude);
-  // The same songs the engine keeps out, mashups' parts included, apply to AI picks. Then the DJ's taste
-  // moves them as it moves the engine's, on copies (the AI cache is shared), so an AI pick can't outrank
-  // a demoted engine pick of the same song, and a 🔥 lifts it too.
-  const blocked = excludeSongs.flatMap((song) => songsIn(song));
-  const aiShown = ai.picks.flatMap((p) => {
-    if (excluded.has(p.spotify_id) || inBlocked(blocked, p.name, p.artist)) return [];
-    const personal = personalLift(context.personal, { id: p.spotify_id, name: p.name, artist: p.artist, genres: [] });
-    if (personal === "iced") return [];
-    const score = Math.round(Math.max(0, Math.min(1, p.score + personal.lift)) * 1000) / 1000;
-    return [{ ...p, score, ...(personal.reason ? { reason: `${p.reason} · ${personal.reason}` } : {}) }];
-  });
-  const blended = merge([(outcome?.tracks ?? []).map(ranked), aiShown]);
+  const blended = merge([(outcome?.tracks ?? []).map(ranked), ai.picks]);
   const tracks = vary ? varied(blended, count) : blended.slice(0, count);
   return {
     tracks,
