@@ -1,3 +1,9 @@
+/**
+ * "Live APIs" attribution footer: the providers MixInKey reads, as colored
+ * badges whose hover/focus tooltip names what each one supplies. Used at the
+ * bottom of every page and as the Live APIs section of the Compatibility results.
+ * Key exports: `SourceBadgesFooter`, `LIVE_API_SOURCES`.
+ */
 import { cn } from "@/lib/utils";
 
 /** Geist sans — footer attribution line and source badges. */
@@ -102,7 +108,55 @@ function SourceBadgeHoverGroup({
   );
 }
 
-export function SourceBadgesFooter() {
+/** The providers behind the "Live APIs" strip, in display order. */
+export const LIVE_API_SOURCES: ReadonlyArray<{
+  name: string;
+  role: string;
+  badge: keyof typeof SOURCE_BADGE_STYLES;
+  accent: SourceTooltipAccent;
+  tooltipId: string;
+}> = [
+  { name: "Spotify", role: "Tracks", badge: "spotify", accent: "spotify", tooltipId: "source-tooltip-tracks" },
+  { name: "Deezer", role: "Preview Audio", badge: "deezer", accent: "deezer", tooltipId: "source-tooltip-preview-deezer" },
+  { name: "ReccoBeats", role: "BPM & Key", badge: "reccobeats", accent: "cyan", tooltipId: "source-tooltip-bpm-key-reccobeats" },
+  { name: "SoundNet", role: "BPM & Key", badge: "soundnet", accent: "blue", tooltipId: "source-tooltip-bpm-key-soundnet" },
+  { name: "GetSongBPM", role: "BPM & Key", badge: "getsongbpm", accent: "blue", tooltipId: "source-tooltip-bpm-key-getsongbpm" },
+  { name: "Last.fm", role: "Genres", badge: "lastfm", accent: "lastfm", tooltipId: "source-tooltip-genres" },
+];
+
+const STACK_LINE = "Next.js · Spotify API · Supabase · Essentia.js";
+
+/**
+ * Attribution footer: the stack line above the "Live APIs" badges, or with
+ * `variant="inline"` one centered, wrapping row of badges then the stack line
+ * (for a section already titled Live APIs).
+ */
+export function SourceBadgesFooter({ variant = "stacked" }: { variant?: "stacked" | "inline" }) {
+  const badges = LIVE_API_SOURCES.map((source) => (
+    <SourceBadgeHoverGroup
+      key={source.name}
+      tooltipLabel={source.role}
+      accent={source.accent}
+      tooltipId={source.tooltipId}
+    >
+      <SourceBadge badgeStyle={SOURCE_BADGE_STYLES[source.badge]}>{source.name}</SourceBadge>
+    </SourceBadgeHoverGroup>
+  ));
+
+  if (variant === "inline") {
+    return (
+      <footer
+        className={cn(
+          SOURCE_FOOTER_FONT_CLASS,
+          "relative z-30 flex w-full min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-1.5 overflow-visible text-xs leading-normal"
+        )}
+      >
+        {badges}
+        <span className="px-1 text-[10px] text-zinc-400/90">{STACK_LINE}</span>
+      </footer>
+    );
+  }
+
   return (
     <footer
       className={cn(
@@ -110,45 +164,10 @@ export function SourceBadgesFooter() {
         "relative z-30 w-full min-w-0 max-w-full shrink-0 overflow-visible"
       )}
     >
-      <p className="mb-2.5 text-center text-[10px] text-zinc-400/90">
-        Next.js · Spotify API · Supabase · Essentia.js
-      </p>
+      <p className="mb-2.5 text-center text-[10px] text-zinc-400/90">{STACK_LINE}</p>
       <div className="flex min-h-[1.75rem] w-full min-w-0 max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-1.5 text-center text-xs leading-normal">
         <span className="shrink-0 text-zinc-400/90">Live APIs</span>
-        <SourceBadgeHoverGroup tooltipLabel="Tracks" accent="spotify" tooltipId="source-tooltip-tracks">
-          <SourceBadge badgeStyle={SOURCE_BADGE_STYLES.spotify}>Spotify</SourceBadge>
-        </SourceBadgeHoverGroup>
-        <SourceBadgeHoverGroup
-          tooltipLabel="Preview Audio"
-          accent="deezer"
-          tooltipId="source-tooltip-preview-deezer"
-        >
-          <SourceBadge badgeStyle={SOURCE_BADGE_STYLES.deezer}>Deezer</SourceBadge>
-        </SourceBadgeHoverGroup>
-        <SourceBadgeHoverGroup
-          tooltipLabel="BPM & Key"
-          accent="cyan"
-          tooltipId="source-tooltip-bpm-key-reccobeats"
-        >
-          <SourceBadge badgeStyle={SOURCE_BADGE_STYLES.reccobeats}>ReccoBeats</SourceBadge>
-        </SourceBadgeHoverGroup>
-        <SourceBadgeHoverGroup
-          tooltipLabel="BPM & Key"
-          accent="blue"
-          tooltipId="source-tooltip-bpm-key-soundnet"
-        >
-          <SourceBadge badgeStyle={SOURCE_BADGE_STYLES.soundnet}>SoundNet</SourceBadge>
-        </SourceBadgeHoverGroup>
-        <SourceBadgeHoverGroup
-          tooltipLabel="BPM & Key"
-          accent="blue"
-          tooltipId="source-tooltip-bpm-key-getsongbpm"
-        >
-          <SourceBadge badgeStyle={SOURCE_BADGE_STYLES.getsongbpm}>GetSongBPM</SourceBadge>
-        </SourceBadgeHoverGroup>
-        <SourceBadgeHoverGroup tooltipLabel="Genres" accent="lastfm" tooltipId="source-tooltip-genres">
-          <SourceBadge badgeStyle={SOURCE_BADGE_STYLES.lastfm}>Last.fm</SourceBadge>
-        </SourceBadgeHoverGroup>
+        {badges}
       </div>
     </footer>
   );
