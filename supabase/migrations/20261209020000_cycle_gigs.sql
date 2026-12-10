@@ -29,6 +29,7 @@ create or replace function public.mixinkey_client_id()
 returns text
 language sql
 stable
+set search_path = ''
 as $$
   select nullif(
     trim(coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-client-id', '')),
@@ -42,6 +43,7 @@ comment on function public.mixinkey_client_id() is
 create or replace function public.mixinkey_set_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at := now();
@@ -92,10 +94,18 @@ create or replace trigger gigs_set_updated_at
 
 alter table public.gigs enable row level security;
 
-create policy gigs_visitor on public.gigs
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (client_id = public.mixinkey_client_id());
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'gigs' and policyname = 'gigs_visitor'
+  ) then
+    create policy gigs_visitor on public.gigs
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (client_id = public.mixinkey_client_id());
+  end if;
+end $$;
 
 -- A saved set can belong to a gig. Existing rows stay unlinked (null).
 alter table public.setlists
