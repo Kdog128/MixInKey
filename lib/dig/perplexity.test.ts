@@ -122,6 +122,34 @@ describe("searchPerplexity (mock api.perplexity.ai)", () => {
     }
   });
 
+  it("a body cut off after the headers is a timeout, not an unreadable answer", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"choices": [{"message": {"content": "{\\"tra'));
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+        { status: 200 }
+      )
+    );
+    try {
+      await expect(search("x")).rejects.toMatchObject({ code: "timeout", message: "Perplexity network error" });
+      // The caller's own abort while reading still comes through as the abort.
+      const caller = new AbortController();
+      vi.stubGlobal("fetch", async () => {
+        caller.abort();
+        return new Response(new ReadableStream({ start: (c) => c.error(new DOMException("The operation was aborted.", "AbortError")) }), { status: 200 });
+      });
+      await expect(search("x", { signal: caller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal("fetch", () => Promise.reject(new Error("real network used in a test")));
+      installMockMode();
+    }
+  });
+
   it("reads JSON wrapped in a <think> block and code fences", async () => {
     vi.stubGlobal("fetch", async () =>
       new Response(JSON.stringify({ choices: [{ message: { content: '<think>hmm</think>\n```json\n{"tracks":[]}\n```' } }], citations: ["https://a"] }), { status: 200 })

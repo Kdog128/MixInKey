@@ -159,6 +159,10 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** The error for a request or a body that didn't arrive: past the deadline, or a network error. */
+const timedOut = (deadline: AbortSignal) =>
+  new PerplexityError("timeout", `Perplexity ${deadline.aborted ? `no answer within ${Math.round(timeoutMs() / 1000)} s` : "network error"}`);
+
 /** One structured search. Throws `PerplexityError`. */
 export async function searchPerplexity(search: PerplexitySearch): Promise<PerplexityAnswer> {
   const key = process.env.PERPLEXITY_API_KEY?.trim();
@@ -183,12 +187,18 @@ export async function searchPerplexity(search: PerplexitySearch): Promise<Perple
     });
   } catch (err) {
     if (search.signal?.aborted) throw err;
-    const reason = deadline.aborted ? `no answer within ${Math.round(timeoutMs() / 1000)} s` : "network error";
-    throw new PerplexityError("timeout", `Perplexity ${reason}`);
+    throw timedOut(deadline);
   }
 
   if (response.ok) {
-    const payload = await response.json().catch(() => null);
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch (err) {
+      // A body that isn't JSON is a bad answer; one cut off (the caller's abort, the deadline, a dropped connection) isn't.
+      if (search.signal?.aborted) throw err;
+      if (!(err instanceof SyntaxError)) throw timedOut(deadline);
+    }
     const { text, citations } = readResponse(payload, api);
     try {
       const data = parseJson(text);
