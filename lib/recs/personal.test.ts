@@ -124,6 +124,36 @@ describe("reactions in the shared Krate model", () => {
     expect(Object.keys(loaded.songs)).toHaveLength(1201);
   });
 
+  it("doesn't skip a row when a reaction is taken back between pages", async () => {
+    const at = (i: number) => new Date(Date.UTC(2026, 0, 1) + i * 1000).toISOString();
+    const row = (i: number, title: string, reaction: string) =>
+      ({ client_id: CLIENT, context: "recs", reaction, spotify_id: `t-${i}`, title, artist: "Someone", created_at: at(i) });
+    // Exactly one page of newer reactions, so the old 🧊 opens the second page.
+    await db.from("track_reactions").insert(row(0, "Old Ice", "ice"));
+    await db.from("track_reactions").insert(Array.from({ length: 1000 }, (_, i) => row(i + 1, `Track ${i}`, "fire")));
+    let pages = 0;
+    const takingBack = new Proxy(db, {
+      get(target, key) {
+        if (key !== "from") return Reflect.get(target, key);
+        return (name: string) => {
+          const query = target.from(name);
+          if (name !== "track_reactions" || ++pages !== 2) return query;
+          // Between the first page and the second, one of the newer reactions is taken back. (The mock's
+          // builder is its own thenable, and its filters return it, so this `then` is the one awaited.)
+          const thenable = query as unknown as PromiseLike<unknown>;
+          const run = thenable.then.bind(thenable);
+          return Object.assign(query, {
+            then: (...done: Parameters<typeof run>) =>
+              Promise.resolve(target.from("track_reactions").delete().eq("client_id", CLIENT).eq("spotify_id", "t-500")).then(() => run(...done)),
+          });
+        };
+      },
+    });
+    const loaded = await loadPersonalSignals(takingBack, CLIENT);
+    expect(pages).toBe(2);
+    expect(loaded.songs["old ice::someone"]).toBe("ice");
+  });
+
   it("this browser's 🔥 gives way to a newer 🧊 on another release (another device), but not to an older one", async () => {
     const lift = (signals: PersonalSignals) =>
       personalLift(signals, { id: holdTheFloor.spotify_id, name: holdTheFloor.name, artist: holdTheFloor.artist, genres: [] });
