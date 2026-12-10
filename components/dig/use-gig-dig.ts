@@ -42,10 +42,12 @@ const failureToast = (err: unknown, fallback: (message: string) => Toast): Toast
  * highlight a replacement for 2.2 s. When polls and mutations overlap, the
  * newest view wins (`viewOrder`): a slow earlier mutation or a poll that
  * left before a mutation landed can't undo it, and overlapping mutations
- * end with one fresh read of the server's view.
+ * end with one fresh read of the server's view. `setGig` is for a gig the
+ * page just saved: a poll that left before it carries the gig from before
+ * the save, so it doesn't put that one back.
  */
 export function useGigDig(id: string) {
-  const [gig, setGig] = useState<Gig | null>(null);
+  const [gig, setGigState] = useState<Gig | null>(null);
   const [dig, setDig] = useState<DigView | null>(null);
   const [digError, setDigError] = useState<{ code: string; error: string } | null>(null);
   const [load, setLoad] = useState<GigLoad>({ kind: "loading" });
@@ -56,14 +58,16 @@ export function useGigDig(id: string) {
   const [order] = useState(viewOrder);
   const loaded = useRef(false);
   const watchedRefills = useRef(new Set<string>());
+  const gigSaves = useRef(0);
 
   const refresh = useCallback(async () => {
     const current = order.poll();
+    const saves = gigSaves.current;
     try {
       const res = await fetchGigDig(id);
       if (!current()) return;
       loaded.current = true;
-      setGig(res.gig);
+      if (saves === gigSaves.current) setGigState(res.gig);
       setDig(res.dig);
       setDigError(res.dig ? null : res.dig_error);
       setLoad({ kind: "ready" });
@@ -99,6 +103,11 @@ export function useGigDig(id: string) {
     const timer = window.setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
     return () => window.clearTimeout(timer);
   }, [highlight]);
+
+  const setGig = useCallback((saved: Gig) => {
+    gigSaves.current++;
+    setGigState(saved);
+  }, []);
 
   /** Runs a mutation for `key` (a row id, or "pool"/"research"), applies its DigView and toast. */
   const mutate = useCallback(
