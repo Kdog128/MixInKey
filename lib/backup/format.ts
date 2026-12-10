@@ -4,8 +4,10 @@
  *
  * Shape: `{ app: "mixinkey", version: 1, exported_at, missing?, data }`,
  * where `data` holds one array of rows per table in `BACKUP_TABLES` (parents
- * before children) and `missing` lists tables the exporting database didn't
- * have yet (a partial backup). Rows never carry `client_id`: a backup belongs
+ * before children) and `missing` lists tables the file doesn't carry: the
+ * exporting database didn't have them yet, or the file predates them (a
+ * table absent from `data` is read as missing, so a restore leaves the
+ * visitor's rows of it alone). Rows never carry `client_id`: a backup belongs
  * to whoever restores it. Columns are a fixed list per table (`TABLE_SPECS`),
  * so unknown keys in a file are dropped and the format doesn't drift with the
  * database. Every column is checked against its database type and CHECK
@@ -17,6 +19,8 @@
  * logs, meaningless on another device), `gigs.refilling` (a job flag), and
  * `guest_requests.guest_fingerprint` (a server-salted hash used only for rate
  * limits). Caches (`tracks_cache`, `bridge_cache`, …) aren't anyone's data.
+ * Venues (the phases 10–18 track's venue memory) are in, so gigs keep their
+ * room; that track's public feed and mashup ideas aren't yet.
  *
  * Used by `lib/backup/plan.ts`, `lib/backup/store.ts`, the `/api/backup`
  * routes and the Settings page. Key exports: `BACKUP_APP`, `BACKUP_VERSION`,
@@ -36,6 +40,7 @@ export const MAX_TOTAL_ROWS = 150_000;
 
 /** Every backed-up table, parents before children (the order rows are restored in). */
 export const BACKUP_TABLES = [
+  "venues",
   "gigs",
   "setlists",
   "setlist_tracks",
@@ -84,13 +89,24 @@ const GIG_TRACK = [
 ] as const;
 
 export const TABLE_SPECS: Record<BackupTable, TableSpec> = {
-  gigs: {
+  // Venue memory (20261209060000_venues.sql). A seeded residency is one per visitor (`seed_key`).
+  venues: {
     columns: [
-      "id", "name", "brief", "brief_settings", "gig_date", "start_time", "end_time", "peak_time", "timezone", "venue_notes", "vibe_notes",
-      "status", "pool_ordered", "prep", "review_rating", "review_notes", "reviewed_at", "mix_url", "created_at", "updated_at",
+      "id", "name", "city", "room_size", "typical_crowd", "usual_start", "usual_end", "timezone", "residency", "profile", "seed_key",
+      "archived_at", "created_at", "updated_at",
     ],
     id: true,
     refs: [],
+    unique: ["seed_key"],
+    order: "created_at",
+  },
+  gigs: {
+    columns: [
+      "id", "name", "brief", "brief_settings", "gig_date", "start_time", "end_time", "peak_time", "timezone", "venue_notes", "vibe_notes",
+      "status", "pool_ordered", "prep", "review_rating", "review_notes", "reviewed_at", "mix_url", "venue_id", "created_at", "updated_at",
+    ],
+    id: true,
+    refs: [{ column: "venue_id", table: "venues", required: false }],
     order: "created_at",
   },
   setlists: { columns: ["id", "name", "gig_id", "created_at"], id: true, refs: [gigRef(false)], order: "created_at" },
@@ -151,6 +167,7 @@ export const TABLE_SPECS: Record<BackupTable, TableSpec> = {
 
 /** Plain-English names for restore summaries: [one, many]. */
 export const TABLE_LABELS: Record<BackupTable, readonly [string, string]> = {
+  venues: ["venue", "venues"],
   gigs: ["gig", "gigs"],
   setlists: ["set", "sets"],
   setlist_tracks: ["set track", "set tracks"],
@@ -200,20 +217,20 @@ const COLUMN_TYPES: Record<string, z.ZodType> = {
     [
       "name", "artist", "title", "brief", "timezone", "venue_notes", "vibe_notes", "review_notes", "spotify_id", "isrc", "mix", "album",
       "musical_key", "camelot", "release_date", "artwork_url", "preview_url", "preview_provider", "reason", "note", "rank_reason", "track_key",
-      "image",
+      "image", "city", "typical_crowd", "seed_key",
     ],
     nullable(z.string())
   ),
   // jsonb: the shape the app reads (its default's type), so a stored value never breaks a reader.
-  ...columns(["brief_settings", "prep", "provider_data", "track", "answers", "learned", "export_settings", "settings", "payload"], jsonObject.optional()),
+  ...columns(["brief_settings", "prep", "provider_data", "track", "answers", "learned", "export_settings", "settings", "payload", "profile"], jsonObject.optional()),
   sources: jsonArray.optional(),
   // A Perform session's plan: track snapshots (`readSnapshot` reads them).
   plan: z.array(jsonObject).optional(),
   score_detail: nullable(jsonObject),
-  ...columns(["created_at", "updated_at", "reviewed_at", "saved_at", "compared_at", "quiz_completed_at", "started_at", "ended_at", "at", "decided_at"], timestamp),
+  ...columns(["created_at", "updated_at", "reviewed_at", "saved_at", "compared_at", "quiz_completed_at", "started_at", "ended_at", "at", "decided_at", "archived_at"], timestamp),
   gig_date: nullable(z.iso.date()),
-  ...columns(["start_time", "end_time", "peak_time"], nullable(z.iso.time())),
-  ...columns(["pool_ordered", "is_wildcard", "locked"], nullable(z.boolean())),
+  ...columns(["start_time", "end_time", "peak_time", "usual_start", "usual_end"], nullable(z.iso.time())),
+  ...columns(["pool_ordered", "is_wildcard", "locked", "residency"], nullable(z.boolean())),
   genres: nullable(z.array(z.string())),
   ...columns(["position", "from_position"], int()),
   duration_ms: int(0),
@@ -235,6 +252,12 @@ const GIG_TRACK_CHECKS: z.ZodRawShape = {
 };
 
 const OVERRIDES: Partial<Record<BackupTable, z.ZodRawShape>> = {
+  venues: {
+    name: z.string().min(1).max(200),
+    city: nullable(z.string().min(1).max(100)),
+    room_size: int(1, 100_000),
+    typical_crowd: z.string().max(2_000).optional(),
+  },
   gigs: {
     name: z.string().min(1).max(200),
     status: z.enum(["digging", "planned", "prepped", "played", "reviewed"]).optional(),
@@ -275,6 +298,7 @@ const OVERRIDES: Partial<Record<BackupTable, z.ZodRawShape>> = {
  * migrations by a test against the mock schema.
  */
 export const NOT_NULL: Record<BackupTable, readonly string[]> = {
+  venues: ["name", "typical_crowd", "residency", "profile", "created_at", "updated_at"],
   gigs: ["name", "brief", "brief_settings", "status", "pool_ordered", "prep", "created_at", "updated_at"],
   setlists: ["name"],
   setlist_tracks: ["spotify_id", "position"],
@@ -323,7 +347,7 @@ export interface Backup {
   app: typeof BACKUP_APP;
   version: typeof BACKUP_VERSION;
   exported_at: string;
-  /** Tables the exporting database didn't have yet. */
+  /** Tables the file doesn't carry (the exporting database didn't have them yet, or the file predates them). */
   missing?: BackupTable[];
   data: Record<BackupTable, BackupRow[]>;
 }
@@ -343,6 +367,10 @@ export function parseBackup(value: unknown): { ok: true; backup: Backup } | { ok
     return { ok: false, error: `The backup doesn't check out (${issue.path.join(".") || "file"}: ${issue.message}).` };
   }
   const backup = result.data as Backup;
+  // A table the file doesn't have at all (an older export) isn't in it: the restore must leave the visitor's rows alone.
+  const data = head.data as Record<string, unknown>;
+  const missing = BACKUP_TABLES.filter((table) => backup.missing?.includes(table) || !Object.hasOwn(data, table));
+  if (missing.length > 0) backup.missing = missing;
   const total = BACKUP_TABLES.reduce((sum, table) => sum + backup.data[table].length, 0);
   if (total > MAX_TOTAL_ROWS) return { ok: false, error: `The backup is too big (${total} rows; at most ${MAX_TOTAL_ROWS}).` };
   if (backup.data.taste_profiles.length > 1) return { ok: false, error: "The backup doesn't check out (data.taste_profiles: more than one profile)." };

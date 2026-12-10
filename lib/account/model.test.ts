@@ -52,10 +52,11 @@ describe("countsSummary / countsTotal", () => {
   it("counts the DJ's rows, not share links, research jobs or festival lookups", () => {
     expect(countsTotal({ gigs: 1, setlist_tracks: 4, share_tokens: 2, research_runs: 3, festival_lookups: 1 })).toBe(5);
   });
-  it("counts tables beyond the backup's (venues, the public feed, mashups, any later one) and names them", () => {
+  it("counts tables beyond the backup's (the public feed, mashups, any later one) and names them; venues sit with the gigs", () => {
     expect(countsTotal({ venues: 2, gig_feeds: 1, share_tokens: 4 })).toBe(3);
-    expect(otherTables({ gigs: 1, venues: 2, gig_feeds: 0, share_tokens: 3, new_table: 1 })).toEqual(["new_table", "venues"]);
-    expect(countsSummary({ gigs: 1, venues: 2, mashup_ideas: 1 })).toBe("1 gig, 1 mashup idea and 2 venues");
+    expect(otherTables({ gigs: 1, venues: 2, mashup_ideas: 1, gig_feeds: 0, share_tokens: 3, new_table: 1 })).toEqual(["mashup_ideas", "new_table"]);
+    expect(countsSummary({ gigs: 1, venues: 2, mashup_ideas: 1 })).toBe("1 gig, 2 venues and 1 mashup idea");
+    expect(claimTableLabel("venues")).toEqual(["venue", "venues"]);
     expect(claimTableLabel("gig_publications")).toEqual(["gig on your public feed", "gigs on your public feed"]);
     expect(claimTableLabel("new_table")).toEqual(["new table", "new table"]);
   });

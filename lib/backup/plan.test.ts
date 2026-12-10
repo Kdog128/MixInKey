@@ -83,7 +83,7 @@ describe("planRestore", () => {
   it("merge is idempotent: a second restore over the first one adds nothing", () => {
     const first = planRestore({ backup: sample, clientId: ME, mode: "merge", existing: { gigs: existing([], [GIG]) }, taste: null });
     const after = Object.fromEntries(
-      (Object.keys(first.inserts) as BackupTable[]).map((table) => [table, existing(first.inserts[table].map((row) => row.id as string).filter(Boolean), [], table === "favorites" ? first.inserts.favorites.map((row) => uniqueKey(row, ["spotify_id"])) : [])])
+      (Object.keys(first.inserts) as BackupTable[]).map((table) => [table, existing(first.inserts[table].map((row) => row.id as string).filter(Boolean), [], table === "favorites" ? first.inserts.favorites.map((row) => uniqueKey(row, ["spotify_id"])!) : [])])
     ) as Record<BackupTable, ExistingRows>;
     // The second time, the derived gig id is the visitor's own; the original still belongs to someone else.
     after.gigs.taken.add(GIG);
@@ -98,7 +98,7 @@ describe("planRestore", () => {
       backup: sample,
       clientId: ME,
       mode: "merge",
-      existing: { gigs: existing([GIG]), favorites: existing([], [], [uniqueKey({ spotify_id: "sp-1" }, ["spotify_id"])]) },
+      existing: { gigs: existing([GIG]), favorites: existing([], [], [uniqueKey({ spotify_id: "sp-1" }, ["spotify_id"])!]) },
       taste: null,
     });
     expect(plan.inserts.gigs.map((row) => row.id)).toEqual([GIG2]);
@@ -165,6 +165,47 @@ describe("planRestore", () => {
     // Merging again changes nothing.
     expect(mergeTaste(merged.taste, incoming)).toEqual(merged.taste);
     expect(planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: merged.taste }).counts.taste_profiles).toEqual({ added: 0, skipped: 1 });
+  });
+});
+
+describe("planRestore: venues", () => {
+  const BLUE = id("e2", 1);
+  const LOFT = id("e2", 2);
+  const ATTIC = id("e2", 3);
+  const MINE = id("e3", 1);
+  const withVenues = backupWith({
+    venues: [
+      { id: BLUE, name: "The Blue Light", seed_key: "the-blue-light", residency: true },
+      { id: LOFT, name: "Loft", seed_key: null },
+      { id: ATTIC, name: "Attic", seed_key: null },
+    ],
+    gigs: [
+      { id: GIG, name: "Thursday", venue_id: BLUE },
+      { id: GIG2, name: "Loft night", venue_id: LOFT },
+    ],
+  });
+
+  it("a merge onto a device that already has the residency points the file's gigs at the visitor's copy", () => {
+    const venues = { ...existing([MINE], [], ['["the-blue-light"]']), keyIds: new Map([['["the-blue-light"]', MINE]]) };
+    const plan = planRestore({ backup: withVenues, clientId: ME, mode: "merge", existing: { venues }, taste: null });
+    expect(plan.inserts.venues.map((v) => v.name)).toEqual(["Loft", "Attic"]); // custom venues (no seed key) never collide
+    expect(plan.counts.venues).toEqual({ added: 2, skipped: 1 });
+    expect(plan.inserts.gigs.map((g) => [g.name, g.venue_id])).toEqual([
+      ["Thursday", MINE],
+      ["Loft night", LOFT],
+    ]);
+  });
+
+  it("a replace brings the venues and every gig's link", () => {
+    const plan = planRestore({ backup: withVenues, clientId: ME, mode: "replace", existing: {}, taste: null });
+    expect(plan.inserts.venues).toHaveLength(3);
+    expect(plan.inserts.gigs.map((g) => g.venue_id)).toEqual([BLUE, LOFT]);
+  });
+
+  it("without the venues table (or a file without venues), gigs come without venue_id", () => {
+    const plan = planRestore({ backup: withVenues, clientId: ME, mode: "replace", existing: {}, taste: null, skipTables: ["venues"] });
+    expect(plan.inserts.venues).toEqual([]);
+    expect(plan.inserts.gigs.map((g) => "venue_id" in g)).toEqual([false, false]);
   });
 });
 
@@ -242,6 +283,17 @@ describe("parseBackup", () => {
       const notNull = (MOCK_TABLES[table] as { notNull?: readonly string[] }).notNull ?? [];
       expect([...NOT_NULL[table]].sort(), table).toEqual(TABLE_SPECS[table].columns.filter((column) => notNull.includes(column)).sort());
     }
+  });
+
+  it("reads a table absent from the file (an older export) as missing, so a restore leaves it alone", () => {
+    const { venues: _venues, ...older } = sample.data;
+    const result = parseBackup({ ...sample, data: older });
+    expect(result.ok && result.backup.missing).toEqual(["venues"]);
+    expect(result.ok && result.backup.data.venues).toEqual([]);
+    const listed = parseBackup({ ...sample, missing: ["guest_requests"] });
+    expect(listed.ok && listed.backup.missing).toEqual(["guest_requests"]);
+    const whole = parseBackup(sample);
+    expect(whole.ok && whole.backup.missing).toBeUndefined();
   });
 
   it("caps the rows per table", () => {

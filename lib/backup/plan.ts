@@ -14,9 +14,13 @@
  * - `merge` adds what's missing and keeps what you have: rows whose id the
  *   visitor already has are skipped, and so are a skipped gig's pool and
  *   bench, a skipped set's tracks and a skipped session's events (they come
- *   with their parent or not at all), and favorites you already hearted.
+ *   with their parent or not at all), favorites you already hearted, and
+ *   seeded residencies you already have (the file's gigs at one point at
+ *   yours).
  *   The taste profile is merged field by field (`mergeTaste`).
  * - `replace` writes every row (the store deletes the visitor's rows first).
+ * A reference into a table the database can't take yet is left out of the
+ * row (a gig's `venue_id` before the venues migration).
  * Both are idempotent: restoring the same file again changes nothing.
  *
  * Used by `lib/backup/store.ts`. Key exports: `planRestore`, `RestorePlan`,
@@ -34,6 +38,8 @@ export interface ExistingRows {
   taken: Set<string>;
   /** The visitor's `unique` keys (`uniqueKey`), for merges. */
   keys: Set<string>;
+  /** The visitor's row id per `unique` key (tables with ids), so references to a skipped duplicate land on theirs. */
+  keyIds?: Map<string, string>;
 }
 
 export interface TableCounts {
@@ -56,8 +62,9 @@ export function derivedId(clientId: string, id: string): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-/** The row's `unique` columns as one string. */
-export const uniqueKey = (row: BackupRow, columns: readonly string[]) => JSON.stringify(columns.map((column) => row[column] ?? null));
+/** The row's `unique` columns as one string, or null when one is null (like Postgres, nulls never collide). */
+export const uniqueKey = (row: BackupRow, columns: readonly string[]): string | null =>
+  columns.some((column) => row[column] == null) ? null : JSON.stringify(columns.map((column) => row[column]));
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -121,6 +128,7 @@ export function planRestore({
     const map = new Map<string, string>();
     const added = new Set<string>();
     const keys = new Set(mode === "merge" ? seen.keys : []);
+    const keyIds = new Map(mode === "merge" ? seen.keyIds : []);
     ids.set(table, map);
     written.set(table, added);
     inserts[table] = [];
@@ -149,6 +157,12 @@ export function planRestore({
       const next: BackupRow = { ...row };
       let dropped = false;
       for (const ref of spec.refs) {
+        if (skipTables.includes(ref.table)) {
+          // The parent's table isn't restored: the row can't come, or comes without the column.
+          if (ref.required) dropped = true;
+          delete next[ref.column];
+          continue;
+        }
         const value = row[ref.column];
         if (typeof value !== "string") {
           if (ref.required) dropped = true;
@@ -175,11 +189,17 @@ export function planRestore({
         (mode === "merge" && ((id != null && seen.own.has(id)) || !ownerWritten));
 
       if (skip) {
+        // A duplicate of a row that stays (the visitor's, or the file's first): references follow it there.
+        const survivor = key != null && !dropped ? keyIds.get(key) : undefined;
+        if (spec.id && survivor) ids.get(table)!.set(row.id as string, survivor);
         counts[table].skipped += 1;
         continue;
       }
       if (id) added.add(id);
-      if (key) keys.add(key);
+      if (key) {
+        keys.add(key);
+        if (id) keyIds.set(key, id);
+      }
       // Set tracks have no client_id of their own (they hang off their set).
       inserts[table].push(table === "setlist_tracks" ? next : { ...next, client_id: clientId });
       counts[table].added += 1;

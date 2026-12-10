@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { derivedId } from "@/lib/backup/plan";
 import { exportBackup, restoreBackup } from "@/lib/backup/store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { mockDb, resetMockDb } from "@/lib/mock/db/store";
-import { BACKUP_TABLES, type Backup } from "@/lib/backup/format";
+import { BACKUP_TABLES, parseBackup, type Backup } from "@/lib/backup/format";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -68,8 +69,8 @@ describe("replace restore is all or nothing (restore_backup_replace)", () => {
   }
   const snapshot = () => JSON.stringify(mockDb().tables);
 
-  it("replaces the visitor's data with the file and keeps the feed, links and venue of gigs that come back", async () => {
-    const { db, backup, gigId, venueId } = await seeded();
+  it("replaces the visitor's data with the file and keeps the feed and links of gigs that come back", async () => {
+    const { db, backup, gigId } = await seeded();
     await db.from("favorites").insert({ client_id: A, spotify_id: "added-after-the-export", name: "Extra" });
     const result = await restoreBackup(db, A, backup, "replace");
     expect(result.mode).toBe("replace");
@@ -79,6 +80,38 @@ describe("replace restore is all or nothing (restore_backup_replace)", () => {
     const tables = mockDb().tables;
     expect(tables.gig_publications.find((p) => p.gig_id === gigId)?.venue).toBe("The Blue Light, SF");
     expect(tables.share_tokens.some((t) => t.token === "tracklist-link-kept-0123456789")).toBe(true);
+    // The file is from before the venue link: replace brings back the file's state.
+    expect(tables.gigs.find((g) => g.id === gigId)?.venue_id ?? null).toBeNull();
+  });
+
+  it("a backup carries venues and each gig's venue to another device", async () => {
+    const { db, gigId, venueId } = await seeded();
+    const backup = await exportBackup(db, A);
+    expect(backup.data.venues.map((v) => v.id)).toContain(venueId);
+    expect(backup.data.gigs.find((g) => g.id === gigId)?.venue_id).toBe(venueId);
+    for (const mode of ["replace", "merge"] as const) {
+      resetMockDb();
+      const other = createMockSupabaseClient();
+      await restoreBackup(other, B, backup, mode);
+      const tables = mockDb().tables;
+      // The gig keeps its id on a database where nobody has it (else B gets a derived one).
+      const gig = tables.gigs.find((g) => g.client_id === B && [gigId, derivedId(B, gigId)].includes(g.id as string));
+      const venue = tables.venues.find((v) => v.id === gig?.venue_id);
+      expect(venue, mode).toMatchObject({ client_id: B, name: "The Blue Light" });
+      // B's own seeded residencies aren't duplicated.
+      const seeded = tables.venues.filter((v) => v.client_id === B && v.seed_key != null).map((v) => v.seed_key);
+      expect(new Set(seeded).size, mode).toBe(seeded.length);
+    }
+  });
+
+  it("a backup from before venues were backed up leaves the visitor's venues and gig links alone", async () => {
+    const { db, gigId, venueId } = await seeded();
+    const { venues: _venues, ...data } = (await exportBackup(db, A)).data;
+    const parsed = parseBackup({ app: "mixinkey", version: 1, exported_at: "2026-12-09T00:00:00Z", data: { ...data, gigs: data.gigs.map(({ venue_id: _v, ...g }) => g) } });
+    if (!parsed.ok) throw new Error(parsed.error);
+    await restoreBackup(db, A, parsed.backup, "replace");
+    const tables = mockDb().tables;
+    expect(tables.venues.some((v) => v.id === venueId && v.client_id === A)).toBe(true);
     expect(tables.gigs.find((g) => g.id === gigId)?.venue_id).toBe(venueId);
   });
 

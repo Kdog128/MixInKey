@@ -9,7 +9,7 @@ import { ACCENT_BUTTON_CLASS, COHESIVE_INNER_CARD_CLASS, EYEBROW_CLASS, SECONDAR
 import { cn } from "@/lib/utils";
 
 /** Rows the preview lists, in the order a DJ thinks of them. */
-const PREVIEW_ROWS = ["gigs", "setlists", "gig_pool_tracks", "gig_bench_tracks", "favorites", "track_reactions", "perform_sessions", "comparison_history", "taste_profiles"] as const;
+const PREVIEW_ROWS = ["gigs", "venues", "setlists", "gig_pool_tracks", "gig_bench_tracks", "favorites", "track_reactions", "perform_sessions", "comparison_history", "taste_profiles"] as const;
 
 function CountsTable({ columns }: { columns: { label: string; icon: typeof Laptop; counts: ClaimCounts }[] }) {
   const others = [...new Set(columns.flatMap((c) => otherTables(c.counts)))].sort();

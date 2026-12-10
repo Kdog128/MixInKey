@@ -9,11 +9,12 @@
  * doesn't have yet is listed in `missing` instead of failing. `restoreBackup`
  * plans the restore (`plan.ts`), then:
  * - `replace` hands the whole plan to the `restore_backup_replace` database
- *   function (20261209090000), which deletes and re-inserts in one
- *   transaction: a refused row changes nothing, and gigs that come back keep
- *   their feed publication, share links and venue. Without that migration,
- *   replace answers "needs the database update" rather than risk a half-done
- *   swap.
+ *   function (20261209090000, venues from 20261209130000), which deletes and
+ *   re-inserts in one transaction: a refused row changes nothing, and gigs
+ *   that come back keep their feed publication and share links (and their
+ *   venue, when the file doesn't carry venues). Tables the file doesn't carry
+ *   (`missing`) are left as they are. Without that migration, replace answers
+ *   "needs the database update" rather than risk a half-done swap.
  * - `merge` only adds rows, parents first, so it needs no transaction; a
  *   database error part-way through leaves the rows already added.
  *
@@ -77,7 +78,8 @@ async function readAll(table: string, query: (from: number, to: number) => Promi
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await query(from, from + PAGE - 1);
     if (error) {
-      if (isMissingSchemaError(error)) {
+      // Before 20261209130000 the function refuses `venues`: the same missing update.
+      if (isMissingSchemaError(error) || /venues is not a backed-up table/.test(error.message)) {
         warnMissingSchemaOnce("backup", error);
         throw new MissingTable(table);
       }
@@ -102,13 +104,17 @@ async function visitorRows(db: Db, clientId: string, table: BackupTable, columns
   return rows;
 }
 
+/** A table's columns, without references into tables this database doesn't have (a gig's `venue_id` before the venues migration). */
+const columnsFor = (table: BackupTable, missing: readonly BackupTable[]) =>
+  TABLE_SPECS[table].columns.filter((column) => !TABLE_SPECS[table].refs.some((ref) => ref.column === column && missing.includes(ref.table))).join(", ");
+
 /** Everything the visitor has, as a backup file. */
 export async function exportBackup(db: Db, clientId: string, now = new Date()): Promise<Backup> {
   const data = emptyBackupData();
   const missing: BackupTable[] = [];
   for (const table of BACKUP_TABLES) {
     try {
-      data[table] = await visitorRows(db, clientId, table, TABLE_SPECS[table].columns.join(", "), data.setlists.map((row) => row.id as string));
+      data[table] = await visitorRows(db, clientId, table, columnsFor(table, missing), data.setlists.map((row) => row.id as string));
     } catch (err) {
       if (!(err instanceof MissingTable)) throw err;
       missing.push(table);
@@ -130,10 +136,14 @@ async function existingRows(db: Db, clientId: string, table: BackupTable, fileRo
   const columns = [...new Set([...(spec.id ? ["id"] : []), ...(spec.unique ?? [])])];
   const own = new Set<string>();
   const keys = new Set<string>();
-  if (columns.length === 0) return { own, taken: new Set(), keys };
+  const keyIds = new Map<string, string>();
+  if (columns.length === 0) return { own, taken: new Set(), keys, keyIds };
   for (const row of await visitorRows(db, clientId, table, columns.join(", "), setlistIds)) {
     if (spec.id) own.add(row.id as string);
-    if (spec.unique) keys.add(uniqueKey(row, spec.unique));
+    const key = spec.unique ? uniqueKey(row, spec.unique) : null;
+    if (key == null) continue;
+    keys.add(key);
+    if (spec.id) keyIds.set(key, row.id as string);
   }
   const taken = new Set<string>();
   const unknown = spec.id ? [...new Set(fileRows.map((row) => row.id as string))].filter((id) => !own.has(id)) : [];
@@ -142,7 +152,7 @@ async function existingRows(db: Db, clientId: string, table: BackupTable, fileRo
     if (error) dbFail(error, `check of ${table}`);
     for (const row of (data ?? []) as { id: string }[]) taken.add(row.id);
   }
-  return { own, taken, keys };
+  return { own, taken, keys, keyIds };
 }
 
 async function readTaste(db: Db, clientId: string): Promise<BackupRow | null> {
@@ -172,8 +182,10 @@ export async function restoreBackup(db: Db, clientId: string, backup: Backup, mo
     }
   }
 
-  const plan = planRestore({ backup, clientId, mode, existing, taste, skipTables: missing });
-  const present = BACKUP_TABLES.filter((table) => !missing.includes(table));
+  // Not restored: tables this database doesn't have, and tables the file doesn't carry (a replace keeps the visitor's).
+  const skipped = BACKUP_TABLES.filter((table) => missing.includes(table) || backup.missing?.includes(table));
+  const plan = planRestore({ backup, clientId, mode, existing, taste, skipTables: skipped });
+  const present = BACKUP_TABLES.filter((table) => !skipped.includes(table));
   if (mode === "replace") {
     // One transaction in the database (20261209090000_backup_restore_replace.sql):
     // a refused row leaves the visitor's data as it was, and gigs that come back
@@ -183,7 +195,8 @@ export async function restoreBackup(db: Db, clientId: string, backup: Backup, mo
     );
     const { error } = await db.rpc("restore_backup_replace", { p_client_id: clientId, p_tables: tables });
     if (error) {
-      if (isMissingSchemaError(error)) {
+      // Before 20261209130000 the function refuses `venues`: the same missing update.
+      if (isMissingSchemaError(error) || /venues is not a backed-up table/.test(error.message)) {
         warnMissingSchemaOnce("backup", error);
         throw new BackupError(503, REPLACE_NEEDS_MIGRATION, "needs_migration");
       }
@@ -201,7 +214,8 @@ export async function restoreBackup(db: Db, clientId: string, backup: Backup, mo
       continue;
     }
     for (const rows of chunks(plan.inserts[table], INSERT_BATCH)) {
-      const { error } = await db.from(table).insert(rows);
+      // A column a row leaves out takes its default, not null (rows may differ in which columns they carry).
+      const { error } = await db.from(table).insert(rows, { defaultToNull: false });
       if (error) dbFail(error, `restore of ${table}`);
     }
   }

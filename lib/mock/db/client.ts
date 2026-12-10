@@ -436,7 +436,8 @@ export class MockQuery implements PromiseLike<MockResult> {
     return this;
   }
 
-  insert(values: Row | Row[], options: CountOption = {}): this {
+  /** `defaultToNull` is accepted for supabase-js parity; every inserted row here takes its own defaults (`missing=default`). */
+  insert(values: Row | Row[], options: CountOption & { defaultToNull?: boolean } = {}): this {
     return this.write("insert", values, options);
   }
 

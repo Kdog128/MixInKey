@@ -1,9 +1,10 @@
 /**
  * Mock mode's emulation of `restore_backup_replace`
- * (`supabase/migrations/20261209090000_backup_restore_replace.sql`): the
- * visitor's rows in the named backed-up tables are swapped for the given
- * rows, all or nothing, and feed publications, share links and venue links of
- * gigs (and sessions) that come back are kept. Every query runs at once
+ * (`supabase/migrations/20261209090000_backup_restore_replace.sql`, venues
+ * from `20261209130000_backup_restore_venues.sql`): the visitor's rows in the
+ * named backed-up tables are swapped for the given rows, all or nothing, and
+ * feed publications and share links of gigs (and sessions) that come back are
+ * kept, and their venue links too when the file doesn't carry venues. Every query runs at once
  * (`MockQuery.now`), so the whole call is one synchronous step: no other
  * request's write can land in the middle, and on failure the state before the
  * call (the tables are copy-on-write) is exactly what to put back.
@@ -40,7 +41,8 @@ export function restoreBackupReplace(from: (table: string) => MockQuery, { p_cli
   const ownSets = before.setlists.filter((s) => s.client_id === clientId).map((s) => s.id);
   const keptTokens = before.share_tokens.filter((s) => s.client_id === clientId && (s.gig_id != null || s.session_id != null));
   const keptPublications = before.gig_publications.filter((p) => p.client_id === clientId);
-  const keptVenues = new Map(before.gigs.filter((g) => g.client_id === clientId && g.venue_id != null).map((g) => [g.id, g.venue_id]));
+  // A file that carries venues brings each gig's venue itself.
+  const keptVenues = named.includes("venues") ? new Map() : new Map(before.gigs.filter((g) => g.client_id === clientId && g.venue_id != null).map((g) => [g.id, g.venue_id]));
   const counts: Record<string, number> = {};
   try {
     for (const name of [...named].reverse()) {

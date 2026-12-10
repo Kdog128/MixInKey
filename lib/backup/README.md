@@ -22,8 +22,9 @@ backup, read-only). UI: `/settings` → Backup & restore
 
 ## What's in a backup
 
-`gigs` (brief, settings, dates, notes, status, prep, review rating/notes,
-`mix_url`), `setlists` + `setlist_tracks`, `favorites`, `comparison_history`
+`venues` (venue memory: name, city, room, crowd, usual times, residency, your
+read of the room), `gigs` (brief, settings, dates, notes, status, prep, review
+rating/notes, `mix_url`, its venue), `setlists` + `setlist_tracks`, `favorites`, `comparison_history`
 (History), `gig_pool_tracks`, `gig_bench_tracks`, `track_reactions` (🔥/🧊,
 never/always, review reactions), `taste_profiles` (quiz answers, learned signals
 including what played sets taught, export settings), `perform_sessions`,
@@ -42,8 +43,10 @@ Left out on purpose:
   the planner's pacing thresholds and arc-line choice, Compatibility's open
   sections, set feedback, the guest page's name/device, and the IndexedDB
   library index and waveform cache (Prep). They are per device by design.
-- Tables owned by other tracks (phases 10–18, the recs engine) aren't covered
-  yet; add them to `BACKUP_TABLES` / `TABLE_SPECS` when they hold visitor data.
+- The phases 10–18 track's public gigs feed (`gig_feeds`, `gig_publications`)
+  and mashup ideas: not in the file. A replace keeps the ones whose gig comes
+  back. Venues are in (`20261209130000_backup_restore_venues.sql` lets the
+  replace restore take them).
 
 Rows never carry `client_id`: a backup belongs to whoever restores it.
 
@@ -59,22 +62,31 @@ Rows never carry `client_id`: a backup belongs to whoever restores it.
 - **Merge** adds what's missing and keeps what you have: rows you already have
   are skipped, and so are their pools, benches, set tracks and session events
   (they come with their parent or not at all), and favorites you already
-  hearted. The taste profile merges field by field: your quiz answers and
+  hearted, and seeded residencies you already have (the file's gigs at one
+  point at yours). The taste profile merges field by field: your quiz answers and
   export settings win key by key, learned signals come from the file only when
   yours are empty.
-- **Replace** deletes your rows (children first), then restores the file. The
-  Settings page asks before it does.
+- **Replace** deletes your rows (children first), then restores the file, in
+  one transaction (`restore_backup_replace`). The Settings page asks before it
+  does. Tables the file doesn't carry (an older export without venues) are
+  left as they are, and then gigs that come back keep their venue.
 - **Idempotent:** restoring the same file again changes nothing (derived ids
   are stable, so a second merge recognises the rows from the first).
 - **Missing tables** (migrations not applied yet): export lists them in
-  `missing`; restore skips their rows and reports them. Favorites, sets and
-  history still round-trip.
+  `missing`; restore skips their rows and reports them, and leaves out
+  references into them (a gig's `venue_id`). Favorites, sets and history
+  still round-trip. A table absent from a file reads as missing too.
+- **Every column is checked** against its database type and constraints
+  before anything is written, and jsonb columns must have the shape the app
+  reads (a plan is a list of track snapshots). A column a row leaves out takes
+  its default.
 
 ## Limits
 
-- Supabase's API has no transactions: everything is validated and planned
-  before the first write, but a database error part-way through a restore
-  leaves what was written so far (download a backup before a replace).
+- A merge goes through Supabase's API, which has no transactions: everything
+  is validated and planned before the first write, but a database error
+  part-way through a merge leaves what was written so far. A replace is one
+  transaction.
 - Vercel caps a function's request and response at about 4.5 MB. Uploads are
   gzipped in the browser (`CompressionStream`, ~7× smaller); the download is
   not, so a visitor with roughly 100+ dug gigs may outgrow the download on

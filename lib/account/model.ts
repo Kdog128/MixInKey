@@ -34,12 +34,11 @@ export type ClaimTable = (typeof CLAIM_TABLES)[number];
 
 /**
  * Per-visitor tables the claim also moves that aren't backed up: the phases
- * 10–18 track's venues, public gigs feed and mashup ideas. `client_data_counts`
+ * 10–18 track's public gigs feed and mashup ideas. `client_data_counts`
  * reports every table with a client_id (20261209080000), so these show up in
  * previews; a table not named anywhere still counts, under its own name.
  */
 const OTHER_LABELS: Readonly<Record<string, readonly [string, string]>> = {
-  venues: ["venue", "venues"],
   gig_feeds: ["public gigs feed", "public gigs feeds"],
   gig_publications: ["gig on your public feed", "gigs on your public feed"],
   mashup_ideas: ["mashup idea", "mashup ideas"],
@@ -152,7 +151,7 @@ export function claimStep(preview: ClaimPreview, clientId: string): ClaimStep {
   return countsTotal(device) > 0 ? { kind: "choose", device, account, canonical } : { kind: "adopt", account, canonical };
 }
 
-const SUMMARY_TABLES = ["gigs", "setlists", "gig_pool_tracks", "favorites", "track_reactions", "perform_sessions", "comparison_history"] as const;
+const SUMMARY_TABLES = ["gigs", "venues", "setlists", "gig_pool_tracks", "favorites", "track_reactions", "perform_sessions", "comparison_history"] as const;
 
 /** "3 gigs, 2 sets, 41 pool tracks and 5 favorites" — the tables a DJ recognises, non-zero only; "nothing yet" when empty. */
 export function countsSummary(value: ClaimCounts | null | undefined): string {

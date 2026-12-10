@@ -103,9 +103,12 @@ export const fetchBackupLink = () => call<{ token: string | null }>("/api/backup
 export const makeBackupLink = (rotate = false) => call<{ token: string }>("/api/backup/token", "POST", { rotate });
 export const turnOffBackupLink = () => call<{ token: null }>("/api/backup/token", "DELETE");
 
-/** "Added 7 gigs, 134 pool tracks and 2 sets. 3 were already here." */
+/** The order a DJ reads a summary in: gigs first, then their venues (restored before them), then the rest. */
+const SUMMARY_ORDER: readonly BackupTable[] = ["gigs", "venues", ...BACKUP_TABLES.filter((table) => table !== "gigs" && table !== "venues")];
+
+/** "Added 7 gigs, 2 venues, 134 pool tracks and 2 sets. 3 were already here." */
 export function restoreSummary(result: Pick<RestoreResult, "tables">): string {
-  const parts = BACKUP_TABLES.filter((table) => result.tables[table]?.added > 0).map((table) => {
+  const parts = SUMMARY_ORDER.filter((table) => result.tables[table]?.added > 0).map((table) => {
     const n = result.tables[table].added;
     return `${n} ${TABLE_LABELS[table][n === 1 ? 0 : 1]}`;
   });
