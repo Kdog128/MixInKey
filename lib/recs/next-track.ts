@@ -770,13 +770,16 @@ function asRelease(run: Run, pick: Graded, release: BeatportRelease, notes: stri
 /**
  * The best `want` passing picks, each as its Beatport release when one is
  * known for that recording (`asRelease`). Releases are looked up only for
- * picks about to be shown; one Beatport rules out gives way to the next best.
+ * picks about to be shown; one Beatport rules out, or regrades below the next
+ * best, gives way to it.
  */
 async function releasedPicks(run: Run, want: number, notes: string[], defer?: Defer): Promise<NextTrackPick[]> {
   const ranked = [...run.passing].sort((a, b) => b.quality - a.quality);
   const kept: Graded[] = [];
-  for (let next = 0; kept.length < want && next < ranked.length; ) {
-    const batch = ranked.slice(next, (next += want - kept.length));
+  // Regrading can sink a kept pick, so go on while the next one could still outrank the weakest kept.
+  const outranks = (pick: Graded) => kept.length < want || pick.quality > Math.min(...kept.map((p) => p.quality));
+  for (let next = 0; next < ranked.length && outranks(ranked[next]); ) {
+    const batch = ranked.slice(next, (next += Math.max(1, want - kept.length)));
     const releases = await run.providers
       .beatportReleases(batch.map((p) => ({ title: p.name, artist: p.artist })), { defer })
       .catch(() => new Map<string, BeatportRelease>());
@@ -786,7 +789,10 @@ async function releasedPicks(run: Run, want: number, notes: string[], defer?: De
       if (swapped) kept.push(swapped);
     }
   }
-  return kept.sort((a, b) => b.quality - a.quality).map(shown);
+  return kept
+    .sort((a, b) => b.quality - a.quality)
+    .slice(0, want)
+    .map(shown);
 }
 
 function fromPlaylists(
@@ -1089,9 +1095,9 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
     // Bridge mode: what's played around the target counts too.
     if (target?.name && target.artist) lookups.push({ title: target.name, artist: target.artist });
     const seedTitle = segment.lowConfidence ? lookups.map((l) => cleanTitle(l.title)).join(" / ") : cleanTitle(name);
-    const artists = [
-      ...new Set([...(segment.lowConfidence ? segment.artists : splitArtists(artist)), ...(target?.artist ? splitArtists(target.artist) : [])]),
-    ];
+    const seedArtists = segment.lowConfidence ? segment.artists : splitArtists(artist);
+    // A bridge's target helps find candidates (its artists, sets and playlists), but picks keep Track 1's style.
+    const artists = [...new Set([...seedArtists, ...(target?.artist ? splitArtists(target.artist) : [])])];
     const seeds = [{ title: name, artist, spotify_id: seed.spotify_id }, ...lookups];
     const own = userToken
       ? ask("own_playlists", async () => {
@@ -1105,7 +1111,7 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
       : Promise.resolve([]);
     // Every source starts at once under the same budget, so a slow one can't starve the rest.
     const [profile, sets, beatport, ...gathered] = await Promise.all([
-      styleProfile(providers, seed.spotify_id, seedTitle, artists),
+      styleProfile(providers, seed.spotify_id, seedTitle, seedArtists),
       ask("sets", async () =>
         (await Promise.all(lookups.map((l) => providers.djSets(l.title, l.artist, { defer }).catch(() => [])))).flat()
       ),
