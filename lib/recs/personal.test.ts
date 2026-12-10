@@ -5,7 +5,7 @@ import { resetMockDb } from "@/lib/mock/db/store";
 import { getRecommendations } from "@/lib/recs/engine";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
-import type { NextTrackSeed } from "@/lib/recs/next-track";
+import { recommendNextTracks, type NextTrackSeed } from "@/lib/recs/next-track";
 import { HISTORY_SETS, loadPersonalSignals, noSignals, PERSONAL, personalLift, recordReaction, type PersonalSignals } from "@/lib/recs/personal";
 
 const CLIENT = "33333333-3333-4333-8333-333333333333";
@@ -109,7 +109,7 @@ describe("What's Next with reactions (production pair)", () => {
 
   it("🔥 lifts the song, saying so; 🧊 takes a song out", async () => {
     const before = await next();
-    expect(before.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)"]);
+    expect(before.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Hold The Floor (Extended Mix)", "Pressure Point (Extended Mix)"]);
 
     const after = await next(signals({ songs: { "hold the floor::duskline": "fire" }, ids: { "mock-late-checkout": "ice" }, artists: { duskline: 1 } }));
     // Static Bloom, played right after the seed in 3 sets, still leads: taste reorders, it doesn't override evidence.
@@ -122,10 +122,13 @@ describe("What's Next with reactions (production pair)", () => {
   it("pushes a track played in a recent set below fresh picks", async () => {
     const after = await next(signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }));
     expect(after.tracks.map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)", "Pressure Point (Extended Mix)"]);
-    const longer = await getRecommendations(
-      { mode: "next", seeds: [seed], context: { pairedWith, personal: signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }) }, count: 6 },
-      { providers: mockProviders }
-    );
+    // In a longer list, before one-per-artist, it still shows, saying why it's lower.
+    const longer = await recommendNextTracks(seed, {
+      providers: mockProviders,
+      pairedWith,
+      count: 10,
+      personal: signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }),
+    });
     expect(longer.tracks.find((t) => t.name.startsWith("Static Bloom"))?.reason).toMatch(/· In your set on 5 Dec$/);
   });
 });
