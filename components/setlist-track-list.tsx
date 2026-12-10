@@ -162,7 +162,7 @@ function SetlistTrackRow({
           type="button"
           {...dragProvided.dragHandleProps}
           aria-label={`Reorder ${track.name}`}
-          className="flex-shrink-0 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
+          className="-m-1 flex-shrink-0 rounded-md p-1 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
         >
           <GripVertical className="size-4" />
         </button>

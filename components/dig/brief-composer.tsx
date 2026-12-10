@@ -133,7 +133,7 @@ export function BriefComposer() {
           aria-expanded={settingsOpen}
           aria-controls={settingsId}
           onClick={() => setSettingsOpen((open) => !open)}
-          className="group flex items-center justify-between gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+          className="group -my-0.5 flex items-center justify-between gap-3 rounded-lg py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
         >
           <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground group-hover:text-[#c084fc]">
             <ChevronDown className={cn("size-4 transition-transform", settingsOpen && "rotate-180")} aria-hidden="true" />

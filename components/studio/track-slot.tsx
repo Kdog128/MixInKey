@@ -80,7 +80,7 @@ export function TrackSlot({
         id={inputId}
         type="file"
         accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a"
-        className="sr-only"
+        className="peer sr-only"
         onChange={(e) => {
           pick(e.target.files);
           e.target.value = "";
@@ -101,7 +101,7 @@ export function TrackSlot({
             pick(e.dataTransfer.files);
           }}
           className={cn(
-            "flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center transition-colors",
+            "flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center transition-colors peer-focus-visible:focus-ring",
             dragging ? "border-[#a855f7]/60 bg-[#a855f7]/10" : "border-border hover:border-[#a855f7]/40 hover:bg-white/[0.02]"
           )}
         >

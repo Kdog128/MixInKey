@@ -24,14 +24,14 @@ const STATUS: Record<GuestKind, Record<RequestStatus, { text: string; tone: stri
     pending: { text: "With the DJ", tone: "text-foreground/70" },
     accepted: { text: "In the set", tone: "text-emerald-300" },
     played: { text: "Played", tone: "text-emerald-300" },
-    dismissed: { text: "Not this time", tone: "text-foreground/45" },
+    dismissed: { text: "Not this time", tone: "text-subtle-foreground" },
   },
   collab: {
     pending: { text: "Waiting for the DJ", tone: "text-foreground/70" },
     // Add puts it in the gig's pool, or on its bench when the pool is full: either way it's on the DJ's list.
     accepted: { text: "Added by the DJ", tone: "text-emerald-300" },
     played: { text: "Played", tone: "text-emerald-300" },
-    dismissed: { text: "Not this time", tone: "text-foreground/45" },
+    dismissed: { text: "Not this time", tone: "text-subtle-foreground" },
   },
 };
 
@@ -160,7 +160,7 @@ function GuestBody({ token, view, onSent }: { token: string; view: GuestView; on
         </section>
       )}
 
-      <p className="mt-auto pt-4 text-center text-xs text-foreground/35">MixInKey · no login · your name only goes to the DJ</p>
+      <p className="mt-auto pt-4 text-center text-xs text-subtle-foreground">MixInKey · no login · your name only goes to the DJ</p>
     </>
   );
 }

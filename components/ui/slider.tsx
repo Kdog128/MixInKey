@@ -22,7 +22,7 @@ interface SliderProps<V extends number | readonly number[]> {
 /**
  * The app's slider: a thin zinc track with the purple→blue fill and round
  * thumbs that grow a focus ring. Pass a number for one thumb or a pair for a
- * range. Thumbs have 28 px touch targets.
+ * range. Thumbs have 28 px hit areas; on touch screens a 20 px thumb with 44 px.
  */
 export function Slider<V extends number | readonly number[]>({
   value,
@@ -62,7 +62,7 @@ export function Slider<V extends number | readonly number[]>({
               className={cn(
                 "relative size-4 rounded-full border-2 border-white bg-[#a855f7] shadow-[0_0_10px_rgba(168,85,247,0.6)] transition-[box-shadow,background-color]",
                 "after:absolute after:-inset-1.5 after:content-['']",
-                "has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[#a855f7]/40 data-[dragging]:ring-4 data-[dragging]:ring-[#a855f7]/30",
+                "pointer-coarse:size-5 pointer-coarse:after:-inset-3 has-[:focus-visible]:focus-ring data-[dragging]:ring-4 data-[dragging]:ring-[#a855f7]/30",
                 muted && "border-white/60 bg-zinc-500 shadow-none"
               )}
             />

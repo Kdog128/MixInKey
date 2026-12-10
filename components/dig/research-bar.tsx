@@ -47,7 +47,7 @@ function ResearchLog({ run, id }: { run: ResearchRunView | null; id: string }) {
         ) : (
           lines.map((line, i) => (
             <li key={`${line.at}-${i}`} className={cn("flex gap-2", LEVEL[line.level])}>
-              <span className="flex-shrink-0 text-muted-foreground/60">{time(line.at)}</span>
+              <span className="flex-shrink-0 text-subtle-foreground">{time(line.at)}</span>
               <span className="min-w-0 break-words">{line.message}</span>
             </li>
           ))

@@ -25,10 +25,12 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-border-control: var(--border-control);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
@@ -123,15 +125,99 @@
 
 /* No .dark block needed — this app is always dark */
 
+/*
+ * Text, field and focus colours that pass WCAG AA on the card (lightest card / page ground):
+ * --muted-foreground #909299, 5.4:1+ — secondary text: artist, meta lines, labels;
+ * --subtle-foreground #84868c, 4.6:1+ — tertiary text: timestamps, units, counts, hints;
+ * --border-control 3.3:1 — a field's only edge (1.4.11); --focus-ring #c084fc, 6.4:1+.
+ */
+:root {
+  --muted-foreground: oklch(0.66 0.01 270);
+  --subtle-foreground: oklch(0.62 0.01 270);
+  --border-control: oklch(1 0 0 / 36%);
+  --focus-ring: oklch(0.722 0.177 305.5);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html {
     @apply font-sans bg-background max-w-full;
+    /* Native date pickers, select menus and scrollbars in their dark versions. */
+    color-scheme: dark;
   }
   body {
     @apply bg-background text-foreground max-w-full overflow-x-clip;
+  }
+  /* One focus ring for every control (DESIGN_SYSTEM §4). A component that removes the outline on purpose (a popup, the input inside a composite field) still can. */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  /* "Skip to content" moves focus to the page's <main>: no ring around the whole page. */
+  main:focus-visible {
+    outline: none;
+  }
+}
+
+/*
+ * Controls that still draw their own faint ring (`focus-visible:outline-none
+ * focus-visible:ring-[#a855f7]/50`, 2.1:1, in ~95 places; `has-[:focus-visible]:`,
+ * `focus-within:` and `focus:` rings on fields, labels and slider thumbs) show
+ * the same outline instead, and their ring is switched off while focused, so
+ * every Tab stop looks alike. Unlayered, so it wins over those utilities. Rows
+ * that drew their ring inset (inside a clipped list) keep the outline inside.
+ */
+[class*="focus-visible:ring"]:focus-visible,
+[class*="focus:ring"]:focus-visible,
+[class*="has-[:focus-visible]:ring"]:has(:focus-visible),
+[class*="focus-within:ring"]:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+}
+
+[class*="focus-visible:ring-inset"]:focus-visible {
+  outline-offset: -2px;
+}
+
+/** The focus ring as a class, for a control whose focus lands on a hidden input (`peer-focus-visible:focus-ring`). */
+@utility focus-ring {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/**
+ * Touch targets (WCAG 2.5.8): on a touch screen, an invisible ::after grows a
+ * small control's hit area to 44 × 44 px around its centre without moving
+ * anything. The control becomes `relative`.
+ */
+@utility touch-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - 44px) / 2));
+    }
+  }
+}
+
+/* Reduced motion: no endless loops. Gradient titles hold still, the save toast's glow runs once, skeletons and loading lines don't throb. */
+@media (prefers-reduced-motion: reduce) {
+  .empty-state-gradient-text,
+  .gradient-flow-text,
+  .gradient-flow-icon,
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce {
+    animation: none;
+  }
+
+  .save-success-toast {
+    animation-iteration-count: 1;
   }
 }
 

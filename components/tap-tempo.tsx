@@ -140,8 +140,9 @@ export function TapTempo({
         aria-label={`Tap tempo${title ? ` for ${title}` : ""}: listed ${bpm != null ? `${fmt(bpm)} BPM` : "BPM unknown"}`}
         title="Tap tempo"
         className={cn(
-          "rounded-sm underline decoration-white/25 decoration-dotted underline-offset-[3px] transition-colors",
-          "hover:text-[#d8b4fe] hover:decoration-[#c084fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50 data-[popup-open]:text-[#d8b4fe]",
+          // A 24 px box (-m-1 keeps the row's layout as it was) and a 44 px hit area on touch screens.
+          "touch-target -m-1 inline-block min-w-6 rounded-sm p-1 text-center underline decoration-white/25 decoration-dotted underline-offset-[3px] transition-colors",
+          "hover:text-[#d8b4fe] hover:decoration-[#c084fc] focus-visible:-outline-offset-2 data-[popup-open]:text-[#d8b4fe]",
           className
         )}
       >

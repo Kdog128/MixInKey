@@ -153,14 +153,14 @@ export function SetlistRecommendedNext({
               </span>
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground/80 mt-0.5 leading-snug">
+          <p className="text-[11px] text-subtle-foreground mt-0.5 leading-snug">
             Best mix after {lastTrack.name}
           </p>
         </div>
       </div>
 
       {!request ? (
-        <p className="text-xs text-muted-foreground/70 text-center py-4">
+        <p className="text-xs text-subtle-foreground text-center py-4">
           The last track needs BPM and key before we can recommend what follows.
         </p>
       ) : loading ? (
@@ -169,7 +169,7 @@ export function SetlistRecommendedNext({
           Finding next tracks…
         </div>
       ) : !suggestion ? (
-        <p className="text-xs text-muted-foreground/70 text-center py-4">{emptyMessage}</p>
+        <p className="text-xs text-subtle-foreground text-center py-4">{emptyMessage}</p>
       ) : (
         <CompatibleTrackRow
           track={suggestion}

@@ -313,7 +313,7 @@ function VenueDetailsForm({ venue, onSave }: { venue: Venue; onSave: (patch: Upd
           <input type="time" value={form.usual_end} onChange={set("usual_end")} className={cn(FIELD_CLASS, "[color-scheme:dark]")} />
         </LabeledField>
       </div>
-      <label className="flex items-center gap-2.5 text-sm text-foreground">
+      <label className="flex min-h-6 items-center gap-2.5 text-sm text-foreground">
         <input type="checkbox" checked={residency} onChange={(e) => setResidency(e.target.checked)} className="size-4 accent-[#a855f7] [color-scheme:dark]" />
         Residency
       </label>

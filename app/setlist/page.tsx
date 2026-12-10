@@ -689,7 +689,7 @@ export default function SetlistPage() {
                 <span className="font-semibold text-foreground">
                   {formatSetDuration(tracks.length)}
                 </span>
-                <span className="text-xs text-muted-foreground/60 ml-1">(~6 min/track)</span>
+                <span className="text-xs text-subtle-foreground ml-1">(~6 min/track)</span>
               </div>
               {feedback.gig && (
                 <>
@@ -697,7 +697,7 @@ export default function SetlistPage() {
                   <div className="flex min-w-0 items-center gap-1.5 text-sm">
                     <CalendarDays className="size-4 flex-shrink-0 text-muted-foreground" />
                     <span className="text-muted-foreground">Gig:</span>
-                    <Link href={`/gigs/${feedback.gig.id}`} className="truncate font-semibold text-foreground hover:text-[#c084fc]">
+                    <Link href={`/gigs/${feedback.gig.id}`} className="-my-0.5 truncate py-0.5 font-semibold text-foreground hover:text-[#c084fc]">
                       {feedback.gig.name || "Linked gig"}
                     </Link>
                     <button
@@ -1036,7 +1036,7 @@ export default function SetlistPage() {
               placeholder="Setlist name (e.g. Friday Warm-Up)"
               disabled={saving}
               className={cn(
-                "mt-4 w-full rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-60",
+                "mt-4 w-full rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-subtle-foreground outline-none focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-60",
                 COHESIVE_CONTROL_SURFACE_CLASS
               )}
               style={cohesiveSurfaceStyle()}
@@ -1121,7 +1121,7 @@ export default function SetlistPage() {
               placeholder="Setlist name"
               disabled={renaming}
               className={cn(
-                "mt-4 w-full rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:border-[#a855f7]/60 focus:ring-2 focus:ring-[#a855f7]/20 disabled:opacity-60",
+                "mt-4 w-full rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-subtle-foreground outline-none focus:border-[#a855f7]/60 focus:ring-2 focus:ring-[#a855f7]/20 disabled:opacity-60",
                 COHESIVE_CONTROL_SURFACE_CLASS
               )}
               style={cohesiveSurfaceStyle()}

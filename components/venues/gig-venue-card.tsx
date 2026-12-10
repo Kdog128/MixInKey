@@ -108,7 +108,7 @@ export function GigVenueCard({ gig, onChange }: { gig: Gig; onChange: (patch: Up
                 )}
                 <Link
                   href={`/gigs/venues/${data.venue.id}`}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#c084fc] hover:underline"
+                  className="-my-1 inline-flex items-center gap-1 py-1 text-xs font-medium text-[#c084fc] hover:underline"
                 >
                   Edit {data.venue.name}&rsquo;s profile
                   <ArrowRight className="size-3.5" />
