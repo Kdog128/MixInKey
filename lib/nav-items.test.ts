@@ -66,6 +66,10 @@ describe("nav items", () => {
     expect(NAV_ITEMS).toEqual(NAV_GROUPS.flatMap((g) => g.items));
   });
 
+  it("loads only the Studio as a full page, for its cross-origin isolation headers", () => {
+    expect(NAV_ITEMS.filter((i) => i.fullPageLoad).map((i) => i.href)).toEqual(["/studio"]);
+  });
+
   it.each([
     ["/", "/"],
     ["/?a=1&b=2", "/"],

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
+import { NavLink } from "@/components/nav-link";
 import type { GradientFlowIconName } from "@/lib/gradient-flow-masks";
 import {
   getActiveNavHref,
@@ -90,12 +90,13 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
                 {group.label}
               </p>
               <ul className="flex flex-col">
-                {group.items.map(({ href, label, icon, description }) => {
+                {group.items.map((item) => {
+                  const { href, label, icon, description } = item;
                   const active = activeHref === href;
                   return (
                     <li key={href}>
-                      <Link
-                        href={href}
+                      <NavLink
+                        item={item}
                         aria-current={active ? "page" : undefined}
                         onClick={() => {
                           handleNavClick(href, pathname);
@@ -114,7 +115,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">{description}</span>
                         </span>
-                      </Link>
+                      </NavLink>
                     </li>
                   );
                 })}
@@ -125,13 +126,14 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
       )}
 
       <ul className="grid h-[4.25rem]" style={{ gridTemplateColumns: `repeat(${BAR_ITEMS.length + 1}, minmax(0, 1fr))` }}>
-        {BAR_ITEMS.map(({ href, label, mobileLabel, icon }) => {
+        {BAR_ITEMS.map((item) => {
+          const { href, label, mobileLabel, icon } = item;
           const active = activeHref === href;
 
           return (
             <li key={href} className="min-w-0">
-              <Link
-                href={href}
+              <NavLink
+                item={item}
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
                 title={label}
@@ -140,7 +142,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
               >
                 <NavIcon icon={icon} active={active} />
                 <SlotLabel active={active}>{mobileLabel}</SlotLabel>
-              </Link>
+              </NavLink>
             </li>
           );
         })}

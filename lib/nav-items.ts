@@ -7,7 +7,8 @@
  * Used by `components/app-sidebar.tsx` (desktop: the groups top to bottom,
  * You pinned to the bottom), `components/app-mobile-nav.tsx` (phone:
  * `mobileNavLayout()` — Core and Gigs in a bottom bar, the rest in a More
- * sheet) and the 404 page (`NAV_ITEMS`).
+ * sheet) and the 404 page (`NAV_ITEMS`), each rendering items with
+ * `components/nav-link.tsx`.
  *
  * Key exports: `NavItem`, `NavGroup`, `NAV_GROUPS`, `NAV_ITEMS`,
  * `getActiveNavHref`, `mobileNavLayout`, `handleNavClick`.
@@ -24,6 +25,8 @@ export interface NavItem {
   /** One line for the phone's More sheet and the 404 page. */
   description: string;
   match: (path: string) => boolean;
+  /** Load the page in full rather than client-side: the Studio needs its document's cross-origin isolation headers (`next.config.mjs`). */
+  fullPageLoad?: true;
 }
 
 export interface NavGroup {
@@ -107,6 +110,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: "audio-waveform",
         description: "Stems, mashups, re-edits and RMX",
         match: under("/studio"),
+        fullPageLoad: true,
       },
       {
         href: "/mashups",

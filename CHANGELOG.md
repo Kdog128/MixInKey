@@ -17,6 +17,8 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 - Sidebar labels have more room (168 px; "Recommendations" needs about 129 px), and the icons stay in place when the sidebar opens. All links fit without scrolling at 1440×900, 1280×800 and 1280×720, with room for two more, so there's no shrinking for short windows anymore. On shorter windows the list scrolls, with the scrollbar hidden.
 - On a landscape phone the More sheet no longer runs off the top of the screen. Its height is capped above the bar, and it scrolls (code review `shared-2-3`).
+- Adding the venue to a gig's brief no longer wipes unsaved changes to its name, date, times or notes. The details form takes the new brief only if you haven't edited the brief yourself (code review `api-5`).
+- Opening the Studio from the sidebar, the phone nav or the 404 page loads it as a full page, so its cross-origin isolation headers apply and stem separation can use several threads (code review `api-8`).
 
 ### AI picks and MCP server (recs part 3)
 

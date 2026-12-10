@@ -52,6 +52,11 @@ test("desktop sidebar: Core, Gigs, Create, then You at the bottom", async () => 
 
     await sidebar.getByRole("link", { name: "History" }).click();
     await page.getByRole("heading", { level: 1, name: "History" }).waitFor();
+
+    // The Studio loads as a document, so its cross-origin isolation headers apply (multi-threaded stems).
+    await sidebar.getByRole("link", { name: "Studio" }).click();
+    await page.getByRole("heading", { level: 1, name: "Studio" }).waitFor();
+    assert.equal(await page.evaluate(() => crossOriginIsolated), true);
   } finally {
     await context.close();
   }
@@ -102,6 +107,7 @@ test("phone bar: Core and Gigs, then a More sheet with Create and You", async ()
     await more.click();
     await sheet.getByRole("link", { name: /Studio/ }).click();
     await page.getByRole("heading", { level: 1, name: "Studio" }).waitFor();
+    assert.equal(await page.evaluate(() => crossOriginIsolated), true);
     await sheet.waitFor({ state: "detached" });
     assert.equal(await more.getAttribute("aria-expanded"), "false");
 

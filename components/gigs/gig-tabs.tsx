@@ -47,8 +47,7 @@ export function GigDigTab() {
         onResearch={() => void research()}
       />
       <PartySection gigId={gig.id} onPoolChanged={() => void refresh()} />
-      {/* Keyed on the brief, so a brief started from the venue shows in the form. */}
-      <GigDetailsForm key={gig.brief} gig={gig} onSave={save} />
+      <GigDetailsForm gig={gig} onSave={save} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <GigVenueCard gig={gig} onChange={save} />
         <GigPublicationCard gig={gig} />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MixInKeyLogo } from "@/components/mixinkey-logo";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
+import { NavLink } from "@/components/nav-link";
 import { getActiveNavHref, handleNavClick, NAV_GROUPS, type NavGroup } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
 import { getVisitorClientId } from "@/lib/visitor-id";
@@ -117,13 +118,14 @@ function SidebarGroup({
           </span>
         )}
       </div>
-      {group.items.map(({ href, label, icon }) => {
+      {group.items.map((item) => {
+        const { href, label, icon } = item;
         const active = activeHref === href;
 
         return (
-          <Link
+          <NavLink
             key={href}
-            href={href}
+            item={item}
             aria-current={active ? "page" : undefined}
             title={label}
             onClick={() => handleNavClick(href, pathname)}
@@ -144,7 +146,7 @@ function SidebarGroup({
             >
               {label}
             </span>
-          </Link>
+          </NavLink>
         );
       })}
     </div>
