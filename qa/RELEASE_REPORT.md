@@ -13,7 +13,7 @@ The release agent (`mixinkey/release-cleanup`), 2026-12-10, 00:07–01:30 UTC so
 | PR | What | Status |
 | --- | --- | --- |
 | Kdog128/MixInKey#50 | Rescue AI picks + MCP server (stranded #28) | **Merged** 00:38 |
-| Kdog128/MixInKey#108 | The Macroscope findings on #50 that #102 and #65 (via #120) didn't cover: invalid `submit_picks`, the MCP tool's BPM/key merge, the paired-track cache key, `cache_pool` tempo | Ready to merge (re-narrowed after #120) |
+| Kdog128/MixInKey#108 | The Macroscope findings on #50 that #102 and #65 (via #120) didn't cover: invalid `submit_picks`, the MCP tool's BPM/key merge, the paired-track cache key, `cache_pool` tempo | **Merged** 23:50 (its deploy was canceled when the next commit started; 667e963, which contains it, deployed fine) |
 | Kdog128/MixInKey#98 | Venue e2e checks the room's recommendations again | **Merged** 23:00 (deploy green) (my documented review; Macroscope skipped it as test-only) |
 | Kdog128/MixInKey#100 | Every migration re-runnable; `test:db` applies twice; read-only `qa/db/check-schema.sql`; `docs/MIGRATIONS.md` | **Merged** 23:20 |
 | Kdog128/MixInKey#104 | Dead guest links stop polling; no hidden app nav or artwork wall under full-screen guest/crowd pages | **Merged** 23:00 (deploy green) |
@@ -80,6 +80,7 @@ To confirm production has every one, run `qa/db/check-schema.sql` (read-only; 52
 
 ## Remaining bugs, ranked
 
+0. `npx tsc --noEmit` fails on `main` (1 error, `scripts/cache-builder/panel.ts`): #116's cache builder predates the 4 provider fields #120 added to `RecsProviders`. The build still passes (`ignoreBuildErrors`), and Kdog128/MixInKey#153 (another agent) fixes it.
 1. `main`'s e2e suite is red (8 of 73) until #31 / #93 land, because #68's UI change outran its tests.
 2. What's Next can return 2 tracks by one artist, and a seed track (recs agent).
 3. In mock mode the recs engine returns no picks for any demo-catalog track. That hides What's Next, Recommended Next, venue recs and Dig refill from mock QA (recs track).
@@ -103,7 +104,7 @@ A mock-mode preview of that integration build runs on this VM (port 3500, behind
 ## The 5 most valuable next steps
 
 1. **Merge #31** after applying its 7 migrations. It brings Review, Spotify sign-in, accounts and the Phase 8 security fixes, and repairs `main`'s e2e. Then #93 (sidebar). Then run Part 7: full mock e2e on `main` and a read-only production smoke of every page, including Review.
-2. **Merge #108**, which closes the AI picks gaps #102 and #65 left. #100 (re-runnable migrations) is merged. #98, #104 and 23 of the review agent's fix PRs are merged.
+2. **Merge #153** (fixes `tsc` on `main`). #108 and #100 are merged. #98, #104 and 23 of the review agent's fix PRs are merged.
 3. **Decide on #109's look**, merge #118 and #125, then do type scale (A) and components (B2) on top of whichever look you keep.
 4. **Recs quality:** have the recs agent land the one-per-artist and seed-exclusion fix with tests, and make the engine return picks for the mock catalog so mock QA covers recommendations.
 5. **Check production's schema against the files** (`qa/db/check-schema.sql`, read-only) after each migration batch, and once with `supabase db dump` + `BASELINE_SQL=… pnpm test:db`.

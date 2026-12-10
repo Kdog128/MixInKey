@@ -73,3 +73,5 @@ The release agent's timestamped steps, blockers and judgment calls (Murmur agent
   - #100: merged `main` in first. All 13 migrations apply twice cleanly (295/295), and the 3 new files were added to `check-schema.sql` (52 objects) and `docs/MIGRATIONS.md`.
   - #108: #120 brought #65's re-ask `exclude` fix to `main`, so #108 drops its copy and now carries 4 fixes. Recs tests 337/337, build and AI picks e2e pass.
   - #118, #125: merged `main`; tsc, lint, 1751 unit tests and build pass.
+- **23:50** #108 merged (along with #107 and #110). Its deploy for 5a88496 shows "failure", but the status says "Canceled from the Vercel Dashboard": it was superseded by 667e963, which contains #108 and deployed successfully. Production `/api/mcp` still answers 503 without `MCP_TOKEN`.
+- **23:55** Merged `main` into #118, #125 and #127 (`CHANGELOG.md`, plus `README.md` on #127: kept the rewrite and added #116's `pnpm cache:build` command). Found that `main` has 1 tsc error (`scripts/cache-builder/panel.ts` vs #120's new `RecsProviders` fields), which Kdog128/MixInKey#153 (another agent) fixes. My branches add none.

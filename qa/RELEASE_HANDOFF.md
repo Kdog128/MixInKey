@@ -51,7 +51,7 @@ Owner's brief (Kdog128, 2026-12-10): get Kdog128/MixInKey (Next.js 16, Supabase,
 | Kdog128/MixInKey#100 | `murmur/release-hygiene` | Re-runnable migrations, schema check, `docs/MIGRATIONS.md` | **Merged** 23:20 |
 | Kdog128/MixInKey#104 | `murmur/release-fix-guest-pages` | Dead guest links stop polling; no app chrome under full-screen pages | **Merged** 23:00 |
 | Kdog128/MixInKey#105 | `murmur/release-ui-audit` | `qa/UI_AUDIT.md`, `docs/DESIGN_SYSTEM.md` | **Merged**; follow #109 in §2.5 if it merges |
-| Kdog128/MixInKey#108 | `murmur/release-fix-ai-picks-review` | The #50 findings #102 and #65 didn't cover (4) | Ready to merge |
+| Kdog128/MixInKey#108 | `murmur/release-fix-ai-picks-review` | The #50 findings #102 and #65 didn't cover (4) | **Merged** 23:50 |
 | Kdog128/MixInKey#118 | `murmur/release-ui-layout` | Layout pass (UI-09, UI-10) | Ready to merge |
 | Kdog128/MixInKey#125 | `murmur/release-ui-a11y` | Accessibility pass (UI-01, 03, 06, 16, 17) | Ready to merge |
 | (this branch) | `murmur/release-docs` | `qa/RELEASE_LOG.md`, this file; later the README/CHANGELOG/ROADMAP refresh and `qa/RELEASE_REPORT.md` | Not opened yet |
