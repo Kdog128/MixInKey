@@ -101,8 +101,12 @@ export class Job {
   cursor: number;
   stage: string;
   searches: number;
-  /** Runs once, before the first verified track is written (a re-dig clears the old pool here). */
-  beforeFirstAdd: ((state: GigState) => Promise<void>) | null = null;
+  /**
+   * Runs before a verified track (its Spotify id) would be written, until it
+   * returns true: a re-dig clears the old pool here, and returns false for a
+   * track it keeps, which wouldn't be added.
+   */
+  beforeFirstAdd: ((state: GigState, spotifyId: string) => Promise<boolean>) | null = null;
   private lastPoolInsert = 0;
   private queue: Promise<unknown> = Promise.resolve();
   private leaseLost = false;
@@ -231,14 +235,10 @@ async function persistOutcome(job: Job, state: GigState, outcome: VerifyOutcome,
     await job.save();
     return;
   }
-  if (job.beforeFirstAdd) {
-    const hook = job.beforeFirstAdd;
-    job.beforeFirstAdd = null;
-    await hook(state);
-  }
   const row = outcome.row;
   const id = String(row.spotify_id);
   const name = trackLine(row);
+  if (job.beforeFirstAdd && !state.removed.has(id) && (await job.beforeFirstAdd(state, id))) job.beforeFirstAdd = null;
   if (state.poolIds.has(id) || state.benchIds.has(id) || state.removed.has(id)) {
     job.note("info", `= ${name}: already in this gig, skipped`);
     await job.save();

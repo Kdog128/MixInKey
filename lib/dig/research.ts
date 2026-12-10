@@ -215,15 +215,18 @@ async function searchStep(job: Job): Promise<boolean> {
 }
 
 /**
- * Re-dig: drop the pool rows that aren't kept, and the bench, once the first
- * replacement has verified (so a re-dig that verifies nothing leaves the gig as
- * it was). Kept = locked or 🔥 now, or when the re-dig was queued.
+ * Re-dig: drop the pool rows that aren't kept, and the bench, just before the
+ * first replacement is written (so a re-dig that adds nothing leaves the gig
+ * as it was). Kept = locked or 🔥 now, or when the re-dig was queued. Returns
+ * false, clearing nothing, when `spotifyId` is a kept track: it stays where it
+ * is, so it isn't a replacement.
  */
-async function clearForRedig(job: Job, state: GigState): Promise<void> {
+async function clearForRedig(job: Job, state: GigState, spotifyId: string): Promise<boolean> {
   const [pool, reactions] = await Promise.all([poolRows(job.db, job.clientId, job.gigId), gigReactions(job.db, job.clientId, job.gigId)]);
   const queued = new Set(job.input.keep_ids ?? []);
   const kept = (row: Record<string, unknown>) => queued.has(String(row.id)) || row.locked === true || reactions.standing.get(String(row.spotify_id)) === "fire";
   const keep = pool.filter(kept);
+  if (keep.some((row) => String(row.spotify_id) === spotifyId)) return false;
   const drop = pool.filter((row) => !kept(row)).map((row) => String(row.id));
   // Only while this worker still holds the run: a lapsed lease must not delete anything.
   await job.save();
@@ -237,6 +240,7 @@ async function clearForRedig(job: Job, state: GigState): Promise<void> {
   await job.save({ input: { ...job.input, cleared: true } });
   job.input.cleared = true;
   Object.assign(state, await gigState(job));
+  return true;
 }
 
 async function finishDig(job: Job): Promise<void> {
@@ -264,7 +268,7 @@ async function stepDig(job: Job, deadline: number): Promise<boolean> {
     if (!(await searchStep(job))) return true;
     if (Date.now() >= deadline - 5_000) return false;
   }
-  if (job.kind === "redig" && !job.input.cleared) job.beforeFirstAdd = (state) => clearForRedig(job, state);
+  if (job.kind === "redig" && !job.input.cleared) job.beforeFirstAdd = (state, spotifyId) => clearForRedig(job, state, spotifyId);
   if (!(await verifyFromCursor(job, deadline, BENCH_TARGET))) return false;
   await finishDig(job);
   return true;
