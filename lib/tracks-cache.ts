@@ -61,7 +61,9 @@ const TRACKS_CACHE_SELECT_WITH_RELEASE =
 const TRACKS_CACHE_SELECT_WITHOUT_RELEASE =
   "spotify_id, artist, title, bpm, musical_key, camelot_label, artwork_url, source, popularity, genres, cached_at, lookup_attempted_at, essentia_attempted_at";
 
-let tracksCacheSelect = TRACKS_CACHE_SELECT_WITH_RELEASE;
+// supabase-js can't infer row types from a select string chosen at runtime, so
+// reads cast `data` through `unknown` to `TracksCacheRow` (both selects return its columns).
+let tracksCacheSelect: string = TRACKS_CACHE_SELECT_WITH_RELEASE;
 
 function noteMissingReleaseDateColumn(message: string | undefined): boolean {
   if (!tracksCacheSelect.includes("release_date")) return false;
@@ -204,7 +206,7 @@ export async function getCachedTrackAnalysis(
     }
     if (!data) return null;
 
-    const analysis = rowToAnalysis(data as TracksCacheRow);
+    const analysis = rowToAnalysis(data as unknown as TracksCacheRow);
     if (hasUsableBpmAndKey(analysis)) {
       console.log("[tracks-cache] Hit:", {
         spotifyId,
@@ -254,7 +256,7 @@ export async function getCachedTrackRowsByIds(
       return result;
     }
 
-    for (const row of (data ?? []) as TracksCacheRow[]) {
+    for (const row of (data ?? []) as unknown as TracksCacheRow[]) {
       result.set(row.spotify_id, row);
     }
   } catch (err) {
@@ -293,7 +295,8 @@ export async function getRecentCachedArtworkUrls(limit = 72): Promise<string[]> 
 
     for (const row of data as Pick<TracksCacheRow, "artwork_url">[]) {
       const url = row.artwork_url?.trim();
-      if (!url || !/^https?:\/\//i.test(url)) continue;
+      // Absolute http(s) URLs, or same-origin paths (mock-mode covers from /api/mock/artwork).
+      if (!url || !/^(https?:\/\/|\/(?!\/))/i.test(url)) continue;
       if (seen.has(url)) {
         rowsWithDuplicateArtwork++;
         continue;
@@ -336,7 +339,7 @@ export async function getCachedTracksWithBpmAndKey(): Promise<TracksCacheRow[]> 
       return [];
     }
 
-    const rows = ((data ?? []) as TracksCacheRow[]).filter(
+    const rows = ((data ?? []) as unknown as TracksCacheRow[]).filter(
       (row) => row.bpm != null && (row.musical_key?.trim() || row.camelot_label?.trim())
     );
     console.log("[tracks-cache] BPM/key catalog:", rows.length);
@@ -371,7 +374,7 @@ export async function getCachedTracksAnalysis(
       return result;
     }
 
-    for (const row of (data ?? []) as TracksCacheRow[]) {
+    for (const row of (data ?? []) as unknown as TracksCacheRow[]) {
       const analysis = rowToAnalysis(row);
       result.set(row.spotify_id, analysis);
       console.log("[tracks-cache] Batch row mapped:", {
@@ -379,7 +382,7 @@ export async function getCachedTracksAnalysis(
         bpm: analysis.bpm,
         musical_key: analysis.musicalKey,
         lookup_attempted_at: analysis.lookupAttemptedAt,
-        raw_lookup_attempted_at: (row as Record<string, unknown>).lookup_attempted_at ?? null,
+        raw_lookup_attempted_at: row.lookup_attempted_at ?? null,
       });
     }
   } catch (err) {

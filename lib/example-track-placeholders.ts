@@ -67,10 +67,12 @@ function sameExampleTrack(
   return a.title === b.title && a.artist === b.artist;
 }
 
+/** A random track from `tracks` (the seed pool, or the hybrid pool from `lib/placeholder-pool.ts`), never `exclude`. */
 export function pickExampleTrack(
-  exclude?: ExampleTrackPlaceholder
+  exclude?: ExampleTrackPlaceholder,
+  pool: readonly ExampleTrackPlaceholder[] = EXAMPLE_TRACK_POOL
 ): ExampleTrackPlaceholder {
-  const tracks = EXAMPLE_TRACK_POOL;
+  const tracks = pool.length > 0 ? pool : EXAMPLE_TRACK_POOL;
   for (let attempt = 0; attempt < 24; attempt++) {
     const index = Math.floor(Math.random() * tracks.length);
     const track = tracks[index];

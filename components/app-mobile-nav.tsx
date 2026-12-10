@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
+import type { GradientFlowIconName } from "@/lib/gradient-flow-masks";
 import {
   getActiveNavHref,
   handleNavClick,
-  NAV_ITEMS,
+  mobileNavLayout,
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
 import { getVisitorClientId } from "@/lib/visitor-id";
@@ -24,6 +25,10 @@ const NAV_ICON_ACTIVE_CLASS = cn(
 
 const NAV_ICON_INACTIVE_CLASS = "border-transparent bg-transparent";
 
+const SLOT_CLASS = "flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 px-1";
+
+const { bar: BAR_ITEMS, sheet: SHEET_ITEMS } = mobileNavLayout();
+
 interface AppMobileNavProps {
   initialPathname: string;
 }
@@ -32,10 +37,38 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
   const clientPathname = usePathname();
   const pathname = resolveNavPathname(clientPathname, initialPathname);
   const activeHref = getActiveNavHref(pathname);
+  const toolsActive = SHEET_ITEMS.some((item) => item.href === activeHref);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const sheetId = useId();
+  const toolsButtonRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     getVisitorClientId();
   }, []);
+
+  useEffect(() => {
+    if (!toolsOpen) return;
+    sheetRef.current?.querySelector<HTMLElement>("a")?.focus();
+
+    function close(returnFocus: boolean) {
+      setToolsOpen(false);
+      if (returnFocus) toolsButtonRef.current?.focus();
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") close(true);
+    }
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node;
+      if (!sheetRef.current?.contains(target) && !toolsButtonRef.current?.contains(target)) close(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [toolsOpen]);
 
   return (
     <nav
@@ -43,8 +76,52 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
       aria-label="Main navigation"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="grid h-[4.25rem] grid-cols-5">
-        {NAV_ITEMS.map(({ href, label, mobileLabel, icon }) => {
+      {toolsOpen && (
+        <div
+          ref={sheetRef}
+          id={sheetId}
+          role="dialog"
+          aria-label="Tools"
+          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-2xl border border-border bg-popover p-2 shadow-2xl"
+        >
+          <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            Tools
+          </p>
+          <ul className="flex flex-col">
+            {SHEET_ITEMS.map(({ href, label, icon, description }) => {
+              const active = activeHref === href;
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => {
+                      handleNavClick(href, pathname);
+                      setToolsOpen(false);
+                    }}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                      "hover:bg-[#a855f7]/10 focus-visible:bg-[#a855f7]/10 focus-visible:outline-none",
+                      active && "bg-[#a855f7]/10"
+                    )}
+                  >
+                    <NavIcon icon={icon} active={active} />
+                    <span className="min-w-0">
+                      <span className={cn("block text-sm font-medium", active ? "text-[#c084fc]" : "text-foreground")}>
+                        {label}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">{description}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      <ul className="grid h-[4.25rem]" style={{ gridTemplateColumns: `repeat(${BAR_ITEMS.length + 1}, minmax(0, 1fr))` }}>
+        {BAR_ITEMS.map(({ href, label, mobileLabel, icon }) => {
           const active = activeHref === href;
 
           return (
@@ -55,29 +132,50 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
                 aria-label={label}
                 title={label}
                 onClick={() => handleNavClick(href, pathname)}
-                className="flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1"
+                className={SLOT_CLASS}
               >
-                <span
-                  className={cn(
-                    NAV_ICON_WRAPPER_CLASS,
-                    active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS
-                  )}
-                >
-                  <GradientFlowIcon name={icon} className="size-4" />
-                </span>
-                <span
-                  className={cn(
-                    "w-full truncate text-center text-[10px] font-medium leading-tight",
-                    active ? "text-[#c084fc]" : "text-muted-foreground"
-                  )}
-                >
-                  {mobileLabel}
-                </span>
+                <NavIcon icon={icon} active={active} />
+                <SlotLabel active={active}>{mobileLabel}</SlotLabel>
               </Link>
             </li>
           );
         })}
+        <li className="min-w-0">
+          <button
+            ref={toolsButtonRef}
+            type="button"
+            aria-expanded={toolsOpen}
+            aria-controls={toolsOpen ? sheetId : undefined}
+            aria-haspopup="dialog"
+            onClick={() => setToolsOpen((open) => !open)}
+            className={SLOT_CLASS}
+          >
+            <NavIcon icon="layout-grid" active={toolsActive || toolsOpen} />
+            <SlotLabel active={toolsActive || toolsOpen}>Tools</SlotLabel>
+          </button>
+        </li>
       </ul>
     </nav>
+  );
+}
+
+function NavIcon({ icon, active }: { icon: GradientFlowIconName; active: boolean }) {
+  return (
+    <span className={cn(NAV_ICON_WRAPPER_CLASS, active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS)}>
+      <GradientFlowIcon name={icon} className="size-4" />
+    </span>
+  );
+}
+
+function SlotLabel({ active, children }: { active: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "w-full truncate text-center text-[10px] font-medium leading-tight",
+        active ? "text-[#c084fc]" : "text-muted-foreground"
+      )}
+    >
+      {children}
+    </span>
   );
 }
