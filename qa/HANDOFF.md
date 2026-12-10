@@ -33,6 +33,8 @@
 
 ## Open problems
 
+- **Recs interface posted, swap pending** (Kdog128/MixInKey#31, comment 7570080411; our reply 7570121723): `getRecommendations({ mode: "next"|"bridge"|"set"|"bench", seeds, context }, { providers: getProviders(), budgetMs, defer })` from `@/lib/recs/engine`, landing in #32. Swap only `lib/recs-client.ts`'s body (Dig refill → `bench`, Plan fits → `set`, Fill the gaps → `bridge`, Perform off-plan/Chill → `next`/`set`) once **both** hold: (1) #32 is on `main` — today it's stacked on #28's branch, and #28 merged into `murmur/recs-2a-quality` after #9 had already merged that branch, so neither is on `main`; (2) the engine's mock providers return picks for `lib/mock/catalog.ts` seeds — probed 2026-12-10: `next`/`set`/`bench` all return 0 (`low_quality`). Both raised with the recs agent.
+
 - **Stranded mashups (Phase 16, other track):** `murmur/phase-13-venues` holds #20's merge but no PR reaches `main`, and `lib/mashups/find.test.ts` fails once combined with `main`'s recs engine (#9). The phases 10–18 agent owns it; it's in `qa/RELEASE_PLAN.md`. Its migration `20261209070000_mashup_ideas.sql` is already covered by our claim (found at run time).
 - **Production schema not verified** — `qa/RELEASE_PLAN.md` gives the owner `supabase db dump` + `BASELINE_SQL=… pnpm test:db`.
 
