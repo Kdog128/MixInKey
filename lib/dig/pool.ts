@@ -97,7 +97,7 @@ export async function reactToTrack(db: Db, clientId: string, gigId: string, trac
       db.from("track_reactions").select("id, reaction, title, artist, track").eq("client_id", clientId).eq("gig_id", gigId).eq("context", "dig").eq("spotify_id", spotifyId).in("reaction", ["fire", "keep"]),
       "load reaction"
     );
-    return { remove: standing as Row[], add };
+    return { remove: standing as Row[], add, scope: { spotify_id: spotifyId, gig_id: gigId, reactions: ["fire", "keep"] } };
   });
 
   const result: Omit<ActionResult, "dig"> = { toast: null };

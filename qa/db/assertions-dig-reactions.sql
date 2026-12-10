@@ -103,10 +103,28 @@ exception when others then
 end $$;
 
 select qa.ok('dig reactions: anon and authenticated may not call it',
-  not has_function_privilege('anon', 'public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer)', 'execute')
-  and not has_function_privilege('authenticated', 'public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer)', 'execute'), '');
+  not has_function_privilege('anon', 'public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer, jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer, jsonb)', 'execute'), '');
 select qa.ok('dig reactions: the 20261209160000 signature is replaced, not overloaded',
-  to_regprocedure('public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, jsonb)') is null, '');
+  to_regprocedure('public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, jsonb)') is null
+  and to_regprocedure('public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer)') is null, '');
+
+-- A second 🔥 on a track that got one since this change looked (its remove list is empty) is refused.
+insert into public.track_reactions (id, client_id, gig_id, context, reaction, spotify_id, title, artist, created_at) values
+  ('a2000000-0000-4000-8000-000000000011', 'a2a2a2a2-0000-4000-8000-000000000001', 'a2100000-0000-4000-8000-000000000001', 'dig', 'fire', 'sp-twice', 'Twice', 'Fire Artist', now());
+do $$
+begin
+  perform public.change_dig_reactions('a2a2a2a2-0000-4000-8000-000000000001', array[]::uuid[],
+    '{"gig_id": "a2100000-0000-4000-8000-000000000001", "reaction": "fire", "spotify_id": "sp-twice", "title": "Twice", "artist": "Fire Artist"}',
+    '2026-12-01T00:00:00Z',
+    (select array_agg(id) from public.track_reactions where client_id = 'a2a2a2a2-0000-4000-8000-000000000001' and context = 'dig' and reaction in ('fire', 'ice') and created_at > '2026-12-01'),
+    '{"artists": {"fire artist": 2}}', null, 30,
+    '{"spotify_id": "sp-twice", "gig_id": "a2100000-0000-4000-8000-000000000001", "reactions": ["fire", "keep"]}');
+  perform qa.ok('dig reactions: refuses a change that misses a row it replaces (two fires on one track)', false, 'accepted');
+exception when others then
+  perform qa.ok('dig reactions: refuses a change that misses a row it replaces (two fires on one track)',
+    sqlstate = '40001' and (select count(*) from public.track_reactions where spotify_id = 'sp-twice') = 1, sqlstate);
+end $$;
 select qa.ok('dig reactions: the earlier drafts'' thaw_track is gone',
   to_regprocedure('public.thaw_track(text, uuid[], text, timestamptz, jsonb)') is null
   and to_regprocedure('public.thaw_track(text, uuid[], text, uuid[], jsonb)') is null, '');

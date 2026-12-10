@@ -130,7 +130,7 @@ export async function thawTrack(db: Db, clientId: string, spotifyId: string): Pr
       .eq("spotify_id", spotifyId);
     if (error) fail(error, "thaw the track");
     const ices = (data ?? []) as Row[];
-    return ices.length ? { remove: ices, add: null } : null;
+    return ices.length ? { remove: ices, add: null, scope: { spotify_id: spotifyId, reactions: ["ice"] } } : null;
   });
   return done?.removed ?? 0;
 }

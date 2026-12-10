@@ -10,8 +10,9 @@
  * is applied by `change_dig_reactions` (20261209160000, as replaced by
  * 20261209180000) in one transaction
  * under the taste profile's row lock, which first checks the plan isn't
- * stale: the profile wasn't Reset, and the 🔥/🧊 it replayed are exactly the
- * ones still there (none added, none removed by another change). A stale plan
+ * stale: the profile wasn't Reset, the 🔥/🧊 it replayed are exactly the
+ * ones still there (none added, none removed by another change), and the
+ * rows it replaces (`scope`) are all ones it removes. A stale plan
  * is refused (40001) and planned again, so concurrent reactions, thaws and
  * Resets never overwrite each other's scores, and a failure changes nothing.
  * Before that migration: the rows, then `patchLearned`, request by request.
@@ -26,10 +27,18 @@ import { emptyLearned, learnFromReaction, MAX_NOTES, reactionNote, type LearnedS
 
 type Row = Record<string, unknown>;
 
-/** One change: Dig reaction rows to delete (with `id`, `reaction`, `title`, `artist`, `track`), and a Dig reaction row to add. */
+/**
+ * One change: Dig reaction rows to delete (with `id`, `reaction`, `title`,
+ * `artist`, `track`), a Dig reaction row to add, and the rows it replaces
+ * (`scope`: a track's reactions of these kinds, in one gig or any). Every
+ * row matching the scope must be in `remove` when the change applies, so a
+ * reaction another request added after `remove` was read makes it plan
+ * again instead of standing next to this one.
+ */
 export interface DigReactionChange {
   remove: Row[];
   add: Row | null;
+  scope: { spotify_id: string; reactions: string[]; gig_id?: string };
 }
 
 /** Plans that went stale are planned again this many times in all. */
@@ -92,6 +101,7 @@ export async function changeDigReactions(db: Db, clientId: string, pick: () => P
       p_scores: planned.scores,
       p_note: planned.note,
       p_max_notes: MAX_NOTES,
+      p_scope: change.scope,
     });
     if (!error) return { removed: planned.removeIds.length };
     if (error.code === "40001" && attempt < ATTEMPTS) continue;

@@ -83,6 +83,26 @@ describe("reactToTrack and the learned scores", () => {
     expect((await getTaste(db, A)).learned.artists["big room bro"]).toBe(1);
   });
 
+  it("a 🔥 landing between another 🔥's look at the track and its plan still leaves one 🔥 and +1", async () => {
+    const { gigId, ids } = await pool("Big Room Bro");
+    // B finds no standing reaction; A's 🔥 lands before B reads the profile and the reactions to plan.
+    let landed = false;
+    const late = {
+      rpc: db.rpc.bind(db),
+      from: (table: string) => {
+        if (table === "taste_profiles" && !landed) {
+          landed = true;
+          return landsFirst(table, () => reactToTrack(db, A, gigId, ids[0], "fire"));
+        }
+        return db.from(table);
+      },
+    } as unknown as Db;
+    await reactToTrack(late, A, gigId, ids[0], "fire");
+    expect(landed).toBe(true);
+    expect(await standing()).toEqual([{ reaction: "fire", spotify_id: "sp-0" }]);
+    expect((await getTaste(db, A)).learned.artists["big room bro"]).toBe(1);
+  });
+
   it("a 🧊 landing while another reaction plans keeps its note in 'what MixInKey learned'", async () => {
     const { gigId, ids } = await pool("Big Room Bro", "Tech House Tim");
     // B reads the profile, then A (another tab) ices track 0, then B reads the reactions and applies.

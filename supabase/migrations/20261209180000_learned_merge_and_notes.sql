@@ -15,15 +15,22 @@
 --     entries as stored — and `note`, put first in `notes`, which keeps at
 --     most `max_notes`. All under the profile's row lock.
 --   * change_dig_reactions(client_id, remove_ids, add, reset_at, snapshot,
---     scores, note, max_notes): as in 20261209160000, with `note` prepended
---     inside the transaction instead of a notes list from the app.
+--     scores, note, max_notes, scope): as in 20261209160000, with `note`
+--     prepended inside the transaction instead of a notes list from the app,
+--     and `scope` — {spotify_id, reactions, gig_id?}: the rows the change
+--     replaces (a track's standing 🔥/👍 in a gig, or all its 🧊s). Every
+--     visitor's Dig reaction matching it must be in `remove_ids`, else the
+--     change is refused (40001) and planned again: two 🔥 on one track at once
+--     can't both stand.
 -- Service role only.
 --
 -- Additive in effect: two functions replaced. Apply after 20261209160000.
--- Safe to re-run.
+-- Safe to re-run. (A first draft of this file had change_dig_reactions
+-- without `scope`; it's dropped too, in case it was applied.)
 
 drop function if exists public.update_taste_learned(text, jsonb, jsonb);
 drop function if exists public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, jsonb);
+drop function if exists public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer);
 
 create or replace function public.update_taste_learned(
   p_client_id text,
@@ -125,7 +132,8 @@ create or replace function public.change_dig_reactions(
   p_snapshot uuid[],
   p_scores jsonb,
   p_note text default null,
-  p_max_notes integer default 30
+  p_max_notes integer default 30,
+  p_scope jsonb default null
 )
 returns jsonb
 language plpgsql
@@ -149,6 +157,10 @@ begin
   end if;
   if p_add is not null and (jsonb_typeof(p_add) <> 'object' or coalesce(p_add ->> 'context', 'dig') <> 'dig') then
     raise exception 'change_dig_reactions: the reaction to add must be a Dig reaction' using errcode = '22023';
+  end if;
+  if p_scope is not null and (jsonb_typeof(p_scope) <> 'object' or jsonb_typeof(p_scope -> 'spotify_id') <> 'string'
+                              or jsonb_typeof(p_scope -> 'reactions') <> 'array') then
+    raise exception 'change_dig_reactions: scope needs a spotify_id and reactions' using errcode = '22023';
   end if;
   if p_add ? 'gig_id' and jsonb_typeof(p_add -> 'gig_id') = 'string'
      and not exists (select 1 from public.gigs g where g.id = (p_add ->> 'gig_id')::uuid and g.client_id = p_client_id) then
@@ -174,6 +186,16 @@ begin
   ) then
     raise exception 'change_dig_reactions: the reactions changed meanwhile' using errcode = '40001';
   end if;
+  -- The rows this change replaces must all be in remove_ids (another change may have added one since the app looked).
+  if p_scope is not null and exists (
+    select 1 from public.track_reactions r
+     where r.client_id = p_client_id and r.context = 'dig' and r.spotify_id = p_scope ->> 'spotify_id'
+       and r.reaction in (select jsonb_array_elements_text(p_scope -> 'reactions'))
+       and (jsonb_typeof(p_scope -> 'gig_id') is distinct from 'string' or r.gig_id = (p_scope ->> 'gig_id')::uuid)
+       and not (r.id = any(p_remove_ids))
+  ) then
+    raise exception 'change_dig_reactions: the track''s reactions changed meanwhile' using errcode = '40001';
+  end if;
 
   delete from public.track_reactions r
    where r.client_id = p_client_id and r.context = 'dig' and r.id = any(p_remove_ids);
@@ -196,8 +218,8 @@ begin
 end
 $$;
 
-comment on function public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer) is
-  'Dig: removes and adds a visitor''s Dig reactions, sets the learned scores they touch and puts the new note first, in one transaction under the taste profile''s lock, refusing (40001) a plan that a Reset or another change made stale. Service role only.';
+comment on function public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer, jsonb) is
+  'Dig: removes and adds a visitor''s Dig reactions, sets the learned scores they touch and puts the new note first, in one transaction under the taste profile''s lock, refusing (40001) a plan that a Reset or another change made stale, or that misses a row it replaces (scope). Service role only.';
 
-revoke all on function public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer) from public, anon, authenticated;
-grant execute on function public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer) to service_role;
+revoke all on function public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer, jsonb) from public, anon, authenticated;
+grant execute on function public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer, jsonb) to service_role;

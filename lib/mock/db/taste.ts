@@ -9,7 +9,8 @@
  * `changeDigReactionsRpc` emulates `change_dig_reactions`
  * (`20261209160000_change_dig_reactions.sql`): refuses a stale plan (40001:
  * the profile was Reset, the Dig 🔥/🧊 since it aren't exactly the snapshot
- * the plan replayed, or the rows to remove aren't all there), else removes
+ * the plan replayed, a row it replaces (`p_scope`) isn't among the ones it
+ * removes, or the rows to remove aren't all there), else removes
  * and adds the reactions and sets the scores and notes, all or nothing.
  *
  * Used by `lib/mock/db/client.ts` (`RPC`). Key exports: `updateTasteLearned`,
@@ -71,7 +72,7 @@ export function updateTasteLearned({ p_client_id, p_set = {}, p_scores = {}, p_m
 
 export function changeDigReactionsRpc(
   from: (table: string) => MockQuery,
-  { p_client_id, p_remove_ids, p_add = null, p_reset_at, p_snapshot, p_scores = {}, p_note = null, p_max_notes = 30 }: Row
+  { p_client_id, p_remove_ids, p_add = null, p_reset_at, p_snapshot, p_scores = {}, p_note = null, p_max_notes = 30, p_scope = null }: Row
 ): { removed: number; added_id: string | null } {
   const fn = "change_dig_reactions";
   const clientId = typeof p_client_id === "string" ? p_client_id : "";
@@ -102,6 +103,13 @@ export function changeDigReactionsRpc(
     );
     if (replayable.length !== snapshot.size || replayable.some((row) => !snapshot.has(String(row.id)))) {
       throw new RpcError("40001", `${fn}: the reactions changed meanwhile`);
+    }
+    const scope = isObject(p_scope) ? p_scope : null;
+    const reactions = Array.isArray(scope?.reactions) ? scope.reactions.map(String) : [];
+    const inScope = (row: Row) =>
+      scope != null && row.spotify_id === scope.spotify_id && reactions.includes(String(row.reaction)) && (typeof scope.gig_id !== "string" || row.gig_id === scope.gig_id);
+    if (db.tables.track_reactions.some((row) => mine(row) && inScope(row) && !removing.has(String(row.id)))) {
+      throw new RpcError("40001", `${fn}: the track's reactions changed meanwhile`);
     }
     const doomed = (row: Row) => mine(row) && removing.has(String(row.id));
     const removed = db.tables.track_reactions.filter(doomed).length;
