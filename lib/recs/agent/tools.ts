@@ -137,6 +137,13 @@ function compatibility(fromKey: CamelotKey, fromBpm: number, key: CamelotKey, te
   };
 }
 
+/** A track's BPM and key: the cached values, with whatever the cache lacks filled in by a lookup. */
+export async function completeAnalysis(providers: RecsProviders, spotifyId: string, cached?: TrackAnalysis): Promise<TrackAnalysis> {
+  if (cached?.camelot && cached.bpm != null) return cached;
+  const found = await providers.lookupAnalysis(spotifyId);
+  return { bpm: cached?.bpm ?? found.bpm, camelot: cached?.camelot ?? found.camelot };
+}
+
 function parseKey(value: string): CamelotKey {
   const key = parseMusicalKeyString(value);
   if (!key) throw new Error(`Unrecognised key "${value}"`);
@@ -178,15 +185,7 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
     async get_bpm_key({ spotify_ids }: Input<"get_bpm_key">) {
       const ids = [...new Set(spotify_ids)];
       const cached = await providers.cachedAnalysis(ids);
-      const analyses = await Promise.all(
-        ids.map(async (id) => {
-          const hit = cached.get(id);
-          if (hit?.camelot && hit.bpm != null) return hit;
-          // The cache may know one half and the lookup the other: keep both.
-          const found = await providers.lookupAnalysis(id);
-          return { bpm: found.bpm ?? hit?.bpm ?? null, camelot: found.camelot ?? hit?.camelot ?? null };
-        })
-      );
+      const analyses = await Promise.all(ids.map((id) => completeAnalysis(providers, id, cached.get(id))));
       return {
         results: ids.map((id, i) => {
           ledger.noteAnalysis(id, analyses[i]);
@@ -269,7 +268,8 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
 
     async cache_pool({ camelot, bpm, limit = 8, exclude_spotify_ids = [] }: Input<"cache_pool">) {
       const key = parseKey(camelot);
-      const rows = await providers.cachePool();
+      // Off-tempo rows out first: ranked with the rest, a close key at the wrong BPM can fill the limit.
+      const rows = (await providers.cachePool()).filter((row) => row.bpm != null && bpmGap(bpm, row.bpm) <= MAX_BPM_GAP);
       const ranked = rankNextTracksFromCacheRows(
         { spotify_id: "", camelot: key.label, bpm },
         key,
