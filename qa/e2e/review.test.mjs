@@ -171,14 +171,16 @@ test("perform → end → played → review (timelines, transitions, key journey
   }
 });
 
-test("the nav has Review on desktop and on a phone; a gig can be marked as played by hand", async () => {
+test("the nav has Review on a phone (in More); a gig can be marked as played by hand", async () => {
   const clientId = clientIdFor(`e2e-review-nav:${RUN}`);
   const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport: "mobile", clientId });
   try {
     await page.goto("/review");
-    const bar = page.getByRole("navigation").filter({ has: page.getByRole("link", { name: "Review" }) }).last();
-    await bar.getByRole("link", { name: "Review" }).waitFor();
-    assert.equal(await bar.getByRole("link", { name: "Review" }).getAttribute("aria-current"), "page");
+    const nav = page.getByRole("navigation", { name: "Main navigation" }).filter({ visible: true });
+    await nav.getByRole("button", { name: "More", exact: true }).click();
+    const review = page.getByRole("dialog", { name: "More" }).getByRole("link", { name: /^Review/ });
+    assert.equal(await review.getAttribute("aria-current"), "page");
+    await page.keyboard.press("Escape");
 
     const gig = await gigByName(clientId, "Rooftop Day Party");
     await page.goto(`/gigs/${gig.id}`);

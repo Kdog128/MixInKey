@@ -98,7 +98,7 @@ test("add a venue, then archive it", async () => {
 
     await page.getByRole("button", { name: "Archive venue" }).click();
     await page.getByText(/^Archived: hidden from venue lists/).waitFor();
-    await page.getByRole("link", { name: "All venues" }).click();
+    await page.locator('a[href="/gigs/venues"]').filter({ visible: true }).first().click(); // the nav's Venues (the page's "All venues" link went in the UI cleanup)
     const list = page.getByRole("list", { name: "Your venues" });
     await list.getByRole("link", { name: /The Blue Light/ }).waitFor();
     assert.equal(await list.getByRole("link", { name: /Warehouse 9/ }).count(), 0);
