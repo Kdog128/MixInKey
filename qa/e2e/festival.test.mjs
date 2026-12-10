@@ -64,7 +64,7 @@ test("paste a lineup → must-see / maybe / skip with reasons from the DJ's sets
     await results.waitFor({ timeout: 60_000 });
     await page.getByRole("heading", { name: "Your lineup" }).waitFor();
     assert.match(await results.innerText(), /16 acts · \d+ must-see · \d+ maybe · \d+ skip/);
-    assert.match(await results.innerText(), /Matched against\s*your quiz \(4 of 10\) · 5 played sets · 1 track on your lists/i);
+    assert.match(await results.innerText(), /Matched against\s*your quiz \(4 of 10\) · 6 played sets · 1 track on your lists/i);
 
     const mustSee = await tierActs(page, "Must-see");
     const maybe = await tierActs(page, "Maybe");
@@ -77,7 +77,7 @@ test("paste a lineup → must-see / maybe / skip with reasons from the DJ's sets
     const kayla = actCard(page, "Kayla Strand");
     assert.match(await kayla.innerText(), /Friday · Main Stage/);
     assert.match(await kayla.innerText(), /High confidence/);
-    assert.match(await kayla.innerText(), /You've played 4 of their tracks in all 5 of your sets/);
+    assert.match(await kayla.innerText(), /You've played 4 of their tracks in all 6 of your sets/);
     assert.match(await actCard(page, "Roller Union").innerText(), /Their sound is outside your lanes: disco, funk/);
     assert.match(await actCard(page, "Felix Ambrose").innerText(), /“Rue de la Nuit” is on your never-play list/);
     assert.match(await actCard(page, "Nova Reyes").innerText(), /Low confidence[\s\S]*No data on them yet/);
