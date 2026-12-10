@@ -62,7 +62,7 @@ Never touch `sf7x7_*` tables; none of these files do.
 14. `20261209080000_accounts_claim_all_tables.sql`. Replaces the two claim functions so the claim covers every table with a `client_id`.
 15. `20261209090000_backup_restore_replace.sql`. Adds `restore_backup_replace()`: a backup "replace" restore runs in one transaction and keeps feed publications, share links and venue links of gigs that come back. Until it's applied, Settings' replace restore answers "needs the database update" (merge still works).
 
-**C. Before merging the mashups PR:**
+**C. Mashups (Kdog128/MixInKey#37, merged to `main` 2026-12-10) — apply now:**
 
 16. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
 
