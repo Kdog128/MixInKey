@@ -20,6 +20,15 @@ function read(): Record<string, MomentStatus> {
   }
 }
 
+/** Keeps the statuses in this browser; storage that's blocked or full keeps them for this page only (never throws inside a state update). */
+export function saveStatus(status: Record<string, MomentStatus>): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(status));
+  } catch {
+    // The status still applies until the page reloads.
+  }
+}
+
 export function useMomentStatus() {
   const [status, setStatus] = useState<Record<string, MomentStatus>>(read);
   const set = useCallback((id: string, value: MomentStatus | null) => {
@@ -27,7 +36,7 @@ export function useMomentStatus() {
       const next = { ...prev };
       if (value) next[id] = value;
       else delete next[id];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      saveStatus(next);
       return next;
     });
   }, []);

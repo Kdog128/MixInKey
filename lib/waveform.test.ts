@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { computePeaks, WAVEFORM_BINS } from "@/lib/waveform";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { computePeaks, loadWaveform, WAVEFORM_BINS } from "@/lib/waveform";
+
+vi.mock("@/lib/idb-store", () => ({ keyValueStore: () => ({ get: async () => undefined, set: async () => undefined }) }));
 
 describe("computePeaks", () => {
   it("takes the loudest sample per bin across channels, scaled to the loudest bin", () => {
@@ -19,5 +21,18 @@ describe("computePeaks", () => {
     expect([...computePeaks([new Float32Array(100)], 5)]).toEqual([0, 0, 0, 0, 0]);
     expect(computePeaks([], 5)).toEqual(new Uint8Array(5));
     expect(computePeaks([new Float32Array(44100 * 30)])).toHaveLength(WAVEFORM_BINS);
+  });
+});
+
+describe("loadWaveform", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("settles empty when reading the preview fails, and tries again next time instead of reusing the failure", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, arrayBuffer: () => Promise.reject(new Error("connection reset")) }) as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    const source = { id: "sp-flaky", title: "Flaky", artist: "Net", preview_url: "https://cdn.example/flaky.mp3" };
+    await expect(loadWaveform(source)).resolves.toBeNull();
+    await expect(loadWaveform(source)).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

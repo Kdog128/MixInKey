@@ -97,19 +97,18 @@ export async function getFeed(
   return { feed: row ? toSettings(row, origin) : null, published };
 }
 
-/** Turns the feed on, renames it, or (`new_link`) replaces its token so the old URLs stop working. */
+/**
+ * Turns the feed on, renames it, or (`new_link`) replaces its token so the old
+ * URLs stop working. A rename writes only the title, so it can't put back a
+ * token that another tab replaced meanwhile.
+ */
 export async function saveFeed(db: Db, clientId: string, input: FeedSettingsInput, origin: string): Promise<FeedSettings> {
   const current = await feedRow(db, clientId);
-  const values = {
-    client_id: clientId,
-    title: input.title,
-    token: !current || input.new_link ? newToken() : String(current.token),
-  };
-  const { data, error } = await db
-    .from("gig_feeds")
-    .upsert(values, { onConflict: "client_id" })
-    .select("token, title, created_at")
-    .single();
+  const change = !current || input.new_link ? { title: input.title, token: newToken() } : { title: input.title };
+  const query = current
+    ? db.from("gig_feeds").update(change).eq("client_id", clientId)
+    : db.from("gig_feeds").upsert({ client_id: clientId, ...change }, { onConflict: "client_id" });
+  const { data, error } = await query.select("token, title, created_at").single();
   if (error) fail(error, "save feed");
   return toSettings(data as Row, origin);
 }

@@ -8,12 +8,16 @@
  * scale — and fewer particles); after 4 s at the display's rate (vsync
  * hides any headroom, so it simply tries) it steps back up. A step up that
  * slips again within 3 s doubles the wait before the next try (up to a
- * minute), so a borderline machine settles instead of see-sawing.
+ * minute), so a borderline machine settles instead of see-sawing. Every
+ * frame up to `MAX_FRAME_MS` counts, however slow (a device at 3 fps must
+ * step down); only longer gaps — a stall, a debugger — are skipped, and the
+ * engine starts its frame clock again when a hidden tab comes back.
  * `FrameStats` keeps the last 2 s for the fps readout and the numbers in
  * the phase report.
  *
  * Used by the visualizer engine. Key exports: `FrameGovernor`,
- * `QUALITY_LEVELS`, `Quality`, `FrameStats`, `frameStats`, `renderSize`.
+ * `QUALITY_LEVELS`, `Quality`, `FrameStats`, `frameStats`, `renderSize`,
+ * `MAX_FRAME_MS`.
  */
 
 export interface Quality {
@@ -65,6 +69,9 @@ export function renderSize(width: number, height: number, dpr: number, quality: 
   return { width: Math.max(1, Math.round(width * s)), height: Math.max(1, Math.round(height * s)) };
 }
 
+/** Longer gaps between frames aren't rendering: a stall, a debugger pause. */
+export const MAX_FRAME_MS = 1000;
+
 export class FrameGovernor {
   level = 0;
   private ema = 1000 / 60;
@@ -83,8 +90,8 @@ export class FrameGovernor {
 
   /** One frame `ms` after the last; true when the level changed. */
   push(ms: number): boolean {
-    // A hidden tab or a debugger pause isn't a slow frame.
-    if (!(ms > 0) || ms > 250) return false;
+    // A stall or a debugger pause isn't a slow frame (a hidden tab's gap never reaches here: the engine restarts its clock).
+    if (!(ms > 0) || ms > MAX_FRAME_MS) return false;
     this.intervals.push(ms);
     if (this.intervals.length > 120) this.intervals.shift();
     this.elapsed += ms;

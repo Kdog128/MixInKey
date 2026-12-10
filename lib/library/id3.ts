@@ -12,15 +12,17 @@
  *   separator): artists are joined with ", ", other fields keep the first.
  * - Syncsafe tag sizes; v2.4 syncsafe frame sizes, falling back to plain
  *   32-bit sizes when those are what lead to the next frame (iTunes); v2.3/2.4
- *   extended headers; unsynchronisation (whole tag in 2.2/2.3, per frame in
- *   2.4); compressed or encrypted frames are skipped.
+ *   extended headers; unsynchronisation (whole tag in 2.2/2.3, undone as the
+ *   frames are walked so cover art before the text frames is scanned past,
+ *   never buffered; per frame in 2.4); compressed or encrypted frames are
+ *   skipped.
  *
  * Key exports: `readId3v2` (fields + where the tag ends), `readId3v1`.
  */
-import { ascii, bytesSource, decode, emptyFields, fill, loose, parseBpm, text, u24be, u32be, type Source, type TagFields } from "@/lib/library/bytes";
+import { ascii, decode, emptyFields, fill, loose, parseBpm, text, u24be, u32be, type Source, type TagFields } from "@/lib/library/bytes";
 
-/** A whole-tag-unsynchronised tag is read up to this size (text frames come first in practice). */
-const MAX_UNSYNC = 1024 * 1024;
+/** Raw bytes undone at a time in a whole-tag-unsynchronised tag. */
+const UNSYNC_CHUNK = 64 * 1024;
 /** Text frames longer than this are cut. */
 const MAX_FRAME = 64 * 1024;
 
@@ -45,6 +47,56 @@ function resync(b: Uint8Array): Uint8Array {
     if (b[i] === 0xff && b[i + 1] === 0) i++;
   }
   return out.subarray(0, n);
+}
+
+/**
+ * A whole-tag-unsynchronised tag body (raw bytes `start`–`end` of `src`),
+ * undone as it's read. Reads only go forward, as the frames are walked in
+ * order, so only what's being read is kept: a large frame such as cover art
+ * is undone and dropped chunk by chunk, and the frames after it are still
+ * read. `size` is the raw size, an upper bound on the undone one.
+ */
+function resyncSource(src: Source, start: number, end: number): Source {
+  let raw = start;
+  /** The last byte undone was 0xFF, so a 0x00 next is unsynchronisation padding. */
+  let afterFF = false;
+  /** Undone bytes, starting at undone offset `at`. */
+  let kept = new Uint8Array(0);
+  let at = 0;
+
+  async function undoMore(): Promise<boolean> {
+    if (raw >= end) return false;
+    const chunk = await src.read(raw, Math.min(UNSYNC_CHUNK, end - raw));
+    if (chunk.length === 0) return false;
+    raw += chunk.length;
+    const out = new Uint8Array(kept.length + chunk.length);
+    out.set(kept);
+    let n = kept.length;
+    for (const b of chunk) {
+      if (afterFF && b === 0) {
+        afterFF = false;
+        continue;
+      }
+      out[n++] = b;
+      afterFF = b === 0xff;
+    }
+    kept = out.subarray(0, n);
+    return true;
+  }
+
+  return {
+    size: end - start,
+    async read(offset, length) {
+      const from = Math.max(offset, at);
+      for (;;) {
+        const drop = Math.min(from - at, kept.length);
+        kept = kept.subarray(drop);
+        at += drop;
+        if (at + kept.length >= from + length || !(await undoMore())) break;
+      }
+      return kept.subarray(from - at, from - at + length);
+    },
+  };
 }
 
 /** Splits on NUL code units of `width` bytes (UTF-16's at even offsets). */
@@ -78,11 +130,11 @@ function strings(encoding: number, b: Uint8Array): string[] {
 
 const isFrameId = (b: Uint8Array, i: number, n: number) => b.length >= i + n && /^[A-Z0-9]+$/.test(ascii(b, i, i + n));
 
-/** Does a v2.4 frame (or the padding, or the end of the tag) start at `pos`? */
-async function frameStartsAt(src: Source, pos: number, stop: number): Promise<boolean> {
-  if (pos >= stop) return pos === stop;
+/** What starts at `pos` in a v2.4 tag: a frame, the padding (a zero byte), the tag's end, or nothing that fits (null). */
+async function startAt(src: Source, pos: number, stop: number): Promise<"frame" | "padding" | "end" | null> {
+  if (pos >= stop) return pos === stop ? "end" : null;
   const b = await src.read(pos, 4);
-  return b[0] === 0 || isFrameId(b, 0, 4);
+  return b[0] === 0 ? "padding" : isFrameId(b, 0, 4) ? "frame" : null;
 }
 
 /** The ID3v2 tag starting at `at`, or null when there is none. `end` is the offset just past it (footer included). */
@@ -102,10 +154,9 @@ export async function readId3v2(src: Source, at = 0): Promise<{ fields: TagField
   let stop = Math.min(pos + size, src.size);
   const tagUnsync = (flags & 0x80) !== 0;
   if (tagUnsync && version < 4) {
-    const body = resync(await src.read(pos, Math.min(size, MAX_UNSYNC)));
-    source = bytesSource(body);
+    source = resyncSource(src, pos, stop);
+    stop -= pos;
     pos = 0;
-    stop = body.length;
   }
   if (version > 2 && flags & 0x40) {
     const ext = await source.read(pos, 4);
@@ -125,7 +176,15 @@ export async function readId3v2(src: Source, at = 0): Promise<{ fields: TagField
     if (version === 4) {
       const plain = u32be(h, 4);
       if (h.subarray(4, 8).some((b) => b & 0x80)) frameSize = plain; // can't be syncsafe
-      else if (plain !== frameSize && !(await frameStartsAt(source, bodyStart + frameSize, stop)) && (await frameStartsAt(source, bodyStart + plain, stop))) frameSize = plain;
+      else if (plain !== frameSize) {
+        // iTunes wrote plain sizes. Take the plain one when the syncsafe one leads nowhere and the plain one leads somewhere,
+        // or when the syncsafe one only lands on a zero (often just the frame's own text padding) and the plain one on the next frame.
+        const viaSyncsafe = await startAt(source, bodyStart + frameSize, stop);
+        if (viaSyncsafe !== "frame" && viaSyncsafe !== "end") {
+          const viaPlain = await startAt(source, bodyStart + plain, stop);
+          if (viaSyncsafe === null ? viaPlain !== null : viaPlain === "frame" || viaPlain === "end") frameSize = plain;
+        }
+      }
     }
     if (bodyStart + frameSize > stop) break;
     pos = bodyStart + frameSize;
