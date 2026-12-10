@@ -33,6 +33,7 @@ import {
 import { MOCK_CLAUDE_BASE_URL, mockClaudeFetch } from "@/lib/recs/agent/mock-claude";
 import { createTools, toolDescriptions, toolSchemas, type ToolLedger, type ToolName } from "@/lib/recs/agent/tools";
 import { gradeTracks, type NextTrackPick, type PairedTrack } from "@/lib/recs/next-track";
+import { trackKey } from "@/lib/recs/normalize";
 import type { Defer, RecsProviders } from "@/lib/recs/providers";
 
 export interface AgentSeed {
@@ -138,11 +139,16 @@ export async function verifyPicks(
   const seed = request.seeds.at(-1)!;
   const dropped: AgentOutcome["dropped"] = [];
   const confidence = new Map<string, number>();
+  // The set so far comes as names (no Spotify ids), so it's matched by song.
+  const inSet = new Set((request.context?.set_so_far ?? []).map((t) => trackKey(t.name, t.artist)));
   const found = submitted.flatMap((pick) => {
     const track = ledger.tracks.get(pick.spotify_id);
     const analysis = ledger.analyses.get(pick.spotify_id);
     if (!track) dropped.push({ spotify_id: pick.spotify_id, why: "not found on Spotify by the tools" });
-    else if (!analysis) dropped.push({ spotify_id: pick.spotify_id, why: "no BPM and key from the tools" });
+    else if (inSet.has(trackKey(track.name, track.artist))) {
+      dropped.push({ spotify_id: pick.spotify_id, why: "already in the set" });
+      return [];
+    } else if (!analysis) dropped.push({ spotify_id: pick.spotify_id, why: "no BPM and key from the tools" });
     if (!track || !analysis || confidence.has(pick.spotify_id)) return [];
     confidence.set(pick.spotify_id, pick.confidence);
     return [
