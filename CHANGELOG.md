@@ -6,6 +6,43 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 `main` deploys to production on every merge, so every entry under this heading is live at mixinkey.vercel.app once its PR is merged. Open PRs add their entries at the top.
 
+### Code-review fixes — Kdog128/MixInKey#62, #63, #70–#89, #91, #92, #94, #95 (review agent), #102, #35, #67
+
+From the retroactive review of the code that shipped without a correctness review (`qa/CODE_REVIEW.md`).
+
+#### Fixed
+
+- **Saves that lost work:**
+  - The Set Planner saves the order it shows, and a stale tab can't overwrite the set.
+  - Concurrent Prep saves no longer erase each other.
+  - Export settings save when the dialog closes.
+  - A BPM/key fix isn't reported as saved when it wasn't.
+  - Reordering the pool or bench no longer undoes a lock or brings back a removed track.
+  - Re-dig never loses the old pool.
+- **Perform:**
+  - The perform log survives a deleted set, blocked storage or full storage.
+  - Crowd-screen updates and guest requests no longer undo each other's now playing.
+  - Crowd and request links turn off only once the server confirms.
+  - The party playlist keeps showing new suggestions after 300.
+- **Guests:**
+  - The strong-language filter can't be dodged with trailing punctuation, and "Spicy" isn't flagged.
+  - Guest-sent media URLs are checked, and guests whose browser blocks storage get their own id.
+  - Paid BPM/key lookups a guest link can trigger are capped.
+- **Cost and privacy:**
+  - Studio AI assist calls count on the shared daily counter, and only the song structure is sent, as the panel says.
+  - One web research lookup isn't paid for twice.
+  - One visitor can't replace the tracklists everyone's picks use.
+  - Requests can't overwrite the shared track cache's titles and artwork.
+  - The GetSongBPM API key is no longer logged.
+- **Also:**
+  - AI picks and MCP guardrail gaps (#102).
+  - Spreadsheet formula starts guarded in CSV exports.
+  - MIDI learn keeps Load bindings.
+  - Enter in the brief's track search doesn't start research.
+  - Studio keeps Track A's edits when Track B changes.
+  - Recommended Next hides its pick as soon as the set changes (#35).
+  - Eleven mashup finder fixes (#67).
+
 ### Guest and crowd pages (release)
 
 #### Fixed
