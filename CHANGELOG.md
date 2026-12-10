@@ -6,6 +6,8 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### AI picks and MCP review fixes (release)
 
+Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50.
+
 #### Fixed
 
 - Asking for AI picks again, when every pick is already listed in What's Next, now looks past those tracks. Before, it got the same cached answer and nothing new ever showed.
