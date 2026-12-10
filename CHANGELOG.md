@@ -41,7 +41,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 #### Added
 
-- **Recs lab** at `/recs-lab`: rate the engine's What's Next picks 👍/👎 for a golden set of seeds (the DON'T BELIEVE IT pair plus 20 house, UK garage and Afro house tracks), then **Score engine** to get one number from −1 to +1. Each run is saved with the engine version, so a change that makes picks worse shows up as a lower score next to the earlier ones. The page is hidden from search engines and needs `RECS_LAB_TOKEN`.
+- **Recs lab** at `/recs-lab`: rate the 3 picks What's Next shows 👍/👎 for a golden set of seeds (the DON'T BELIEVE IT pair plus 20 house, UK garage and Afro house tracks), then **Score engine** to get one number from −1 to +1. Each run is saved with the engine version, so a change that makes picks worse shows up as a lower score next to the earlier ones. The page is hidden from search engines and needs `RECS_LAB_TOKEN`.
 - `pnpm recs:score` prints the engine's score on the fixture golden set, and `pnpm test` fails if it drops below +0.80. Every recommendation PR reports it.
 
 ### One recommendation engine (recs part 4)
@@ -57,6 +57,12 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 #### Added
 
 - `getRecommendations({ seeds, context, mode, count, sources })` in `lib/recs/engine.ts` with `next`, `bridge`, `set` and `bench` modes. The context takes an energy direction (`up`, `down`, `steady`) and a popularity slider; the What's Next API accepts both as `energy` and `popularity`.
+
+#### Fixed
+
+- When Beatport rules a pick out (its key or BPM no longer mixes), the next best pick takes its place, so What's Next no longer comes back with fewer picks.
+- A pick takes Beatport's title, BPM and key only from a release of the same recording. A remix no longer shows the original mix's BPM and key, or the other way round.
+- Beatport's BPM and key re-rank the pick, and its tempo must stay within the same ±10% as the analysed one (±16% on a re-roll).
 
 ### AI picks and MCP server (recs part 3)
 

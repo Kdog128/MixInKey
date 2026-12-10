@@ -708,8 +708,11 @@ function AiPicks({
   }, [body]);
 
   async function ask() {
+    // The last answer's picks are all in What's Next already (it blends cached AI picks): ask past them,
+    // or the cache gives the same answer again. A first ask stays unfiltered, so the cache can serve it later.
+    const exclude = state.result?.picks.length ? [...shownIds].slice(0, 50) : [];
     setState({ loading: true, result: null });
-    const data = await fetchAiPicks(body, false);
+    const data = await fetchAiPicks(exclude.length > 0 ? JSON.stringify({ ...JSON.parse(body), exclude }) : body, false);
     setState({ loading: false, result: data ?? { status: "error", picks: [], message: "Couldn’t reach MixInKey. Try again." } });
   }
 

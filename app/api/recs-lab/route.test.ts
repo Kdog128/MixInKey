@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/recs-lab/route";
+import { GOLDEN_K } from "@/lib/recs/lab/golden";
+import * as store from "@/lib/recs/lab/store";
 import { resetGoldenStore } from "@/lib/recs/lab/store";
 
 const call = (method: "GET" | "POST", body?: unknown, token?: string) => {
@@ -49,6 +51,21 @@ describe("/api/recs-lab", () => {
     const scored = await (await call("POST", { action: "score" })).json();
     expect(scored.score.score).toBeGreaterThan(0.5);
     expect((await (await call("GET")).json()).runs[0]).toMatchObject({ engine: "mock", score: scored.score.score });
+  });
+
+  it("shows each seed exactly the picks it scores: What's Next's 3", async () => {
+    const shown = await (await call("POST", { action: "run", seed_id: "dont-believe-it" })).json();
+    expect(shown.picks).toHaveLength(GOLDEN_K);
+    const scored = await (await call("POST", { action: "score" })).json();
+    const perSeed = scored.score.perSeed.find((s: { seed_id: string }) => s.seed_id === "dont-believe-it");
+    expect(perSeed.picks.map((p: { name: string }) => p.name)).toEqual(shown.picks.map((p: { name: string }) => p.name));
+  });
+
+  it("says when the database refuses a rating, instead of acknowledging it", async () => {
+    vi.spyOn(store, "saveRating").mockRejectedValueOnce(new store.GoldenStoreError("Couldn't save the rating."));
+    const res = await call("POST", { action: "rate", seed_id: "late-checkout", pick: { name: "X", artist: "Y" }, rating: 1 });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "Couldn't save the rating." });
   });
 
   it("needs the lab key outside mock mode", async () => {

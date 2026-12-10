@@ -7,7 +7,7 @@
  * Talks to `/api/recs-lab`; outside mock mode it asks once for the lab key
  * (`RECS_LAB_TOKEN`) and keeps it in this browser.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Gauge, Loader2, Music, ThumbsDown, ThumbsUp } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import type { GoldenRating, GoldenScore, GoldenSeed } from "@/lib/recs/lab/golden";
@@ -108,6 +108,8 @@ export function RecsLab() {
   /** Engine runs by seed id, fetched once per seed. */
   const [runs, setRuns] = useState<Record<string, SeedRun>>({});
   const [scoring, setScoring] = useState(false);
+  /** 👍/👎 writes still in flight: scoring waits for them, so the score counts every vote shown. */
+  const pendingRatings = useRef(new Set<Promise<unknown>>());
 
   const fail = useCallback((err: Error) => {
     if (err instanceof LabKeyError) setNeedsKey(true);
@@ -150,23 +152,36 @@ export function RecsLab() {
 
   async function rate(pick: Pick, value: 1 | -1) {
     if (!state || !selected) return;
-    const next = ratingOf(selected, pick) === value ? 0 : value;
+    const seedId = selected;
+    const next = ratingOf(seedId, pick) === value ? 0 : value;
     const pick_key = trackKey(pick.name, pick.artist);
-    setState({
-      ...state,
-      ratings: [
-        ...state.ratings.filter((r) => !(r.seed_id === selected && r.pick_key === pick_key)),
-        ...(next === 0
-          ? []
-          : [{ seed_id: selected, pick_key, pick_spotify_id: pick.spotify_id, pick_name: pick.name, pick_artist: pick.artist, rating: next }]),
-      ],
-    });
-    await api("POST", { action: "rate", seed_id: selected, pick: { spotify_id: pick.spotify_id, name: pick.name, artist: pick.artist }, rating: next }).catch(fail);
+    const previous = state.ratings.find((r) => r.seed_id === seedId && r.pick_key === pick_key) ?? null;
+    /** This pick's rating set to `entry` (or cleared), leaving every other rating as it is now. */
+    const withEntry = (entry: GoldenRating | null) =>
+      setState((s) =>
+        s && {
+          ...s,
+          ratings: [...s.ratings.filter((r) => !(r.seed_id === seedId && r.pick_key === pick_key)), ...(entry ? [entry] : [])],
+        }
+      );
+    withEntry(next === 0 ? null : { seed_id: seedId, pick_key, pick_spotify_id: pick.spotify_id, pick_name: pick.name, pick_artist: pick.artist, rating: next });
+    const write = api("POST", { action: "rate", seed_id: seedId, pick: { spotify_id: pick.spotify_id, name: pick.name, artist: pick.artist }, rating: next });
+    pendingRatings.current.add(write);
+    try {
+      await write;
+    } catch (err) {
+      withEntry(previous); // Not saved: show what the server has.
+      fail(err as Error);
+    } finally {
+      pendingRatings.current.delete(write);
+    }
   }
 
   async function score() {
     setScoring(true);
     try {
+      // The server reads the ratings first thing, so a 👍/👎 clicked just before must be saved by then.
+      await Promise.allSettled(pendingRatings.current);
       const data = (await api("POST", { action: "score" })) as { score: GoldenScore; run: GoldenRun };
       setState((s) => (s ? { ...s, runs: [data.run, ...s.runs] } : s));
     } catch (err) {
@@ -305,7 +320,7 @@ export function RecsLab() {
               {run?.picks.map((pick, i) => {
                 const value = selected ? ratingOf(selected, pick) : 0;
                 return (
-                  <li key={pick.spotify_id} className={cn("flex items-center gap-3 py-2.5", i === 3 && "border-t-2 border-dashed border-border/60")}>
+                  <li key={pick.spotify_id} className="flex items-center gap-3 py-2.5">
                     <span className="w-4 shrink-0 text-right font-mono text-[11px] text-muted-foreground">{i + 1}</span>
                     <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted ring-1 ring-white/10">
                       {pick.image ? (
@@ -333,8 +348,8 @@ export function RecsLab() {
               })}
             </ol>
           )}
-          {run && run.picks.length > 3 && (
-            <p className="text-[11px] text-muted-foreground/80">The top 3 are scored; rate the rest too, they may move up after a change.</p>
+          {run && run.picks.length > 0 && (
+            <p className="text-[11px] text-muted-foreground/80">The picks What&apos;s Next shows for this seed. Score engine counts exactly these.</p>
           )}
         </section>
       </div>

@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { runSeed, scoreEngine } from "@/lib/recs/lab/run";
-import { listRatings, listRuns, listSeeds, saveRating, saveRun } from "@/lib/recs/lab/store";
+import { GoldenStoreError, listRatings, listRuns, listSeeds, saveRating, saveRun } from "@/lib/recs/lab/store";
 import { isMockMode } from "@/lib/recs/mock/providers";
 import { trackKey } from "@/lib/recs/normalize";
 import { getProviders } from "@/lib/recs/providers";
@@ -46,6 +46,16 @@ const actionSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(request: NextRequest) {
+  try {
+    return await act(request);
+  } catch (err) {
+    // A rating or score the database refused: say so, so the lab doesn't show it as saved.
+    if (err instanceof GoldenStoreError) return NextResponse.json({ error: err.message }, { status: 502 });
+    throw err;
+  }
+}
+
+async function act(request: NextRequest) {
   const refused = denied(request);
   if (refused) return refused;
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
