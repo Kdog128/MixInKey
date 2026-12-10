@@ -103,6 +103,11 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
   - Low: bench now keeps the pair out, looks wider per seed before applying its bonus, and agent-only requests say why there are no AI picks. A fresh AI re-roll excludes what was shown, and the bridge target no longer leaks into `seed.originals`.
   - 4 new regression tests fail on the old code. The Set Planner and mashup findings belong to those agents' code and are left to them.
 - 2026-12-10T00:42Z Merged `main` after Kdog128/MixInKey#50 shipped Part 3 (AI picks + MCP) on its own. Conflicts were docs only: `CHANGELOG.md`, `lib/recs/README.md` and this log. Kept this branch's side of each, since `main`'s versions predate Part 4. The Part 3 changelog section and the handoff now credit #50. Kdog128/MixInKey#65 is now Part 4 alone.
+- 2026-12-10T02:05Z Fixed the three ranking findings the code review left open in the Beatport step (recs-1-2, 1-3, 1-5, relayed on Kdog128/MixInKey#65):
+  - recs-1-2: picks were cut to `count` before the Beatport swap, so a pick it dropped wasn't replaced. `releasedPicks` now swaps in rounds, and the next best passing pick fills each gap. Releases are still only looked up for picks about to be shown, so paid research doesn't grow.
+  - recs-1-3: releases are cached by `trackKey`, which ignores remixes, so a remix could take the original's BPM and key. The swap now needs `sameRecording` (same song and same remix, whatever the edit). Otherwise the pick stays as Spotify has it.
+  - recs-1-5: the Beatport tempo got the ±16% window on every request, and quality wasn't recomputed. It now gets the run's window (`seedGap`), and each graded pick carries `regrade(key, bpm)`, so Beatport's key and BPM re-rank it against the same bar.
+  - 4 new regression tests fail on the old code.
 
 ## Set Planner recommendations (`murmur/w/mixinkey/github/291210863/fix-set-planner-recommendations`)
 
