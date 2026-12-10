@@ -92,6 +92,15 @@ test("a friend suggests tracks from a phone; the DJ adds one to the gig's pool a
     // The gig page polls every 15 s; a reload shows it at once.
     await dj.page.reload();
     const second = party.getByTestId("party-suggestion").filter({ hasText: "Pager" });
+    await second.waitFor();
+    // A reject that fails, with the reload after it failing too: the suggestion goes back to waiting and the DJ is told.
+    const partyCalls = (url) => new URL(url).pathname.startsWith(`/api/gigs/${gig.id}/party`);
+    await dj.page.route(partyCalls, (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Database unavailable." }) }));
+    await second.getByRole("button", { name: "Reject suggestion Pager" }).click();
+    await dj.page.getByText("Couldn't turn it down").waitFor();
+    await second.getByRole("button", { name: "Reject suggestion Pager" }).waitFor();
+    await party.getByText("1 to review").waitFor();
+    await dj.page.unroute(partyCalls);
     await second.getByRole("button", { name: "Reject suggestion Pager" }).click();
     await party.getByTestId("party-decided").getByText("Decided: 1 added · 1 turned down").waitFor();
     await mine.filter({ hasText: "Pager" }).getByText("Not this time").waitFor();

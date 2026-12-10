@@ -58,6 +58,8 @@ function useParty(gigId: string) {
       setParty((p) => ({ ...p, suggestions: p.suggestions.map((s) => (s.id === request.id ? { ...s, status: action === "approve" ? "accepted" : "dismissed" } : s)) }));
       const res = await visitorFetch(`${base}/${request.id}`, { method: "POST", ...json({ action }) }).catch(() => null);
       const body = (await res?.json().catch(() => null)) as { added?: number; benched?: number; skipped?: number; error?: string } | null;
+      // Undone here, not left to refresh(): that can fail too, and the suggestion would sit as decided until the next poll.
+      if (!res?.ok) setParty((p) => ({ ...p, suggestions: p.suggestions.map((s) => (s.id === request.id ? { ...s, status: request.status } : s)) }));
       await refresh();
       return res?.ok ? body : null;
     },
@@ -85,8 +87,8 @@ export function PartySection({ gigId, onPoolChanged }: { gigId: string; onPoolCh
 
   async function decide(request: GuestRequest, action: "approve" | "reject") {
     const result = await moderate(request, action);
+    if (!result) return toast({ title: action === "approve" ? "Couldn't add it" : "Couldn't turn it down", description: "Try again in a moment." });
     if (action === "reject") return;
-    if (!result) return toast({ title: "Couldn't add it", description: "Try again in a moment." });
     onPoolChanged();
     const where = result.added ? "In the pool." : result.benched ? "The pool is full, so it’s on the bench." : "It was already in the pool or on the bench.";
     toast({ title: `${request.track.name}`, description: where });
