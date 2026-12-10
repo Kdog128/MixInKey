@@ -9,8 +9,9 @@
  * Research reads a window of a page (the song and a few tracks either side),
  * so each window gets its own row (`<url>#mixinkey-window=<digest>`): a window
  * never replaces another window of the same set, nor a tracklist someone
- * pasted from that page. Reads return one set per page, the pasted one when
- * there is one, under the page's own URL.
+ * pasted from that page. Reads return one set per page under the page's own
+ * URL: the pasted one when there is one, else the windows that hold the song
+ * joined at it (the longest run before it, then the longest after).
  */
 import { createHash } from "node:crypto";
 import { isMockMode } from "@/lib/recs/mock/providers";
@@ -36,13 +37,26 @@ const WINDOW = "#mixinkey-window=";
 const storageKey = (set: DjSet) =>
   set.origin === "research" ? `${set.url}${WINDOW}${createHash("sha256").update(keysOf(set).join("\n")).digest("hex").slice(0, 12)}` : set.url;
 
-/** One set per page (the pasted one over research windows), under the page's own URL. */
-function onePerPage(sets: DjSet[]): DjSet[] {
+/** Where the song (any of its `keys`) sits in `set`, or −1. */
+const indexOf = (set: DjSet, keys: string[]) => set.tracks.findIndex((t) => songKeys(t.title, t.artist).some((k) => keys.includes(k)));
+
+/** Two windows of one page that both hold the song, joined at it: the longer run before it, then the longer run after. */
+function joinAt(a: DjSet, b: DjSet, keys: string[]): DjSet {
+  const [ia, ib] = [indexOf(a, keys), indexOf(b, keys)];
+  if (ia < 0 || ib < 0) return a;
+  const before = ia >= ib ? a.tracks.slice(0, ia) : b.tracks.slice(0, ib);
+  const after = a.tracks.length - ia >= b.tracks.length - ib ? a.tracks.slice(ia) : b.tracks.slice(ib);
+  return { ...a, tracks: [...before, ...after] };
+}
+
+/** One set per page, under the page's own URL: the pasted one over research windows, and windows joined at the song. */
+function onePerPage(sets: DjSet[], keys: string[]): DjSet[] {
   const pages = new Map<string, DjSet>();
   for (const set of sets) {
     const url = set.url.split(WINDOW)[0];
     const seen = pages.get(url);
     if (!seen || (seen.origin === "research" && set.origin === "pasted")) pages.set(url, { ...set, url });
+    else if (seen.origin === "research" && set.origin === "research") pages.set(url, joinAt(seen, { ...set, url }, keys));
   }
   return [...pages.values()];
 }
@@ -101,7 +115,7 @@ export async function findSetsWithSong(title: string, artist: string): Promise<D
   if (keys.length === 0) return [];
   const local = [...memory.values()].filter((set) => set.keys.some((k) => keys.includes(k))).map(({ keys: _keys, ...set }) => set);
   const rows = table();
-  if (!rows) return onePerPage(local);
+  if (!rows) return onePerPage(local, keys);
 
   const { data, error } = await rows
     .select("url, title, dj, played_on, notability, origin, tracks")
@@ -110,7 +124,7 @@ export async function findSetsWithSong(title: string, artist: string): Promise<D
     .limit(50);
   if (error) {
     noteError(error.message);
-    return onePerPage(local);
+    return onePerPage(local, keys);
   }
   const stored = ((data ?? []) as SetRow[]).map((row) => ({
     url: row.url,
@@ -121,5 +135,5 @@ export async function findSetsWithSong(title: string, artist: string): Promise<D
     origin: row.origin,
     tracks: row.tracks,
   }));
-  return onePerPage([...stored, ...local]);
+  return onePerPage([...stored, ...local], keys);
 }

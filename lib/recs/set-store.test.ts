@@ -23,6 +23,15 @@ describe("set store", () => {
     expect(await findSetsWithSong("Track 3", "Artist 3")).toMatchObject([{ url: URL, origin: "pasted" }]);
   });
 
+  it("windows of the same page that both hold the song come back joined at it, so the next track is there", async () => {
+    // The song ends the first window and sits mid-way in the second.
+    await saveSets([set("research", tracks(13, 0))]);
+    await saveSets([set("research", tracks(13, 6))]);
+    const [found, ...rest] = await findSetsWithSong("Track 12", "Artist 12");
+    expect(rest).toEqual([]);
+    expect(found).toMatchObject({ url: URL, origin: "research", tracks: tracks(19, 0) });
+  });
+
   it("windows from the same page around different songs are all kept", async () => {
     await saveSets([set("research", tracks(13, 0))]);
     await saveSets([set("research", tracks(13, 40))]);
