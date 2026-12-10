@@ -2,7 +2,8 @@
  * ReccoBeats API — no API key required.
  * - Audio features: GET https://api.reccobeats.com/v1/audio-features?ids={spotifyIds}
  *   (tempo/key/mode → BPM and Camelot; energy and danceability, 0–1, are
- *   passed through for Dig's pool cards)
+ *   passed through for Dig's pool cards, and instrumentalness for the
+ *   mashup finder)
  * - Track metadata: GET https://api.reccobeats.com/v1/track?ids={spotifyIds}
  * Both go through `providerFetch` (429 backoff + cooldown, `lib/http/backoff.ts`).
  */
@@ -22,6 +23,7 @@ interface ReccoBeatsFeature {
   popularity?: number;
   energy?: number;
   danceability?: number;
+  instrumentalness?: number;
 }
 
 interface ReccoBeatsTrackArtist {
@@ -44,6 +46,8 @@ export interface ReccoBeatsTrackData {
   /** 0–1, from the audio features. */
   energy: number | null;
   danceability: number | null;
+  /** 0–1; above 0.5 the track is likely instrumental. */
+  instrumentalness: number | null;
 }
 
 const unitInterval = (value: number | undefined) =>
@@ -91,7 +95,7 @@ function extractGenres(track: ReccoBeatsTrack): string[] {
 }
 
 function emptyTrackData(): ReccoBeatsTrackData {
-  return { analysis: null, popularity: null, genres: [], energy: null, danceability: null };
+  return { analysis: null, popularity: null, genres: [], energy: null, danceability: null, instrumentalness: null };
 }
 
 async function fetchReccoBeatsTrackMetadata(
@@ -175,6 +179,7 @@ export async function fetchReccoBeatsBySpotifyIds(
       const entry = result.get(spotifyId) ?? emptyTrackData();
       entry.energy = unitInterval(feature.energy);
       entry.danceability = unitInterval(feature.danceability);
+      entry.instrumentalness = unitInterval(feature.instrumentalness);
 
       if (analysis.popularity == null && entry.popularity != null) {
         analysis.popularity = entry.popularity;

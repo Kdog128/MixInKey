@@ -37,6 +37,7 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
     assert.deepEqual(await links("Tools"), [
       ["Compatibility", "/"],
       ["Studio", "/studio"],
+      ["Mashups", "/mashups"],
       ["Favorites", "/favorites"],
       ["Recommendations", "/recommendations"],
       ["History", "/history"],
@@ -73,6 +74,7 @@ test("phone bar: Dig, Plan, Prep, Perform, Review and a Tools sheet with every t
     assert.deepEqual(await sheet.getByRole("link").allInnerTexts().then((t) => t.map((s) => s.split("\n")[0])), [
       "Compatibility",
       "Studio",
+      "Mashups",
       "Favorites",
       "Recommendations",
       "History",
@@ -120,6 +122,7 @@ test("every page loads without page errors", async () => {
       ["/review", "Review"],
       ["/settings", "Settings"],
       ["/festival", "Festival Match"],
+      ["/mashups", "Mashups"],
     ]) {
       const res = await page.goto(path);
       assert.equal(res?.status(), 200, path);

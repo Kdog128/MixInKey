@@ -8,6 +8,7 @@ import { CycleIndicator } from "@/components/cycle-indicator";
 import { DigSection } from "@/components/dig/dig-section";
 import { useGigDig } from "@/components/dig/use-gig-dig";
 import { GigPublicationCard } from "@/components/gig-feed/gig-publication-card";
+import { GigMashupIdeasCard } from "@/components/mashups/mashup-ideas";
 import { GigVenueCard } from "@/components/venues/gig-venue-card";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
@@ -99,6 +100,7 @@ export function GigDetail({ id }: { id: string }) {
             </div>
             {/* Keyed on the brief, so a brief started from the venue shows in the form. */}
             <GigDetailsForm key={gig.brief} gig={gig} onSave={save} />
+            <GigMashupIdeasCard gigId={gig.id} />
             <GigPublicationCard gig={gig} />
             <DeleteGig gig={gig} />
           </>
