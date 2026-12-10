@@ -271,19 +271,35 @@ describe("reactions in the shared Krate model", () => {
       expect((await db.from("track_reactions").select("reaction").eq("client_id", CLIENT)).data).toHaveLength(1);
     });
 
-    it("what a 🔥 taught is saved with its row, so taking back a capped one never lowers the score", async () => {
-      // Six 🔥 for one artist, with any later write to a reaction row failing: the 6th taught nothing (+5 is the cap).
-      const noUpdates = new Proxy(db, {
-        get: (target, key) =>
-          key === "from"
-            ? (name: string) =>
-                Object.assign(target.from(name), name === "track_reactions" ? { update: () => Promise.resolve({ data: null, error: { message: "down", code: "08006" } }) } : {})
-            : Reflect.get(target, key),
-      });
-      const tracks = Array.from({ length: 6 }, (_, i) => ({ ...holdTheFloor, spotify_id: `duskline-${i}`, name: `Track ${i}` }));
-      for (const t of tracks) await recordReaction(noUpdates, CLIENT, t, "fire");
-      await recordReaction(noUpdates, CLIENT, tracks[5], null);
-      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 5 });
+    it("taking reactions back in any order, past either cap, leaves exactly what the rest teach", async () => {
+      // One 🔥 then six 🧊 on Duskline tracks: −5. Taking the 🔥 back first used to lose it to the cap, leaving +1 at the end.
+      const tracks = Array.from({ length: 7 }, (_, i) => ({ ...holdTheFloor, spotify_id: `duskline-${i}`, name: `Track ${i}` }));
+      await recordReaction(db, CLIENT, tracks[0], "fire");
+      for (const t of tracks.slice(1)) await recordReaction(db, CLIENT, t, "ice");
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: -5 });
+      await recordReaction(db, CLIENT, tracks[0], null);
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: -5 }); // six 🧊 stand
+      for (const t of tracks.slice(1, 6)) await recordReaction(db, CLIENT, t, null);
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: -1 }); // one 🧊 stands
+      await recordReaction(db, CLIENT, tracks[6], null);
+      expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+    });
+
+    it("in any order of any reactions: the score is always the capped sum of those standing", async () => {
+      let seed = 7;
+      const random = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+      const tracks = Array.from({ length: 9 }, (_, i) => ({ ...holdTheFloor, spotify_id: `duskline-${i}`, name: `Track ${i}` }));
+      const standing = new Map<string, 1 | -1>();
+      for (let step = 0; step < 80; step++) {
+        const track = tracks[Math.floor(random() * tracks.length)];
+        const pick = random();
+        const reaction = pick < 0.45 ? "fire" : pick < 0.8 ? "ice" : null;
+        await recordReaction(db, CLIENT, track, reaction);
+        if (reaction) standing.set(track.spotify_id, reaction === "fire" ? 1 : -1);
+        else standing.delete(track.spotify_id);
+        const sum = [...standing.values()].reduce((a, b) => a + b, 0);
+        expect((await getTaste(db, CLIENT)).learned.artists.duskline ?? 0).toBe(Math.max(-5, Math.min(5, sum)));
+      }
     });
 
     it("without the migration, saves the same change in steps, still exact", async () => {
