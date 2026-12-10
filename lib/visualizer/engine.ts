@@ -19,9 +19,9 @@
  *    canvas when the kind changes; a WebGL preset falls back to Minimal when
  *    the browser has no WebGL).
  * 5. Safe mode: the frame is drawn into a 16 × 9 probe (a mipmapped
- *    downscale, so each probe pixel is an average), its luminance per region
- *    goes through `FlashGuard`, and a black overlay dims the frame by the
- *    gain it returns — the same frame, before it is shown.
+ *    downscale, so each probe pixel is an average), `FlashGuard` checks its
+ *    pixels and regions (luminance and saturated red), and a black overlay
+ *    of the opacity it returns dims the same frame before it is shown.
  * 6. `FrameGovernor` watches frame times and lowers the render scale and
  *    detail when frames slip (and raises them again).
  *
@@ -38,7 +38,7 @@ import { beatPulse, clockPhase, trackClock, type BeatClock } from "@/lib/visuali
 import { analyserLevels, bandLevels, OnsetDetector, spectralFlux, type Bands } from "@/lib/visualizer/dsp";
 import { energyPalette, intensity, type Palette } from "@/lib/visualizer/palette";
 import { FrameGovernor, renderSize, type FrameStats } from "@/lib/visualizer/perf";
-import { dimAlpha, FlashGuard, frameRegions, type FlashStats } from "@/lib/visualizer/safety";
+import { FlashGuard, type FlashStats } from "@/lib/visualizer/safety";
 import type { PresetId } from "@/lib/visualizer/settings";
 
 export interface Frame {
@@ -356,8 +356,7 @@ export class VisualizerEngine {
     const t1 = performance.now();
     if (scene.safe && this.probe && this.canvas) {
       this.probe.drawImage(this.canvas, 0, 0, PROBE_W, PROBE_H);
-      const regions = frameRegions(this.probe.getImageData(0, 0, PROBE_W, PROBE_H).data, PROBE_W, PROBE_H);
-      this.overlay.style.opacity = String(dimAlpha(this.guard.gain(regions, at)));
+      this.overlay.style.opacity = String(this.guard.dim(this.probe.getImageData(0, 0, PROBE_W, PROBE_H).data, PROBE_W, PROBE_H, at));
     }
     const t2 = performance.now();
     this.cost.render += t1 - t0;

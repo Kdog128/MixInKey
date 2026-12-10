@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dimAlpha, FLASH_DELTA, FlashGuard, FlashLimiter, frameRegions, relativeLuminance, SAFE_FLASHES_PER_SECOND } from "@/lib/visualizer/safety";
+import { FLASH_DELTA, FlashGuard, FlashLimiter, redFlashSignal, relativeLuminance, SAFE_FLASHES_PER_SECOND } from "@/lib/visualizer/safety";
 
 /** A seeded PRNG: the same adversary every run. */
 function rand(seed: number) {
@@ -19,17 +19,17 @@ function rand(seed: number) {
  * extreme in the other direction, and returns the most flashes — pairs of
  * opposing changes — that complete inside any 1 s window.
  */
-function maxFlashesPerSecond(series: { at: number; lum: number }[]): number {
+function maxFlashesPerSecond(series: { at: number; lum: number }[], delta = FLASH_DELTA): number {
   const transitions: number[] = [];
   let dir: "up" | "down" | null = null;
   let lo = series[0]?.lum ?? 0;
   let hi = lo;
   for (const { at, lum } of series) {
-    if (dir !== "up" && lum - lo >= FLASH_DELTA - 1e-12) {
+    if (dir !== "up" && lum - lo >= delta - 1e-12) {
       dir = "up";
       hi = lum;
       transitions.push(at);
-    } else if (dir !== "down" && hi - lum >= FLASH_DELTA - 1e-12) {
+    } else if (dir !== "down" && hi - lum >= delta - 1e-12) {
       dir = "down";
       lo = lum;
       transitions.push(at);
@@ -49,15 +49,29 @@ function maxFlashesPerSecond(series: { at: number; lum: number }[]): number {
   return best;
 }
 
-/** Runs `wanted(at)` through one guard region at a jittered frame rate; returns what was shown. */
+/** The sRGB grey (0–255, fractional) whose relative luminance is `lum`. */
+const greyFor = (lum: number) => 255 * (lum <= 0.0031308 ? lum * 12.92 : 1.055 * lum ** (1 / 2.4) - 0.055);
+
+/** A `width` × `height` probe, one RGBA colour per pixel. */
+function probe(width: number, height: number, colour: (x: number, y: number) => readonly [number, number, number]): number[] {
+  const rgba: number[] = [];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) rgba.push(...colour(x, y), 255);
+  return rgba;
+}
+
+/** What a pixel shows under the overlay `alpha` returned for its frame: its sRGB values scaled by 1 − alpha. */
+const scaled = ([r, g, b]: readonly [number, number, number], alpha: number) => [r * (1 - alpha), g * (1 - alpha), b * (1 - alpha)] as const;
+
+/** Runs `wanted(at)` as a uniform grey screen through a guard at a jittered frame rate; returns the luminance actually shown. */
 function run(wanted: (at: number, i: number) => number, { seconds = 30, seed = 1, minFps = 30, maxFps = 144 } = {}) {
   const guard = new FlashGuard();
   const r = rand(seed);
   const shown: { at: number; lum: number }[] = [];
   let i = 0;
   for (let at = 0; at < seconds * 1000; at += 1000 / (minFps + r() * (maxFps - minFps)), i++) {
-    const w = wanted(at, i);
-    shown.push({ at, lum: w * guard.gain([w], at) });
+    const v = greyFor(wanted(at, i));
+    const alpha = guard.dim(probe(4, 3, () => [v, v, v]), 4, 3, at);
+    shown.push({ at, lum: relativeLuminance(...scaled([v, v, v], alpha)) });
   }
   return { shown, stats: guard.stats };
 }
@@ -119,13 +133,51 @@ describe("photosensitivity limiter: never more than 3 flashes a second", () => {
 
   it("a flash in one region dims the whole frame", () => {
     const guard = new FlashGuard();
-    let gains: number[] = [];
+    let alphas: number[] = [];
     for (let i = 0; i < 60; i++) {
-      const corner = i % 2 ? 1 : 0;
-      gains = [...gains, guard.gain([corner, 0.3, 0.3, 0.3], i * (1000 / 60))];
+      const corner = i % 2 ? 255 : 0;
+      alphas = [...alphas, guard.dim(probe(4, 3, (x, y) => (x === 0 && y === 0 ? [corner, corner, corner] : [150, 150, 150])), 4, 3, i * (1000 / 60))];
     }
-    expect(Math.min(...gains)).toBeLessThan(1);
+    expect(Math.max(...alphas)).toBeGreaterThan(0);
     expect(guard.stats.maxFlashesPerSecond).toBeLessThanOrEqual(3);
+  });
+
+  /** Runs frames of a 16 × 9 probe through a guard at 60 fps; returns each pixel's shown colours over time. */
+  function runFrames(colour: (x: number, y: number, i: number) => readonly [number, number, number], seconds = 10) {
+    const guard = new FlashGuard();
+    const pixels: { at: number; rgb: readonly [number, number, number] }[][] = Array.from({ length: 16 * 9 }, () => []);
+    for (let i = 0; i < seconds * 60; i++) {
+      const at = i * (1000 / 60);
+      const alpha = guard.dim(probe(16, 9, (x, y) => colour(x, y, i)), 16, 9, at);
+      for (let y = 0; y < 9; y++) for (let x = 0; x < 16; x++) pixels[y * 16 + x].push({ at, rgb: scaled(colour(x, y, i), alpha) });
+    }
+    return { pixels, stats: guard.stats };
+  }
+
+  it("inverting stripes, whose region means never change, are limited too", () => {
+    // Every other column white, swapping every frame: each region's mean stays at half.
+    const { pixels, stats } = runFrames((x, _y, i) => ((x + i) % 2 ? [255, 255, 255] : [0, 0, 0]));
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(({ at, rgb }) => ({ at, lum: relativeLuminance(...rgb) })))).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+    expect(stats.maxFlashesPerSecond).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+  });
+
+  it("saturated red against green of the same luminance is limited by WCAG's red threshold", () => {
+    // #ff0000 and #009400: relative luminance 0.2126 and 0.2118, so the luminance limit alone never sees them.
+    expect(Math.abs(relativeLuminance(255, 0, 0) - relativeLuminance(0, 0x94, 0))).toBeLessThan(FLASH_DELTA);
+    const { pixels } = runFrames((_x, _y, i) => (i % 2 ? [255, 0, 0] : [0, 0x94, 0]));
+    // WCAG's own measure, independently: (R − G − B) × 320 in linear light for a saturated red, flashing at a change over 20.
+    const lin = (c: number) => ((c / 255) <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+    const red = ([r, g, b]: readonly [number, number, number]) => {
+      const [R, G, B] = [lin(r), lin(g), lin(b)];
+      return R > 0 && R / (R + G + B) >= 0.8 ? (R - G - B) * 320 : 0;
+    };
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(({ at, rgb }) => ({ at, lum: red(rgb) })), 20)).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+  });
+
+  it("counts what the overlay actually shows: white against #a9a9a9 stays within the limit", () => {
+    const { pixels, stats } = runFrames((_x, _y, i) => (i % 2 ? [255, 255, 255] : [169, 169, 169]));
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(({ at, rgb }) => ({ at, lum: relativeLuminance(...rgb) })))).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+    expect(stats.limited).toBeGreaterThan(0);
   });
 });
 
@@ -137,22 +189,10 @@ describe("luminance plumbing", () => {
     expect(relativeLuminance(128, 128, 128)).toBeCloseTo(0.2158, 3);
   });
 
-  it("averages a frame per region", () => {
-    // 8 × 3 image, left half white, right half black: 4 columns × 3 rows.
-    const w = 8;
-    const h = 3;
-    const rgba = new Uint8ClampedArray(w * h * 4);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w / 2; x++) rgba.set([255, 255, 255, 255], (y * w + x) * 4);
-    const regions = frameRegions(rgba, w, h);
-    expect(regions).toHaveLength(12);
-    for (let row = 0; row < 3; row++) {
-      expect(regions.slice(row * 4, row * 4 + 4).map((l) => Math.round(l))).toEqual([1, 1, 0, 0]);
-    }
-  });
-
-  it("overlay opacity for a gain undoes the 2.2 gamma", () => {
-    expect(dimAlpha(1)).toBe(0);
-    expect(dimAlpha(0)).toBe(1);
-    expect((1 - dimAlpha(0.25)) ** 2.2).toBeCloseTo(0.25);
+  it("the red flash signal is WCAG's (R − G − B) × 320 for saturated reds, scaled so 20 meets the flash delta", () => {
+    expect(redFlashSignal(255, 0, 0)).toBeCloseTo((320 / 20) * FLASH_DELTA);
+    expect(redFlashSignal(0, 0x94, 0)).toBe(0);
+    expect(redFlashSignal(255, 255, 255)).toBe(0);
+    expect(redFlashSignal(0, 0, 0)).toBe(0);
   });
 });
