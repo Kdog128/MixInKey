@@ -626,6 +626,26 @@ describe("DJ sets and Beatport (production pair)", () => {
     expect(outcome.tracks.filter((t) => t.artist === "Twin Artist").map((t) => t.spotify_id)).toEqual(["twin-b"]);
   });
 
+  it("one per artist reconsiders a pick once a replacement frees its artist", async () => {
+    const real = await mockProviders.cachePool();
+    const like = real.find((r) => r.title?.startsWith("Late Checkout")) ?? real[0];
+    const row = (id: string, title: string, artist: string, camelot: string, bpm: number) => ({ ...like, spotify_id: id, title, artist, bpm, camelot_label: camelot });
+    // A collab of A and B ranks first and keeps A's own track out, until Beatport lifts B's own track past it.
+    const rows = [row("x", "Both Of Us", "Artist A, Artist B", "8A", 130), row("y", "Only A", "Artist A", "8A", 132), row("z", "Only B", "Artist B", "9A", 126)];
+    const release = { url: "u", title: "Only B", mix: null, artists: ["Artist B"], label: null, bpm: 126, key: "A Minor", release_date: null };
+    const outcome = await run(
+      seedOf(TRACK_2),
+      withResearch({
+        cachePool: vi.fn(async () => [...rows, ...real]),
+        beatportReleases: vi.fn(async () => new Map([[trackKey("Only B", "Artist B"), release]])),
+      }),
+      { count: 8, sources: ["cache"], onePerArtist: true }
+    );
+    const ids = outcome.tracks.map((t) => t.spotify_id);
+    expect(ids).toEqual(expect.arrayContaining(["y", "z"]));
+    expect(ids).not.toContain("x");
+  });
+
   it("keeps looking when Beatport regrading drops a kept pick below the next one", async () => {
     const none = withResearch({ beatportReleases: vi.fn(async () => new Map()) });
     const [, second] = (await run(seedOf(TRACK_2), none, { count: 2 })).tracks;

@@ -710,30 +710,31 @@ function byDistinctArtists<T extends { artist: string; quality?: number }>(picks
 
 async function releasedPicks(run: Run, want: number, notes: string[], defer?: Defer): Promise<NextTrackPick[]> {
   const ranked = [...run.passing].sort((a, b) => b.quality - a.quality);
-  const kept: Graded[] = [];
-  // Regrading can sink a kept pick, so go on while the next one could still outrank the weakest kept.
-  const outranks = (pick: Graded) => kept.length < want || pick.quality > Math.min(...kept.map((p) => p.quality));
+  /** Every pick looked up so far, as its release; the choice is remade from all of them each round. */
+  const looked: Graded[] = [];
+  // Best first and, when the run asks, one per artist: regrading can reorder an artist's picks, and
+  // dropping one can free an artist for a pick that lost to it earlier.
+  const chosen = () => {
+    const best = [...looked].sort((a, b) => b.quality - a.quality);
+    return (run.onePerArtist ? byDistinctArtists(best) : best).slice(0, want);
+  };
+  // Regrading can sink a chosen pick, so go on while the next one could still outrank the weakest chosen.
+  const outranks = (pick: Graded) => {
+    const picks = chosen();
+    return picks.length < want || pick.quality > picks[picks.length - 1].quality;
+  };
   for (let next = 0; next < ranked.length && outranks(ranked[next]); ) {
-    const batch = ranked.slice(next, (next += Math.max(1, want - kept.length)));
+    const batch = ranked.slice(next, (next += Math.max(1, want - chosen().length)));
     const releases = await run.providers
       .beatportReleases(batch.map((p) => ({ title: p.name, artist: p.artist })), { defer })
       .catch(() => new Map<string, BeatportRelease>());
     for (const pick of batch) {
       const release = releases.get(trackKey(pick.name, pick.artist));
       const swapped = release && sameRecording(pick.name, releaseTitle(release)) ? asRelease(run, pick, release, notes) : pick;
-      if (!swapped) continue;
-      // One per artist: regrading can reorder an artist's picks, so a better one replaces a weaker one already kept.
-      const clashes = run.onePerArtist ? kept.filter((p) => sharesArtist(swapped, [p])) : [];
-      if (clashes.every((p) => swapped.quality > p.quality)) {
-        for (const p of clashes) kept.splice(kept.indexOf(p), 1);
-        kept.push(swapped);
-      }
+      if (swapped) looked.push(swapped);
     }
   }
-  return kept
-    .sort((a, b) => b.quality - a.quality)
-    .slice(0, want)
-    .map(shown);
+  return chosen().map(shown);
 }
 
 function fromPlaylists(
