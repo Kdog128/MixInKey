@@ -147,6 +147,10 @@ async function updateLearned(db: Db, clientId: string, change: (learned: Learned
  * one: a `track_reactions` row (context `recs`) and the learned artist and
  * style scores. A changed reaction undoes the old one's learning first, with
  * the artist and genres it was learned from (the row's snapshot).
+ *
+ * The rows are written first, then the learning. If either fails, the rows go
+ * back exactly as they were, so the reaction and its learning are saved
+ * together or not at all, and a retry applies both again.
  */
 export async function recordReaction(
   db: Db,
@@ -154,18 +158,18 @@ export async function recordReaction(
   track: { spotify_id: string; name: string; artist: string; genres: string[] },
   reaction: PersonalReaction | null
 ): Promise<LearnedSignals> {
-  const standing = await db
-    .from("track_reactions")
-    .select("reaction, title, artist, track")
+  const table = () => db.from("track_reactions");
+  const standing = await table()
+    .select("*")
     .eq("client_id", clientId)
     .eq("context", CONTEXT)
     .eq("spotify_id", track.spotify_id)
     .in("reaction", ["fire", "ice"])
-    .order("created_at", { ascending: false })
-    .limit(1);
+    .order("created_at", { ascending: false });
   if (standing.error) throw new Error(`load reaction: ${standing.error.message}`);
   type Standing = { reaction: PersonalReaction; title: string; artist: string; track: { genres?: unknown } | null };
-  const row = (standing.data ?? [])[0] as Standing | undefined;
+  const before = (standing.data ?? []) as Array<Standing & Record<string, unknown>>;
+  const row = before[0];
   const current = row?.reaction ?? null;
   if (current === reaction) return (await getTaste(db, clientId)).learned;
 
@@ -178,31 +182,43 @@ export async function recordReaction(
         genres: Array.isArray(row.track?.genres) ? row.track.genres.filter((g): g is string => typeof g === "string") : track.genres,
       }
     : null;
-  if (current) {
-    const removed = await db
-      .from("track_reactions")
+  const clear = async () => {
+    const removed = await table()
       .delete()
       .eq("client_id", clientId)
       .eq("context", CONTEXT)
       .eq("spotify_id", track.spotify_id)
       .in("reaction", ["fire", "ice"]);
     if (removed.error) throw new Error(`undo reaction: ${removed.error.message}`);
-  }
-  if (reaction) {
-    const saved = await db.from("track_reactions").insert({
-      client_id: clientId,
-      context: CONTEXT,
-      reaction,
-      spotify_id: track.spotify_id,
-      track_key: trackKey(track.name, track.artist),
-      title: track.name,
-      artist: track.artist,
-      track: { spotify_id: track.spotify_id, title: track.name, artist: track.artist, genres: track.genres },
+  };
+  try {
+    if (current) await clear();
+    if (reaction) {
+      const saved = await table().insert({
+        client_id: clientId,
+        context: CONTEXT,
+        reaction,
+        spotify_id: track.spotify_id,
+        track_key: trackKey(track.name, track.artist),
+        title: track.name,
+        artist: track.artist,
+        track: { spotify_id: track.spotify_id, title: track.name, artist: track.artist, genres: track.genres },
+      });
+      if (saved.error) throw new Error(`save reaction: ${saved.error.message}`);
+    }
+    return await updateLearned(db, clientId, (learned) => {
+      const undone = current && learnt ? learnFromReaction(learned, learnt, current, { undo: true }) : learned;
+      return reaction ? learnFromReaction(undone, learning, reaction) : undone;
     });
-    if (saved.error) throw new Error(`save reaction: ${saved.error.message}`);
+  } catch (err) {
+    // Put the rows back as they were (same ids and times), so the stored reaction matches the learning again.
+    await clear()
+      .then(async () => {
+        if (before.length === 0) return;
+        const restored = await table().insert(before);
+        if (restored.error) throw new Error(restored.error.message);
+      })
+      .catch((undoErr) => console.warn("[recs/personal] Couldn't restore the reaction after a failed save:", undoErr));
+    throw err;
   }
-  return updateLearned(db, clientId, (learned) => {
-    const undone = current && learnt ? learnFromReaction(learned, learnt, current, { undo: true }) : learned;
-    return reaction ? learnFromReaction(undone, learning, reaction) : undone;
-  });
 }
