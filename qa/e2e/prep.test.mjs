@@ -271,6 +271,49 @@ test("the Set Planner exports the working set, and an export of a gig's set tick
   }
 });
 
+test("a linked set that doesn't load isn't checked as the pool instead", async () => {
+  const { context, page, gig } = await withSet("set-error");
+  try {
+    await page.route("**/api/setlists/*", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "The set store is down." }) }));
+    const prep = await openPrep(page, gig);
+    await prep.getByText("The set “Prep test set” didn't load, so there's nothing to check yet.").waitFor();
+    await prep.getByText("The set store is down.").waitFor();
+    assert.equal(await prep.getByText(/Checking the pool/).count(), 0);
+    for (const id of ["owned", "analysed", "transitions"]) assert.equal(await done(prep, id), "false");
+    const { gig: after } = await api(page, `/api/gigs/${gig.id}`);
+    assert.notEqual(after.status, "prepped");
+  } finally {
+    await context.close();
+  }
+});
+
+test("a pool-only gig that's prepped has no Perform link: Perform mode needs a linked set", async () => {
+  const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport: "desktop", clientId: visitor("pool-only") });
+  try {
+    await page.goto("/gigs");
+    const { gigs } = await api(page, "/api/gigs");
+    const gig = gigs.find((g) => g.name === "Blue Light Friday");
+    for (const set of gig.sets) await api(page, `/api/gigs/${gig.id}`, { method: "PATCH", body: JSON.stringify({ unlink_set_id: set.id }) });
+    // Everything ticked for the pool: owned, exported, every transition looked at.
+    const { dig } = await api(page, `/api/gigs/${gig.id}`);
+    const keys = dig.pool.map((t) => t.spotify_id);
+    const at = new Date().toISOString();
+    const prepPatch = {
+      owned: keys,
+      scanned: { folder: "Music", at, owned: keys.length, total: keys.length },
+      exported: { format: "csv", at },
+      acknowledged: keys.slice(1).map((key, i) => `${keys[i]}>${key}`),
+    };
+    await api(page, `/api/gigs/${gig.id}`, { method: "PATCH", body: JSON.stringify({ prep: prepPatch }) });
+
+    const prep = await openPrep(page, gig);
+    await prep.getByText("Prepped. Every track owned, analysed and exported.").waitFor();
+    assert.equal(await prep.getByRole("link", { name: "Perform this set" }).count(), 0);
+  } finally {
+    await context.close();
+  }
+});
+
 test("/prep lists upcoming gigs with their checklist and opens a gig's Prep", async () => {
   const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport: "mobile", clientId: visitor("overview") });
   try {

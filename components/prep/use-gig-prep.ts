@@ -55,7 +55,8 @@ export function useGigPrep(gig: Gig, pool: readonly PoolTrack[] | null): GigPrep
   }, [setId, version]);
 
   const current = set?.id === setId ? set : null;
-  const subject = useMemo(() => prepSubject(current?.tracks ?? null, pool ?? []), [current, pool]);
+  // A set that didn't load leaves nothing to check, rather than checking the pool in its place.
+  const subject = useMemo(() => prepSubject(current?.error ? "failed" : (current?.tracks ?? null), pool ?? []), [current, pool]);
 
   const rmxFixes = useMemo(() => {
     const tracks = subject.tracks;

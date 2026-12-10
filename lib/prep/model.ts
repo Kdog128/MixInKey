@@ -2,8 +2,9 @@
  * A gig's Prep state, stored in `gigs.prep` (jsonb, Phase 1's migration):
  * which hard transitions the DJ acknowledged, which tracks the last library
  * scan found, and the last export downloaded. Plus the tracks Prep looks
- * at: the gig's linked set when it has one, else its pool, merged so a set
- * track that's also in the pool keeps the pool's confidence and preview.
+ * at: the gig's linked set when it has one (none while it fails to load),
+ * else its pool, merged so a set track that's also in the pool keeps the
+ * pool's confidence and preview.
  * Pure; client and server.
  *
  * `PATCH /api/gigs/[id]` takes `{ prep: GigPrepPatch }` and merges it into
@@ -90,8 +91,14 @@ function fromSet(row: SetlistTrack): PrepTrack | null {
   return track ? { ...track, key: trackKey(track), poolRowId: null, inSet: true, inPool: false, previewProvider: null } : null;
 }
 
-/** The gig's Prep tracks from its linked set (null when none) and pool. */
-export function prepSubject(set: readonly SetlistTrack[] | null, pool: readonly PoolTrack[]): PrepSubject {
+/**
+ * The gig's Prep tracks from its linked set (null when none) and pool. A set
+ * that's linked but didn't load (`"failed"`) has no tracks to check: the
+ * pool doesn't stand in for it, or the checklist could read as ready for
+ * tracks that aren't in the set.
+ */
+export function prepSubject(set: readonly SetlistTrack[] | "failed" | null, pool: readonly PoolTrack[]): PrepSubject {
+  if (set === "failed") return { kind: "set", tracks: [], all: pool.map((row) => fromPool(row, false)) };
   const poolById = new Map(pool.filter((t) => t.spotify_id).map((t) => [t.spotify_id!, t]));
   const setTracks = (set ?? []).flatMap((row) => {
     const inPool = row.spotify_id ? poolById.get(row.spotify_id) : undefined;
