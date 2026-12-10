@@ -79,7 +79,7 @@ test("create → edit → link a set → change stage → delete", async () => {
 
     await openTab(page, "Plan");
     const setCard = page.getByRole("region", { name: "Set" });
-    await setCard.getByLabel("Saved set").selectOption({ label: "Friday Warm-up — Deep & Afro · 6 tracks" });
+    await setCard.getByRole("combobox", { name: "Saved set" }).selectOption({ label: "Friday Warm-up — Deep & Afro · 6 tracks" });
     await setCard.getByRole("button", { name: "Link set" }).click();
     await setCard.getByText("Friday Warm-up — Deep & Afro", { exact: true }).waitFor();
     await page.getByRole("list", { name: "Gig stage: Plan, 2 of 5" }).waitFor();
@@ -92,7 +92,7 @@ test("create → edit → link a set → change stage → delete", async () => {
     await page.getByLabel("Move to stage").selectOption("prepped");
     await page.getByRole("list", { name: "Gig stage: Prep, 3 of 5" }).waitFor();
 
-    await page.getByRole("link", { name: "All gigs" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Gigs", exact: true }).click();
     const card = page.getByRole("link", { name: /Warehouse New Year's Eve/ });
     assert.equal(await card.getByRole("list").getAttribute("aria-label"), "Gig stage: Prep, 3 of 5");
     await card.click();

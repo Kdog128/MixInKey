@@ -165,7 +165,7 @@ test("every page loads without page errors", async () => {
       ["/gigs", "Gigs"],
       ["/gigs/new", "New gig"],
       ["/gigs/new?from=track", "New gig"],
-      ["/taste", /^(Taste quiz|What MixInKey knows about you)$/],
+      ["/taste", /^(Taste quiz|Taste profile)$/],
       ["/gigs/venues", "Venues"],
       ["/perform?set=local", "Perform"],
       ["/mashups", "Mashups"],
