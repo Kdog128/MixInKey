@@ -176,16 +176,28 @@ test("previews: a failed load can be retried, a refused resume shows Play, one t
     assert.equal(await row(0).getByRole("button", { name: "Pause preview" }).count(), 0);
     await page.evaluate(() => (window.__media.refuse = false));
 
-    // A preview still loading when the DJ leaves the page never plays.
+    // Hold each preview request until the test lets it through.
     await page.unroute("**/api/deezer/preview");
     let release;
-    const held = new Promise((resolve) => (release = resolve));
+    const hold = () => new Promise((resolve) => (release = resolve));
+    let held = hold();
     await page.route("**/api/deezer/preview", async (route) => {
       await held;
       await route.continue();
     });
-    const before = await page.evaluate(() => window.__media.plays);
+
+    // Asked for again after Stop while its preview is still on its way: it plays once that lands.
     await row(1).getByRole("button", { name: "Play 30-second preview" }).click();
+    await player.getByRole("button", { name: "Stop" }).click();
+    await row(1).getByRole("button", { name: "Play 30-second preview" }).click();
+    release();
+    await row(1).getByRole("button", { name: "Pause preview" }).waitFor();
+    await player.getByRole("button", { name: "Stop" }).click();
+
+    // A preview still loading when the DJ leaves the page never plays.
+    held = hold();
+    const before = await page.evaluate(() => window.__media.plays);
+    await row(2).getByRole("button", { name: "Play 30-second preview" }).click();
     await player.getByRole("button", { name: "Play" }).waitFor();
     await page.getByRole("link", { name: "Gigs", exact: true }).first().click();
     await page.waitForURL(/\/gigs$/);

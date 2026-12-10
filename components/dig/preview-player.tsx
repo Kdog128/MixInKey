@@ -43,8 +43,9 @@ async function resolvePreview(track: DigTrack): Promise<string | null> {
 /**
  * One shared 30-second preview player for a page: rows call `toggle`, the bar
  * shows what's playing. Only previews that loaded are kept (`urls`), so a
- * failed one is fetched again on the next try. Toggling the track in the
- * player resumes it only once its own preview is in the element (`loaded`).
+ * failed one is fetched again on the next try, and one already on its way is
+ * waited for, not fetched twice. Toggling the track in the player resumes it
+ * only once its own preview is in the element (`loaded`).
  * A preview that arrives after the page has gone never plays.
  */
 export function PreviewPlayerProvider({ children }: { children: React.ReactNode }) {
@@ -54,8 +55,8 @@ export function PreviewPlayerProvider({ children }: { children: React.ReactNode 
   const wanted = useRef<string | null>(null);
   /** The track whose preview is in the element. */
   const loaded = useRef<string | null>(null);
-  /** The track whose preview is being fetched. */
-  const resolving = useRef<string | null>(null);
+  /** Previews being fetched, by track: asking again while one is on its way waits for it. */
+  const fetches = useRef(new Map<string, Promise<string | null>>());
   const mounted = useRef(false);
   const [state, setState] = useState<PlayerState>({ track: null, status: "paused" });
   const [progress, setProgress] = useState(0);
@@ -104,7 +105,6 @@ export function PreviewPlayerProvider({ children }: { children: React.ReactNode 
       }
       return;
     }
-    if (resolving.current === track.id) return;
     wanted.current = track.id;
     loaded.current = null;
     element.pause();
@@ -112,16 +112,25 @@ export function PreviewPlayerProvider({ children }: { children: React.ReactNode 
     setProgress(0);
     let url = urls.current.get(track.id) ?? null;
     if (!url) {
-      resolving.current = track.id;
-      url = await resolvePreview(track).catch(() => null);
-      if (resolving.current === track.id) resolving.current = null;
-      if (!mounted.current) {
-        if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
-        return;
+      let fetching = fetches.current.get(track.id);
+      if (!fetching) {
+        fetching = resolvePreview(track)
+          .catch(() => null)
+          .then((resolved) => {
+            fetches.current.delete(track.id);
+            if (!mounted.current) {
+              if (resolved?.startsWith("blob:")) URL.revokeObjectURL(resolved);
+              return null;
+            }
+            if (resolved) urls.current.set(track.id, resolved);
+            return resolved;
+          });
+        fetches.current.set(track.id, fetching);
       }
-      if (url) urls.current.set(track.id, url);
+      url = await fetching;
     }
-    if (wanted.current !== track.id) return;
+    // Another toggle for this track that waited on the same fetch got there first.
+    if (wanted.current !== track.id || loaded.current === track.id) return;
     if (!url) {
       setState({ track, status: "unavailable" });
       return;
