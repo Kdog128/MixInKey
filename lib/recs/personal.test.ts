@@ -98,6 +98,29 @@ describe("reactions in the shared Krate model", () => {
     expect((await getTaste(db, CLIENT)).learned.artists).toEqual({});
     expect((await loadPersonalSignals(db, CLIENT)).songs).toEqual({});
   });
+
+  it("undoes a reaction with the genres it was learned from, not the ones sent now", async () => {
+    await recordReaction(db, CLIENT, holdTheFloor, "fire");
+    // The card sends whatever genres it has today; the 🔥 was learned from "tech house".
+    await recordReaction(db, CLIENT, { ...holdTheFloor, genres: ["afro house"] }, "ice");
+    expect((await getTaste(db, CLIENT)).learned.styles).toEqual({ "afro house": -1 });
+    await recordReaction(db, CLIENT, { ...holdTheFloor, genres: [] }, null);
+    expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+  });
+
+  it("keeps both of two reactions sent at once", async () => {
+    const staticBloom = { spotify_id: "mock-static-bloom", name: "Static Bloom", artist: "Kilo Harbor", genres: ["deep house"] };
+    await Promise.all([recordReaction(db, CLIENT, holdTheFloor, "fire"), recordReaction(db, CLIENT, staticBloom, "fire")]);
+    expect((await getTaste(db, CLIENT)).learned).toMatchObject({
+      artists: { duskline: 1, "kilo harbor": 1 },
+      styles: { "tech house": 1, "deep house": 1 },
+    });
+    // And once the profile exists: two more at once. The mock stamps updated_at to the millisecond (Postgres
+    // to the microsecond, per transaction), so leave a tick after the last write or it can't tell them apart.
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await Promise.all([recordReaction(db, CLIENT, holdTheFloor, "ice"), recordReaction(db, CLIENT, staticBloom, "ice")]);
+    expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: -1, "kilo harbor": -1 });
+  });
 });
 
 describe("What's Next with reactions (production pair)", () => {

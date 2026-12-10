@@ -688,11 +688,12 @@ async function fetchAiPicks(body: string, cachedOnly: boolean): Promise<AiPicksR
 function AiPicks({
   seed,
   pairedWith,
-  shownIds,
+  hiddenIds,
 }: {
   seed: { spotify_id: string; name: string; artist: string; camelot: string; bpm: number };
   pairedWith?: NextTrackRequest["paired_with"];
-  shownIds: Set<string>;
+  /** Tracks not to list again: those What's Next shows, and the ones the DJ 🧊'd. */
+  hiddenIds: Set<string>;
 }) {
   const [state, setState] = useState<{ loading: boolean; result: AiPicksResponse | null }>({ loading: false, result: null });
   const body = JSON.stringify({ seeds: [seed], paired_with: pairedWith ?? null, count: 3 });
@@ -710,13 +711,13 @@ function AiPicks({
   async function ask() {
     // The last answer's picks are all in What's Next already (it blends cached AI picks): ask past them,
     // or the cache gives the same answer again. A first ask stays unfiltered, so the cache can serve it later.
-    const exclude = state.result?.picks.length ? [...shownIds].slice(0, 50) : [];
+    const exclude = state.result?.picks.length ? [...hiddenIds].slice(0, 50) : [];
     setState({ loading: true, result: null });
     const data = await fetchAiPicks(exclude.length > 0 ? JSON.stringify({ ...JSON.parse(body), exclude }) : body, false);
     setState({ loading: false, result: data ?? { status: "error", picks: [], message: "Couldn’t reach MixInKey. Try again." } });
   }
 
-  const picks = state.result?.picks.filter((p) => !shownIds.has(p.spotify_id)) ?? [];
+  const picks = state.result?.picks.filter((p) => !hiddenIds.has(p.spotify_id)) ?? [];
   if (state.loading) return <ListLoading>Claude is finding and checking picks…</ListLoading>;
   if (picks.length > 0) {
     return (
@@ -968,7 +969,9 @@ function NextTrackSection({
           key={`${trackBId}:${pairedWith?.spotify_id ?? ""}`}
           seed={{ spotify_id: trackBId, name: trackBName, artist: trackBArtist, camelot: camelotB.label, bpm: bpmB }}
           pairedWith={pairedWith}
-          shownIds={new Set(tracks.map((t) => t.spotify_id))}
+          hiddenIds={
+            new Set([...tracks.map((t) => t.spotify_id), ...Object.keys(reactions).filter((id) => reactions[id] === "ice")])
+          }
         />
       )}
       <TracklistImport onAdded={() => void reload()} />
