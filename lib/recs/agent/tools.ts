@@ -126,6 +126,13 @@ function compatibility(fromKey: CamelotKey, fromBpm: number, key: CamelotKey, te
   };
 }
 
+/** A track's BPM and key: the cached values, with whatever the cache lacks filled in by a lookup. */
+export async function completeAnalysis(providers: RecsProviders, spotifyId: string, cached?: TrackAnalysis): Promise<TrackAnalysis> {
+  if (cached?.camelot && cached.bpm != null) return cached;
+  const found = await providers.lookupAnalysis(spotifyId);
+  return { bpm: cached?.bpm ?? found.bpm, camelot: cached?.camelot ?? found.camelot };
+}
+
 function parseKey(value: string): CamelotKey {
   const key = parseMusicalKeyString(value);
   if (!key) throw new Error(`Unrecognised key "${value}"`);
@@ -166,12 +173,7 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
     async get_bpm_key({ spotify_ids }: Input<"get_bpm_key">) {
       const ids = [...new Set(spotify_ids)];
       const cached = await providers.cachedAnalysis(ids);
-      const analyses = await Promise.all(
-        ids.map(async (id) => {
-          const hit = cached.get(id);
-          return hit?.camelot && hit.bpm != null ? hit : providers.lookupAnalysis(id);
-        })
-      );
+      const analyses = await Promise.all(ids.map((id) => completeAnalysis(providers, id, cached.get(id))));
       return {
         results: ids.map((id, i) => {
           ledger.noteAnalysis(id, analyses[i]);
