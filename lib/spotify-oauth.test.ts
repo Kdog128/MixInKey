@@ -119,6 +119,13 @@ describe("safeReturnTo", () => {
     expect(safeReturnTo("/%09/evil.example")).toBe("/%09/evil.example");
     expect(new URL(safeReturnTo("/%09/evil.example"), "https://mixinkey.app").origin).toBe("https://mixinkey.app");
   });
+
+  it("falls back for a path that doesn't parse, and for one that dot segments turn into another site", () => {
+    for (const bad of ["//[", "/a/..//evil.example", "/%2e%2e//evil.example", "/a/%2E%2E//evil.example", "/a/../\\evil.example"]) {
+      expect(safeReturnTo(bad), JSON.stringify(bad)).toBe("/settings");
+    }
+    expect(safeReturnTo("/gigs/a/../b?x=1#top")).toBe("/gigs/b?x=1#top");
+  });
 });
 
 describe("sealed cookies", () => {

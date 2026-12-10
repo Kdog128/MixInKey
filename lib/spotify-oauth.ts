@@ -160,16 +160,29 @@ export function requestOrigin(request: { headers: Headers; nextUrl: URL }): stri
 
 const SAME_SITE = "https://mixinkey.invalid";
 
+/** `value` resolved against this site, or null when it doesn't parse or lands on another origin. */
+function sameSite(value: string): URL | null {
+  try {
+    const url = new URL(value, SAME_SITE);
+    return url.origin === SAME_SITE ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A same-site path to come back to after sign-in; anything else → `/settings`.
  * Judged as the redirect will read it: the URL parser drops tabs and newlines
- * (`/\t/evil.example` is `//evil.example`) and reads `\` as `/`, so the path
- * must stay on this origin once parsed, and what comes back is the parsed path.
+ * (`/\t/evil.example` is `//evil.example`), reads `\` as `/` and resolves
+ * dot segments (`/a/..//evil.example` is `//evil.example`), so the path must
+ * stay on this origin once parsed, and so must the parsed path we hand back
+ * (the callbacks resolve it again). A value that doesn't parse falls back too.
  */
 export function safeReturnTo(value: string | null | undefined): string {
   if (!value?.startsWith("/")) return "/settings";
-  const url = new URL(value, SAME_SITE);
-  return url.origin === SAME_SITE ? `${url.pathname}${url.search}${url.hash}` : "/settings";
+  const url = sameSite(value);
+  const path = url ? `${url.pathname}${url.search}${url.hash}` : null;
+  return path && sameSite(path) ? path : "/settings";
 }
 
 const callbackSchema = z.object({
