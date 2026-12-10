@@ -1,6 +1,8 @@
 /**
- * Text folding shared by Dig's dedupe, taste signals and ranking: lowercase,
- * no accents, "&" → "and", punctuation → single spaces. Pure.
+ * Text folding shared by Dig's dedupe, taste signals, ranking and Festival
+ * Match: lowercase, no Latin accents, "&" → "and", punctuation → single
+ * spaces. Letters and digits of every script are kept (山田太郎, Мурат,
+ * कबीर), so non-Latin names don't all fold to "" and collide. Pure.
  * Key export: `foldText`.
  */
 export function foldText(value: string): string {
@@ -9,6 +11,6 @@ export function foldText(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
     .trim();
 }

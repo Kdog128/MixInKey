@@ -63,6 +63,10 @@ TBA`);
     expect(parseAct("Rina Okoro (b2b Mo Bassington)")?.artists).toEqual(["Rina Okoro", "Mo Bassington"]);
   });
 
+  it("keeps distinct non-Latin acts (they used to fold to the same empty key)", () => {
+    expect(parseLineup("山田太郎\n田中花子\nМурат Насыров\n山田太郎").acts.map((a) => a.name)).toEqual(["山田太郎", "田中花子", "Мурат Насыров"]);
+  });
+
   it("keeps numbers that are part of a name", () => {
     expect(names("Hot Since 82\n808 State\nSub Focus")).toEqual(["Hot Since 82", "808 State", "Sub Focus"]);
   });
