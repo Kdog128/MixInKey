@@ -1,6 +1,6 @@
 # Release plan: open PRs, merge order, migrations and env vars
 
-Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `170000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
+Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `180000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
 
 ## Where things stand
 
@@ -69,10 +69,11 @@ Never touch `sf7x7_*` tables; none of these files do.
 21. `20261209150000_claim_merge_revokes_backup_link.sql`. Replaces `claim_client_data()` so a merge turns the device's visitor-wide backup link off instead of moving it onto the account.
 22. `20261209160000_change_dig_reactions.sql`. Adds `change_dig_reactions()`: reacting to a pool track in Dig and thawing a track in the graveyard change the reactions and the learned taste scores together, in one transaction that a Reset, another reaction or a thaw can't race. Until it's applied, both work as before. **Rewritten on 2026-12-10 06:20 UTC** (it was `…160000_thaw_track.sql`). If you applied any earlier version, apply this one: it drops the old `thaw_track()`.
 23. `20261209170000_start_research_run.sql`. Adds `start_research_run()`: two simultaneous Dig starts on one gig start one dig. Until it's applied, starts work as before.
+24. `20261209180000_learned_merge_and_notes.sql`. Replaces `update_taste_learned()` and `change_dig_reactions()`: a Spotify and a Last.fm sync at the same moment no longer erase each other, and a reaction's "what MixInKey learned" note is added inside the transaction. Apply after 22. Until it's applied, syncs and notes work as with 17 and 22.
 
 **C. Mashups (Kdog128/MixInKey#37, merged to `main` 2026-12-10) — apply now:**
 
-24. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
+25. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
 
 **Version collisions fixed** (owner request, 2026-12-09 23:33Z): `030000`, `050000` and `060000` were each used twice. Ours were renamed, SQL byte-identical:
 - `030000_dig_research_state` → `030500` (in 07b328f)
@@ -100,9 +101,9 @@ Results:
 
 | Run | Result |
 | --- | --- |
-| Version order (empty DB + inferred production schema) | **404 / 404 passed** (24 files, re-run after the 160000 rewrite) |
-| The real apply order: A, then C (already on `main`), then B | **404 / 404 passed** |
-| Re-run: the same, then all 14 of #31's files a second time (owner rule: every migration must be safe to run again) | **404 / 404 passed**; the release agent's #100 guards the files already on `main` |
+| Version order (empty DB + inferred production schema) | **408 / 408 passed** (25 files, re-run after adding 180000) |
+| The real apply order: A, then C (already on `main`), then B | **408 / 408 passed** |
+| Re-run: the same, then all 15 of #31's files a second time (owner rule: every migration must be safe to run again) | **408 / 408 passed**; the release agent's #100 guards the files already on `main` |
 | On a completely empty database (no production tables) | Fails at `020000_cycle_gigs` (`setlists` doesn't exist), as expected: these migrations extend production's existing tables. |
 
 **Not verified against the real production schema.** The VM has no Supabase credentials, and the live site doesn't ship the anon key, so I couldn't introspect production. To run the same check against the real schema (read-only, nothing applied to production):
