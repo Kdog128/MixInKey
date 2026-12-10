@@ -18,8 +18,8 @@
  *
  * Pure apart from the injected `store` and `send`. Used by
  * `lib/perform/use-perform-log.ts`. Key exports: `flushOutbox`, `enqueue`,
- * `pendingCount`, `readOutbox`, `writeOutbox`, `OUTBOX_KEY`, `Outbox`,
- * `OutboxEntry`, `LogStatus`, `SendResult`.
+ * `pendingCount`, `readOutbox`, `writeOutbox`, `browserOutboxStore`,
+ * `OUTBOX_KEY`, `Outbox`, `OutboxEntry`, `LogStatus`, `SendResult`.
  */
 import { MAX_EVENTS_PER_REQUEST, type CreateSessionInput, type PerformLogEvent } from "@/lib/perform/model";
 
@@ -157,4 +157,31 @@ export async function flushOutbox(store: OutboxStore, send: Send): Promise<LogSt
     }
   }
   return pendingCount(store.read()) === 0 ? "saved" : "saving";
+}
+
+/**
+ * The outbox in this browser's storage. Where merely touching storage throws
+ * (the browser blocks it: `SecurityError`), it's kept in memory for the page
+ * view instead, so Perform mode still logs and uploads the set.
+ */
+export function browserOutboxStore(storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem">): OutboxStore {
+  let held: Outbox = {};
+  const open = () => {
+    try {
+      return storage();
+    } catch {
+      return null;
+    }
+  };
+  return {
+    read: () => {
+      const s = open();
+      return s ? readOutbox(s) : held;
+    },
+    write: (outbox) => {
+      const s = open();
+      if (s) writeOutbox(s, outbox);
+      else held = outbox;
+    },
+  };
 }
