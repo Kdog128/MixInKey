@@ -34,7 +34,12 @@ export interface PersonalSignals {
   styles: Record<string, number>;
   /** `trackKey` → the latest 🔥/🧊 on that song. */
   songs: Record<string, PersonalReaction>;
-  /** Spotify id → 🔥/🧊 (the browser's record, which has no titles). */
+  /**
+   * Spotify id → 🔥/🧊: the browser's record (which has no titles), then each
+   * song's latest stored reaction under the release it was made on. An older
+   * reaction superseded on another release of the song has no entry here, so
+   * it can't outrank the song's latest.
+   */
   ids: Record<string, PersonalReaction>;
   /** Spotify id or `trackKey` → when (ISO) it was played in one of the DJ's last `HISTORY_SETS` Perform sets. */
   played: Record<string, string>;
@@ -142,8 +147,10 @@ export async function loadPersonalSignals(
   if (rows.error) throw new Error(`load reactions: ${rows.error.message}`);
   const signals: PersonalSignals = { artists: taste.learned.artists, styles: taste.learned.styles, songs: {}, ids: { ...local }, played };
   for (const row of (rows.data ?? []) as Array<{ spotify_id: string | null; title: string; artist: string; reaction: PersonalReaction }>) {
-    // Newest first: the first reaction seen for a song is its latest.
-    signals.songs[trackKey(row.title, row.artist)] ??= row.reaction;
+    // Newest first: the first reaction seen for a song is its latest; older ones (any release) are superseded.
+    const song = trackKey(row.title, row.artist);
+    if (song in signals.songs) continue;
+    signals.songs[song] = row.reaction;
     if (row.spotify_id && !(row.spotify_id in local)) signals.ids[row.spotify_id] ??= row.reaction;
   }
   return signals;
