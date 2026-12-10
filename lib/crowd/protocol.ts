@@ -182,8 +182,9 @@ export const INITIAL_CROWD_LINK: CrowdLink = { status: "waiting", dj: null, seen
 /**
  * The DJ id a crowd screen on another device gives the state it fetches
  * through the server. The server keeps only the DJ screen's latest snapshot,
- * so what it serves is never older than what the screen already has, even
- * when its rev went back to 0 because the DJ reloaded Perform mode.
+ * stamped with when it was published, so those states are ordered by that
+ * time (the event's `at`), not by `rev`: a reloaded Perform mode starts `rev`
+ * again at 0, and a slow poll that lands after a newer one is older.
  */
 export const SERVER_DJ = "server";
 
@@ -197,11 +198,16 @@ export function crowdLink(link: CrowdLink, event: LinkEvent): CrowdLink {
   const { message, at } = event;
   if (message.from !== "dj") return link;
   if (message.type === "bye") return message.id === link.dj ? { ...link, status: "closed" } : link;
-  const fresh = message.type === "state" && (message.id !== link.dj || message.id === SERVER_DJ || !link.state || message.state.rev >= link.state.rev);
+  const fresh =
+    message.type === "state" &&
+    (message.id === SERVER_DJ
+      ? !link.state || link.seenAt == null || at >= link.seenAt
+      : message.id !== link.dj || !link.state || message.state.rev >= link.state.rev);
   return {
     status: "connected",
     dj: message.id,
-    seenAt: at,
+    // A late answer about an older moment mustn't make the link look older either.
+    seenAt: message.id === SERVER_DJ && link.seenAt != null ? Math.max(link.seenAt, at) : at,
     state: fresh ? message.state : link.state,
   };
 }

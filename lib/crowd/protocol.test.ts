@@ -167,6 +167,14 @@ describe("the crowd screen's link", () => {
     expect(link).toMatchObject({ status: "connected", dj: SERVER_DJ });
     expect(link.state?.rev).toBe(2);
   });
+
+  it("on another device, a slow poll that lands after a newer one doesn't roll the screen back", () => {
+    const viaServer = (state: CrowdState, at: number) => ({ type: "message" as const, message: msg({ type: "state", id: SERVER_DJ, state }), at });
+    // Each answer's `at` is when the DJ published that snapshot; the second answer is about an earlier moment.
+    const link = run([viaServer(S(5), 20_000), viaServer(S(4), 15_000)]);
+    expect(link.state?.rev).toBe(5);
+    expect(link.seenAt).toBe(20_000);
+  });
 });
 
 describe("the DJ screen's link", () => {
