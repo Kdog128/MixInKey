@@ -30,6 +30,10 @@ export interface AudioInput {
   label: string;
   /** Preview only: route it to the speakers or not. */
   setAudible?: (audible: boolean) => void;
+  /** Preview only: false when its element wouldn't play (autoplay held it, or the audio failed). */
+  playing?: boolean;
+  /** Preview only: tries the element again (call from a click); resolves whether it plays. */
+  start?: () => Promise<boolean>;
   stop: () => void;
 }
 
@@ -110,15 +114,16 @@ export async function openPreview(track: PreviewTrack, { audible }: { audible: b
   };
   setAudible(audible);
   void ctx.resume().catch(() => undefined);
-  // Autoplay may wait for a click (the crowd screen asks); it starts as soon as the context runs.
-  void element.play().catch(() => {
-    const retry = () => void element.play().catch(() => undefined);
-    ctx.addEventListener("statechange", retry, { once: true });
-  });
+  const start = () => element.play().then(() => true, () => false);
+  // Autoplay may wait for a click: it's tried again once the context runs, and `start` lets the click try at once.
+  const playing = await start();
+  if (!playing) ctx.addEventListener("statechange", () => void start(), { once: true });
   return {
     analyser: node,
     label: `${track.title} · preview`,
     setAudible,
+    playing,
+    start,
     stop: () => {
       element.pause();
       source.disconnect();

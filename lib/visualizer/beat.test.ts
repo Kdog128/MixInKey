@@ -161,6 +161,17 @@ describe("BeatTracker", () => {
     });
   });
 
+  it("a new track's clock isn't pulled back to the last track's tempo by its onsets", () => {
+    const tracker = new BeatTracker({ bpm: 124, origin: 0 }, 0);
+    // Steady onsets at the last track's 124 BPM, but off its beat, so the clock still leads.
+    const period = beatPeriodMs(124);
+    for (let n = 0; n < 8; n++) tracker.update(n * period + period / 2, true);
+    expect(tracker.update(8 * period, false).source).toBe("clock");
+    tracker.setClock({ bpm: 132, origin: 4000 }, 4000);
+    tracker.update(4000 + beatPeriodMs(132) / 3, true);
+    expect(tracker.clock.bpm).toBe(132);
+  });
+
   it("a tap (force) re-phases at once; a new track's clock is taken while the clock leads", () => {
     const tracker = new BeatTracker({ bpm: 124, origin: 0 }, 0);
     tracker.setClock({ bpm: 124, origin: 300 }, 1000, { force: true });

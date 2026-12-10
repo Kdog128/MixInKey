@@ -19,8 +19,9 @@
  *   (`source: "audio"`), else from the clock (`"clock"`). The beat itself is
  *   always the tracked clock's grid, so a missed kick never drops a beat.
  * - `setClock`: a new track's clock is taken as is while the beat comes from
- *   the clock, and only for its tempo's sake while the audio leads (the audio
- *   knows the phase better); `force` (a tap) always takes it.
+ *   the clock, with the last track's onsets forgotten, and only for its
+ *   tempo's sake while the audio leads (the audio knows the phase better);
+ *   `force` (a tap) always takes it.
  *
  * Used by `lib/visualizer/engine.ts`. Key exports: `BeatTracker`,
  * `BeatFrame`, `BeatSource`.
@@ -79,13 +80,12 @@ export class BeatTracker {
     if (force || this.source === "clock") {
       this.tracked = { ...clock };
       this.lastIndex = beatIndex(clock, at) - (clockPhase(clock, at) < 0.05 ? 1 : 0);
-    } else if (Math.abs(clock.bpm - this.tracked.bpm) / this.tracked.bpm > RETEMPO) {
-      this.retempo(clock.bpm, at);
-    }
-    if (force) {
+      // A new track: the last one's onsets would pull the tempo back to it.
       this.onsets = [];
       this.intervals = [];
       this.since = at;
+    } else if (Math.abs(clock.bpm - this.tracked.bpm) / this.tracked.bpm > RETEMPO) {
+      this.retempo(clock.bpm, at);
     }
   }
 

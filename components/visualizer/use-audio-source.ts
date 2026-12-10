@@ -88,7 +88,8 @@ export function useAudioSource({
         if (cancelled) return next.stop();
         opened.current = next;
         input.current = next;
-        settle({ status: audioSuspended() ? "needs-click" : "on", analyser: next.analyser, label: next.label, detail: null });
+        // A preview whose element wouldn't play is silent however the context is: it needs the click too.
+        settle({ status: audioSuspended() || next.playing === false ? "needs-click" : "on", analyser: next.analyser, label: next.label, detail: null });
       } catch (err) {
         settle(failure(err));
       }
@@ -109,7 +110,16 @@ export function useAudioSource({
     input.current?.setAudible?.(audible);
   }, [audible, state.analyser]);
 
-  const resume = useCallback(() => void resumeAudio(), []);
+  // The click resumes the context and, for a preview, tries its element again; the status says whether that worked.
+  const resume = useCallback(
+    () =>
+      void (async () => {
+        await resumeAudio();
+        const playing = (await input.current?.start?.()) ?? true;
+        setState((s) => (s.analyser ? { ...s, status: playing && !audioSuspended() ? "on" : "needs-click" } : s));
+      })(),
+    []
+  );
   return { ...state, resume };
 }
 
