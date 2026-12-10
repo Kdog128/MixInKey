@@ -196,6 +196,12 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
   - Without the migration (no column) it's the old clamped arithmetic.
 
   2 new tests fail on the old code: the 🔥-then-six-🧊 case, and an 80-step seeded random walk of 🔥/🧊/take-back on nine tracks where the score must always equal the capped sum of standing reactions (the old code drifted to 4 vs 5). #106's 4868488533 (`applied` saved after the learning) was already fixed by b77bbc1, and the column replaces `applied` anyway. `pnpm test:db`: 280 passed.
+- 2026-12-10T07:03Z Macroscope, three more on Part 6's `personal.ts`:
+  - Medium (#97 4868557255): `latestReactions` read only the newest 500 🔥/🧊 rows. A song 🧊'd before that dropped out of `loadPersonalSignals` and could be suggested again on another device or release. It now reads every row a page (1000, Supabase's default row cap) at a time, newest first with `id` as a tiebreak, until a short page. Most visitors fit in one request, as before.
+  - High (#120 4868583493), the step-by-step path without the migration: two take-backs at once both read the 🔥. One won the taste CAS; the other's `putBack` re-inserted the 🔥 row the winner had already deleted, and its retry undid it again (−1). `saveInSteps` now deletes with `select("id")` and restores only rows this request deleted. If it deleted fewer than it read, another request is mid-change, so it backs out and works the change out again. With the migration, the transaction already refused the stale save.
+  - High (#115 4868490257): the undo-order case, already fixed by 331fe87.
+  - While testing the race, I found that `toMatchObject({ artists: {}, styles: {} })` matches any scores, so seven "no taste left" assertions in `personal.test.ts` weren't checking anything. They now compare exactly. At 331fe87 they all still pass, so they weren't hiding a bug there; at b77bbc1 the order cases fail, as expected.
+  - 2 new tests fail on the old code: a 🧊 behind 1200 newer reactions, and two take-backs at once without the migration (a barrier makes both read before either deletes).
 
 ## Part 7: library and set history (`murmur/recs-7-library-history`)
 
