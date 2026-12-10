@@ -19,6 +19,8 @@ const json = (body: unknown) => ({ headers: { "Content-Type": "application/json"
 
 function useParty(gigId: string) {
   const [party, setParty] = useState<Party>({ status: "loading", token: null, suggestions: [], error: null });
+  /** A failed share, new link or turn-off: kept (polls don't clear it) until the next one works, so a link that's still on says so. */
+  const [linkError, setLinkError] = useState<string | null>(null);
   const base = `/api/gigs/${gigId}/party`;
 
   const refresh = useCallback(async () => {
@@ -42,8 +44,10 @@ function useParty(gigId: string) {
       const res = await visitorFetch(base, { method, ...(method === "POST" && json({ rotate })) }).catch(() => null);
       if (!res?.ok) {
         const body = (await res?.json().catch(() => null)) as { error?: string } | null;
-        return setParty((p) => ({ ...p, error: body?.error ?? "Couldn't change the link." }));
+        const what = method === "DELETE" ? "Couldn't turn the link off, so it still works." : "Couldn't change the link.";
+        return setLinkError(body?.error ? `${what} ${body.error}` : what);
       }
+      setLinkError(null);
       await refresh();
     },
     [base, refresh]
@@ -60,7 +64,7 @@ function useParty(gigId: string) {
     [base, refresh]
   );
 
-  return { party, link, moderate };
+  return { party, linkError, link, moderate };
 }
 
 /**
@@ -71,7 +75,7 @@ function useParty(gigId: string) {
  * Decided suggestions stay listed for a while so the DJ sees what happened.
  */
 export function PartySection({ gigId, onPoolChanged }: { gigId: string; onPoolChanged: () => void }) {
-  const { party, link, moderate } = useParty(gigId);
+  const { party, linkError, link, moderate } = useParty(gigId);
   const [copied, setCopied] = useState(false);
   const url = party.token && typeof window !== "undefined" ? `${window.location.origin}/party/${party.token}` : null;
   const pending = party.suggestions.filter((s) => s.status === "pending");
@@ -109,6 +113,11 @@ export function PartySection({ gigId, onPoolChanged }: { gigId: string; onPoolCh
 
       {party.status === "needs-migration" && <p className="text-sm text-amber-200">{party.error}</p>}
       {party.status === "error" && <p className="text-sm text-amber-200">{party.error}</p>}
+      {linkError && (
+        <p className="text-sm text-amber-200" role="alert">
+          {linkError}
+        </p>
+      )}
 
       {url && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center" data-testid="party-link">

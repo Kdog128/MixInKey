@@ -99,6 +99,16 @@ test("a friend suggests tracks from a phone; the DJ adds one to the gig's pool a
     assert.equal(later.dig.pool.some((t) => t.title === "Pager"), false);
     assert.equal(later.dig.bench.some((t) => t.title === "Pager"), false);
 
+    // A turn-off that fails says so, and the link stays up (it still works).
+    const partyApi = (url) => new URL(url).pathname === `/api/gigs/${gig.id}/party`;
+    await dj.page.route(partyApi, (route) =>
+      route.request().method() === "DELETE" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Database unavailable." }) }) : route.continue()
+    );
+    await party.getByRole("button", { name: "Turn off" }).click();
+    await party.getByRole("alert").getByText("Couldn't turn the link off, so it still works. Database unavailable.").waitFor();
+    await party.getByTestId("party-link").waitFor();
+    await dj.page.unroute(partyApi);
+
     // Turned off: the friend's link stops working.
     await party.getByRole("button", { name: "Turn off" }).click();
     await party.getByRole("button", { name: "Share a party link" }).waitFor();
