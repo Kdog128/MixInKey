@@ -54,6 +54,25 @@ describe("/api/taste/listening", () => {
     expect((await (await remove("lastfm")).json()).toast).toBeNull();
   });
 
+  it("a sync and a removal of the other source at the same moment keep each other's change", async () => {
+    const spotify = listeningSignals("spotify", { artists: [{ name: "Amani Sol", genres: ["afro house"] }], period: "medium_term" });
+    await saveTaste(db, A, { learned: applyListening(emptyLearned(), "spotify", spotify) });
+    // Spotify is removed (another tab) just before the Last.fm sync writes.
+    const client = createMockSupabaseClient();
+    const rpc = client.rpc.bind(client);
+    let landed = false;
+    vi.spyOn(client, "rpc").mockImplementation(((fn: string, args: object) => {
+      if (fn === "update_taste_learned" && !landed) {
+        landed = true;
+        return remove("spotify").then(() => rpc(fn, args));
+      }
+      return rpc(fn, args);
+    }) as typeof client.rpc);
+    expect((await post({ source: "lastfm", username: "djkyn", period: "6month" })).status).toBe(200);
+    expect(landed).toBe(true);
+    expect(Object.keys((await getTaste(db, A)).learned.listening)).toEqual(["lastfm"]);
+  });
+
   it("answers clear errors for an unknown user, no API key, bad input; Reset clears listening", async () => {
     const missing = await post({ source: "lastfm", username: "nobody-here", period: "overall" });
     expect(missing.status).toBe(404);

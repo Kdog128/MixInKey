@@ -3,7 +3,7 @@ import { z } from "zod";
 import { TOASTS } from "@/lib/dig/copy";
 import { withDigDb } from "@/lib/dig/http";
 import { getTaste, patchLearned } from "@/lib/dig/store";
-import { applyListening, LASTFM_PERIODS, LISTENING_SOURCES, listeningSignals, tasteBody, type ListeningSignals } from "@/lib/dig/taste";
+import { LASTFM_PERIODS, LISTENING_SOURCES, listeningSignals, tasteBody, type ListeningSignals } from "@/lib/dig/taste";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { fetchLastfmTopArtists } from "@/lib/lastfm-user";
 import { getTopArtists, spotifyErrorResponse } from "@/lib/spotify-user";
@@ -63,9 +63,9 @@ export async function POST(request: NextRequest) {
   if ("response" in synced) return synced.response;
   const { signals } = synced;
   return withDigDb(async (db) => {
-    // Only `listening` is written (`patchLearned`), so a reaction or thaw landing meanwhile keeps its scores.
-    const taste = await getTaste(db, clientId);
-    await patchLearned(db, clientId, { set: { listening: applyListening(taste.learned, parsed.data.source, signals).listening } });
+    // Only this source's entry changes, against the stored value: a sync of the other source, a reaction
+    // or a thaw landing meanwhile keeps what it wrote.
+    await patchLearned(db, clientId, { merge: { listening: { [parsed.data.source]: signals } } });
     const profile = await getTaste(db, clientId);
     return NextResponse.json({ ...tasteBody(profile), toast: TOASTS.listeningSaved(signals.label, signals.artists.length) });
   });
@@ -83,7 +83,7 @@ export async function DELETE(request: NextRequest) {
   return withDigDb(async (db) => {
     const taste = await getTaste(db, clientId);
     const removed = taste.learned.listening[source.data];
-    if (removed) await patchLearned(db, clientId, { set: { listening: applyListening(taste.learned, source.data, null).listening } });
+    if (removed) await patchLearned(db, clientId, { merge: { listening: { [source.data]: null } } });
     const profile = removed ? await getTaste(db, clientId) : taste;
     return NextResponse.json({ ...tasteBody(profile), toast: removed ? TOASTS.listeningRemoved(removed.label) : null });
   });

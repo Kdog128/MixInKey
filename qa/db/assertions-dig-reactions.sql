@@ -1,4 +1,4 @@
--- Assertions for 20261209160000_change_dig_reactions.sql: Dig reactions and
+-- Assertions for 20261209160000_change_dig_reactions.sql (as replaced by 20261209180000): Dig reactions and
 -- the learned scores change together, in one transaction, and a stale plan is
 -- refused. Run by qa/db/test-migrations.sh after assertions.sql (helpers from
 -- snapshot.sql). Uses its own visitor ids.
@@ -62,12 +62,12 @@ end $$;
 create temp table add_result as
   select public.change_dig_reactions('a2a2a2a2-0000-4000-8000-000000000001', array[]::uuid[],
     '{"client_id": "someone-else", "context": "dig", "gig_id": "a2100000-0000-4000-8000-000000000001", "reaction": "ice", "spotify_id": "sp-new", "title": "New", "artist": "Big Room Bro", "track": {"genres": ["big room"]}}',
-    '2026-12-01T00:00:00Z', (select snapshot from thaw_plan), '{"artists": {"big room bro": -4}}', '{"notes": ["🧊 Less like Big Room Bro — New", "old"]}') as r;
+    '2026-12-01T00:00:00Z', (select snapshot from thaw_plan), '{"artists": {"big room bro": -4}}', '🧊 Less like Big Room Bro — New') as r;
 select qa.ok('dig reactions: adds the reaction under the visitor''s id with its scores and notes',
   (select r ->> 'added_id' from add_result) is not null
   and (select client_id from public.track_reactions where spotify_id = 'sp-new') = 'a2a2a2a2-0000-4000-8000-000000000001'
   and (select learned #>> '{artists,big room bro}' from public.taste_profiles where client_id = 'a2a2a2a2-0000-4000-8000-000000000001') = '-4'
-  and (select learned #>> '{notes,0}' from public.taste_profiles where client_id = 'a2a2a2a2-0000-4000-8000-000000000001') = '🧊 Less like Big Room Bro — New', '');
+  and (select learned -> 'notes' from public.taste_profiles where client_id = 'a2a2a2a2-0000-4000-8000-000000000001') = '["🧊 Less like Big Room Bro — New", "old"]'::jsonb, '');
 
 -- 5. A plan that missed that new reaction is refused (a thaw mid-reaction can't overwrite its penalty).
 do $$
@@ -103,8 +103,10 @@ exception when others then
 end $$;
 
 select qa.ok('dig reactions: anon and authenticated may not call it',
-  not has_function_privilege('anon', 'public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, jsonb)', 'execute')
-  and not has_function_privilege('authenticated', 'public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, jsonb)', 'execute'), '');
+  not has_function_privilege('anon', 'public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer)', 'execute')
+  and not has_function_privilege('authenticated', 'public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, text, integer)', 'execute'), '');
+select qa.ok('dig reactions: the 20261209160000 signature is replaced, not overloaded',
+  to_regprocedure('public.change_dig_reactions(text, uuid[], jsonb, text, uuid[], jsonb, jsonb)') is null, '');
 select qa.ok('dig reactions: the earlier drafts'' thaw_track is gone',
   to_regprocedure('public.thaw_track(text, uuid[], text, timestamptz, jsonb)') is null
   and to_regprocedure('public.thaw_track(text, uuid[], text, uuid[], jsonb)') is null, '');

@@ -92,12 +92,11 @@ export async function reactToTrack(db: Db, clientId: string, gigId: string, trac
     track: toPoolTrack(row),
   };
   await changeDigReactions(db, clientId, async () => {
-    const standing = current
-      ? await check(
-          db.from("track_reactions").select("id, reaction, title, artist, track").eq("client_id", clientId).eq("gig_id", gigId).eq("context", "dig").eq("spotify_id", spotifyId).in("reaction", ["fire", "keep"]),
-          "load reaction"
-        )
-      : [];
+    // Read on every attempt, whatever `current` said: a concurrent reaction to the same track may have landed since.
+    const standing = await check(
+      db.from("track_reactions").select("id, reaction, title, artist, track").eq("client_id", clientId).eq("gig_id", gigId).eq("context", "dig").eq("spotify_id", spotifyId).in("reaction", ["fire", "keep"]),
+      "load reaction"
+    );
     return { remove: standing as Row[], add };
   });
 

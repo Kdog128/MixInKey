@@ -7,7 +7,8 @@
  * track, thawing a track's 🧊s — is planned with reads only: the rows to
  * remove and the one to add, and the scores they touch replayed from the
  * reactions there will be afterwards (plus the newest note, for a 🔥/🧊). It
- * is applied by `change_dig_reactions` (20261209160000) in one transaction
+ * is applied by `change_dig_reactions` (20261209160000, as replaced by
+ * 20261209180000) in one transaction
  * under the taste profile's row lock, which first checks the plan isn't
  * stale: the profile wasn't Reset, and the 🔥/🧊 it replayed are exactly the
  * ones still there (none added, none removed by another change). A stale plan
@@ -21,7 +22,7 @@
  */
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { fail, getTaste, patchLearned, type Db } from "@/lib/dig/store";
-import { emptyLearned, learnFromReaction, type LearnedSignals } from "@/lib/dig/taste";
+import { emptyLearned, learnFromReaction, MAX_NOTES, reactionNote, type LearnedSignals } from "@/lib/dig/taste";
 
 type Row = Record<string, unknown>;
 
@@ -54,16 +55,22 @@ async function plan(db: Db, clientId: string, change: DigReactionChange) {
   const removing = new Set(change.remove.map((row) => String(row.id)));
   const added = change.add && scored(change.add) ? [change.add] : [];
 
-  const touched = [...change.remove.filter(scored), ...added].reduce(learn, emptyLearned());
+  // Every artist and style any of these reactions touches, collected one by one: summed, a 🔥 swapped for a 🧊 would cancel out
+  // and leave the old 🔥's score in place.
+  const touched = new Map<"artists" | "styles", Set<string>>([["artists", new Set()], ["styles", new Set()]]);
+  for (const row of [...change.remove.filter(scored), ...added]) {
+    const one = learn(emptyLearned(), row);
+    for (const kind of ["artists", "styles"] as const) for (const key of Object.keys(one[kind])) touched.get(kind)!.add(key);
+  }
   const replayed = [...replayable.filter((row) => !removing.has(String(row.id))), ...added].reduce(learn, emptyLearned());
-  const scores = (kind: "artists" | "styles") => Object.fromEntries(Object.keys(touched[kind]).map((key) => [key, replayed[kind][key] ?? 0]));
+  const scores = (kind: "artists" | "styles") => Object.fromEntries([...touched.get(kind)!].map((key) => [key, replayed[kind][key] ?? 0]));
   return {
     removeIds: [...removing],
     resetAt: learned.reset_at ?? null,
     snapshot: replayable.map((row) => String(row.id)),
     scores: { artists: scores("artists"), styles: scores("styles") },
-    // A new 🔥/🧊 leads the "what MixInKey learned" notes.
-    notes: added.length ? learn(learned, added[0]).notes : null,
+    // A new 🔥/🧊 leads the "what MixInKey learned" notes (put first in the transaction, against the stored notes).
+    note: added.length ? reactionNote(reactedTrack(added[0]), added[0].reaction === "fire" ? "fire" : "ice") : null,
   };
 }
 
@@ -83,7 +90,8 @@ export async function changeDigReactions(db: Db, clientId: string, pick: () => P
       p_reset_at: planned.resetAt,
       p_snapshot: planned.snapshot,
       p_scores: planned.scores,
-      p_set: planned.notes ? { notes: planned.notes } : {},
+      p_note: planned.note,
+      p_max_notes: MAX_NOTES,
     });
     if (!error) return { removed: planned.removeIds.length };
     if (error.code === "40001" && attempt < ATTEMPTS) continue;
@@ -99,7 +107,7 @@ export async function changeDigReactions(db: Db, clientId: string, pick: () => P
       const { error: insertError } = await db.from("track_reactions").insert({ ...change.add, client_id: clientId, context: "dig" });
       if (insertError) fail(insertError, "save the reaction");
     }
-    await patchLearned(db, clientId, { scores: planned.scores, ...(planned.notes && { set: { notes: planned.notes } }) });
+    await patchLearned(db, clientId, { scores: planned.scores, ...(planned.note && { note: planned.note }) });
     return { removed: planned.removeIds.length };
   }
 }

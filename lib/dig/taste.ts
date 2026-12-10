@@ -24,7 +24,7 @@
  * Used by `/api/taste`, the research prompts (`prompts.ts`), ranking
  * (`rank.ts`) and the brief cache (`tasteFingerprint`). Key exports: `QUIZ`,
  * `QuizAnswers`, `quizAnswersSchema`, `LearnedSignals`, `emptyLearned`,
- * `readLearned`, `learnFromReaction`, `tasteFragments`, `tasteWeights`,
+ * `readLearned`, `learnFromReaction`, `reactionNote`, `MAX_NOTES`, `tasteFragments`, `tasteWeights`,
  * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`,
  * `tasteBody`, `ListeningSource`, `LISTENING_SOURCES`, `ListeningSignals`,
  * `listeningSignals`, `applyListening`, `LASTFM_PERIODS`, `LastfmPeriod`,
@@ -97,7 +97,8 @@ export interface LearnedSignals {
 export const emptyLearned = (): LearnedSignals => ({ artists: {}, styles: {}, notes: [], sets: null, listening: {} });
 
 const MAX_SCORE = 5;
-const MAX_NOTES = 30;
+/** Notes kept in `learned.notes`, newest first. */
+export const MAX_NOTES = 30;
 const STYLES_PER_REACTION = 3;
 
 export function isQuizComplete(answers: QuizAnswers): boolean {
@@ -304,12 +305,14 @@ export function learnFromReaction(
   for (const style of [...new Set(track.genres.map(foldText))].filter(Boolean).slice(0, STYLES_PER_REACTION)) {
     bump(next.styles, style, delta);
   }
-  if (!undo) {
-    const styles = track.genres.slice(0, STYLES_PER_REACTION).join(", ");
-    const verb = reaction === "fire" ? "🔥 More like" : "🧊 Less like";
-    next.notes = [`${verb} ${track.artist} — ${track.title}${styles ? ` (${styles})` : ""}`, ...next.notes].slice(0, MAX_NOTES);
-  }
+  if (!undo) next.notes = [reactionNote(track, reaction), ...next.notes].slice(0, MAX_NOTES);
   return next;
+}
+
+/** The "what MixInKey learned" line a 🔥/🧊 adds: "🧊 Less like Artist — Title (styles)". */
+export function reactionNote(track: ReactedTrack, reaction: "fire" | "ice"): string {
+  const styles = track.genres.slice(0, STYLES_PER_REACTION).join(", ");
+  return `${reaction === "fire" ? "🔥 More like" : "🧊 Less like"} ${track.artist} — ${track.title}${styles ? ` (${styles})` : ""}`;
 }
 
 export interface LearnedEntry {

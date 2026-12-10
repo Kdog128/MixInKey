@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTaste, patchLearned, saveTaste, type Db } from "@/lib/dig/store";
-import { emptyLearned, learnFromReaction, type LearnedSignals } from "@/lib/dig/taste";
+import { emptyLearned, learnFromReaction, listeningSignals, type LearnedSignals } from "@/lib/dig/taste";
 import { reactToTrack } from "@/lib/dig/pool";
 import { thawTrack } from "@/lib/graveyard/archive-store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
@@ -238,6 +238,26 @@ describe("feedTaste", () => {
 });
 
 describe("patchLearned", () => {
+  it("with only 20261209100000 applied, a merge and a note are resolved against a fresh read and sent as whole keys", async () => {
+    const spotify = listeningSignals("spotify", { artists: [{ name: "Amani Sol", genres: ["afro house"] }], period: "medium_term" });
+    const lastfm = listeningSignals("lastfm", { artists: [{ name: "Kayla Strand", genres: ["uk garage"] }], period: "6month", username: "djkyn" });
+    await saveTaste(db, A, { learned: { ...emptyLearned(), notes: ["kept"], listening: { spotify } } });
+    const calls: object[] = [];
+    const older = {
+      from: db.from.bind(db),
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        calls.push(args);
+        return "p_merge" in args ? Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) : db.rpc(fn, args);
+      },
+    } as unknown as Db;
+    await patchLearned(older, A, { merge: { listening: { lastfm } }, note: "newest" });
+    expect(calls).toHaveLength(2);
+    const { learned } = await getTaste(db, A);
+    expect(Object.keys(learned.listening)).toEqual(["spotify", "lastfm"]);
+    expect(learned.notes).toEqual(["newest", "kept"]);
+  });
+
+
   it("sets and removes only the given scores and keys", async () => {
     await saveTaste(db, A, { learned: { ...emptyLearned(), artists: { a: 2, b: -1 }, styles: { house: 1 }, notes: ["kept"] } });
     await patchLearned(db, A, { scores: { artists: { a: 0, c: 3 } }, set: { sets: null } });

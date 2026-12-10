@@ -29,7 +29,7 @@ import {
   type DigView,
   type PoolTrack,
 } from "@/lib/dig/model";
-import { emptyLearned, readAnswers, readLearned, type LearnedSignals, type QuizAnswers } from "@/lib/dig/taste";
+import { emptyLearned, MAX_NOTES, readAnswers, readLearned, type LearnedSignals, type QuizAnswers } from "@/lib/dig/taste";
 
 export type Db = Pick<SupabaseClient, "from" | "rpc">;
 type Row = Record<string, unknown>;
@@ -237,26 +237,59 @@ export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answe
   return getTaste(db, clientId);
 }
 
-/** What `patchLearned` changes: top-level keys of `learned` to replace, and artist / style scores to set (0 removes). */
+/**
+ * What `patchLearned` changes: top-level keys of `learned` to replace, artist
+ * / style scores to set (0 removes), entries of an object-valued key to set
+ * (null removes: `{ listening: { lastfm: null } }`), and a note to put first.
+ */
 export interface LearnedPatch {
-  set?: Partial<Pick<LearnedSignals, "sets" | "listening" | "reset_at" | "notes">>;
+  set?: Partial<Pick<LearnedSignals, "sets" | "listening" | "reset_at">>;
   scores?: Partial<Record<"artists" | "styles", Record<string, number>>>;
+  merge?: Partial<Record<"listening", Record<string, unknown>>>;
+  note?: string;
+}
+
+/** `patch`'s merge and note resolved against `learned`, as top-level keys to replace (the older functions only replace keys). */
+function resolvedSet(learned: LearnedSignals, patch: LearnedPatch): Record<string, unknown> {
+  const set: Record<string, unknown> = { ...patch.set };
+  for (const [key, entries] of Object.entries(patch.merge ?? {})) {
+    const current = { ...((learned as unknown as Record<string, Record<string, unknown>>)[key] ?? {}) };
+    for (const [name, value] of Object.entries(entries ?? {})) {
+      if (value === null) delete current[name];
+      else current[name] = value;
+    }
+    set[key] = current;
+  }
+  if (patch.note) set.notes = [patch.note, ...learned.notes].slice(0, MAX_NOTES);
+  return set;
 }
 
 /**
  * Changes only the given parts of the visitor's learned signals, against the
  * value in the database, in one update (`update_taste_learned`,
- * 20261209100000), so concurrent writers — a Reset, a review, a reaction —
- * don't put back what another just changed. Before that migration it falls
- * back to read, change and save (the old behaviour).
+ * 20261209180000), so concurrent writers — a Reset, a review, a reaction, a
+ * Spotify and a Last.fm sync — don't put back what another just changed.
+ * With only 20261209100000 applied, merge and note are resolved against a
+ * fresh read and sent as whole keys; before that, read, change and save.
  */
 export async function patchLearned(db: Db, clientId: string, patch: LearnedPatch): Promise<void> {
-  const { error } = await db.rpc("update_taste_learned", { p_client_id: clientId, p_set: patch.set ?? {}, p_scores: patch.scores ?? {} });
+  const latest = await db.rpc("update_taste_learned", {
+    p_client_id: clientId,
+    p_set: patch.set ?? {},
+    p_scores: patch.scores ?? {},
+    p_merge: patch.merge ?? {},
+    p_note: patch.note ?? null,
+    p_max_notes: MAX_NOTES,
+  });
+  if (!latest.error) return;
+  if (!isMissingSchemaError(latest.error)) fail(latest.error, "save taste");
+  warnMissingSchemaOnce("dig", latest.error);
+  const { learned } = await getTaste(db, clientId);
+  const set = resolvedSet(learned, patch);
+  const { error } = await db.rpc("update_taste_learned", { p_client_id: clientId, p_set: set, p_scores: patch.scores ?? {} });
   if (!error) return;
   if (!isMissingSchemaError(error)) fail(error, "save taste");
-  warnMissingSchemaOnce("dig", error);
-  const { learned } = await getTaste(db, clientId);
-  const next: LearnedSignals = { ...learned, ...patch.set, artists: { ...learned.artists }, styles: { ...learned.styles } };
+  const next: LearnedSignals = { ...learned, ...set, artists: { ...learned.artists }, styles: { ...learned.styles } };
   for (const kind of ["artists", "styles"] as const) {
     for (const [name, score] of Object.entries(patch.scores?.[kind] ?? {})) {
       if (score === 0) delete next[kind][name];

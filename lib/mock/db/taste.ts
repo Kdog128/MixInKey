@@ -4,7 +4,7 @@
  * the given top-level keys of the visitor's `learned` and sets (0: removes)
  * the given artist / style scores, leaving everything else as stored;
  * creates the profile with its defaults when there's none. Answers the new
- * `learned`.
+ * `learned` (20261209180000 adds `p_merge`, entries of an object-valued key, and `p_note`, put first in `notes`).
  *
  * `changeDigReactionsRpc` emulates `change_dig_reactions`
  * (`20261209160000_change_dig_reactions.sql`): refuses a stale plan (40001:
@@ -23,10 +23,13 @@ import { markDirty, mockDb } from "@/lib/mock/db/store";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-export function updateTasteLearned({ p_client_id, p_set = {}, p_scores = {} }: Row): Record<string, unknown> {
+export function updateTasteLearned({ p_client_id, p_set = {}, p_scores = {}, p_merge = {}, p_note = null, p_max_notes = 30 }: Row): Record<string, unknown> {
   const clientId = typeof p_client_id === "string" ? p_client_id : "";
   if (!UUID_RE.test(clientId)) throw new RpcError("22023", "update_taste_learned: a visitor id (uuid) is required");
-  if (!isObject(p_set) || !isObject(p_scores)) throw new RpcError("22023", "update_taste_learned: set and scores must be JSON objects");
+  if (!isObject(p_set) || !isObject(p_scores) || !isObject(p_merge)) throw new RpcError("22023", "update_taste_learned: set, scores and merge must be JSON objects");
+  for (const [key, entries] of Object.entries(p_merge)) {
+    if (!isObject(entries)) throw new RpcError("22023", `update_taste_learned: merge.${key} must be an object`);
+  }
   for (const [kind, scores] of Object.entries(p_scores)) {
     if (kind !== "artists" && kind !== "styles") throw new RpcError("22023", `update_taste_learned: scores are for artists or styles, not ${kind}`);
     if (!isObject(scores)) throw new RpcError("22023", `update_taste_learned: scores.${kind} must be an object`);
@@ -48,6 +51,18 @@ export function updateTasteLearned({ p_client_id, p_set = {}, p_scores = {} }: R
     }
     learned[kind] = map;
   }
+  for (const [key, entries] of Object.entries(p_merge as Record<string, Record<string, unknown>>)) {
+    const map: Record<string, unknown> = { ...(isObject(learned[key]) ? learned[key] : {}) };
+    for (const [name, value] of Object.entries(entries)) {
+      if (value === null) delete map[name];
+      else map[name] = value;
+    }
+    learned[key] = map;
+  }
+  if (typeof p_note === "string") {
+    const notes = Array.isArray(learned.notes) ? learned.notes : [];
+    learned.notes = [p_note, ...notes].slice(0, Math.max(1, typeof p_max_notes === "number" ? p_max_notes : 30));
+  }
   const next = { ...current, learned, updated_at: new Date().toISOString() };
   db.tables = { ...db.tables, taste_profiles: index >= 0 ? rows.map((row, i) => (i === index ? next : row)) : [...rows, next] };
   markDirty();
@@ -56,7 +71,7 @@ export function updateTasteLearned({ p_client_id, p_set = {}, p_scores = {} }: R
 
 export function changeDigReactionsRpc(
   from: (table: string) => MockQuery,
-  { p_client_id, p_remove_ids, p_add = null, p_reset_at, p_snapshot, p_scores = {}, p_set = {} }: Row
+  { p_client_id, p_remove_ids, p_add = null, p_reset_at, p_snapshot, p_scores = {}, p_note = null, p_max_notes = 30 }: Row
 ): { removed: number; added_id: string | null } {
   const fn = "change_dig_reactions";
   const clientId = typeof p_client_id === "string" ? p_client_id : "";
@@ -99,7 +114,7 @@ export function changeDigReactionsRpc(
       if (error) throw new RpcError(error.code, error.message);
       addedId = String((data as Row).id);
     }
-    updateTasteLearned({ p_client_id: clientId, p_set, p_scores });
+    updateTasteLearned({ p_client_id: clientId, p_scores, p_note, p_max_notes });
     markDirty();
     return { removed, added_id: addedId };
   } catch (err) {
