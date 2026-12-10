@@ -68,6 +68,20 @@ Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `m
 - Your cache's tracks are held to What's Next's bar too, so radio-stream uploads, untagged uploads and other genres don't show up.
 - Saving ideas needs the `20261209070000_mashup_ideas.sql` database update. Until it's applied, the finder works and the ideas cards say so.
 
+#### Fixed (after #37)
+
+- Removing two ideas quickly could bring the first one back. Both now stay removed.
+- Changing the mode or the track while a search was running could show results for the old one. The old search's results are dropped now.
+- An idea card showed the instrumental's key as where the shifted vocal lands. It now shows the vocal's actual key after the shift (e.g. 3B −1 → 8B over an 8A beat).
+- If Saved ideas failed to load, saving a new idea still left the error showing. The list now appears.
+- On a large cache, the finder asked Last.fm about tracks that could never match. It now looks up only tracks within 3 BPM and a fitting key, four at a time.
+- After you removed a saved idea, its match still said "Saved to …" and couldn't be saved again. It offers **Save idea** again.
+- An idea saved while Saved ideas was still loading could vanish when the list arrived. It stays.
+- Linking or unlinking a set on a gig now updates the gig's Mashup ideas right away, without a reload.
+- Cached tracks with a musical key but no Camelot label were never offered. Their key is read now.
+- A recommended track that's also in your cache gets the cache's genres, so it scores the shared-genre points it should.
+- With more than 39 candidates, the finder asked ReccoBeats for too many tracks at once and lost every energy reading, so known instrumentals could slip into vocal results. It asks 40 at a time now.
+
 ### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
 
 #### Fixed
