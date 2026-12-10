@@ -64,7 +64,7 @@ apply() { # file
     cat "$ROOT/apply.err" >&2
     return 1
   fi
-  grep -v '^NOTICE' "$ROOT/apply.err" >&2 || true
+  grep -v 'NOTICE:' "$ROOT/apply.err" >&2 || true
 }
 
 apply "$DB_DIR/bootstrap.sql"

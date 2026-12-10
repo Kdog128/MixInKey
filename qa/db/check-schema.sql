@@ -55,7 +55,14 @@ with expected(version, kind, name) as (
     ('20261209060000', 'policy', 'venues.venues_visitor'),
     ('20261209060000', 'function', 'mixinkey_gig_venue_same_client()'),
     ('20261209070000', 'table', 'mashup_ideas'),
-    ('20261209070000', 'policy', 'mashup_ideas.mashup_ideas_visitor')
+    ('20261209070000', 'policy', 'mashup_ideas.mashup_ideas_visitor'),
+    ('20261210000000', 'function', 'dig_renumber(text,text,jsonb)'),
+    ('20261210010000', 'table', 'recs_golden_seeds'),
+    ('20261210010000', 'table', 'recs_golden_ratings'),
+    ('20261210010000', 'table', 'recs_golden_runs'),
+    ('20261210020000', 'column', 'taste_profiles.learned_overflow'),
+    ('20261210020000', 'column', 'taste_profiles.learned_reset_at'),
+    ('20261210020000', 'function', 'recs_record_reaction(text,text,uuid,text,text[],uuid[],jsonb,jsonb,jsonb,timestamptz)')
 )
 select
   e.version,
