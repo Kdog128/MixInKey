@@ -23,6 +23,7 @@ export const DIG_ERRORS = {
   pool_full: { status: 409, paused: false, message: "The pool is full of locked tracks, so nothing can move to the bench." },
   needs_migration: { status: 503, paused: false, message: "Dig needs a database update that hasn't been applied to this site yet. Everything else keeps working." },
   not_found: { status: 404, paused: false, message: "Not found" },
+  no_spotify_match: { status: 422, paused: false, message: "This track has no Spotify match, so it can't go into a gig's pool. Add it to a set in the Set Planner instead." },
 } as const;
 
 export type DigErrorCode = keyof typeof DIG_ERRORS;

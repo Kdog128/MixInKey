@@ -108,6 +108,14 @@ describe("/api/graveyard/archive", () => {
     expect(grave).toMatchObject({ reason: "iced", count: 2, gigs: ["A deleted gig"] });
   });
 
+  it("says a track with no Spotify match can't join a pool, instead of 'already in'", async () => {
+    const target = (await archive()).targets[0];
+    const track = { spotify_id: "rekordbox:42", title: "Unreleased Dubplate", artist: "Nobody Knows" };
+    const res = await bringBack(request("/api/graveyard/archive", { clientId: A, method: "POST", body: { action: "pool", gig_id: target.id, track } }));
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: "no_spotify_match", error: expect.stringContaining("no Spotify match") });
+  });
+
   it("scopes to the visitor and validates", async () => {
     const { graves, targets } = await archive();
     const other = await bringBack(request("/api/graveyard/archive", { clientId: B, method: "POST", body: { action: "pool", gig_id: targets[0].id, track: graves[0].track } }));

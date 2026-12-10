@@ -6,6 +6,7 @@ import { Artwork } from "@/components/artwork";
 import { CamelotBadge } from "@/components/mix-badges";
 import type { Grave, ReviveTarget } from "@/lib/graveyard/archive";
 import { formatGigDate } from "@/lib/gigs/model";
+import { REKORDBOX_ID_PREFIX } from "@/lib/rekordbox/enrich";
 import { EYEBROW_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +41,8 @@ export function Headstone({ grave, targets, busy, onRevive }: { grave: Grave; ta
   const { track } = grave;
   const risen = targets.filter((gig) => grave.back_in.includes(gig.id));
   const open = targets.filter((gig) => !grave.back_in.includes(gig.id));
+  // A Rekordbox track no search matched has no Spotify id, and pools need one.
+  const poolable = !track.spotify_id.startsWith(REKORDBOX_ID_PREFIX);
   return (
     <li
       className={cn(
@@ -101,7 +104,14 @@ export function Headstone({ grave, targets, busy, onRevive }: { grave: Grave; ta
                   <span className="block text-[11px] text-muted-foreground">Digs and the bench lean toward it</span>
                 </span>
               </Menu.Item>
-              {open.length > 0 && (
+              {open.length > 0 && !poolable && (
+                <div className="mt-1 border-t border-border/60">
+                  <p className="max-w-72 pt-2 pr-2.5 pb-1.5 pl-9 text-[11px] leading-snug text-muted-foreground">
+                    Not on Spotify, so it can’t join a gig’s pool. Add it to a set in the Set Planner.
+                  </p>
+                </div>
+              )}
+              {open.length > 0 && poolable && (
                 <Menu.Group className="mt-1 border-t border-border/60 pt-1">
                   <Menu.GroupLabel className={cn(EYEBROW_CLASS, "px-2.5 pt-1.5 pb-1")}>Add to a gig’s pool</Menu.GroupLabel>
                   {open.map((gig) => (

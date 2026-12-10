@@ -22,7 +22,8 @@
  */
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { importToPool } from "@/lib/dig/pool";
-import { fail, getTaste, patchLearned, type Db } from "@/lib/dig/store";
+import { DigError, fail, getTaste, patchLearned, type Db } from "@/lib/dig/store";
+import { REKORDBOX_ID_PREFIX } from "@/lib/rekordbox/enrich";
 import { emptyLearned, learnFromReaction } from "@/lib/dig/taste";
 import { buildArchive, type GraveTrack, type GraveyardArchive } from "@/lib/graveyard/archive";
 import { loadGraveyard } from "@/lib/graveyard/store";
@@ -195,8 +196,9 @@ export async function thawTrack(db: Db, clientId: string, spotifyId: string): Pr
   }
 }
 
-/** Adds the track to an upcoming gig's pool (or bench when the pool is full). */
+/** Adds the track to an upcoming gig's pool (or bench when the pool is full). A track with no Spotify match (`rekordbox:…`) can't join a pool. */
 export async function reviveToPool(db: Db, clientId: string, gigId: string, track: GraveTrack) {
+  if (track.spotify_id.startsWith(REKORDBOX_ID_PREFIX)) throw new DigError("no_spotify_match");
   const { added, benched } = await importToPool(
     db,
     clientId,
