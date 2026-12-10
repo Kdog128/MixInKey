@@ -293,7 +293,10 @@ export function agentCacheKey(request: AgentRequest, model: string): string {
   const normalized = {
     model,
     seeds: request.seeds.map((s) => [s.spotify_id, s.camelot, s.bpm]),
-    paired: request.paired_with?.spotify_id ?? null,
+    // Grading blocks the songs in the paired track by its name, artist and album, so they change the answer.
+    paired: request.paired_with
+      ? [request.paired_with.spotify_id, request.paired_with.name || null, request.paired_with.artist || null, request.paired_with.album || null]
+      : null,
     context: request.context ?? {},
     count: request.count,
     exclude: [...(request.exclude ?? [])].sort(),

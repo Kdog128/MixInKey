@@ -116,6 +116,14 @@ describe("agentRecommend guardrails", () => {
     expect(second.picks).toEqual(first.picks);
   });
 
+  it("doesn't serve picks graded without the paired track's names to a request that has them", async () => {
+    // Without names, grading can't tell which songs are mashed into the pair, so the answers can differ.
+    const idOnly = { ...REQUEST, paired_with: { spotify_id: TRACK_1.id } };
+    expect((await agentRecommend(idOnly, { visitorKey: "a", providers: mockProviders })).status).toBe("ok");
+    expect((await agentRecommend(REQUEST, { visitorKey: "a", providers: mockProviders })).cached).toBeUndefined();
+    expect((await agentRecommend(REQUEST, { visitorKey: "a", providers: mockProviders })).cached).toBe(true);
+  });
+
   it("pauses at the per-visitor cap, then at the global cap", async () => {
     vi.stubEnv("RECS_AGENT_VISITOR_DAILY_CAP", "1");
     vi.stubEnv("RECS_AGENT_GLOBAL_DAILY_CAP", "2");
