@@ -295,8 +295,8 @@ export async function getRecentCachedArtworkUrls(limit = 72): Promise<string[]> 
 
     for (const row of data as Pick<TracksCacheRow, "artwork_url">[]) {
       const url = row.artwork_url?.trim();
-      // Absolute http(s) URLs, or same-origin paths (mock-mode covers from /api/mock/artwork).
-      if (!url || !/^(https?:\/\/|\/(?!\/))/i.test(url)) continue;
+      // Known image CDNs over https, or same-origin paths (mock-mode covers from /api/mock/artwork).
+      if (!url || !safeArtworkUrl(url)) continue;
       if (seen.has(url)) {
         rowsWithDuplicateArtwork++;
         continue;
@@ -392,25 +392,47 @@ export async function getCachedTracksAnalysis(
   return result;
 }
 
+/** Where real cover art comes from: Spotify, iTunes and Deezer image CDNs. */
+const ARTWORK_HOSTS = /(^|\.)(scdn\.co|spotifycdn\.com|mzstatic\.com|dzcdn\.net)$/i;
+
+/** An https cover on a known image CDN, or a same-origin path (mock-mode covers); anything else is dropped. */
+export function safeArtworkUrl(url: string | null | undefined): string | null {
+  const value = url?.trim();
+  if (!value) return null;
+  if (/^\/(?!\/)/.test(value)) return value;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && ARTWORK_HOSTS.test(parsed.hostname) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Title, artist and artwork for a cache row. The row is shared by every
+ * visitor, and these values come from whoever asked (a search result, a
+ * guest's request), so a value already on the row wins: a request only
+ * fills what's missing.
+ */
+function rowMetadata(track: TrackAudioInput, existing: Pick<TracksCacheRow, "artist" | "title" | "artwork_url"> | null | undefined) {
+  return {
+    artist: existing?.artist?.trim() || track.artist?.trim() || null,
+    title: existing?.title?.trim() || track.title?.trim() || null,
+    artwork_url: safeArtworkUrl(existing?.artwork_url) || safeArtworkUrl(track.artwork_url),
+  };
+}
+
 export async function upsertTrackCacheMetadata(track: TrackAudioInput): Promise<void> {
   if (!track.spotify_id) return;
 
-  const artwork = track.artwork_url?.trim();
-  const artist = track.artist?.trim();
-  const title = track.title?.trim();
-  if (!artwork && !artist && !title) return;
+  if (!safeArtworkUrl(track.artwork_url) && !track.artist?.trim() && !track.title?.trim()) return;
 
   const supabase = createSupabaseServerClient();
   if (!supabase) return;
 
   const existing = (await getCachedTrackRowsByIds([track.spotify_id])).get(track.spotify_id);
-  const patch: Record<string, unknown> = {
-    artist: artist || existing?.artist || null,
-    title: title || existing?.title || null,
-    artwork_url: artwork || existing?.artwork_url?.trim() || null,
-    cached_at: new Date().toISOString(),
-  };
-  const releaseDate = track.release_date?.trim();
+  const patch: Record<string, unknown> = { ...rowMetadata(track, existing), cached_at: new Date().toISOString() };
+  const releaseDate = existing?.release_date || track.release_date?.trim();
   if (canWriteReleaseDate() && releaseDate) patch.release_date = releaseDate;
 
   try {
@@ -503,9 +525,9 @@ export async function saveCachedTrackAnalysis(
   ) {
     const patch: Record<string, unknown> = { cached_at: now };
     if (analysis.genres.length > 0) patch.genres = analysis.genres;
-    const artwork = track.artwork_url?.trim();
+    const artwork = safeArtworkUrl(existing?.artwork_url) ? null : safeArtworkUrl(track.artwork_url);
     if (artwork) patch.artwork_url = artwork;
-    const releaseDate = track.release_date?.trim();
+    const releaseDate = existing?.release_date ? null : track.release_date?.trim();
     if (canWriteReleaseDate() && releaseDate) patch.release_date = releaseDate;
 
     if (Object.keys(patch).length === 1 && existingHasUsable) {
@@ -550,9 +572,7 @@ export async function saveCachedTrackAnalysis(
   if (!incomingHasUsable && existing && !existingHasUsable) {
     const patch: Record<string, unknown> = {
       cached_at: now,
-      artist: track.artist?.trim() || existing.artist || null,
-      title: track.title?.trim() || existing.title || null,
-      artwork_url: track.artwork_url?.trim() || existing.artwork_url || null,
+      ...rowMetadata(track, existing),
       genres: analysis.genres.length > 0 ? analysis.genres : existing.genres,
       lookup_attempted_at:
         completedLookup || options?.essentiaAttempted ? now : existing.lookup_attempted_at,
@@ -562,7 +582,7 @@ export async function saveCachedTrackAnalysis(
     };
     if (analysis.popularity != null) patch.popularity = analysis.popularity;
     if (canWriteReleaseDate()) {
-      patch.release_date = track.release_date?.trim() || existing.release_date;
+      patch.release_date = existing.release_date || track.release_date?.trim() || null;
     }
 
     try {
@@ -619,21 +639,19 @@ export async function saveCachedTrackAnalysis(
 
   const row: Record<string, unknown> = {
     spotify_id: track.spotify_id,
-    artist: track.artist?.trim() || existing?.artist || null,
-    title: track.title?.trim() || existing?.title || null,
+    ...rowMetadata(track, existing),
     bpm,
     musical_key: musicalKey,
     camelot_label: camelotLabel,
     source: incomingHasUsable ? analysis.source : (existing?.source ?? analysis.source),
     popularity: analysis.popularity ?? existing?.popularity ?? null,
     genres: analysis.genres.length > 0 ? analysis.genres : (existing?.genres ?? null),
-    artwork_url: track.artwork_url?.trim() || existing?.artwork_url?.trim() || null,
     cached_at: now,
     lookup_attempted_at: lookupAttemptedAt,
     essentia_attempted_at: essentiaAttemptedAt,
   };
   if (canWriteReleaseDate()) {
-    row.release_date = track.release_date?.trim() || existing?.release_date || null;
+    row.release_date = existing?.release_date || track.release_date?.trim() || null;
   }
 
   try {
