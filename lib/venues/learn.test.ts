@@ -97,6 +97,29 @@ describe("learnVenueProfile", () => {
     expect(learned.best_tracks[0]).toMatchObject({ title: "Peak", score: 9, spotify_id: "sp-Peak", bpm: 127 });
   });
 
+  it("finds a daytime peak around noon, and takes the median round the clock across gigs", () => {
+    // An afternoon set in San Francisco: the crowd peaks either side of noon.
+    const at = (hhmm: string) => {
+      const [h, m] = hhmm.split(":").map(Number);
+      return new Date(Date.UTC(2026, 11, 6, h + 8, m)).toISOString();
+    };
+    const day = (id: string, a: string, b: string): GigLog => ({
+      gig: { id, timezone: LA, peak_time: null },
+      plays: [
+        { at: at("10:00"), title: "Warm", artist: "A", spotify_id: null, bpm: 118, camelot: null, genres: [] },
+        { at: at(a), title: "Lift", artist: "A", spotify_id: null, bpm: 122, camelot: null, genres: [] },
+        { at: at(b), title: "Peak", artist: "A", spotify_id: null, bpm: 124, camelot: null, genres: [] },
+      ],
+      crowd: [
+        { at: at(a), reaction: "fire" },
+        { at: at(b), reaction: "fire" },
+      ],
+      reviews: [],
+    });
+    expect(learnVenueProfile([day("d1", "11:55", "12:05")]).peak_time).toBe("12:00");
+    expect(learnVenueProfile([day("d1", "11:40", "11:50"), day("d2", "12:10", "12:20")]).peak_time).toBe("12:00");
+  });
+
   it("fills in a track first seen in a review from a later play of it", () => {
     // The newest gig only reviewed "Peak"; an older gig has its play, with id, BPM and key.
     const reviewedOnly = gig({ gig: { id: "g2", timezone: LA, peak_time: null }, plays: [], crowd: [], reviews: [{ title: "Peak", artist: "Peak Artist", reaction: "fire" }] });

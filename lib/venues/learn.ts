@@ -33,15 +33,33 @@ const HOUR = 60 * 60 * 1000;
 const TOP = 5;
 const key = (title: string, artist: string) => `${title.trim().toLowerCase()}\u0000${artist.trim().toLowerCase()}`;
 
-/** Minutes after noon, so a night that crosses midnight sorts in order (22:00 → 600, 01:00 → 780). */
-const nightMinutes = (hhmm: string) => {
+const DAY = 1440;
+const minutesOf = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
-  return (h * 60 + m - 720 + 1440) % 1440;
+  return h * 60 + m;
 };
-const fromNightMinutes = (minutes: number) => {
-  const total = (Math.round(minutes) + 720) % 1440;
+const hhmm = (minutes: number) => {
+  const total = ((Math.round(minutes) % DAY) + DAY) % DAY;
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 };
+/** Minutes between two times of day, either way round the clock. */
+const clockDistance = (a: number, b: number) => Math.min(Math.abs(a - b), DAY - Math.abs(a - b));
+
+/**
+ * The median of times of day (minutes), read round the clock from the widest
+ * gap between them, so 23:50 and 00:10 give 00:00 and 11:55 and 12:05 give
+ * 12:00, whether a venue's sets run at night or by day.
+ */
+function medianTimeOfDay(minutes: number[]): number {
+  const sorted = [...minutes].sort((a, b) => a - b);
+  let cut = 0;
+  let widest = sorted[0] + DAY - sorted.at(-1)!;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] - sorted[i - 1] > widest) [widest, cut] = [sorted[i] - sorted[i - 1], i];
+  }
+  const unwrapped = [...sorted.slice(cut), ...sorted.slice(0, cut).map((m) => m + DAY)];
+  return median(unwrapped) % DAY;
+}
 
 function localTime(ms: number, timeZone: string | null): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: timeZone ?? "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
@@ -73,13 +91,12 @@ function analyseGig(log: GigLog) {
     if (energy > best) [best, window] = [energy, inHour];
   }
   if (window.length === 0 && log.gig.peak_time) {
-    const peak = nightMinutes(log.gig.peak_time);
-    window = plays.filter((p) => Math.abs(nightMinutes(localTime(p.ms, log.gig.timezone)) - peak) <= 30);
+    const peak = minutesOf(log.gig.peak_time);
+    window = plays.filter((p) => clockDistance(minutesOf(localTime(p.ms, log.gig.timezone)), peak) <= 30);
   }
 
-  const peakTime = window.length
-    ? fromNightMinutes(median(window.map((p) => nightMinutes(localTime(p.ms, log.gig.timezone)))))
-    : null;
+  // The window spans at most an hour, so the median of its instants is its middle, whatever the clock says.
+  const peakTime = window.length ? localTime(Math.round(median(window.map((p) => p.ms)) / 60_000) * 60_000, log.gig.timezone) : null;
   const bpms = window.map((p) => p.bpm).filter((b): b is number => b != null);
   return { plays, peakTime, peakBpm: bpms.length ? { min: Math.min(...bpms), max: Math.max(...bpms) } : null };
 }
@@ -96,7 +113,7 @@ export function learnVenueProfile(logs: GigLog[]): LearnedProfile {
     if (log.plays.length === 0 && log.reviews.length === 0) continue;
     gigs += 1;
     const { plays, peakTime, peakBpm } = analyseGig(log);
-    if (peakTime) peakTimes.push(nightMinutes(peakTime));
+    if (peakTime) peakTimes.push(minutesOf(peakTime));
     if (peakBpm) {
       peakMins.push(peakBpm.min);
       peakMaxes.push(peakBpm.max);
@@ -132,7 +149,7 @@ export function learnVenueProfile(logs: GigLog[]): LearnedProfile {
   const all = [...tracks.values()];
   return {
     gigs,
-    peak_time: peakTimes.length ? fromNightMinutes(median(peakTimes)) : null,
+    peak_time: peakTimes.length ? hhmm(medianTimeOfDay(peakTimes)) : null,
     peak_bpm: peakMins.length ? { min: Math.round(median(peakMins)), max: Math.round(median(peakMaxes)) } : null,
     genres: [...genres].map(([name, score]) => ({ name, score })).sort((a, b) => b.score - a.score).slice(0, TOP),
     best_tracks: all.filter((t) => t.score > 0).sort((a, b) => b.score - a.score).slice(0, TOP),
