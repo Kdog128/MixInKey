@@ -109,15 +109,21 @@ export function setlistSavePayload(tracks: SetlistTrack[]): { spotify_id: string
 }
 
 /**
- * An Energy Arc BPM drag: the track the chart showed at `index` (in `shown`)
+ * An Energy Arc BPM drag: the row the chart showed at `index` (in `shown`)
  * gets the new BPM on the `current` rows. The chart's last flush can arrive
  * after tracks were added or analysed, so the change must not write the
- * chart's older copy of the set back.
+ * chart's older copy of the set back. The row is found as the same
+ * occurrence of its track (a set can play a track twice), so it follows a
+ * move and leaves the other occurrence alone.
  */
 export function applyBpmChange(current: SetlistTrack[], shown: SetlistTrack[], index: number, bpm: number): SetlistTrack[] {
   const id = shown[index]?.spotify_id;
   if (!id) return current;
-  return current.map((track) => (track.spotify_id === id ? { ...track, bpm: Math.max(1, Math.round(bpm)), original_bpm: track.original_bpm ?? track.bpm } : track));
+  const occurrence = shown.slice(0, index).filter((track) => track.spotify_id === id).length;
+  let seen = 0;
+  return current.map((track) =>
+    track.spotify_id === id && seen++ === occurrence ? { ...track, bpm: Math.max(1, Math.round(bpm)), original_bpm: track.original_bpm ?? track.bpm } : track
+  );
 }
 
 /** The last pacing fix: the set before it, and the set it produced. */

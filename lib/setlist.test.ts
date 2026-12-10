@@ -314,6 +314,13 @@ describe("saving and editing the working set", () => {
     expect(applyBpmChange([row("b", 1)], shown, 0, 130)).toEqual([row("b", 1)]);
   });
 
+  it("changes only the dragged occurrence of a track that's in the set twice", () => {
+    const shown = [row("a", 1), row("b", 2), row("a", 3)];
+    const current = [row("a", 1), row("b", 2), row("a", 3), row("c", 4)];
+    expect(applyBpmChange(current, shown, 2, 130).map((t) => t.bpm)).toEqual([124, 124, 130, 124]);
+    expect(applyBpmChange(current, shown, 0, 118).map((t) => t.bpm)).toEqual([118, 124, 124, 124]);
+  });
+
   it("offers the pacing undo only while the set is still the one the fix produced", () => {
     const before = [row("a", 1), row("b", 2), row("c", 3)];
     const after = [row("c", 1), row("a", 2), row("b", 3)];
