@@ -7,7 +7,7 @@
  * guest's phone for a wall nobody sees.
  *
  * Used by `components/app-sidebar.tsx`, `components/app-mobile-nav.tsx` and
- * `components/app-shell.tsx`. Key export: `isFullScreenPath`.
+ * `components/artwork-mosaic-wall.tsx`. Key export: `isFullScreenPath`.
  */
 const FULL_SCREEN_PREFIXES = ["/request/", "/party/", "/crowd/", "/perform/crowd"] as const;
 
