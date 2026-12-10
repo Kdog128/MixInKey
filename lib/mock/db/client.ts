@@ -779,7 +779,7 @@ const RPC: Record<string, RpcFunction> = {
    * One 🔥/🧊 change, all or nothing (20261210020000_recs_record_reaction.sql): false, changing nothing, unless the
    * track's standing recs rows are exactly `p_standing` and (with `p_learned`) the taste is still at `p_taste_updated_at`.
    */
-  recs_record_reaction({ p_client_id, p_spotify_id, p_standing, p_row, p_learned, p_taste_updated_at }) {
+  recs_record_reaction({ p_client_id, p_spotify_id, p_standing, p_row, p_learned, p_overflow, p_taste_updated_at }) {
     const db = mockDb();
     const standing = (row: Row) =>
       row.client_id === p_client_id && row.context === "recs" && row.spotify_id === p_spotify_id && (row.reaction === "fire" || row.reaction === "ice");
@@ -800,8 +800,10 @@ const RPC: Record<string, RpcFunction> = {
     let profiles = db.tables.taste_profiles;
     if (p_learned != null) {
       profiles = profile
-        ? profiles.map((row) => (row === profile ? { ...row, learned: p_learned, updated_at: new Date().toISOString() } : row))
-        : [...profiles, materializeRow(MOCK_TABLES.taste_profiles, { client_id: p_client_id, learned: p_learned })];
+        ? profiles.map((row) =>
+            row === profile ? { ...row, learned: p_learned, recs_overflow: p_overflow ?? row.recs_overflow, updated_at: new Date().toISOString() } : row
+          )
+        : [...profiles, materializeRow(MOCK_TABLES.taste_profiles, { client_id: p_client_id, learned: p_learned, recs_overflow: p_overflow ?? undefined })];
     }
     db.tables = { ...db.tables, track_reactions: reactions, taste_profiles: profiles };
     markDirty();
