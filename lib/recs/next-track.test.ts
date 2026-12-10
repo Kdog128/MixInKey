@@ -790,12 +790,43 @@ describe("DJ sets and Beatport (production pair)", () => {
     expect(pick?.links?.beatport).toBeUndefined();
   });
 
+  describe("every passing pick is regraded before choosing", () => {
+    const at8A = (title: string, artist: string, key = "A Minor") => ({ url: "u", title, mix: "Extended Mix", artists: [artist], label: null, bpm: 126, key, release_date: null });
+
+    it("a lower-ranked pick that Beatport's key lifts above a shown one takes its place", async () => {
+      // Pressure Point ranks 5th on its analysed 9B; Beatport has it in 8A, the seed's own key.
+      const before = await run(seedOf(TRACK_2), withResearch({ beatportReleases: vi.fn(async () => new Map()) }), { count: 3 });
+      expect(before.tracks.map((t) => t.name)).not.toContain("PRESSURE POINT (Radio 1 Rip)");
+      const releases = vi.fn(async () => new Map([["pressure point::oto ferro", at8A("Pressure Point", "Oto Ferro")]]));
+      const after = await run(seedOf(TRACK_2), withResearch({ beatportReleases: releases }), { count: 3 });
+      expect(after.tracks.find((t) => t.name === "Pressure Point (Extended Mix)")).toMatchObject({ camelot: "8A" });
+    });
+
+    it("says why a pick is missing only when it would have been shown", async () => {
+      const releases = vi.fn(async () => new Map([["second wind::low tide club", at8A("Second Wind", "Low Tide Club", "F# Major")]]));
+      const outcome = await run(seedOf(TRACK_2), withResearch({ beatportReleases: releases }), { count: 3 });
+      expect(outcome.notes.join(" ")).not.toMatch(/Second Wind/);
+    });
+
+    it("schedules paid research only for the picks shown", async () => {
+      const beatportReleases = vi.fn<RecsProviders["beatportReleases"]>(async () => new Map());
+      const outcome = await run(seedOf(TRACK_2), withResearch({ beatportReleases }), { count: 3 });
+      const researched = beatportReleases.mock.calls.filter(([, options]) => options?.research !== false);
+      // The label graph also looks up the seed's own release (its label), on purpose; that's not a pick.
+      const picks = researched.flatMap(([tracks]) => tracks.map((t) => t.title)).filter((title) => title !== TRACK_2.name);
+      expect(picks.sort()).toEqual(outcome.tracks.map((t) => t.name).sort());
+      // The cache read covers more than the shown picks.
+      const read = beatportReleases.mock.calls.find(([, options]) => options?.research === false)!;
+      expect(read[0].length).toBeGreaterThan(outcome.tracks.length);
+    });
+  });
+
   it("passes the defer hook to research-backed providers", async () => {
     const defer = vi.fn();
     const p = withResearch();
     await run(seedOf(TRACK_2), p, { defer });
     expect(p.djSets).toHaveBeenCalledWith("DON’T BELIEVE IT", "John Summit, Absolutely", { defer });
-    expect(p.beatportReleases).toHaveBeenCalledWith(expect.any(Array), { defer });
+    expect(p.beatportReleases).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ defer }));
   });
 });
 
