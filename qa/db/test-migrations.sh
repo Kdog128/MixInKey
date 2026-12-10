@@ -10,8 +10,12 @@
 # 2. Applies, as `postgres`: qa/db/bootstrap.sql (Supabase-like roles, grants,
 #    auth.uid() stub) → qa/db/baseline-inferred.sql (the pre-existing tables)
 #    → qa/db/snapshot.sql (schema snapshot + test helpers) → every
-#    supabase/migrations/*.sql in name order → qa/db/assertions.sql, then
-#    each qa/db/assertions-*.sql (one per later feature) in name order.
+#    supabase/migrations/*.sql in name order, **twice** (production is
+#    migrated by hand, so every file must be safe to run again; the second
+#    pass fails on any `create` without `if not exists`/`or replace`, any
+#    unguarded `create policy`, or anything else that isn't re-runnable)
+#    → qa/db/assertions.sql, then each qa/db/assertions-*.sql (one per later
+#    feature) in name order.
 # 3. Prints every assertion as PASS/FAIL with a total. Exit 1 if any failed or
 #    a file didn't apply.
 # 4. Always stops the server and deletes the cluster (trap), unless KEEP_PGDATA=1.
@@ -60,11 +64,11 @@ apply() { # file
     cat "$ROOT/apply.err" >&2
     return 1
   fi
-  grep -v '^NOTICE' "$ROOT/apply.err" >&2 || true
+  grep -v 'NOTICE:' "$ROOT/apply.err" >&2 || true
 }
 
 apply "$DB_DIR/bootstrap.sql"
-apply "$DB_DIR/baseline-inferred.sql"
+apply "${BASELINE_SQL:-$DB_DIR/baseline-inferred.sql}"
 apply "$DB_DIR/snapshot.sql"
 
 shopt -s nullglob
@@ -74,6 +78,11 @@ echo "Applying ${#migrations[@]} migration(s) in order:"
 for file in "${migrations[@]}"; do
   apply "$file"
   echo "  ok  ${file#"$REPO"/}"
+done
+echo "Applying them all again (each must be safe to run twice):"
+for file in "${migrations[@]}"; do
+  apply "$file"
+  echo "  ok  ${file#"$REPO"/} (again)"
 done
 
 assert_status=0
@@ -101,3 +110,15 @@ if [ "$assert_status" != 0 ]; then
   exit 1
 fi
 [ "$failed" = 0 ] || exit 1
+
+# The read-only check the owner runs on production (docs/MIGRATIONS.md) must
+# find every object the files create, with RLS on: rows are
+# version|kind|name|present|rls_on|settings.
+missing=$("${PSQL[@]}" -At -F '|' -f "$DB_DIR/check-schema.sql" | awk -F '|' '$4 != "t" || ($2 == "table" && $5 != "t")')
+checked=$("${PSQL[@]}" -At -F '|' -f "$DB_DIR/check-schema.sql" | wc -l)
+if [ -n "$missing" ]; then
+  echo "check-schema.sql: missing objects or RLS off:" >&2
+  echo "$missing" >&2
+  exit 1
+fi
+echo "check-schema.sql: all $checked objects present, RLS on for every table"
