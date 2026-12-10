@@ -61,6 +61,10 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - **Recs lab** at `/recs-lab`: rate the 3 picks What's Next shows 👍/👎 for a golden set of seeds (the DON'T BELIEVE IT pair plus 20 house, UK garage and Afro house tracks), then **Score engine** to get one number from −1 to +1. Each run is saved with the engine version, so a change that makes picks worse shows up as a lower score next to the earlier ones. Changing a vote quickly saves the last one, and a seed whose run fails says why and offers **Try again**. The page is hidden from search engines and needs `RECS_LAB_TOKEN`.
 - `pnpm recs:score` prints the engine's score on the fixture golden set, and `pnpm test` fails if it drops below +0.80. Every recommendation PR reports it.
 
+#### Fixed
+
+- If the lab can't read its ratings or scores, it says so instead of showing an empty list, and **Score engine** no longer saves a score built without your ratings.
+
 ### One recommendation engine (recs part 4)
 
 Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `main`).

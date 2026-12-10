@@ -68,6 +68,18 @@ describe("/api/recs-lab", () => {
     expect(await res.json()).toEqual({ error: "Couldn't save the rating." });
   });
 
+  it("says when the ratings can't be loaded, and saves no score built without them", async () => {
+    const unread = () => new store.GoldenStoreError("Couldn't load the ratings.");
+    vi.spyOn(store, "listRatings").mockRejectedValue(unread());
+    const saveRun = vi.spyOn(store, "saveRun");
+    const scored = await call("POST", { action: "score" });
+    expect(scored.status).toBe(502);
+    expect(await scored.json()).toEqual({ error: "Couldn't load the ratings." });
+    expect(saveRun).not.toHaveBeenCalled();
+    const listed = await call("GET");
+    expect(listed.status).toBe(502);
+  });
+
   it("needs the lab key outside mock mode", async () => {
     vi.stubEnv("MOCK_APIS", "");
     vi.stubEnv("RECS_LAB_TOKEN", "");
