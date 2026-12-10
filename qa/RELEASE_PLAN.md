@@ -1,6 +1,6 @@
 # Release plan: open PRs, merge order, migrations and env vars
 
-Written 2026-12-10 00:05 UTC. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
+Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migration `100000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
 
 ## Where things stand
 
@@ -61,10 +61,11 @@ Never touch `sf7x7_*` tables; none of these files do.
 13. `20261209047000_share_scope_set_owner.sql`. Replaces `shared_gig()` so a tracklist token can't read the pool, and adds two restrictive RLS policies.
 14. `20261209080000_accounts_claim_all_tables.sql`. Replaces the two claim functions so the claim covers every table with a `client_id`.
 15. `20261209090000_backup_restore_replace.sql`. Adds `restore_backup_replace()`: a backup "replace" restore runs in one transaction and keeps feed publications, share links and venue links of gigs that come back. Until it's applied, Settings' replace restore answers "needs the database update" (merge still works).
+16. `20261209100000_taste_learned_patch.sql`. Adds `update_taste_learned()`: post-set reviews and thawing a track update learned taste signals in one statement, so a Reset at the same moment is kept. Until it's applied, they fall back to the previous read-and-save.
 
 **C. Mashups (Kdog128/MixInKey#37, merged to `main` 2026-12-10) — apply now:**
 
-16. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
+17. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of steps 14–15 is needed: the claim and the replace restore find `mashup_ideas` at run time.
 
 **Version collisions fixed** (owner request, 2026-12-09 23:33Z): `030000`, `050000` and `060000` were each used twice. Ours were renamed, SQL byte-identical:
 - `030000_dig_research_state` → `030500` (in 07b328f)
@@ -92,8 +93,8 @@ Results:
 
 | Run | Result |
 | --- | --- |
-| Version order (empty DB + inferred production schema) | **362 / 362 passed** (16 files, re-run after adding 090000) |
-| The real merge order above (A, then B, then C) | **355 / 355 passed** |
+| Version order (empty DB + inferred production schema) | **366 / 366 passed** (17 files, re-run after adding 100000) |
+| The real apply order: A, then C (already on `main`), then B | **366 / 366 passed** |
 | On a completely empty database (no production tables) | Fails at `020000_cycle_gigs` (`setlists` doesn't exist), as expected: these migrations extend production's existing tables. |
 
 **Not verified against the real production schema.** The VM has no Supabase credentials, and the live site doesn't ship the anon key, so I couldn't introspect production. To run the same check against the real schema (read-only, nothing applied to production):
