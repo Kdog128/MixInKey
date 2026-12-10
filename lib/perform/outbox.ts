@@ -16,6 +16,12 @@
  * refused session create drops its whole entry — so one bad entry can't
  * block the rest.
  *
+ * When this browser's storage refuses a write (full, or blocked), the
+ * sessions it couldn't take are held in memory for the page view, laid over
+ * what storage holds (so other tabs' entries still show and are never
+ * written away), so the log still uploads and `saved` still means the
+ * server has it; only a reload before the upload loses it.
+ *
  * Pure apart from the injected `store` and `send`. Used by
  * `lib/perform/use-perform-log.ts`. Key exports: `flushOutbox`, `enqueue`,
  * `pendingCount`, `readOutbox`, `writeOutbox`, `OUTBOX_KEY`, `Outbox`,
@@ -50,7 +56,15 @@ export interface OutboxStore {
   write(outbox: Outbox): void;
 }
 
-export function readOutbox(storage: Pick<Storage, "getItem">): Outbox {
+/**
+ * Per storage, for this page view: the sessions this page changed but the
+ * storage refused to hold, as they should read (null: removed). Reads lay
+ * them over what the storage holds now, so entries other tabs store
+ * meanwhile still show, and the next write that succeeds keeps them.
+ */
+const unsaved = new WeakMap<object, Map<string, OutboxEntry | null>>();
+
+function stored(storage: Pick<Storage, "getItem">): Outbox {
   try {
     const parsed: unknown = JSON.parse(storage.getItem(OUTBOX_KEY) ?? "{}");
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Outbox) : {};
@@ -59,12 +73,33 @@ export function readOutbox(storage: Pick<Storage, "getItem">): Outbox {
   }
 }
 
-export function writeOutbox(storage: Pick<Storage, "setItem" | "removeItem">, outbox: Outbox): void {
+export function readOutbox(storage: Pick<Storage, "getItem">): Outbox {
+  const outbox = stored(storage);
+  const held = unsaved.get(storage);
+  if (!held) return outbox;
+  const merged: Outbox = { ...outbox };
+  for (const [id, entry] of held) {
+    if (entry) merged[id] = entry;
+    else delete merged[id];
+  }
+  return merged;
+}
+
+export function writeOutbox(storage: Pick<Storage, "getItem" | "setItem" | "removeItem">, outbox: Outbox): void {
   try {
     if (Object.keys(outbox).length === 0) storage.removeItem(OUTBOX_KEY);
     else storage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
+    unsaved.delete(storage);
   } catch {
-    // Storage full or blocked: the log for this page view is best effort.
+    // Storage full or blocked: hold the sessions that differ from what it has, so this page view still uploads them.
+    const current = stored(storage);
+    const held = new Map(unsaved.get(storage));
+    for (const id of new Set([...Object.keys(current), ...Object.keys(outbox), ...held.keys()])) {
+      const mine = outbox[id] ?? null;
+      if (JSON.stringify(mine) === JSON.stringify(current[id] ?? null)) held.delete(id);
+      else held.set(id, mine);
+    }
+    unsaved.set(storage, held);
   }
 }
 

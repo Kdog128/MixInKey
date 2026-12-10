@@ -61,6 +61,60 @@ describe("outbox", () => {
     expect(readOutbox(fake)).toEqual({});
   });
 
+  it("still uploads what a full storage refused, and says saved only once the server has it", async () => {
+    const stored = new Map<string, string>();
+    const full = {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: () => {
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      },
+      removeItem: (k: string) => void stored.delete(k),
+    };
+    const store = { read: () => readOutbox(full), write: (next: Outbox) => writeOutbox(full, next) };
+    store.write(enqueue(store.read(), SESSION, { create, events: [event(1), event(2)] }));
+    expect(pendingCount(store.read())).toBe(3);
+
+    const offline = api(() => new Error("offline"));
+    expect(await flushOutbox(store, offline.send)).toBe("offline");
+    expect(pendingCount(store.read())).toBe(3);
+
+    const { calls, send } = api();
+    expect(await flushOutbox(store, send)).toBe("saved");
+    expect(calls).toEqual(["POST /api/perform/sessions", `POST /api/perform/sessions/${SESSION}/events ×2`]);
+    expect(store.read()).toEqual({});
+  });
+
+  it("while holding its own entries in memory, still sees and keeps what another tab stores", async () => {
+    const stored = new Map<string, string>();
+    let full = true;
+    const shared = {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (full) throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+        stored.set(k, v);
+      },
+      removeItem: (k: string) => void stored.delete(k),
+    };
+    const tab = { read: () => readOutbox(shared), write: (next: Outbox) => writeOutbox(shared, next) };
+    tab.write(enqueue(tab.read(), SESSION, { create, events: [event(1)] }));
+
+    // Space frees up, and another tab stores its own session's log.
+    full = false;
+    stored.set(OUTBOX_KEY, JSON.stringify(enqueue({}, OTHER, { create: { ...create, id: OTHER }, events: [event(2)] })));
+    expect(Object.keys(tab.read()).sort()).toEqual([SESSION, OTHER].sort());
+
+    // Offline: nothing is dropped, ours or theirs.
+    expect(await flushOutbox(tab, api(() => new Error("offline")).send)).toBe("offline");
+    expect(pendingCount(tab.read())).toBe(4);
+    expect(Object.keys(readOutbox(shared)).sort()).toEqual([SESSION, OTHER].sort());
+
+    const { calls, send } = api();
+    expect(await flushOutbox(tab, send)).toBe("saved");
+    expect(calls.filter((c) => c === "POST /api/perform/sessions")).toHaveLength(2);
+    expect(calls).toContain(`POST /api/perform/sessions/${OTHER}/events ×1`);
+    expect(stored.has(OUTBOX_KEY)).toBe(false);
+  });
+
   it("flushes in order: create, events in batches of 100 (with ISO times), then the end", async () => {
     const events = Array.from({ length: 150 }, (_, i) => event(i));
     const store = memory(enqueue({}, SESSION, { create, events, end: { ended_at: "2026-12-09T23:00:00.000Z" } }));
