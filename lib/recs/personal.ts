@@ -11,7 +11,9 @@
  * - a song the DJ 🔥'd: + `PERSONAL.song`; one they 🧊'd is left out;
  * - its artists' learned scores × `PERSONAL.artist`, capped at ± `PERSONAL.artistCap`;
  * - its styles' learned scores × `PERSONAL.style`, capped at ± `PERSONAL.styleCap`;
- * - in all at most ± `PERSONAL.cap`.
+ * - in all at most ± `PERSONAL.cap`;
+ * - played in one of the DJ's last `HISTORY_SETS` Perform sets: − `PERSONAL.played`,
+ *   so it sinks below fresh picks without disappearing ("In your set on 5 Dec").
  * The reason names the strongest signal that lifts it ("You 🔥'd Duskline");
  * negative taste only lowers a pick, unremarked.
  *
@@ -34,16 +36,20 @@ export interface PersonalSignals {
   songs: Record<string, PersonalReaction>;
   /** Spotify id → 🔥/🧊 (the browser's record, which has no titles). */
   ids: Record<string, PersonalReaction>;
+  /** Spotify id or `trackKey` → when (ISO) it was played in one of the DJ's last `HISTORY_SETS` Perform sets. */
+  played: Record<string, string>;
 }
 
-export const PERSONAL = { song: 0.15, artist: 0.03, artistCap: 0.12, style: 0.01, styleCap: 0.05, cap: 0.2 } as const;
+export const PERSONAL = { song: 0.15, artist: 0.03, artistCap: 0.12, style: 0.01, styleCap: 0.05, cap: 0.2, played: 0.25 } as const;
+/** Perform sets whose tracks are pushed down. */
+export const HISTORY_SETS = 3;
 
 /** Reactions read per visitor, newest first. */
 const REACTION_LIMIT = 500;
 /** `track_reactions.context` for reactions made on recommendations. */
 const CONTEXT = "recs";
 
-export const noSignals = (): PersonalSignals => ({ artists: {}, styles: {}, songs: {}, ids: {} });
+export const noSignals = (): PersonalSignals => ({ artists: {}, styles: {}, songs: {}, ids: {}, played: {} });
 
 export function hasSignals(signals: PersonalSignals | null | undefined): signals is PersonalSignals {
   return Boolean(signals && Object.values(signals).some((map) => Object.keys(map).length > 0));
@@ -71,10 +77,11 @@ export function personalLift(
   const style = strongest([...new Set(track.genres.map(foldText))].map((genre) => [genre, signals.styles[genre] ?? 0]));
   const artistLift = clamp((artist?.[1] ?? 0) * PERSONAL.artist, PERSONAL.artistCap);
   const styleLift = clamp((style?.[1] ?? 0) * PERSONAL.style, PERSONAL.styleCap);
-  const lift = clamp((song === "fire" ? PERSONAL.song : 0) + artistLift + styleLift, PERSONAL.cap);
+  const played = signals.played[track.id] ?? signals.played[trackKey(track.name, track.artist)];
+  const lift = clamp((song === "fire" ? PERSONAL.song : 0) + artistLift + styleLift, PERSONAL.cap) - (played ? PERSONAL.played : 0);
 
   // Only taste that lifts a pick is worth saying; a pick still shown despite a 🧊'd artist just ranks lower.
-  const reason =
+  const taste =
     song === "fire"
       ? "You 🔥'd this"
       : artistLift > 0 && artistLift >= styleLift
@@ -82,17 +89,48 @@ export function personalLift(
         : styleLift > 0
           ? `You lean into ${style![0]}`
           : null;
+  const reason = [taste, played && `In your set on ${dayOf(played)}`].filter(Boolean).join(" · ") || null;
   return { lift: Math.round(lift * 1000) / 1000, reason };
 }
 
-/** The visitor's learned taste and latest 🔥/🧊 per song, plus the browser's record (`local`). */
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** Tracks started in the DJ's last `HISTORY_SETS` Perform sets: Spotify id and `trackKey` → when. None if the tables are missing. */
+async function recentlyPlayed(db: Db, clientId: string): Promise<Record<string, string>> {
+  const sessions = await db
+    .from("perform_sessions")
+    .select("id")
+    .eq("client_id", clientId)
+    .eq("mode", "perform")
+    .order("started_at", { ascending: false })
+    .limit(HISTORY_SETS);
+  const ids = ((sessions.data ?? []) as Array<{ id: string }>).map((row) => row.id);
+  if (sessions.error || ids.length === 0) return {};
+  const events = await db
+    .from("perform_events")
+    .select("spotify_id, track, at")
+    .eq("client_id", clientId)
+    .eq("type", "track_started")
+    .in("session_id", ids)
+    .order("at", { ascending: false });
+  const played: Record<string, string> = {};
+  // `track` is Perform's snapshot (`trackSnapshotSchema`: spotify_id, name, artist, …).
+  for (const event of (events.data ?? []) as Array<{ spotify_id: string | null; track: { name?: string; artist?: string } | null; at: string }>) {
+    if (event.spotify_id) played[event.spotify_id] ??= event.at;
+    if (event.track?.name && event.track.artist) played[trackKey(event.track.name, event.track.artist)] ??= event.at;
+  }
+  return played;
+}
+
+/** The visitor's learned taste, latest 🔥/🧊 per song and recent sets, plus the browser's record (`local`). */
 export async function loadPersonalSignals(
   db: Db,
   clientId: string,
   local: Record<string, PersonalReaction> = {}
 ): Promise<PersonalSignals> {
-  const [taste, rows] = await Promise.all([
+  const [taste, played, rows] = await Promise.all([
     getTaste(db, clientId),
+    recentlyPlayed(db, clientId).catch(() => ({})),
     db
       .from("track_reactions")
       .select("spotify_id, title, artist, reaction")
@@ -102,7 +140,7 @@ export async function loadPersonalSignals(
       .limit(REACTION_LIMIT),
   ]);
   if (rows.error) throw new Error(`load reactions: ${rows.error.message}`);
-  const signals: PersonalSignals = { artists: taste.learned.artists, styles: taste.learned.styles, songs: {}, ids: { ...local } };
+  const signals: PersonalSignals = { artists: taste.learned.artists, styles: taste.learned.styles, songs: {}, ids: { ...local }, played };
   for (const row of (rows.data ?? []) as Array<{ spotify_id: string | null; title: string; artist: string; reaction: PersonalReaction }>) {
     // Newest first: the first reaction seen for a song is its latest.
     signals.songs[trackKey(row.title, row.artist)] ??= row.reaction;

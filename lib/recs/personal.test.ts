@@ -6,7 +6,7 @@ import { getRecommendations } from "@/lib/recs/engine";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
 import type { NextTrackSeed } from "@/lib/recs/next-track";
-import { loadPersonalSignals, noSignals, PERSONAL, personalLift, recordReaction, type PersonalSignals } from "@/lib/recs/personal";
+import { HISTORY_SETS, loadPersonalSignals, noSignals, PERSONAL, personalLift, recordReaction, type PersonalSignals } from "@/lib/recs/personal";
 
 const CLIENT = "33333333-3333-4333-8333-333333333333";
 const db = createMockSupabaseClient();
@@ -50,6 +50,36 @@ describe("personalLift", () => {
   });
 });
 
+describe("set history", () => {
+  it("pushes down a track from a recent set and says when it was played", () => {
+    const played = personalLift(signals({ played: { "static bloom::kilo harbor": "2026-12-05T22:10:00Z" } }), track);
+    expect(played).toEqual({ lift: -PERSONAL.played, reason: "In your set on 5 Dec" });
+    const both = personalLift(signals({ played: { x: "2026-12-05T22:10:00Z" }, artists: { duskline: 1 } }), track);
+    expect(both).toEqual({ lift: PERSONAL.artist - PERSONAL.played, reason: "You 🔥'd Duskline · In your set on 5 Dec" });
+  });
+
+  it(`reads the tracks started in the last ${HISTORY_SETS} Perform sets, not older ones or Chill`, async () => {
+    const session = async (id: string, started_at: string, mode = "perform") => {
+      await db.from("perform_sessions").insert({ id, client_id: CLIENT, mode, started_at });
+      return id;
+    };
+    const started = (session_id: string, spotify_id: string, title: string, artist: string, at: string) =>
+      db.from("perform_events").insert({ client_id: CLIENT, session_id, type: "track_started", spotify_id, track: { spotify_id, name: title, artist }, at });
+    const ids = ["0", "1", "2", "3"].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+    await session(ids[0], "2026-11-01T20:00:00Z"); // 4th most recent: too old
+    await session(ids[1], "2026-12-01T20:00:00Z");
+    await session(ids[2], "2026-12-03T20:00:00Z");
+    await session(ids[3], "2026-12-05T20:00:00Z");
+    const chill = await session("00000000-0000-4000-8000-000000000009", "2026-12-06T20:00:00Z", "chill");
+    await started(ids[0], "mock-old", "Old One", "Someone", "2026-11-01T21:00:00Z");
+    await started(ids[3], "mock-static-bloom", "Static Bloom", "Kilo Harbor", "2026-12-05T22:10:00Z");
+    await started(chill, "mock-chill", "Background", "Someone", "2026-12-06T21:00:00Z");
+
+    const { played } = await loadPersonalSignals(db, CLIENT);
+    expect(played).toEqual({ "mock-static-bloom": "2026-12-05T22:10:00Z", "static bloom::kilo harbor": "2026-12-05T22:10:00Z" });
+  });
+});
+
 describe("reactions in the shared Krate model", () => {
   it("records 🔥 like Dig: a track_reactions row and learned artist + style scores", async () => {
     await recordReaction(db, CLIENT, holdTheFloor, "fire");
@@ -87,5 +117,15 @@ describe("What's Next with reactions (production pair)", () => {
     expect(after.tracks[1].reason).toMatch(/· You 🔥'd this$/);
     expect(after.tracks.map((t) => t.spotify_id)).not.toContain("mock-late-checkout");
     expect(after.tracks).toHaveLength(3);
+  });
+
+  it("pushes a track played in a recent set below fresh picks", async () => {
+    const after = await next(signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }));
+    expect(after.tracks.map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)", "Pressure Point (Extended Mix)"]);
+    const longer = await getRecommendations(
+      { mode: "next", seeds: [seed], context: { pairedWith, personal: signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }) }, count: 6 },
+      { providers: mockProviders }
+    );
+    expect(longer.tracks.find((t) => t.name.startsWith("Static Bloom"))?.reason).toMatch(/· In your set on 5 Dec$/);
   });
 });

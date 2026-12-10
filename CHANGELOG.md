@@ -4,6 +4,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Library and set history in What's Next (recs part 7)
+
+#### Added
+
+- **In your library.** If you've scanned your music folder for the Prep library check, What's Next moves tracks you already own up and marks them **In your library**. The scan stays in your browser; only the list of picks is matched against it.
+- **Fresh picks over repeats.** Tracks you played in your last 3 Perform sets sink below fresh picks. When one still shows, its reason says when ("In your set on 5 Dec").
+
 ### 🔥/🧊 on What's Next (recs part 6)
 
 #### Added

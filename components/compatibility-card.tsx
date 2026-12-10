@@ -52,6 +52,9 @@ import { TracklistImport } from "@/components/tracklist-import";
 import { NextTrackEvidence } from "@/components/next-track-evidence";
 import { ReactionButtons } from "@/components/dig/reaction-buttons";
 import { readSetFeedback, useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
+import type { LibraryFile } from "@/lib/library/scan";
+import { lastLibrary } from "@/lib/library/store";
+import { LIBRARY_POOL, liftOwned } from "@/lib/recs/library";
 import {
   CollapsibleSection,
   SectionLayoutControl,
@@ -151,6 +154,8 @@ interface BridgeTracksResponse {
 const bridgeFetchInflight = new Map<string, Promise<BridgeTracksResponse>>();
 
 interface NextTrackResult {
+  /** Owned per the browser's library scan (`lib/recs/library.ts`). */
+  in_library?: boolean;
   spotify_id: string;
   name: string;
   artist: string;
@@ -178,6 +183,8 @@ interface NextTrackResponse {
 }
 
 interface NextTrackRequest {
+  /** Picks wanted (default 3); more when the card lifts owned tracks. */
+  count?: number;
   track2: {
     spotify_id: string;
     camelot: string;
@@ -557,6 +564,20 @@ function BridgeTracksSection({
   );
 }
 
+/** What's Next shows this many picks. */
+const NEXT_TRACK_COUNT = 3;
+let libraryFiles: Promise<LibraryFile[] | null> | null = null;
+/** The files of the library scan cached in this browser (Prep's library check), read once per page. */
+const localLibraryFiles = () => (libraryFiles ??= lastLibrary().then((l) => l?.files ?? null, () => null));
+
+/** What's Next as this DJ sees it: with a library scan in the browser, a few more picks and the owned ones lifted. */
+async function fetchNextTracksForDj(requestKey: string, body: NextTrackRequest, options?: { bust?: boolean }): Promise<NextTrackResponse> {
+  const files = await localLibraryFiles();
+  if (!files?.length) return fetchNextTracksOnce(requestKey, body, options);
+  const result = await fetchNextTracksOnce(`${requestKey}:library`, { ...body, count: LIBRARY_POOL }, options);
+  return { ...result, tracks: liftOwned(result.tracks, files, NEXT_TRACK_COUNT) };
+}
+
 // ─── What's Next ──────────────────────────────────────────────────────────────
 
 const REC_REACTIONS = ["fire", "ice"] as const;
@@ -594,7 +615,13 @@ function NextTrackRow({
           <KeyChip camelot={track.camelot} />
           {track.label && <span className="min-w-0 truncate text-[10px] text-muted-foreground/80">{track.label}</span>}
         </div>
-        <NextTrackEvidence reason={track.reason} source={track.source} sources={track.sources} links={track.links} />
+        <NextTrackEvidence
+          reason={track.reason}
+          source={track.source}
+          sources={track.sources}
+          links={track.links}
+          inLibrary={track.in_library}
+        />
       </div>
       {feedback && (
         <>
@@ -754,7 +781,7 @@ function NextTrackSection({
   async function reload() {
     setLoading(true);
     try {
-      show(await fetchNextTracksOnce(requestKey, requestBody, { bust: true }));
+      show(await fetchNextTracksForDj(requestKey, requestBody, { bust: true }));
     } catch {
       show(null);
     } finally {
@@ -773,7 +800,7 @@ function NextTrackSection({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ track: { spotify_id: track.spotify_id, name: track.name, artist: track.artist }, reaction }),
       }).catch(() => null);
-      show(await fetchNextTracksOnce(requestKey, requestBody, { bust: true }));
+      show(await fetchNextTracksForDj(requestKey, requestBody, { bust: true }));
     } catch {
       // Keep the current list; the reaction is saved in this browser either way.
     } finally {
@@ -785,7 +812,7 @@ function NextTrackSection({
     setLoading(true);
     try {
       const exclude = [...seenRef.current];
-      let next = await fetchNextTracksOnce(
+      let next = await fetchNextTracksForDj(
         requestKey,
         { ...requestBody, widen: true, exclude_spotify_ids: exclude },
         { bust: true }
@@ -793,7 +820,7 @@ function NextTrackSection({
       if (next.tracks.length === 0 && exclude.length > 0) {
         // Every verified pick has been shown: start the cycle again.
         seenRef.current.clear();
-        next = await fetchNextTracksOnce(requestKey, { ...requestBody, widen: true }, { bust: true });
+        next = await fetchNextTracksForDj(requestKey, { ...requestBody, widen: true }, { bust: true });
       }
       show(next);
     } catch {
@@ -810,7 +837,7 @@ function NextTrackSection({
     async function loadInitialNextTracks() {
       setLoading(true);
       try {
-        const results = await fetchNextTracksOnce(requestKey, requestBody);
+        const results = await fetchNextTracksForDj(requestKey, requestBody);
         if (cancelled) return;
         show(results);
       } catch {

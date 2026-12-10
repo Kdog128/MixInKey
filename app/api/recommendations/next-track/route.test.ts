@@ -84,6 +84,14 @@ describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
     }
   });
 
+  it("returns more picks when asked (the card lifts owned tracks from them), at most 10", async () => {
+    const six = await (await post({ track2, count: 6 })).json();
+    expect(six.tracks.length).toBeGreaterThan(3);
+    expect(six.tracks.length).toBeLessThanOrEqual(6);
+    const capped = await (await post({ track2, count: 50 })).json();
+    expect(capped.tracks.length).toBeLessThanOrEqual(10);
+  });
+
   it("rejects bad input", async () => {
     expect((await post({ track2: { ...track2, camelot: "nope" } })).status).toBe(400);
     expect((await post({ track2: { name: "x" } })).status).toBe(400);

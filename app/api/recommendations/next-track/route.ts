@@ -171,6 +171,7 @@ export async function POST(request: NextRequest) {
       energy?: unknown;
       popularity?: unknown;
       reactions?: unknown;
+      count?: unknown;
     };
     const seed = parseSeed(body.track2);
 
@@ -183,13 +184,15 @@ export async function POST(request: NextRequest) {
     }
 
     const excludeIds = parseExcludeIds(body.exclude_spotify_ids);
+    // A few more than 3 when the card lifts owned tracks from the browser's library scan (lib/recs/library.ts).
+    const count = typeof body.count === "number" && Number.isInteger(body.count) ? Math.min(10, Math.max(1, body.count)) : 3;
     const widen = body.widen === true;
     const [userToken, personal] = await Promise.all([
       getUserAccessToken().catch(() => null),
       personalSignals(request, parseReactions(body.reactions)),
     ]);
     // A signed-in DJ's own playlists and anyone's 🔥/🧊 make results personal: don't serve or store them via the shared cache.
-    const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken && !hasSignals(personal);
+    const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken && !hasSignals(personal) && count === 3;
     const pairedWith = parsePaired(body.paired_with);
     const energy = body.energy === "up" || body.energy === "down" || body.energy === "steady" ? body.energy : undefined;
     const popularity =
@@ -207,6 +210,7 @@ export async function POST(request: NextRequest) {
       {
         mode: "next",
         seeds: [seed],
+        count,
         context: { pairedWith, exclude: excludeIds, widen, userToken, energy, popularity, personal },
       },
       // DJ-set and Beatport research runs after the response; results show up next time.

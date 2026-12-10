@@ -2,12 +2,13 @@
 
 /**
  * Why a recommendation engine pick (`lib/recs/`) was suggested: its one-line
- * reason, badges for the two strongest sources that found it (all of them on
- * hover), and its source tracklist and Beatport links. Shared by What's Next
+ * reason, "In your library" when the DJ owns it, badges for the two strongest
+ * sources that found it (all of them on hover), and its source tracklist and
+ * Beatport links. Shared by What's Next
  * and Bridge Tracks (`compatibility-card.tsx`) and the Set Planner's
  * Recommended Next (`setlist-recommended-next.tsx`).
  */
-import { ExternalLink } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 import type { NextTrackPick, NextTrackSource } from "@/lib/recs/next-track";
 
 const SOURCE_BADGES: Record<NextTrackSource, string> = {
@@ -30,7 +31,11 @@ export function NextTrackEvidence({
   source,
   sources,
   links,
-}: Partial<Pick<NextTrackPick, "reason" | "source" | "sources" | "links">>) {
+  inLibrary = false,
+}: Partial<Pick<NextTrackPick, "reason" | "source" | "sources" | "links">> & {
+  /** The DJ owns it (matched to the browser's library scan): an "In your library" chip before the source badges. */
+  inLibrary?: boolean;
+}) {
   const all = [...new Set((sources ?? (source ? [source] : [])).map((s) => SOURCE_BADGES[s]).filter(Boolean))];
   const badges = all.slice(0, 2);
   return (
@@ -40,10 +45,16 @@ export function NextTrackEvidence({
           {reason}
         </p>
       )}
-      {(badges.length > 0 || links?.tracklist || links?.beatport) && (
+      {(inLibrary || badges.length > 0 || links?.tracklist || links?.beatport) && (
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {badges.length > 0 && (
+          {(inLibrary || badges.length > 0) && (
             <span className="inline-flex flex-wrap gap-1" title={all.length > badges.length ? `Found by ${all.join(", ")}` : undefined}>
+              {inLibrary && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-1.5 py-px text-[10px] font-semibold leading-tight text-emerald-300">
+                  <Check className="size-2.5" strokeWidth={3} aria-hidden="true" />
+                  In your library
+                </span>
+              )}
               {badges.map((badge) => (
                 <span
                   key={badge}
