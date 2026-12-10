@@ -269,8 +269,9 @@ function toPathSteps(
   });
 }
 
+/** The smallest window that covers `tolerance` (a fraction: 0.0635 needs 8%). */
 function tolerancePercent(tolerance: number): 6 | 8 | 10 {
-  const percent = Math.round(tolerance * 100);
+  const percent = Math.ceil(tolerance * 100 - 1e-6);
   if (percent <= 6) return 6;
   if (percent <= 8) return 8;
   return 10;
@@ -326,7 +327,8 @@ async function engineBridge(
   start: BridgeGraphNode,
   end: BridgeGraphNode
 ): Promise<BridgeResponse | null> {
-  if (!track1.name || !track1.artist || !track2.name || !track2.artist) return null;
+  // Without both tempos the engine can't check the hops' BPM, so the cache path decides.
+  if (!track1.name || !track1.artist || !track2.name || !track2.artist || track1.bpm <= 0 || track2.bpm <= 0) return null;
   const result = await getRecommendations(
     { mode: "bridge", seeds: [track1, track2], count: 3 },
     { providers: getProviders(), budgetMs: ENGINE_BUDGET_MS, defer: (task) => after(task) }

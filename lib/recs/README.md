@@ -3,8 +3,9 @@
 Server-side code that finds tracks to play next and proves they mix. Used by
 `app/api/recommendations/next-track` (the "What's Next" card on Compatibility
 and Recommended Next on the Set Planner, which excludes the whole set),
-`app/api/recommendations/agent` (AI picks), the MCP server at
-`app/api/mcp` (`docs/MCP.md`) and the recs lab at `/recs-lab`.
+`app/api/recommendations/bridge` (Bridge tracks), `app/api/recommendations/agent`
+(AI picks), the MCP server at `app/api/mcp` (`docs/MCP.md`) and the recs lab
+at `/recs-lab`.
 
 **Entry point:** `getRecommendations({ seeds, context, mode, count, sources? }, { providers })`
 in `engine.ts`, for every mode: `next` (What's Next), `bridge` (Bridge

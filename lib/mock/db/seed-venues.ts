@@ -31,16 +31,14 @@ export const DEMO_PAST_GIG = {
     ["23:55", "Overtime"],
     ["00:25", "Okada Ride"],
   ],
-  /** [venue-local time, reaction]. */
+  /** [venue-local time, a guest's batch of taps]. */
   crowd: [
-    ["22:15", "ice"],
-    ["22:20", "ice"],
-    ["23:10", "hands"],
-    ["23:35", "fire"],
-    ["23:36", "fire"],
-    ["23:40", "hands"],
-    ["00:00", "fire"],
-    ["00:05", "fire"],
+    ["22:15", { ice: 2 }],
+    ["23:10", { hands: 1 }],
+    ["23:35", { fire: 2 }],
+    ["23:40", { hands: 1 }],
+    ["00:00", { fire: 1 }],
+    ["00:05", { fire: 1 }],
   ],
   reviews: [
     ["Pirate Radio Sunday", "fire"],
@@ -135,11 +133,21 @@ export function seedDemoVenues(tables: MockTables, clientId: string, now: number
       position,
       source: "controller",
       spotify_id: track.id,
-      track: { spotify_id: track.id, title: track.title, artist: artistLine(track), bpm: reading.bpm, camelot: reading.camelot.label, genres: [...track.genres] },
+      // Phase 5's snapshot (`snapshotTrack` in lib/perform/model.ts); genres come from tracks_cache.
+      track: { spotify_id: track.id, name: track.title, artist: artistLine(track), image: null, bpm: reading.bpm, camelot_label: reading.camelot.label },
+      payload: {},
     });
   });
-  for (const [time, reaction] of past.crowd) {
-    rows("perform_events", { client_id: clientId, session_id: sessionId, type: "crowd_reaction", at: iso(at(time)), source: "crowd", payload: { reaction } });
+  // Phase 5 logs each guest's batch of taps as one event with `payload.counts`.
+  for (const [time, counts] of past.crowd) {
+    rows("perform_events", {
+      client_id: clientId,
+      session_id: sessionId,
+      type: "crowd_reaction",
+      at: iso(at(time)),
+      source: "crowd",
+      payload: { counts: { fire: 0, ice: 0, hands: 0, ...counts } },
+    });
   }
   for (const [title, reaction] of past.reviews) {
     const track = seedTrack(title);

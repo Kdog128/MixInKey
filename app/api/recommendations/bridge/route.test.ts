@@ -44,6 +44,11 @@ describe("POST /api/recommendations/bridge (MOCK_APIS=1)", () => {
     expect(data.alternatives.length).toBeGreaterThan(0);
   });
 
+  it("leaves a pair with an unknown tempo to the cache path, since the engine can't check the hops' BPM", async () => {
+    const data = await (await post({ track1, track2: { ...track2, bpm: 0 } })).json();
+    expect(data.path.some((s: { source?: string }) => s.source)).toBe(false);
+  });
+
   it("still says when the pair mixes directly", async () => {
     const data = await (await post({ track1, track2: { ...track2, camelot: "9A" } })).json();
     expect(data).toMatchObject({ complete: true, intermediateCount: 0 });

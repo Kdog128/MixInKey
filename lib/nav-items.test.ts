@@ -25,6 +25,7 @@ describe("nav items", () => {
       ["Perform", "/perform"],
       ["Compatibility", "/"],
       ["Studio", "/studio"],
+      ["Mashups", "/mashups"],
       ["Favorites", "/favorites"],
       ["Recommendations", "/recommendations"],
       ["History", "/history"],
@@ -49,6 +50,7 @@ describe("nav items", () => {
     ["/prep", "/prep"],
     ["/perform?set=local", "/perform"],
     ["/studio?task=x", "/studio"],
+    ["/mashups", "/mashups"],
     ["/favorites/", "/favorites"],
     ["/history", "/history"],
     ["/studio?task=abc", "/studio"],
@@ -62,7 +64,7 @@ describe("mobileNavLayout", () => {
   it("today: Dig, Plan, Prep, Perform in the bar; every tool in the sheet", () => {
     const { bar, sheet } = mobileNavLayout();
     expect(bar.map((i) => i.mobileLabel)).toEqual(["Dig", "Plan", "Prep", "Perform"]);
-    expect(sheet.map((i) => i.label)).toEqual(["Compatibility", "Studio", "Favorites", "Recommendations", "History", "Taste"]);
+    expect(sheet.map((i) => i.label)).toEqual(["Compatibility", "Studio", "Mashups", "Favorites", "Recommendations", "History", "Taste"]);
   });
 
   it("with all five stages built, the bar holds the stages and every tool moves to the sheet", () => {

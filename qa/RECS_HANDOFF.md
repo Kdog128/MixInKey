@@ -7,16 +7,20 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 
 | Part | Branch | Base | State |
 | --- | --- | --- | --- |
-| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** (Kdog128/MixInKey#3) |
-| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** (Kdog128/MixInKey#6) |
-| 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | **Merged** (Kdog128/MixInKey#9, with 2b) |
-| 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | **Merged into 2a** (Kdog128/MixInKey#11) |
-| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | Merged into 2a (Kdog128/MixInKey#28) after 2a reached `main`, so not live. Rescued to `main` by Kdog128/MixInKey#50 (another agent). |
-| 4. Unified engine | `murmur/recs-4-unified-engine` | recs-2a | Merged into recs-3 (Kdog128/MixInKey#32), then stranded; Kdog128/MixInKey#34 carries it. The `fix-set-planner-recommendations` agent merged `main` into it and is opening one PR from it into `main` (it carries Part 3 too). |
-| 5. Recs lab + golden set | `murmur/recs-5-lab` | recs-4 | PR open (`/recs-lab`, `pnpm recs:score`) |
-| 6+. Reactions, library/history, vibe, label graph, variety, new this week | — | recs-5 | Not started (owner's list, in that order) |
+| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** ([#3](https://github.com/Kdog128/MixInKey/pull/3)) |
+| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** ([#6](https://github.com/Kdog128/MixInKey/pull/6)) |
+| 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | **Merged** ([#9](https://github.com/Kdog128/MixInKey/pull/9)) |
+| 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | **Merged into 2a** ([#11](https://github.com/Kdog128/MixInKey/pull/11)), reached `main` with 2a |
+| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | Merged into 2a after 2a reached `main` ([#28](https://github.com/Kdog128/MixInKey/pull/28)); ships to `main` with part 4 |
+| 4. Unified engine | `murmur/recs-4-unified-engine` | `main` | PR open: parts 3 and 4 into `main` ([#65](https://github.com/Kdog128/MixInKey/pull/65); reviewed as [#28](https://github.com/Kdog128/MixInKey/pull/28) and [#32](https://github.com/Kdog128/MixInKey/pull/32)) |
+| 5. Recs lab + golden set | `murmur/recs-5-lab` | `main` | PR open ([#66](https://github.com/Kdog128/MixInKey/pull/66); contains #65, so its diff shrinks to part 5 once #65 merges) |
+| 6+. Reactions, library/history, vibe, label graph, variety, new this week | — | `main` | Not started (owner's list, in that order) |
 
-Merge order: recs-4 → `main` (Part 3 comes with it, or first via Kdog128/MixInKey#50) → 5 → 6+. No production database changes; the migrations below are files only.
+Every part targets `main`; no stacked bases. A part that needs the previous
+one branches from it but still opens its PR against `main`, so merging any
+of them can't strand the rest. Parts 3 and 4 were stranded when their stacked
+PRs merged into branches that were no longer headed to `main`. No production
+database changes; the migrations below are files only.
 
 ## Run it
 
@@ -36,7 +40,7 @@ in a no-key browser session stub `/api/tracks/metadata` and
 
 - Engine: `lib/recs/` (see `lib/recs/README.md`).
 - Route: `app/api/recommendations/next-track/route.ts`. Response:
-  `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]}, notes[] }`. Sources: `sets`, `beatport_chart`, `own_playlists`, `playlists`, `lastfm_track`, `lastfm_artist`, `cache`. Each pick has `source`, `reason`, optional `label` and `links: {tracklist?, beatport?}`.
+  `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]}, notes[] }`. Sources: `sets`, `beatport_chart`, `own_playlists`, `playlists`, `lastfm_track`, `lastfm_artist`, `cache`, `agent`. Each pick has `source`, `sources` (every source that found it, strongest first), `score`, `reason`, optional `label` and `links: {tracklist?, beatport?}`.
   Request adds optional `widen: true` and `exclude_spotify_ids` (re-roll; the Set Planner sends the whole set). Requests with exclusions skip the `next_track_cache` table.
 - UI: `NextTrackSection` in `components/compatibility-card.tsx` (compact list in the dashboard's right column; `pairedWith` = Track 1, label), `components/setlist-recommended-next.tsx` (Set Planner, one pick at a time), `components/next-track-evidence.tsx` (reason, the two strongest source badges with all of them on hover, and Tracklist/Beatport links, for What's Next, Bridge and the Set Planner) and `components/tracklist-import.tsx` (paste a set).
 - Quality bar: `grade()` in `lib/recs/next-track.ts` (`QUALITY_WEIGHTS`, `MIN_STYLE`, `MIN_QUALITY`) + `lib/recs/style.ts`. Request takes `paired_with` (Track 1) so neither track nor any mashup part comes back.
