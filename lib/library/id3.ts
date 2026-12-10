@@ -130,11 +130,11 @@ function strings(encoding: number, b: Uint8Array): string[] {
 
 const isFrameId = (b: Uint8Array, i: number, n: number) => b.length >= i + n && /^[A-Z0-9]+$/.test(ascii(b, i, i + n));
 
-/** Does a v2.4 frame (or the padding, or the end of the tag) start at `pos`? */
-async function frameStartsAt(src: Source, pos: number, stop: number): Promise<boolean> {
-  if (pos >= stop) return pos === stop;
+/** What starts at `pos` in a v2.4 tag: a frame, the padding (a zero byte), the tag's end, or nothing that fits (null). */
+async function startAt(src: Source, pos: number, stop: number): Promise<"frame" | "padding" | "end" | null> {
+  if (pos >= stop) return pos === stop ? "end" : null;
   const b = await src.read(pos, 4);
-  return b[0] === 0 || isFrameId(b, 0, 4);
+  return b[0] === 0 ? "padding" : isFrameId(b, 0, 4) ? "frame" : null;
 }
 
 /** The ID3v2 tag starting at `at`, or null when there is none. `end` is the offset just past it (footer included). */
@@ -176,7 +176,15 @@ export async function readId3v2(src: Source, at = 0): Promise<{ fields: TagField
     if (version === 4) {
       const plain = u32be(h, 4);
       if (h.subarray(4, 8).some((b) => b & 0x80)) frameSize = plain; // can't be syncsafe
-      else if (plain !== frameSize && !(await frameStartsAt(source, bodyStart + frameSize, stop)) && (await frameStartsAt(source, bodyStart + plain, stop))) frameSize = plain;
+      else if (plain !== frameSize) {
+        // iTunes wrote plain sizes. Take the plain one when the syncsafe one leads nowhere and the plain one leads somewhere,
+        // or when the syncsafe one only lands on a zero (often just the frame's own text padding) and the plain one on the next frame.
+        const viaSyncsafe = await startAt(source, bodyStart + frameSize, stop);
+        if (viaSyncsafe !== "frame" && viaSyncsafe !== "end") {
+          const viaPlain = await startAt(source, bodyStart + plain, stop);
+          if (viaSyncsafe === null ? viaPlain !== null : viaPlain === "frame" || viaPlain === "end") frameSize = plain;
+        }
+      }
     }
     if (bodyStart + frameSize > stop) break;
     pos = bodyStart + frameSize;

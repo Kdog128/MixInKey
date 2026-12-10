@@ -90,7 +90,7 @@ function entry(title: string, artist: string, mix: string | null | undefined): E
 function versionKey(credit: string): string {
   const words = credit
     .split(" ")
-    .filter((w) => w && !VERSION_FILLER.has(w) && !/^\d{4}$/.test(w) && !/^[a-z]$/.test(w))
+    .filter((w) => w && !VERSION_FILLER.has(w) && !/^\d{4}$/.test(w))
     .map((w) => (w === "rmx" ? "remix" : w));
   const named = words.filter((w) => w !== "remix");
   return [...new Set(named.length ? named : words)].sort().join(" ");

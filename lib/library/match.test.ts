@@ -36,6 +36,9 @@ describe("matchLibrary versions", () => {
     ["Umoya (Black Coffee Remix)", "Umoya (Black Coffee Rmx)", "equivalent"],
     ["Umoya (Black Coffee Remix)", "Umoya (Extended Mix)", "different"],
     ["Umoya (Black Coffee Remix)", "Umoya (Shimza Remix)", "different"],
+    // Remixers told apart only by an initial.
+    ["Umoya (DJ A Remix)", "Umoya (DJ B Remix)", "different"],
+    ["Umoya (DJ A Remix)", "Umoya (DJ A Extended Remix)", "equivalent"],
     ["Umoya (Black Coffee Remix)", "Umoya (Black Coffee Dub)", "different"],
     ["Umoya (Radio Edit)", "Umoya", "different"],
     ["Umoya (Dub)", "Umoya (Dub Mix)", "equivalent"],

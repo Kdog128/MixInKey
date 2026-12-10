@@ -96,6 +96,13 @@ describe("ID3v2", () => {
     expect(await read(bytes(tag, mpegAudio()))).toMatchObject({ title: "ÿÿ Ölmix", artist: "Grouped" });
   });
 
+  it("tolerates an iTunes plain v2.4 size whose syncsafe reading lands on a zero inside the frame", async () => {
+    // Plain 256 reads as syncsafe 128, and byte 128 of this text frame is its NUL padding.
+    const title = bytes(id3Text(0, "Padded Title"), zeros(256 - id3Text(0, "Padded Title").length));
+    const tag = id3Tag(4, [bytes("TIT2", be32(256), [0, 0], title), id3Frame(4, "TPE1", id3Text(3, "Next Frame"))]);
+    expect(await read(bytes(tag, mpegAudio()))).toMatchObject({ title: "Padded Title", artist: "Next Frame" });
+  });
+
   it("tolerates iTunes' plain (non-syncsafe) v2.4 frame sizes", async () => {
     const comment = id3Text(3, "x".repeat(300));
     const tag = id3Tag(4, [
