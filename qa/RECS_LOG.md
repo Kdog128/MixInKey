@@ -102,6 +102,7 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
   - Medium: the bridge tolerance was rounded instead of rounded up.
   - Low: bench now keeps the pair out, looks wider per seed before applying its bonus, and agent-only requests say why there are no AI picks. A fresh AI re-roll excludes what was shown, and the bridge target no longer leaks into `seed.originals`.
   - 4 new regression tests fail on the old code. The Set Planner and mashup findings belong to those agents' code and are left to them.
+- 2026-12-10T00:42Z Merged `main` after Kdog128/MixInKey#50 shipped Part 3 (AI picks + MCP) on its own. Conflicts were docs only: `CHANGELOG.md`, `lib/recs/README.md` and this log. Kept this branch's side of each, since `main`'s versions predate Part 4. The Part 3 changelog section and the handoff now credit #50. Kdog128/MixInKey#65 is now Part 4 alone.
 
 ## Set Planner recommendations (`murmur/w/mixinkey/github/291210863/fix-set-planner-recommendations`)
 

@@ -11,8 +11,8 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 | 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** ([#6](https://github.com/Kdog128/MixInKey/pull/6)) |
 | 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | **Merged** ([#9](https://github.com/Kdog128/MixInKey/pull/9)) |
 | 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | **Merged into 2a** ([#11](https://github.com/Kdog128/MixInKey/pull/11)), reached `main` with 2a |
-| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | Merged into 2a after 2a reached `main` ([#28](https://github.com/Kdog128/MixInKey/pull/28)); ships to `main` with part 4 |
-| 4. Unified engine | `murmur/recs-4-unified-engine` | `main` | PR open: parts 3 and 4 into `main` ([#65](https://github.com/Kdog128/MixInKey/pull/65); reviewed as [#28](https://github.com/Kdog128/MixInKey/pull/28) and [#32](https://github.com/Kdog128/MixInKey/pull/32)) |
+| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | **Merged** into `main` through [#50](https://github.com/Kdog128/MixInKey/pull/50) (first merged into 2a as [#28](https://github.com/Kdog128/MixInKey/pull/28), after 2a had reached `main`) |
+| 4. Unified engine | `murmur/recs-4-unified-engine` | `main` | PR open ([#65](https://github.com/Kdog128/MixInKey/pull/65); first reviewed as [#32](https://github.com/Kdog128/MixInKey/pull/32)) |
 | 5. Recs lab + golden set | `murmur/recs-5-lab` | `main` | PR open ([#66](https://github.com/Kdog128/MixInKey/pull/66); contains #65, so its diff shrinks to part 5 once #65 merges) |
 | 6+. Reactions, library/history, vibe, label graph, variety, new this week | — | `main` | Not started (owner's list, in that order) |
 
