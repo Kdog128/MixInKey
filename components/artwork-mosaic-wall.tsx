@@ -300,16 +300,10 @@ function CyclingTile({
   const urlARef = useRef(urlA);
   const urlBRef = useRef(urlB);
 
-  useEffect(() => {
-    setUrlA(initialUrlA);
-    setUrlB(initialUrlB);
-    setShowB(false);
-    setLoadedA(false);
-    setLoadedB(false);
-    loadedARef.current = false;
-    loadedBRef.current = false;
-    pendingRef.current = null;
-  }, [initialUrlA, initialUrlB]);
+  // No reset effect on new initial URLs: the wall re-keys tiles when the
+  // layout changes, so each tile mounts fresh. (A reset effect here used to
+  // clear `loaded` after a cached cover had already fired onLoad, leaving the
+  // tile blank until its first cycle.)
 
   useEffect(() => {
     showBRef.current = showB;
@@ -416,6 +410,9 @@ function CyclingTile({
           alt=""
           decoding="async"
           referrerPolicy="no-referrer"
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0 && !loadedARef.current) handleLoad("A");
+          }}
           onLoad={() => handleLoad("A")}
           onError={() => handleError("A", urlA)}
           className="absolute inset-0 size-full object-cover transition-opacity ease-in-out"
@@ -434,6 +431,9 @@ function CyclingTile({
           decoding="async"
           loading="lazy"
           referrerPolicy="no-referrer"
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0 && !loadedBRef.current) handleLoad("B");
+          }}
           onLoad={() => handleLoad("B")}
           onError={() => handleError("B", urlB)}
           className="absolute inset-0 size-full object-cover transition-opacity ease-in-out"
@@ -476,7 +476,7 @@ export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWal
     const initialPairs = buildInitialPairs(assignments, uniqueUrls);
 
 
-    return { uniqueUrls, initialPairs };
+    return { uniqueUrls, initialPairs, layoutKey: `${tileCount}:${uniqueUrls.length}` };
   }, [artworkUrls, tileCount]);
 
   if (!active) return null;
@@ -499,7 +499,7 @@ export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWal
           <div className="absolute inset-0 grid auto-rows-min grid-cols-6 content-start gap-2 p-3 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12">
             {gridLayout.initialPairs.map((pair, tileIndex) => (
               <CyclingTile
-                key={tileIndex}
+                key={`${gridLayout.layoutKey}-${tileIndex}`}
                 tileIndex={tileIndex}
                 initialUrlA={pair.urlA}
                 initialUrlB={pair.urlB}
