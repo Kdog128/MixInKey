@@ -255,17 +255,20 @@ export async function closeParty(db: Db, clientId: string, gigId: string): Promi
   await revokeShareTokens(db, clientId, { gig_id: gigId }, "collab", fail);
 }
 
-/** The gig's party link (null while off) and its suggestions: pending ones first (oldest first), then the 20 decided most recently. */
+/**
+ * The gig's party link (null while off) and its suggestions: pending ones
+ * first (oldest first, up to 300), then the 20 decided most recently. Two
+ * queries, so however many a gig has had, new ones still show.
+ */
 export async function partyQueue(db: Db, clientId: string, gigId: string): Promise<{ token: string | null; suggestions: GuestRequest[] }> {
   await ownGig(db, clientId, gigId);
   const token = await currentShareToken(db, clientId, { gig_id: gigId }, "collab", fail);
-  const data = await rows(
-    db.from("guest_requests").select(REQUEST_COLUMNS).eq("client_id", clientId).eq("gig_id", gigId).eq("kind", "collab").order("created_at", { ascending: true }).limit(300),
-    "load suggestions"
-  );
-  const all = ((data ?? []) as Record<string, unknown>[]).map(toGuestRequest);
-  const decided = all.filter((r) => r.status !== "pending").sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? ""));
-  return { token, suggestions: [...all.filter((r) => r.status === "pending"), ...decided.slice(0, 20)] };
+  const suggestions = () => db.from("guest_requests").select(REQUEST_COLUMNS).eq("client_id", clientId).eq("gig_id", gigId).eq("kind", "collab");
+  const [pending, decided] = await Promise.all([
+    rows(suggestions().eq("status", "pending").order("created_at", { ascending: true }).limit(300), "load suggestions"),
+    rows(suggestions().neq("status", "pending").order("decided_at", { ascending: false, nullsFirst: false }).limit(20), "load decided suggestions"),
+  ]);
+  return { token, suggestions: [...(pending ?? []), ...(decided ?? [])].map((row) => toGuestRequest(row as Record<string, unknown>)) };
 }
 
 const importTrack = (track: GuestTrack) => ({
