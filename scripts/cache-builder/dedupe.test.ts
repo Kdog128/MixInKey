@@ -94,6 +94,14 @@ describe("duplicateGroups and planMerge", () => {
     expect(plan.patch).toEqual({ release_date: "2026-04-10", genres: ["tech house"] });
   });
 
+  it("takes version facts (ISRC, length, Deezer id) only from the same version, song facts from any", () => {
+    const extended = row("0aL5jEWqfIwNDB3tdzyzH4", "Cola - Extended Mix", "CamelPhat", { bpm: 122, camelot_label: "2B" });
+    const radio = row("1aL5jEWqfIwNDB3tdzyzH4", "Cola (Radio Edit)", "CamelPhat", { isrc: "GBCPZ1700001", duration_ms: 180_000, deezer_id: "1", release_date: "2017-06-23" });
+    expect(planMerge([radio, extended]).patch).toEqual({ release_date: "2017-06-23" });
+    const sameVersion = row("1790000003", "Cola – Extended Mix", "CamelPhat", { isrc: "GBCPZ1700002", duration_ms: 400_000 });
+    expect(planMerge([sameVersion, extended]).patch).toEqual({ isrc: "GBCPZ1700002", duration_ms: 400_000 });
+  });
+
   it("never touches the kept row's own values", () => {
     const plan = planMerge([itunesRow, { ...spotifyRow, release_date: "2026-04-09" }]);
     expect(plan.patch.release_date).toBeUndefined();

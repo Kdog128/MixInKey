@@ -143,8 +143,9 @@ export async function audioFeatures(spotifyIds: string[]): Promise<Map<string, F
   const out = new Map<string, Features>();
   for (let i = 0; i < spotifyIds.length; i += 40) {
     const batch = spotifyIds.slice(i, i + 40);
-    const data = await getJson<{ content?: RbFeature[] }>("reccobeats", `${RB}/audio-features?ids=${batch.join(",")}`);
-    for (const f of data?.content ?? []) {
+    // A failed batch throws: an empty map would read as "no features" and reject the tracks for good.
+    const data = await must<{ content?: RbFeature[] }>("reccobeats", `${RB}/audio-features?ids=${batch.join(",")}`);
+    for (const f of data.content ?? []) {
       const id = spotifyIdOf(f.href);
       if (!id) continue;
       const key = f.key != null && f.mode != null && f.key >= 0 ? getCamelotKey(f.key, f.mode) : null;
@@ -185,10 +186,10 @@ interface DzTrack {
   album?: { cover_xl?: string; release_date?: string };
 }
 
-/** Deezer's copy of a recording: 30 s preview, BPM (often 0), release date, cover. */
+/** Deezer's copy of a recording: 30 s preview, BPM (often 0), release date, cover. Null when Deezer doesn't have it; throws when Deezer can't be reached. */
 export async function deezerByIsrc(isrc: string): Promise<DeezerTrack | null> {
-  const t = await getJson<DzTrack>("deezer", `${DZ}/track/isrc:${encodeURIComponent(isrc)}`);
-  if (!t?.id) return null;
+  const t = await must<DzTrack>("deezer", `${DZ}/track/isrc:${encodeURIComponent(isrc)}`);
+  if (!t.id) return null;
   return {
     id: String(t.id),
     title: t.title ?? "",

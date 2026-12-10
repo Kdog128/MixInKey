@@ -66,6 +66,8 @@ export async function getJson<T>(source: Source, url: string, init: RequestInit 
     if (!res) return null;
     const data = (await res.json().catch(() => null)) as (T & { error?: { code?: number } }) | null;
     if (source === "deezer" && data?.error) {
+      // 800 "no data" is an answer (not on Deezer); 4 is the quota, worth one wait; anything else failed.
+      if (data.error.code === 800) return data;
       if (data.error.code !== 4) return null;
       await sleep(5000);
       continue;

@@ -125,16 +125,23 @@ export interface MergePlan {
   patch: Partial<CacheRow>;
 }
 
-const FILLABLE = ["artwork_url", "release_date", "isrc", "popularity", "deezer_id", "duration_ms", "label"] as const;
+/** Facts about the song, fine to take from any version. */
+const SONG_FIELDS = ["artwork_url", "release_date", "popularity", "label"] as const;
+/** Facts about one version (an extended mix's ISRC, length and Deezer copy aren't the radio edit's). */
+const VERSION_FIELDS = ["isrc", "deezer_id", "duration_ms"] as const;
+
+/** Same version: the same title as credited once quotes, case and punctuation are folded ("DON’T" = "DON'T"). */
+const sameVersion = (a: CacheRow, b: CacheRow) => foldText(a.title ?? "") === foldText(b.title ?? "");
 
 export function planMerge(group: CacheRow[]): MergePlan {
   // BPM/key first, whatever else the other rows have: the patch never copies BPM/key, and a kept row
   // without them would take the recording out of the pool.
   const [keep, ...rest] = [...group].sort((a, b) => Number(hasBpmKey(b)) - Number(hasBpmKey(a)) || rowScore(b) - rowScore(a));
   const patch: Partial<CacheRow> = {};
-  for (const field of FILLABLE) {
+  for (const field of [...SONG_FIELDS, ...VERSION_FIELDS]) {
     if (keep[field] != null && keep[field] !== "") continue;
-    const donor = rest.find((row) => row[field] != null && row[field] !== "");
+    const versionOnly = (VERSION_FIELDS as readonly string[]).includes(field);
+    const donor = rest.find((row) => row[field] != null && row[field] !== "" && (!versionOnly || sameVersion(keep, row)));
     if (donor) Object.assign(patch, { [field]: donor[field] });
   }
   if (!keep.genres?.length) {

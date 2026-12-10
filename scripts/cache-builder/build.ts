@@ -12,7 +12,7 @@ import { RecordingIndex, titleKey } from "./dedupe";
 import { ESSENTIA_PROFILE } from "./essentia";
 import { laneQuotas, LANES, type LaneName } from "./lanes";
 import { canonicalVersion, consensus, foldBpm, rejectReason, type Consensus, type RejectReason, type Vote, type VoteSource } from "./quality";
-import type { SourceReadings } from "./schema";
+import { hasBpmKey, type SourceReadings } from "./schema";
 import {
   acousticBrainzVote,
   artistCatalog,
@@ -442,10 +442,14 @@ export async function recheckLow(run: Run): Promise<void> {
   run.opts.save();
 }
 
+/**
+ * Recordings already covered: rows with BPM/key. A row without them (an iTunes fallback, a failed
+ * lookup) doesn't block a better copy, which `applyStaged` then inserts and merges it into.
+ */
 export function knownRecordings(state: BuilderState): RecordingIndex<string> {
   const known = new RecordingIndex<string>();
   for (const row of [...(state.snapshot?.rows ?? []), ...Object.values(state.staged)]) {
-    if (row.title && row.artist && !row.canonical_id) known.add({ title: row.title, artist: row.artist, isrc: row.isrc }, row.spotify_id);
+    if (row.title && row.artist && !row.canonical_id && hasBpmKey(row)) known.add({ title: row.title, artist: row.artist, isrc: row.isrc }, row.spotify_id);
   }
   return known;
 }

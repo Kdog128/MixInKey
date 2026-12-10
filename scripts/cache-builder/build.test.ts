@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const keys = vi.hoisted(() => ({ getsongbpm: false, soundnet: false }));
 
-const provider = vi.hoisted(() => ({ down: false }));
+const provider = vi.hoisted(() => ({ down: false, featuresDown: false }));
 
 vi.mock("./sources", () => {
   const fail = () => {
@@ -19,7 +19,7 @@ vi.mock("./sources", () => {
       { spotifyId: "0aL5jEWqfIwNDB3tdzyzH4", title: "SAY MY NAME", artists: ["Bomel"], isrc: "FR0000000001", durationMs: 200_000, popularity: 40 },
       { spotifyId: "1aL5jEWqfIwNDB3tdzyzH4", title: "SAY MY NAME (Radio Edit)", artists: ["Bomel"], isrc: "FR0000000002", durationMs: 180_000, popularity: 10 },
     ]),
-    audioFeatures: vi.fn(async (ids: string[]) => new Map(ids.map((id) => [id, { bpm: 120, camelot: "7B", energy: 0.8, danceability: 0.8, instrumentalness: 0.1 }]))),
+    audioFeatures: vi.fn(async (ids: string[]) => provider.featuresDown ? fail() : new Map(ids.map((id) => [id, { bpm: 120, camelot: "7B", energy: 0.8, danceability: 0.8, instrumentalness: 0.1 }]))),
     deezerByIsrc: vi.fn(async () => null),
     similarArtists: vi.fn(async () => []),
     deezerPlaylists: vi.fn(async () => (provider.down ? fail() : [])),
@@ -31,7 +31,7 @@ vi.mock("./sources", () => {
   };
 });
 
-import { discover, nextArtist, processArtist, recheckLow, tieBreak, type Run } from "./build";
+import { discover, knownRecordings, nextArtist, processArtist, recheckLow, tieBreak, type Run } from "./build";
 import { RecordingIndex } from "./dedupe";
 import type { Vote, VoteSource } from "./quality";
 import { emptyState } from "./state";
@@ -133,6 +133,7 @@ describe("recheckLow", () => {
 describe("processArtist and discover", () => {
   beforeEach(() => {
     provider.down = false;
+    provider.featuresDown = false;
   });
 
   it("counts staged tracks in the round as they're staged (canonical version only)", async () => {
@@ -159,5 +160,26 @@ describe("processArtist and discover", () => {
     provider.down = false;
     expect(await discover(r, "house")).toBe(true);
     expect(r.state.scanned).toEqual(["discover:house:house music"]);
+  });
+
+  it("keeps the artist for a later run when the feature lookup fails, instead of rejecting its tracks", async () => {
+    provider.featuresDown = true;
+    const r = run();
+    await expect(processArtist(r, { name: "Bomel", lane: "house", via: "test", priority: 1 })).rejects.toThrow("provider down");
+    expect(r.state.artistsDone.bomel).toBeUndefined();
+    expect(r.state.rejected).toEqual({});
+  });
+
+  it("stages a Spotify copy of a recording production only has as an incomplete fallback", async () => {
+    const r = run();
+    const itunes = {
+      spotify_id: "1790000004", artist: "Bomel", title: "SAY MY NAME", bpm: null, musical_key: null, camelot_label: null, source: null,
+      popularity: null, genres: null, artwork_url: null, release_date: null, cached_at: null, lookup_attempted_at: null, essentia_attempted_at: null,
+    };
+    r.state.snapshot = { at: new Date().toISOString(), rows: [itunes] };
+    r.known = knownRecordings(r.state);
+    expect(r.known.find({ title: "SAY MY NAME", artist: "Bomel" })).toBeUndefined();
+    await processArtist(r, { name: "Bomel", lane: "house", via: "test", priority: 1 });
+    expect(Object.keys(r.state.staged)).toEqual(["0aL5jEWqfIwNDB3tdzyzH4"]);
   });
 });

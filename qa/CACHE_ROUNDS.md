@@ -366,15 +366,16 @@ Best: DON'T BELIEVE IT — John Summit, Absolutely (100). Worst: Say Something �
 
 ## Re-scored after review fixes (2026-12-10)
 
-Code review on Kdog128/MixInKey#116 found two scoring problems and a looser confidence rule than the brief asks for. All three are fixed, and every round has been re-scored on its own staged rows (round ≤ N):
+Code review on Kdog128/MixInKey#116 found three scoring problems and a looser confidence rule than the brief asks for. All are fixed, and every round has been re-scored on its own staged rows (round ≤ N):
 
 - What's Next picks are alternatives, not a sequence. Each is now checked against the seed for key/BPM; before, each was checked against the previous pick. Bridge hops are still checked hop to hop.
 - A pick whose cached row has empty genre tags now falls back to its artist's tags, as the engine does.
+- A bridge's last edge (last hop, or the start for a direct path, into the target) is held to the same key/BPM rule as the hops; it was unchecked.
 - **High confidence now needs the same two sources to agree on both BPM and key.** Before, a BPM majority and a key majority from different sources were enough. 11 staged rows dropped to low: **668 of 1,969 (33.9 %)** high, was 679 (34.5 %).
 
 | Round | 0 | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Panel (re-scored) | 40.2 | 80.5 | 85.0 | 85.0 | 85.0 | 85.0 |
+| Panel (re-scored) | 40.2 | 80.6 | 85.1 | 85.1 | 85.1 | 85.1 |
 
 The conclusion holds. Rounds 3–5 are flat (now exactly), for the reasons in the round 5 notes: the What's Next cache step is starved by the search budget, and Bridge is genre-blind.
 

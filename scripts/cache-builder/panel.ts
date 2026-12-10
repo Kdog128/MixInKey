@@ -288,7 +288,8 @@ export function panelProviders(state: BuilderState, pool: CacheRow[]): RecsProvi
       );
     },
     async lookupAnalysis(id) {
-      const f = await remember(state, `features:${id}`, async () => (await audioFeatures([id])).get(id) ?? null);
+      // A failed lookup isn't remembered (remember only stores answers) and counts as no analysis.
+      const f = await remember(state, `features:${id}`, async () => (await audioFeatures([id])).get(id) ?? null).catch(() => null);
       return { bpm: f?.bpm ?? null, camelot: f?.camelot ? parseMusicalKeyString(f.camelot) : null };
     },
     cachePool: async () => usable as TracksCacheRow[],
@@ -353,14 +354,19 @@ async function scorePicks(
     const lead = foldText(primaryArtist(pick.artist));
     if (usedArtists.has(lead)) failed.push("artist repeat");
     usedArtists.add(lead);
-    const a = parseMusicalKeyString(previous.camelot);
-    const b = parseMusicalKeyString(pick.camelot);
-    if (!a || !b || getKeyCompatibility(a, b).type === "incompatible" || bpmGap(previous.bpm, pick.bpm) > MAX_MIX_GAP) failed.push("key/BPM");
+    if (!mixes(previous, pick)) failed.push("key/BPM");
     if (mode === "path") previous = { bpm: pick.bpm, camelot: pick.camelot };
     scored.push({ name: pick.name, artist: pick.artist, bpm: pick.bpm, camelot: pick.camelot, source: pick.source, failed });
   }
   return scored;
 }
+/** Compatible keys and BPM within `MAX_MIX_GAP` (half/double time counts). */
+function mixes(from: { bpm: number; camelot: string }, to: { bpm: number; camelot: string }): boolean {
+  const a = parseMusicalKeyString(from.camelot);
+  const b = parseMusicalKeyString(to.camelot);
+  return Boolean(a && b) && getKeyCompatibility(a!, b!).type !== "incompatible" && bpmGap(from.bpm, to.bpm) <= MAX_MIX_GAP;
+}
+
 const points = (picks: ScoredPick[]) => picks.reduce((sum, p) => sum + RULES - p.failed.length, 0);
 
 export async function runPanel(
@@ -410,7 +416,10 @@ export async function runPanel(
       start,
       "path"
     );
-    const bridgeScore = !path?.complete ? 0 : hops.length === 0 ? 1 : points(hops) / (RULES * hops.length);
+    // The last edge (last hop, or the start for a direct path, into the target) is held to the same key/BPM rule.
+    const last = inner.at(-1) ?? { bpm: start.bpm, camelot: parseMusicalKeyString(start.camelot)! };
+    const lastEdgeMixes = Boolean(path?.complete) && mixes({ bpm: last.bpm, camelot: last.camelot.label }, end);
+    const bridgeScore = !path?.complete ? 0 : (points(hops) + Number(lastEdgeMixes)) / (RULES * hops.length + 1);
     const score = 0.6 * (points(whatsNext) / (RULES * WHATS_NEXT_SLOTS)) + 0.4 * bridgeScore;
     const result = { seed: `${seed.track.name} — ${seed.track.artist}`, whatsNext, bridge: { complete: Boolean(path?.complete), hops }, score };
     results.push(result);
