@@ -215,7 +215,7 @@ export const MOCK_TABLES = {
     ],
     primaryKey: ["id"],
     notNull: [
-      "client_id", "gig_id", "kind", "status", "stage", "log", "counts", "input", "attempts",
+      "client_id", "kind", "status", "stage", "log", "counts", "input", "attempts",
       "created_at", "updated_at", "candidates", "cursor", "searches",
     ],
     defaults: {
@@ -234,7 +234,8 @@ export const MOCK_TABLES = {
       searches: value(0),
     },
     references: {
-      gig_id: gigRef("cascade"),
+      // 20261210050000_research_runs_outlive_gig.sql: runs (and the spend the caps count) outlive their gig.
+      gig_id: gigRef("set null"),
       cached_from: { table: "research_runs", column: "id", onDelete: "set null" },
     },
     clientScoped: true,
