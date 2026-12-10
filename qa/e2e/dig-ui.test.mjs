@@ -162,6 +162,8 @@ test("previews: a failed load can be retried, a refused resume shows Play, one t
     await player.getByText("No preview available for this track").waitFor();
     await row(0).getByRole("button", { name: "Play 30-second preview" }).click();
     await row(0).getByRole("button", { name: "Pause preview" }).waitFor();
+    // The playing row's waveform lights up what's been played.
+    await row(0).locator("[data-waveform=ready] svg path").nth(1).waitFor({ state: "attached" });
 
     // Paused, then the browser refuses to resume: the row offers Play again, not Pause.
     await row(0).getByRole("button", { name: "Pause preview" }).click();

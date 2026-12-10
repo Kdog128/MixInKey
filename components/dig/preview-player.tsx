@@ -145,8 +145,9 @@ export function PreviewPlayerProvider({ children }: { children: React.ReactNode 
 
   return (
     <PlayerContext.Provider value={api}>
-      {children}
+      {/* Rows' waveforms read the progress too; only `usePreviewProgress` callers re-render on each tick. */}
       <ProgressContext.Provider value={progress}>
+        {children}
         <PreviewBar />
       </ProgressContext.Provider>
     </PlayerContext.Provider>
