@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AudioLines, Loader2, Mic, Search } from "lucide-react";
 import { MashupMatchRow, type SaveTargets } from "@/components/mashups/mashup-match";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
@@ -40,41 +40,50 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
   const [result, setResult] = useState<FindResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Bumped when the track or mode changes, so a search still running for the old ones is dropped. */
+  const searchRef = useRef(0);
 
   const features = picked?.features;
   const ready = picked != null && features?.bpm != null && features.camelot != null;
 
+  /** Clears the matches, and any search still running, for the previous track or mode. */
+  function reset() {
+    searchRef.current++;
+    setResult(null);
+    setBusy(false);
+    setError(null);
+  }
+
   async function pick(track: TrackResult) {
     setPicked({ track, features: null });
-    setResult(null);
-    setError(null);
+    reset();
     const found = await fetchFeatures(track);
     setPicked((current) => (current?.track.id === track.id ? { track, features: found ?? { bpm: null, camelot: null, musical_key: null, genres: [] } } : current));
   }
 
   async function find() {
     if (!picked || !ready) return;
+    const id = ++searchRef.current;
     setBusy(true);
     setError(null);
     try {
-      setResult(
-        await findMashups({
-          want,
-          seed: {
-            spotify_id: picked.track.id,
-            title: picked.track.name,
-            artist: picked.track.artist,
-            bpm: features.bpm!,
-            camelot: features.camelot!.label,
-            image: storableImage(picked.track.image),
-            genres: features.genres.slice(0, 20),
-          },
-        })
-      );
+      const found = await findMashups({
+        want,
+        seed: {
+          spotify_id: picked.track.id,
+          title: picked.track.name,
+          artist: picked.track.artist,
+          bpm: features.bpm!,
+          camelot: features.camelot!.label,
+          image: storableImage(picked.track.image),
+          genres: features.genres.slice(0, 20),
+        },
+      });
+      if (id === searchRef.current) setResult(found);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't search for mashups");
+      if (id === searchRef.current) setError(err instanceof Error ? err.message : "Couldn't search for mashups");
     } finally {
-      setBusy(false);
+      if (id === searchRef.current) setBusy(false);
     }
   }
 
@@ -103,7 +112,7 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
                   checked={checked}
                   onChange={() => {
                     setWant(value);
-                    setResult(null);
+                    reset();
                   }}
                   className="absolute inset-0 cursor-pointer appearance-none rounded-xl opacity-0"
                 />
@@ -123,7 +132,7 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
           onSelect={(track) => void pick(track)}
           onClear={() => {
             setPicked(null);
-            setResult(null);
+            reset();
           }}
           bpm={features?.bpm ?? null}
           musicalKey={features?.camelot?.label ?? null}

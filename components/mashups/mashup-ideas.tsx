@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import { ArrowRight, Blend, DatabaseZap, Loader2, Plus, Trash2, Wand2 } from "lucide-react";
 import { Artwork, PartChip } from "@/components/mashups/mashup-match";
@@ -80,7 +80,16 @@ export function MashupIdeaCard({ idea, onDelete, gigId }: { idea: MashupIdea; on
 }
 
 /** Ideas with removal, newest first. */
-export function MashupIdeaList({ ideas, onChange, gigId }: { ideas: MashupIdea[]; onChange: (ideas: MashupIdea[]) => void; gigId?: string }) {
+export function MashupIdeaList({
+  ideas,
+  onChange,
+  gigId,
+}: {
+  ideas: MashupIdea[];
+  /** The ideas' state setter: a removal applies to the latest list, not the one shown when it was clicked. */
+  onChange: Dispatch<SetStateAction<MashupIdea[] | null>>;
+  gigId?: string;
+}) {
   const [error, setError] = useState<string | null>(null);
   return (
     <>
@@ -93,7 +102,7 @@ export function MashupIdeaList({ ideas, onChange, gigId }: { ideas: MashupIdea[]
             onDelete={() => {
               setError(null);
               deleteIdea(idea.id)
-                .then(() => onChange(ideas.filter((i) => i.id !== idea.id)))
+                .then(() => onChange((current) => current?.filter((i) => i.id !== idea.id) ?? null))
                 .catch((err: unknown) => setError(err instanceof Error ? err.message : "Couldn't remove the idea"));
             }}
           />
