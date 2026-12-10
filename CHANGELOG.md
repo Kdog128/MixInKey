@@ -6,6 +6,8 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### Phase 16 — Mashup and acapella finder
 
+Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `main`).
+
 - **Mashups** (new, under Tools): pick a track and choose **Find vocals** (you have the instrumental) or **Find instrumentals** (you have the vocal).
 - **Ranked by fit:** matches are within 3 BPM, in the same or a compatible key, ranked by key fit, tempo, genre and energy. A score and chips show why each one fits.
 - **Key shifts:** when pitching the vocal makes the keys mix (e.g. "Vocal −1 → 8A"), the finder says so. It uses the same key-shift rules as Compatibility and the Set Planner.
