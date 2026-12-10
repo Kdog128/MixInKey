@@ -1,5 +1,6 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { parseMusicalKeyString } from "@/lib/camelot";
 import { cachedAgentPicks, agentRecommend } from "@/lib/recs/agent/run";
 import { getProviders } from "@/lib/recs/providers";
 import { readVisitorClientId } from "@/lib/visitor-id";
@@ -51,6 +52,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Send seeds with spotify_id, name, artist, camelot and bpm." }, { status: 400 });
   }
   const { cached_only: cachedOnly, ...agentRequest } = parsed.data;
+  // A key grading can't parse would fail the run after it's paid for: refuse it first.
+  const badKey = agentRequest.seeds.find((s) => !parseMusicalKeyString(s.camelot));
+  if (badKey) {
+    return NextResponse.json({ error: `Invalid Camelot key: ${badKey.camelot}` }, { status: 400 });
+  }
 
   if (cachedOnly) {
     return NextResponse.json((await cachedAgentPicks(agentRequest)) ?? { status: "ok", picks: [], cached: false });
