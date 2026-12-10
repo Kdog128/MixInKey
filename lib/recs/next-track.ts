@@ -732,8 +732,21 @@ function fromSets(run: Run, sets: DjSet[], seeds: SetTrack[], now: number): Cand
   }));
 }
 
-/** The remixer named in a title ("Witch Doctor (Hot Since 82 Remix)" → "Hot Since 82"), or null. */
-const remixerIn = (title: string) => title.match(/[([]\s*([^)\]]+?)\s+(?:remix|rework|re-?edit|edit)\s*[)\]]/i)?.[1]?.trim() ?? null;
+/** Words that name a version, not a remixer: "(Radio Edit)" is no one's remix. */
+const VERSION_NAME = /^(?:radio|extended|club|original|single|album|short|clean|explicit|vip|dub|re)$/i;
+
+/**
+ * The remixer named in a title, "Witch Doctor (Hot Since 82 Remix)" or
+ * "Witch Doctor - Hot Since 82 Remix" → "Hot Since 82"; null when there's
+ * none, or the credit is a version ("Radio Edit").
+ */
+function remixerIn(title: string): string | null {
+  const credit =
+    title.match(/[([]\s*([^)\]]+?)\s+(?:remix|rework|re-?edit|edit)\b[^)\]]*[)\]]/i) ??
+    title.match(/\s[-–—]\s+([^-–—()[\]]+?)\s+(?:remix|rework|re-?edit|edit)\b/i);
+  const remixer = credit?.[1]?.trim();
+  return remixer && !VERSION_NAME.test(remixer) ? remixer : null;
+}
 
 /**
  * The label & remixer graph around the seed: remixes its artists made for
@@ -742,7 +755,7 @@ const remixerIn = (title: string) => title.match(/[([]\s*([^)\]]+?)\s+(?:remix|r
  */
 async function fromLabelGraph(run: Run, title: string, artist: string, release: BeatportRelease | null): Promise<Candidate[]> {
   const artists = splitArtists(artist).slice(0, 2);
-  const remixer = (release?.mix && /\b(?:remix|edit|rework)\b/i.test(release.mix) ? release.mix.replace(/\s+(?:remix|edit|rework)$/i, "") : null) ?? remixerIn(title);
+  const remixer = (release?.mix ? remixerIn(`(${release.mix})`) : null) ?? remixerIn(title);
   const [remixes, byRemixer, onLabel] = await Promise.all([
     Promise.all(artists.map((a) => run.providers.remixesBy(a).catch(() => []))),
     remixer ? run.providers.artistTopTracks(remixer, 10).catch(() => []) : [],
