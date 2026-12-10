@@ -14,11 +14,13 @@
  * track stays in the set. Other sets have only this local record, which later
  * Plan features read to weigh suggestions (🔥 artists up, 🧊 tracks out).
  * When each reaction was made is kept alongside (`mixinkey:set-feedback-at`),
- * so What's Next can let a newer reaction from another device win.
+ * so What's Next can let a newer reaction from another device win. Undoing a
+ * failed change (`holdSetFeedback`) puts back the old time too, so it doesn't
+ * count as a new reaction.
  *
  * Key exports: `SetReaction`, `SET_FEEDBACK_KEY`, `SET_FEEDBACK_AT_KEY`,
  * `parseSetFeedback`, `readSetFeedback`, `readSetFeedbackTimes`,
- * `writeSetFeedback`, `useSetFeedback`.
+ * `writeSetFeedback`, `holdSetFeedback`, `useSetFeedback`.
  */
 import { useSyncExternalStore } from "react";
 
@@ -70,17 +72,14 @@ export function readSetFeedbackTimes(): Readonly<Record<string, string>> {
   }
 }
 
-/** Sets (or with null, clears) one track's reaction, noting when. */
-export function writeSetFeedback(spotifyId: string, reaction: SetReaction | null): SetFeedback {
+/** Sets (or with null, clears) one track's reaction, made `at` (now by default; null: not known). */
+export function writeSetFeedback(spotifyId: string, reaction: SetReaction | null, at: string | null = new Date().toISOString()): SetFeedback {
   const next: Record<string, SetReaction> = { ...readSetFeedback() };
   const times: Record<string, string> = { ...readSetFeedbackTimes() };
-  if (reaction) {
-    next[spotifyId] = reaction;
-    times[spotifyId] = new Date().toISOString();
-  } else {
-    delete next[spotifyId];
-    delete times[spotifyId];
-  }
+  if (reaction) next[spotifyId] = reaction;
+  else delete next[spotifyId];
+  if (reaction && at) times[spotifyId] = at;
+  else delete times[spotifyId];
   try {
     localStorage.setItem(SET_FEEDBACK_KEY, JSON.stringify(next));
     localStorage.setItem(SET_FEEDBACK_AT_KEY, JSON.stringify(times));
@@ -89,6 +88,13 @@ export function writeSetFeedback(spotifyId: string, reaction: SetReaction | null
   }
   for (const listener of listeners) listener();
   return readSetFeedback();
+}
+
+/** A way to put one track's reaction and its time back exactly as they are now, e.g. when a change fails. */
+export function holdSetFeedback(spotifyId: string): () => void {
+  const reaction = readSetFeedback()[spotifyId] ?? null;
+  const at = readSetFeedbackTimes()[spotifyId] ?? null;
+  return () => void writeSetFeedback(spotifyId, reaction, at);
 }
 
 function subscribe(listener: () => void): () => void {
