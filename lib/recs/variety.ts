@@ -20,6 +20,20 @@ interface Pick {
   compatibility?: { type: string };
 }
 
+/** Every credited artist of a pick, folded, so "MEDUZA" and "Meduza, Becky Hill" share one. */
+const artistsOf = (pick: { artist: string }) => splitArtists(pick.artist).map(foldText);
+
+/** The best pick per artist (by any credited artist), in rank order, with no wildcard: bench's list. */
+export function onePerArtist<T extends { artist: string }>(ranked: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return ranked.filter((pick) => {
+    const artists = artistsOf(pick);
+    if (artists.some((a) => seen.has(a))) return false;
+    artists.forEach((a) => seen.add(a));
+    return true;
+  });
+}
+
 /** `count` picks from `ranked` (best first): one per artist, with a wildcard in every third slot. */
 export function varied<T extends Pick>(ranked: readonly T[], count: number): Array<T & { wildcard?: true }> {
   const seen = new Set<string>();
