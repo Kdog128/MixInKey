@@ -24,6 +24,16 @@ export const has = {
   soundnet: () => Boolean(process.env.RAPIDAPI_KEY?.trim()),
 };
 
+/** A provider request that failed (network, 4xx/5xx after retries), as opposed to an empty answer. */
+export class ProviderError extends Error {}
+
+/** `getJson`, throwing on failure, for lookups whose empty answer gets recorded as final (artist done, query scanned). */
+async function must<T>(source: Parameters<typeof getJson>[0], url: string, init?: RequestInit): Promise<T> {
+  const data = await getJson<T>(source, url, init);
+  if (data == null) throw new ProviderError(`${source} request failed: ${url.replace(/api_key=[^&]+/, "api_key=…")}`);
+  return data;
+}
+
 const spotifyIdOf = (href?: string) => href?.match(/track\/([0-9A-Za-z]{22})/)?.[1] ?? null;
 /** Same name, case-insensitively; punctuation counts ("$inna" is not "Inna"). */
 const sameName = (a: string, b: string) => straightenQuotes(a).trim().toLowerCase() === straightenQuotes(b).trim().toLowerCase();
@@ -57,14 +67,14 @@ function toCatalogTrack(t: RbTrack): CatalogTrack[] {
 
 /** ReccoBeats artist with this exact (folded) name; the biggest catalogue when several share it. */
 export async function findArtist(name: string): Promise<{ id: string; name: string } | null> {
-  const data = await getJson<{ content?: Array<{ id: string; name: string }> }>(
+  const data = await must<{ content?: Array<{ id: string; name: string }> }>(
     "reccobeats",
     `${RB}/artist/search?${new URLSearchParams({ searchText: name, size: "10" })}`
   );
-  const matches = (data?.content ?? []).filter((a) => sameName(a.name, name)).slice(0, 3);
+  const matches = (data.content ?? []).filter((a) => sameName(a.name, name)).slice(0, 3);
   if (matches.length < 2) return matches[0] ?? null;
   const sizes = await Promise.all(
-    matches.map(async (a) => (await getJson<{ totalElements?: number }>("reccobeats", `${RB}/artist/${a.id}/track?size=1`))?.totalElements ?? 0)
+    matches.map(async (a) => (await must<{ totalElements?: number }>("reccobeats", `${RB}/artist/${a.id}/track?size=1`)).totalElements ?? 0)
   );
   return matches[sizes.indexOf(Math.max(...sizes))];
 }
@@ -73,12 +83,13 @@ export async function findArtist(name: string): Promise<{ id: string; name: stri
 export async function artistCatalog(artistId: string, maxPages: number): Promise<CatalogTrack[]> {
   const tracks: CatalogTrack[] = [];
   for (let page = 0; page < maxPages; page++) {
-    const data = await getJson<{ content?: RbTrack[]; totalPages?: number }>(
+    // A failed page throws rather than returning a partial catalogue that would be recorded as complete.
+    const data = await must<{ content?: RbTrack[]; totalPages?: number }>(
       "reccobeats",
       `${RB}/artist/${artistId}/track?size=50&page=${page}`
     );
-    tracks.push(...(data?.content ?? []).flatMap(toCatalogTrack));
-    if (!data || page + 1 >= (data.totalPages ?? 0)) break;
+    tracks.push(...(data.content ?? []).flatMap(toCatalogTrack));
+    if (page + 1 >= (data.totalPages ?? 0)) break;
   }
   return tracks;
 }
@@ -208,18 +219,18 @@ export interface PlaylistHit {
 
 /** Public user playlists matching a genre term. */
 export async function deezerPlaylists(query: string, limit = 10): Promise<PlaylistHit[]> {
-  const data = await getJson<{ data?: Array<{ id: number; title: string; nb_tracks: number }> }>(
+  const data = await must<{ data?: Array<{ id: number; title: string; nb_tracks: number }> }>(
     "deezer",
     `${DZ}/search/playlist?${new URLSearchParams({ q: query, limit: String(limit) })}`
   );
-  return (data?.data ?? []).map((p) => ({ id: String(p.id), title: p.title, size: p.nb_tracks }));
+  return (data.data ?? []).map((p) => ({ id: String(p.id), title: p.title, size: p.nb_tracks }));
 }
 
 /** Lead artists of a playlist's tracks with how often each appears. */
 export async function deezerPlaylistArtists(playlistId: string, limit = 200): Promise<Map<string, number>> {
-  const data = await getJson<{ data?: DzTrack[] }>("deezer", `${DZ}/playlist/${playlistId}/tracks?limit=${limit}`);
+  const data = await must<{ data?: DzTrack[] }>("deezer", `${DZ}/playlist/${playlistId}/tracks?limit=${limit}`);
   const counts = new Map<string, number>();
-  for (const t of data?.data ?? []) {
+  for (const t of data.data ?? []) {
     const name = t.artist?.name?.trim();
     if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
   }
@@ -259,13 +270,14 @@ const GENRE_WORDS =
 /** Catch-all shop categories some MusicBrainz importers add ("hip hop rnb and dance hall", "pop and chart"). */
 const IMPORTER_TAGS = /\band (?:dance ?hall|chart)\b|^(?:dance|electronic) and /i;
 
-/** Community genre tags for an artist (MusicBrainz search, 1 request per second). */
-export async function musicBrainzTags(name: string): Promise<string[]> {
+/** Community genre tags for an artist (MusicBrainz search, 1 request per second); null when the request failed. */
+export async function musicBrainzTags(name: string): Promise<string[] | null> {
   const data = await getJson<{ artists?: Array<{ name: string; score?: number; tags?: Array<{ name: string; count: number }> }> }>(
     "musicbrainz",
     `https://musicbrainz.org/ws/2/artist?${new URLSearchParams({ query: `artist:"${name}"`, limit: "3", fmt: "json" })}`,
     { headers: { "User-Agent": MUSICBRAINZ_USER_AGENT, Accept: "application/json" } }
   );
+  if (!data) return null;
   const artist = data?.artists?.find((a) => sameName(a.name, name) && (a.score ?? 0) >= 90);
   return (artist?.tags ?? [])
     .filter((t) => t.count >= 0 && GENRE_WORDS.test(t.name) && !IMPORTER_TAGS.test(t.name))
@@ -276,8 +288,8 @@ export async function musicBrainzTags(name: string): Promise<string[]> {
 
 // ── Keyed sources (skipped when their env vars are missing) ─────────────────
 
-/** Genre tags: Last.fm when keyed, else MusicBrainz. */
-export async function artistGenres(name: string): Promise<string[]> {
+/** Genre tags: Last.fm when keyed, else MusicBrainz; null when MusicBrainz couldn't be reached (don't record it). */
+export async function artistGenres(name: string): Promise<string[] | null> {
   if (has.lastfm()) {
     await pace("lastfm");
     const tags = await fetchLastFmArtistGenres(name).catch(() => []);
@@ -300,22 +312,22 @@ export async function similarArtists(name: string, limit = 15): Promise<Array<{ 
 export async function lastFmTagArtists(tag: string, limit = 50): Promise<string[]> {
   const key = process.env.LASTFM_API_KEY?.trim();
   if (!key) return [];
-  const data = await getJson<{ topartists?: { artist?: Array<{ name?: string }> } }>(
+  const data = await must<{ topartists?: { artist?: Array<{ name?: string }> } }>(
     "lastfm",
     `https://ws.audioscrobbler.com/2.0/?${new URLSearchParams({ method: "tag.gettopartists", tag, limit: String(limit), api_key: key, format: "json" })}`
   );
-  return (data?.topartists?.artist ?? []).flatMap((a) => (a.name ? [a.name] : []));
+  return (data.topartists?.artist ?? []).flatMap((a) => (a.name ? [a.name] : []));
 }
 
 /** Last.fm `tag.getTopTracks`: lead artists of the tag's most-listened tracks. */
 export async function lastFmTagTrackArtists(tag: string, limit = 100): Promise<string[]> {
   const key = process.env.LASTFM_API_KEY?.trim();
   if (!key) return [];
-  const data = await getJson<{ tracks?: { track?: Array<{ artist?: { name?: string } }> } }>(
+  const data = await must<{ tracks?: { track?: Array<{ artist?: { name?: string } }> } }>(
     "lastfm",
     `https://ws.audioscrobbler.com/2.0/?${new URLSearchParams({ method: "tag.gettoptracks", tag, limit: String(limit), api_key: key, format: "json" })}`
   );
-  return (data?.tracks?.track ?? []).flatMap((t) => (t.artist?.name ? [t.artist.name] : []));
+  return (data.tracks?.track ?? []).flatMap((t) => (t.artist?.name ? [t.artist.name] : []));
 }
 
 /** Lead artists of public Spotify playlists for a genre term; empty when Spotify won't show contents. */

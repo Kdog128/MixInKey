@@ -12,12 +12,21 @@ import { cleanTitle, foldText, straightenQuotes, versionRank } from "@/lib/recs/
 import { hasBpmKey, isSpotifyId, type CacheRow } from "./schema";
 
 /** VIP and dub mixes are different records to a DJ, though `cleanTitle` strips them like edit names. */
-const DISTINCT_MIX = /\b(vip|dub)\b/i;
+const DISTINCT_MIXES = ["vip", "dub"];
 
-/** Title with versions and feat. credits stripped, folded for comparison; VIP and dub mixes stay apart. */
+const words = (text: string, word: string) => text.split(" ").filter((w) => w === word).length;
+
+/**
+ * Title with versions and feat. credits stripped, folded for comparison. A VIP
+ * or dub qualifier that `cleanTitle` stripped is kept as a tag, so "X (VIP)"
+ * stays apart from "X"; the same word in the song's own name ("Dub Be Good To
+ * Me") isn't a qualifier.
+ */
 export function titleKey(title: string): string {
-  const mix = straightenQuotes(title).match(DISTINCT_MIX)?.[1].toLowerCase();
-  return `${foldText(cleanTitle(title))}${mix ? ` [${mix}]` : ""}`;
+  const clean = foldText(cleanTitle(title));
+  const raw = foldText(title);
+  const mixes = DISTINCT_MIXES.filter((mix) => words(raw, mix) > words(clean, mix));
+  return mixes.length ? `${clean} [${mixes.join(" ")}]` : clean;
 }
 
 /** Every credited name, split on commas, "&", " x ", feat./with. */

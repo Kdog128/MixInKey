@@ -121,7 +121,7 @@ type Analyze = (previewUrl: string) => Promise<{ bpm: number; camelot: string } 
  */
 async function resolve(title: string, artist: string, pool: CacheRow[], analyze: Analyze): Promise<PanelTrack | null> {
   const want = { title, artist };
-  const genres = await artistGenres(primaryArtist(artist));
+  const genres = (await artistGenres(primaryArtist(artist))) ?? [];
   const cached = pool.find((r) => r.title && r.artist && hasBpmKey(r) && sameRecording(want, { title: r.title, artist: r.artist }));
   // Rows may carry only `musical_key` ("A minor"); the panel stores Camelot labels.
   const cachedKey = cached ? parseMusicalKeyString(cached.camelot_label ?? cached.musical_key ?? "") : null;
@@ -160,7 +160,7 @@ export async function initPanel(pool: CacheRow[], analyze: Analyze, log: (line: 
   const resolved: Array<{ note: string; track: PanelTrack; paired: PanelTrack | null }> = [];
   for (const seed of PANEL_SEEDS) {
     const track = seed.known
-      ? { ...seed.known, album: "", genres: await artistGenres(primaryArtist(seed.artist)) }
+      ? { ...seed.known, album: "", genres: (await artistGenres(primaryArtist(seed.artist))) ?? [] }
       : await resolve(seed.title, seed.artist, pool, analyze);
     const paired = seed.after ? await resolve(seed.after.title, seed.after.artist, pool, analyze) : null;
     if (track) track.genres = [...new Set([seed.genre, ...track.genres])];
@@ -257,7 +257,7 @@ export function panelProviders(state: BuilderState, pool: CacheRow[]): RecsProvi
       ),
     artistGenres: (artist) => {
       const known = state.artistGenres[foldText(artist)];
-      return known ? Promise.resolve(known) : remember(state, `genres:${foldText(artist)}`, () => artistGenres(artist));
+      return known ? Promise.resolve(known) : remember(state, `genres:${foldText(artist)}`, async () => (await artistGenres(artist)) ?? []);
     },
     async trackGenres(ids) {
       return new Map(ids.flatMap((id) => (byId.get(id)?.genres?.length ? [[id, byId.get(id)!.genres!] as const] : [])));

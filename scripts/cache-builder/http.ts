@@ -40,15 +40,18 @@ export async function pace(source: Source): Promise<void> {
 
 /** Paced request; the response, or null after retries, timeouts and network errors. */
 export async function request(source: Source, url: string, init: RequestInit = {}): Promise<Response | null> {
-  await pace(source);
-  calls[source] = (calls[source] ?? 0) + 1;
   try {
     // A fresh timeout per attempt: one shared signal would expire during a long Retry-After wait.
     const res = await fetchWithBackoff(url, init, {
       retries: 3,
       baseDelayMs: 1000,
       maxDelayMs: 30_000,
-      fetcher: (input, attempt) => fetch(input, { ...attempt, signal: AbortSignal.timeout(15_000) }),
+      // Every attempt, retries included, waits for its slot and is counted.
+      fetcher: async (input, attempt) => {
+        await pace(source);
+        calls[source] = (calls[source] ?? 0) + 1;
+        return fetch(input, { ...attempt, signal: AbortSignal.timeout(15_000) });
+      },
     });
     return res.ok ? res : null;
   } catch {

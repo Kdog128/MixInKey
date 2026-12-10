@@ -239,16 +239,19 @@ async function stageArtistTracks(run: Run, seed: SeedArtist, lane: LaneName, tag
         reject(run, "duplicate");
         return 0;
       }
+      // Staged row and round counters change together, so any save sees them consistent.
       run.state.staged[row.spotify_id] = row;
       run.known.add({ title: row.title!, artist, isrc: row.isrc }, row.spotify_id);
       run.record.byLane[lane] = (run.record.byLane[lane] ?? 0) + 1;
+      run.record.pulled[seed.lane] = (run.record.pulled[seed.lane] ?? 0) + 1;
+      run.record.added += 1;
       return 1;
     })
   );
   return staged.reduce<number>((sum, n) => sum + n, 0);
 }
 
-async function processArtist(run: Run, seed: SeedArtist): Promise<void> {
+export async function processArtist(run: Run, seed: SeedArtist): Promise<void> {
   const key = foldText(seed.name);
   const done = (lane: LaneName, added: number) => {
     run.state.artistsDone[key] = { lane, added, at: new Date().toISOString() };
@@ -256,7 +259,13 @@ async function processArtist(run: Run, seed: SeedArtist): Promise<void> {
   };
   const artist = await findArtist(seed.name);
   if (!artist) return done(seed.lane, 0);
-  const tags = (run.state.artistGenres[key] ??= await artistGenres(seed.name));
+  // Tags are recorded only from a lookup that answered; an outage leaves them to be asked next time.
+  let tags = run.state.artistGenres[key];
+  if (!tags) {
+    const looked = await artistGenres(seed.name);
+    if (looked) run.state.artistGenres[key] = looked;
+    tags = looked ?? [];
+  }
   const lane = laneFor(tags, seed.lane);
   // Tagged for a lane this run doesn't build (--genres): leave it in the frontier, under that lane, for a run that does.
   if (!run.opts.lanes.includes(lane)) {
@@ -265,8 +274,6 @@ async function processArtist(run: Run, seed: SeedArtist): Promise<void> {
   }
   const added = await stageArtistTracks(run, seed, lane, tags, await artistCatalog(artist.id, MAX_CATALOG_PAGES));
   done(lane, added);
-  run.record.added += added;
-  run.record.pulled[seed.lane] = (run.record.pulled[seed.lane] ?? 0) + added;
   run.opts.log(`  ${seed.name} [${lane}] +${added} (${seed.via})`);
   if (added > 0) {
     for (const similar of await similarArtists(seed.name, 12)) {
@@ -287,19 +294,25 @@ function enqueue(run: Run, seed: SeedArtist): void {
 }
 
 /** Next discovery query for a lane: Deezer genre playlists, Last.fm tag charts and Spotify playlists. */
-async function discover(run: Run, lane: LaneName): Promise<boolean> {
+export async function discover(run: Run, lane: LaneName): Promise<boolean> {
   for (const query of LANES[lane].queries) {
     const id = `discover:${lane}:${query}`;
     if (run.state.scanned.includes(id)) continue;
-    run.state.scanned.push(id);
     const counts = new Map<string, number>();
     const bump = (name: string, by: number) => counts.set(name, (counts.get(name) ?? 0) + by);
-    for (const playlist of (await deezerPlaylists(query, 12)).filter((p) => p.size >= 20 && p.size <= 400).slice(0, 5)) {
-      for (const [name, n] of await deezerPlaylistArtists(playlist.id)) bump(name, n);
+    try {
+      for (const playlist of (await deezerPlaylists(query, 12)).filter((p) => p.size >= 20 && p.size <= 400).slice(0, 5)) {
+        for (const [name, n] of await deezerPlaylistArtists(playlist.id)) bump(name, n);
+      }
+      for (const name of await lastFmTagArtists(query, 50)) bump(name, 2);
+      for (const name of await lastFmTagTrackArtists(query, 100)) bump(name, 1);
+      for (const name of await spotifyPlaylistArtists(query)) bump(name, 1);
+    } catch (err) {
+      // Not marked scanned: a later run asks again once the provider is back.
+      run.opts.log(`  discovery for ${lane} ("${query}") failed: ${err instanceof Error ? err.message : err}`);
+      return false;
     }
-    for (const name of await lastFmTagArtists(query, 50)) bump(name, 2);
-    for (const name of await lastFmTagTrackArtists(query, 100)) bump(name, 1);
-    for (const name of await spotifyPlaylistArtists(query)) bump(name, 1);
+    run.state.scanned.push(id);
     for (const [name, n] of counts) enqueue(run, { name, lane, via: `${lane} playlists/tags ("${query}")`, priority: n });
     run.opts.log(`  discovered ${counts.size} artists for ${lane} ("${query}")`);
     return true;

@@ -2,14 +2,36 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const keys = vi.hoisted(() => ({ getsongbpm: false, soundnet: false }));
 
-vi.mock("./sources", () => ({
-  has: { getsongbpm: () => keys.getsongbpm, soundnet: () => keys.soundnet, lastfm: () => false, spotify: () => false },
-  acousticBrainzVote: vi.fn(async () => null),
-  getSongBpmVote: vi.fn(async () => ({ source: "getsongbpm", bpm: 124, camelot: "4B" })),
-  soundNetVote: vi.fn(async () => ({ source: "soundnet", bpm: 124, camelot: "4B" })),
-}));
+const provider = vi.hoisted(() => ({ down: false }));
 
-import { nextArtist, recheckLow, tieBreak, type Run } from "./build";
+vi.mock("./sources", () => {
+  const fail = () => {
+    throw new Error("provider down");
+  };
+  return {
+    has: { getsongbpm: () => keys.getsongbpm, soundnet: () => keys.soundnet, lastfm: () => false, spotify: () => false },
+    acousticBrainzVote: vi.fn(async () => null),
+    getSongBpmVote: vi.fn(async () => ({ source: "getsongbpm", bpm: 124, camelot: "4B" })),
+    soundNetVote: vi.fn(async () => ({ source: "soundnet", bpm: 124, camelot: "4B" })),
+    findArtist: vi.fn(async (name: string) => (provider.down ? fail() : { id: "rb-1", name })),
+    artistGenres: vi.fn(async () => (provider.down ? null : ["house"])),
+    artistCatalog: vi.fn(async () => [
+      { spotifyId: "0aL5jEWqfIwNDB3tdzyzH4", title: "SAY MY NAME", artists: ["Bomel"], isrc: "FR0000000001", durationMs: 200_000, popularity: 40 },
+      { spotifyId: "1aL5jEWqfIwNDB3tdzyzH4", title: "SAY MY NAME (Radio Edit)", artists: ["Bomel"], isrc: "FR0000000002", durationMs: 180_000, popularity: 10 },
+    ]),
+    audioFeatures: vi.fn(async (ids: string[]) => new Map(ids.map((id) => [id, { bpm: 120, camelot: "7B", energy: 0.8, danceability: 0.8, instrumentalness: 0.1 }]))),
+    deezerByIsrc: vi.fn(async () => null),
+    similarArtists: vi.fn(async () => []),
+    deezerPlaylists: vi.fn(async () => (provider.down ? fail() : [])),
+    deezerPlaylistArtists: vi.fn(async () => new Map()),
+    lastFmTagArtists: vi.fn(async () => []),
+    lastFmTagTrackArtists: vi.fn(async () => []),
+    spotifyPlaylistArtists: vi.fn(async () => []),
+    tracksById: vi.fn(async () => []),
+  };
+});
+
+import { discover, nextArtist, processArtist, recheckLow, tieBreak, type Run } from "./build";
 import { RecordingIndex } from "./dedupe";
 import type { Vote, VoteSource } from "./quality";
 import { emptyState } from "./state";
@@ -105,5 +127,37 @@ describe("recheckLow", () => {
     const row = r.state.staged.x;
     expect(row.sources?.essentia).toEqual({ bpm: 125.1, camelot: "12A" });
     expect(row.essentia_profile).toBe("bgate");
+  });
+});
+
+describe("processArtist and discover", () => {
+  beforeEach(() => {
+    provider.down = false;
+  });
+
+  it("counts staged tracks in the round as they're staged (canonical version only)", async () => {
+    const r = run();
+    await processArtist(r, { name: "Bomel", lane: "house", via: "test", priority: 1 });
+    expect(Object.keys(r.state.staged)).toEqual(["0aL5jEWqfIwNDB3tdzyzH4"]);
+    expect(r.record).toMatchObject({ added: 1, pulled: { house: 1 }, byLane: { house: 1 } });
+    expect(r.state.artistsDone.bomel?.added).toBe(1);
+  });
+
+  it("doesn't mark an artist done or record its tags when the provider is down", async () => {
+    provider.down = true;
+    const r = run();
+    await expect(processArtist(r, { name: "Bomel", lane: "house", via: "test", priority: 1 })).rejects.toThrow("provider down");
+    expect(r.state.artistsDone.bomel).toBeUndefined();
+    expect(r.state.artistGenres.bomel).toBeUndefined();
+  });
+
+  it("leaves a discovery query unscanned when its lookups fail", async () => {
+    provider.down = true;
+    const r = run();
+    expect(await discover(r, "house")).toBe(false);
+    expect(r.state.scanned).toEqual([]);
+    provider.down = false;
+    expect(await discover(r, "house")).toBe(true);
+    expect(r.state.scanned).toEqual(["discover:house:house music"]);
   });
 });

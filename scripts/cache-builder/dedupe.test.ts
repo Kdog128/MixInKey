@@ -55,6 +55,11 @@ describe("sameRecording", () => {
     ).toBe(true);
   });
 
+  it("tells a VIP/dub qualifier from the same word in the song's name", () => {
+    expect(sameRecording({ title: "Dub Be Good To Me (VIP)", artist: "Beats International" }, { title: "Dub Be Good To Me", artist: "Beats International" })).toBe(false);
+    expect(sameRecording({ title: "Dub Be Good To Me (Radio Edit)", artist: "Beats International" }, { title: "Dub Be Good To Me", artist: "Beats International" })).toBe(true);
+  });
+
   it("keeps VIP and dub mixes apart from the original", () => {
     expect(sameRecording({ title: "Pictures In My Head - MJ Cole VIP Mix", artist: "MJ Cole" }, { title: "Pictures In My Head", artist: "MJ Cole" })).toBe(false);
     expect(sameRecording({ title: "Waiting For The Day - Dub", artist: "MJ Cole" }, { title: "Waiting For The Day", artist: "MJ Cole" })).toBe(false);

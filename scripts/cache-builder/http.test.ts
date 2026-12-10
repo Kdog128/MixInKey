@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { request } from "./http";
+import { calls, request } from "./http";
 
 describe("request", () => {
   afterEach(() => {
@@ -13,7 +13,9 @@ describe("request", () => {
       signals.push(init.signal!);
       return responses.shift()!;
     });
+    const before = calls.deezer ?? 0;
     const res = await request("deezer", "https://api.deezer.com/track/1");
+    expect((calls.deezer ?? 0) - before).toBe(2); // the retry is paced and counted too
     expect(res?.status).toBe(200);
     expect(signals).toHaveLength(2);
     expect(signals[0]).not.toBe(signals[1]);
