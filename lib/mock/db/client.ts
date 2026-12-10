@@ -25,13 +25,16 @@
  *   (Supabase's safeupdate).
  * - Foreign keys `on delete cascade | restrict | set null`, and a schema
  *   `touch` column (`updated_at`) set to now() on every update, like the
- *   migrations' trigger.
+ *   migrations' trigger, always later than it was (Postgres stamps to the
+ *   microsecond, so a compare-and-swap on it sees every write; the mock's
+ *   milliseconds alone wouldn't).
  *
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
  *   `claim_research_run` (returns the claimed row in an array, like a
- *   `setof` function), `heartbeat_research_run` (boolean) and `dig_renumber`
- *   (rows updated). Unknown functions answer PGRST202, like PostgREST before
- *   a migration is applied.
+ *   `setof` function), `heartbeat_research_run` (boolean), `dig_renumber`
+ *   (rows updated) and `recs_record_reaction` (boolean; one synchronous step,
+ *   so as atomic as the transaction it emulates). Unknown functions answer
+ *   PGRST202, like PostgREST before a migration is applied.
  * - Upserts check NOT NULL on the proposed row (values + defaults) before
  *   ON CONFLICT, like Postgres: leaving out a required column fails even
  *   when the row exists.
@@ -699,7 +702,7 @@ class MockQuery implements PromiseLike<MockResult> {
   /** An updated row with the schema's `touch` column set to now (the updated_at trigger). */
   private touched(row: Row): Row {
     const column = this.schema?.touch;
-    return column ? { ...row, [column]: new Date().toISOString() } : row;
+    return column ? { ...row, [column]: touchedAt(row[column]) } : row;
   }
 
   private requireFilter(): void {
@@ -734,6 +737,12 @@ class MockQuery implements PromiseLike<MockResult> {
       `The result contains ${data.length} rows`
     );
   }
+}
+
+/** Now, or a millisecond after `previous` if that isn't earlier: an update always moves `updated_at` on. */
+function touchedAt(previous: unknown): string {
+  const before = Date.parse(String(previous ?? ""));
+  return new Date(Number.isNaN(before) ? Date.now() : Math.max(Date.now(), before + 1)).toISOString();
 }
 
 // ─── RPC (Postgres functions) ────────────────────────────────────────────────
@@ -802,6 +811,56 @@ const RPC: Record<string, RpcFunction> = {
     const stamp = new Date().toISOString();
     const next = { ...held, heartbeat_at: stamp, lease_expires_at: isoIn(leaseSeconds(p_lease_seconds)), updated_at: stamp };
     db.tables = { ...db.tables, research_runs: db.tables.research_runs.map((run) => (run === held ? next : run)) };
+    markDirty();
+    return true;
+  },
+  /**
+   * One reaction change (What's Next's or Dig's), all or nothing (20261210020000_recs_record_reaction.sql): false,
+   * changing nothing, unless the track's standing rows (`p_kinds` in `p_context`, and `p_gig_id`) are exactly
+   * `p_standing` and (with `p_learned`) the taste is still at `p_taste_updated_at`.
+   */
+  recs_record_reaction({ p_client_id, p_context, p_gig_id, p_spotify_id, p_kinds, p_standing, p_row, p_learned, p_overflow, p_taste_updated_at }) {
+    const db = mockDb();
+    const kinds = new Set((p_kinds as unknown[] | null) ?? []);
+    const standing = (row: Row) =>
+      row.client_id === p_client_id &&
+      row.context === p_context &&
+      row.spotify_id === p_spotify_id &&
+      (row.gig_id ?? null) === (p_gig_id ?? null) &&
+      kinds.has(row.reaction);
+    const ids = (list: unknown[]) => list.map(String).sort().join();
+    if (ids(db.tables.track_reactions.filter(standing).map((row) => row.id)) !== ids((p_standing as unknown[] | null) ?? [])) return false;
+    const profile = db.tables.taste_profiles.find((row) => row.client_id === p_client_id);
+    if (p_learned != null && (profile?.updated_at ?? null) !== (p_taste_updated_at ?? null)) return false;
+
+    const gone = new Set(((p_standing as unknown[] | null) ?? []).map(String));
+    const reactions = db.tables.track_reactions.filter((row) => !gone.has(String(row.id)));
+    if (p_row) {
+      const row = p_row as Row;
+      const { reaction, track_key, title, artist, track } = row;
+      reactions.push(
+        materializeRow(MOCK_TABLES.track_reactions, {
+          client_id: p_client_id,
+          gig_id: p_gig_id ?? null,
+          context: p_context,
+          spotify_id: p_spotify_id,
+          reaction,
+          track_key,
+          title,
+          artist,
+          track: track ?? {},
+        })
+      );
+    }
+    let profiles = db.tables.taste_profiles;
+    if (p_learned != null) {
+      profiles = profile
+        ? profiles.map((row) =>
+            row === profile ? { ...row, learned: p_learned, learned_overflow: p_overflow ?? row.learned_overflow, updated_at: touchedAt(row.updated_at) } : row
+          )
+        : [...profiles, materializeRow(MOCK_TABLES.taste_profiles, { client_id: p_client_id, learned: p_learned, learned_overflow: p_overflow ?? undefined })];
+    }
+    db.tables = { ...db.tables, track_reactions: reactions, taste_profiles: profiles };
     markDirty();
     return true;
   },

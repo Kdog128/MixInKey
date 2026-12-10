@@ -29,6 +29,10 @@ export interface FixtureTrack {
   cached: boolean;
   /** Artwork gradient hue. */
   hue: number;
+  /** Audio-feature energy, 0–1 (the mocked `energies`); unknown when missing. */
+  energy?: number;
+  /** In the mocked new-releases feed, dated 3 days before "now". */
+  fresh?: boolean;
 }
 
 export const TRACK_1_ID = "mock-witch-doctor-mixed";
@@ -60,6 +64,7 @@ export const TRACK_2: FixtureTrack = {
   genres: ["tech house", "house"],
   cached: true,
   hue: 268,
+  energy: 0.78,
 };
 
 function track(
@@ -102,16 +107,16 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
   }),
   track("u-wont-c-me", "U Won't C Me", ["Mystic Bill"], 124, "9A", { release_date: "1999-01-01", genres: ["house"] }),
   // Top tracks of artists Last.fm calls similar to John Summit.
-  track("static-bloom", "Static Bloom", ["Kilo Harbor"], 126, "9A", { hue: 200 }),
-  track("late-checkout", "Late Checkout", ["Kilo Harbor"], 127, "8A", { cached: true, hue: 330 }),
+  track("static-bloom", "Static Bloom", ["Kilo Harbor"], 126, "9A", { hue: 200, energy: 0.84 }),
+  track("late-checkout", "Late Checkout", ["Kilo Harbor"], 127, "8A", { cached: true, hue: 330, energy: 0.74 }),
   track("northline", "Northline", ["Kilo Harbor"], null, null),
   track("glass-hours", "Glass Hours", ["Mara Vey"], 125, "3B"),
-  track("fever-logic", "Fever Logic", ["Mara Vey", "Duskline"], 126, "8B", { hue: 150 }),
-  track("hold-the-floor", "Hold The Floor", ["Duskline"], 124, "7A", { hue: 45 }),
+  track("fever-logic", "Fever Logic", ["Mara Vey", "Duskline"], 126, "8B", { hue: 150, energy: 0.8 }),
+  track("hold-the-floor", "Hold The Floor", ["Duskline"], 124, "7A", { hue: 45, energy: 0.62 }),
   track("basement-weather", "Basement Weather", ["Duskline"], 100, "8A"),
   // Spotify only has a radio-stream upload of this one; Beatport has the real release.
-  track("pressure-point", "PRESSURE POINT (Radio 1 Rip)", ["Oto Ferro"], 128, "9B", { hue: 95 }),
-  track("second-wind", "Second Wind", ["Low Tide Club"], 126, "10A", { hue: 5 }),
+  track("pressure-point", "PRESSURE POINT (Radio 1 Rip)", ["Oto Ferro"], 128, "9B", { hue: 95, energy: 0.9 }),
+  track("second-wind", "Second Wind", ["Low Tide Club"], 126, "10A", { hue: 5, energy: 0.75 }),
   // Production regression (2026-12-09): cache rows that mix by key but are wrong picks.
   track("radiohead-right-place", "Everything In Its Right Place", ["Radiohead"], 126, "8A", {
     cached: true,
@@ -126,7 +131,12 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
   track("untagged-tool", "Untitled Tool", ["Unknown Producer"], 126, "8A", { cached: true, genres: [] }),
   track("sin-retorno", "Sin Retorno", ["Rey De Reyes"], 126, "8A", { genres: ["latin", "reggaeton"] }),
   // Cache-only tracks (the "Your cache" pool).
-  track("concrete-bloom", "Concrete Bloom", ["Mara Vey"], 125, "8A", { cached: true, hue: 280 }),
+  track("concrete-bloom", "Concrete Bloom", ["Mara Vey"], 125, "8A", { cached: true, hue: 280, energy: 0.66 }),
+  // The label & remixer graph: a John Summit remix, and a label mate on DON'T BELIEVE IT's label.
+  track("inside-out-js-remix", "Inside Out (John Summit Remix)", ["Mara Vey", "John Summit"], 126, "8A", { hue: 310, energy: 0.8 }),
+  track("night-drive", "Night Drive", ["Oto Ferro"], 125, "9A", { hue: 190, energy: 0.76 }),
+  // New this week: the mocked new-releases feed dates it 3 days before "now".
+  track("first-light", "First Light", ["Nova Rae"], 126, "8A", { hue: 40, energy: 0.79, fresh: true, genres: ["tech house"] }),
   track("paper-satellites", "Paper Satellites", ["Duskline"], 124, "9B", {
     cached: true,
     genres: ["deep house"],
@@ -148,6 +158,7 @@ export const SIMILAR_ARTISTS: Record<string, Array<{ name: string; match: number
     { name: "Oto Ferro", match: 0.74 },
     { name: "Jaya Ren", match: 0.66 },
     { name: "Low Tide Club", match: 0.6 },
+    { name: "Nova Rae", match: 0.55 },
   ],
 };
 
@@ -369,4 +380,5 @@ export const BEATPORT_RELEASES = [
   release("late-checkout", "Late Checkout", "Original Mix", ["Kilo Harbor"], "Harbor Sound", 127, "A Minor"),
   release("pressure-point", "Pressure Point", "Extended Mix", ["Oto Ferro"], "Ferro Tone", 128, "G Major"),
   release("hold-the-floor", "Hold The Floor", "Extended Mix", ["Duskline"], "Dusk Audio", 124, "D Minor"),
+  release("night-drive", "Night Drive", "Original Mix", ["Oto Ferro"], "Fixture Records", 125, "E Minor"),
 ];
