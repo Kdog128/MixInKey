@@ -37,6 +37,11 @@ afterEach(() => {
 });
 
 const signals = (patch: Partial<PersonalSignals>): PersonalSignals => ({ ...noSignals(), ...patch });
+/** The visitor's learned artist and style scores, exactly (`toMatchObject({ artists: {} })` would match any). */
+const taste = async () => {
+  const { artists, styles } = (await getTaste(db, CLIENT)).learned;
+  return { artists, styles };
+};
 const track = { id: "x", name: "Static Bloom (Extended Mix)", artist: "Kilo Harbor, Duskline", genres: ["tech house"] };
 
 describe("personalLift", () => {
@@ -108,6 +113,17 @@ describe("reactions in the shared Krate model", () => {
     expect((await loadPersonalSignals(db, CLIENT)).songs).toEqual({});
   });
 
+  it("still leaves out a song 🧊'd long ago, behind more than a page of newer reactions", async () => {
+    const at = (i: number) => new Date(Date.UTC(2026, 0, 1) + i * 1000).toISOString();
+    const row = (i: number, title: string, reaction: string) =>
+      ({ client_id: CLIENT, context: "recs", reaction, spotify_id: `t-${i}`, title, artist: "Someone", created_at: at(i) });
+    await db.from("track_reactions").insert(row(0, "Old Ice", "ice"));
+    await db.from("track_reactions").insert(Array.from({ length: 1200 }, (_, i) => row(i + 1, `Track ${i}`, "fire")));
+    const loaded = await loadPersonalSignals(db, CLIENT);
+    expect(loaded.songs["old ice::someone"]).toBe("ice");
+    expect(Object.keys(loaded.songs)).toHaveLength(1201);
+  });
+
   it("a 🧊 on another release of a song outranks an older 🔥 on this one", async () => {
     await recordReaction(db, CLIENT, holdTheFloor, "fire");
     await new Promise((resolve) => setTimeout(resolve, 2)); // newest first, by created_at
@@ -175,7 +191,7 @@ describe("reactions in the shared Krate model", () => {
     await recordReaction(db, CLIENT, { ...holdTheFloor, genres: ["afro house"] }, "ice");
     expect((await getTaste(db, CLIENT)).learned.styles).toEqual({ "afro house": -1 });
     await recordReaction(db, CLIENT, { ...holdTheFloor, genres: [] }, null);
-    expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+    expect(await taste()).toEqual({ artists: {}, styles: {} });
   });
 
   describe("the same reaction again", () => {
@@ -216,7 +232,7 @@ describe("reactions in the shared Krate model", () => {
     await recordReaction(db, CLIENT, tracks[5], "ice");
     expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 4 });
     for (const t of tracks) await recordReaction(db, CLIENT, t, null);
-    expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+    expect(await taste()).toEqual({ artists: {}, styles: {} });
   });
 
   describe("a reaction, what it taught and the taste are saved together", () => {
@@ -239,7 +255,7 @@ describe("reactions in the shared Krate model", () => {
       await recordReaction(noDirectWrites, CLIENT, holdTheFloor, "fire");
       await recordReaction(noDirectWrites, CLIENT, holdTheFloor, "ice");
       await recordReaction(noDirectWrites, CLIENT, holdTheFloor, null);
-      expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+      expect(await taste()).toEqual({ artists: {}, styles: {} });
     });
 
     it("a 🔥 sent twice at once is learned once, so taking it back leaves nothing behind", async () => {
@@ -248,7 +264,7 @@ describe("reactions in the shared Krate model", () => {
       const rows = await db.from("track_reactions").select("reaction").eq("client_id", CLIENT);
       expect(rows.data).toEqual([{ reaction: "fire" }]);
       await recordReaction(db, CLIENT, holdTheFloor, null);
-      expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+      expect(await taste()).toEqual({ artists: {}, styles: {} });
     });
 
     it("a change that lost a race, however slow, is worked out again instead of saved", async () => {
@@ -282,7 +298,7 @@ describe("reactions in the shared Krate model", () => {
       for (const t of tracks.slice(1, 6)) await recordReaction(db, CLIENT, t, null);
       expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: -1 }); // one 🧊 stands
       await recordReaction(db, CLIENT, tracks[6], null);
-      expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+      expect(await taste()).toEqual({ artists: {}, styles: {} });
     });
 
     it("in any order of any reactions: the score is always the capped sum of those standing", async () => {
@@ -309,7 +325,40 @@ describe("reactions in the shared Krate model", () => {
       await recordReaction(steps, CLIENT, tracks[5], "ice");
       expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 4 });
       for (const t of tracks) await recordReaction(steps, CLIENT, t, null);
-      expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+      expect(await taste()).toEqual({ artists: {}, styles: {} });
+      expect((await db.from("track_reactions").select("id").eq("client_id", CLIENT)).data).toEqual([]);
+    });
+
+    it("without the migration, two take-backs at once undo the 🔥 once", async () => {
+      await recordReaction(unmigrated(db), CLIENT, holdTheFloor, "fire");
+      await new Promise((resolve) => setTimeout(resolve, 2)); // the taste CAS goes by updated_at, to the millisecond in the mock
+      // Both read the 🔥 before either deletes it: the first delete waits until the second is sent.
+      let arrived = 0;
+      let both!: () => void;
+      const together = new Promise<void>((resolve) => (both = resolve));
+      const steps = unmigrated(
+        new Proxy(db, {
+          get(target, key) {
+            if (key !== "from") return Reflect.get(target, key);
+            return (name: string) => {
+              const query = target.from(name);
+              if (name !== "track_reactions" || arrived >= 2) return query;
+              const remove = query.delete.bind(query);
+              return Object.assign(query, {
+                delete: () => {
+                  const builder = remove();
+                  if (++arrived === 2) both();
+                  const run = builder.then.bind(builder);
+                  // The builder's filters return it, so this `then` is the one the chain ends on.
+                  return Object.assign(builder, { then: (...args: Parameters<typeof run>) => together.then(() => run(...args)) });
+                },
+              });
+            };
+          },
+        })
+      );
+      await Promise.all([recordReaction(steps, CLIENT, holdTheFloor, null), recordReaction(steps, CLIENT, holdTheFloor, null)]);
+      expect(await taste()).toEqual({ artists: {}, styles: {} });
       expect((await db.from("track_reactions").select("id").eq("client_id", CLIENT)).data).toEqual([]);
     });
 
