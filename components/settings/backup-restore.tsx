@@ -132,7 +132,7 @@ function BackupLink() {
           </div>
         </div>
       ) : (
-        <button type="button" className={cn(BUTTON, "self-start")} style={cohesiveSurfaceStyle()} disabled={busy || error != null} onClick={() => void change(() => makeBackupLink())}>
+        <button type="button" className={cn(BUTTON, "self-start")} style={cohesiveSurfaceStyle()} disabled={busy} onClick={() => void change(() => makeBackupLink())}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Link2 className="size-4" />}
           Make a backup link
         </button>
@@ -169,6 +169,7 @@ export function BackupRestore() {
   }
 
   async function restore(backup: unknown) {
+    if (busy != null) return; // a safety download (or another restore) is still running
     setBusy("restore");
     setPending(null);
     try {
@@ -298,8 +299,13 @@ export function BackupRestore() {
               Your gigs, sets, favorites, history, reactions, taste profile and perform logs on this device are deleted, then {pending.from} is restored. Download a backup first if you might want them back.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={cn(BUTTON, "border-amber-400/50 text-amber-100 hover:border-amber-300 hover:bg-amber-400/10 hover:text-amber-50")} onClick={() => void restore(pending.backup)}>
-                Replace everything
+              <button
+                type="button"
+                className={cn(BUTTON, "border-amber-400/50 text-amber-100 hover:border-amber-300 hover:bg-amber-400/10 hover:text-amber-50")}
+                disabled={busy != null}
+                onClick={() => void restore(pending.backup)}
+              >
+                {busy === "download" ? "Finishing the download…" : "Replace everything"}
               </button>
               <button ref={cancelButton} type="button" className={BUTTON} style={cohesiveSurfaceStyle()} onClick={() => setPending(null)}>
                 Cancel
