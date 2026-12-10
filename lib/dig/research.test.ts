@@ -129,6 +129,15 @@ describe("research run (mock mode, end to end)", () => {
     expect(second).toMatchObject({ created: false, run: { id: first.run.id } });
   });
 
+  it("two starts at the same moment (a double submit, two tabs) start one dig, not two", async () => {
+    const gigId = await gig();
+    const [first, second] = await Promise.all([startResearch(db, A, gigId), startResearch(db, A, gigId)]);
+    expect(first.run.id).toBe(second.run.id);
+    expect([first.created, second.created].sort()).toEqual([false, true]);
+    const { data } = await db.from("research_runs").select("id").eq("gig_id", gigId);
+    expect(data).toHaveLength(1);
+  });
+
   it("brief cache: an identical brief reuses the candidates without spending (any visitor)", async () => {
     const B = "22222222-2222-4222-8222-222222222222";
     const first = await gig();

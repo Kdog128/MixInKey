@@ -28,7 +28,7 @@
  *   migrations' trigger.
  *
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
- *   `claim_research_run` (returns the claimed row in an array, like a
+ *   `start_research_run` (one dig at a time per gig), `claim_research_run` (returns the claimed row in an array, like a
  *   `setof` function), `heartbeat_research_run` (boolean), and the share
  *   reads `shared_gig` / `shared_tracklist` (JSON or null), the accounts
  *   claim functions from `claim.ts`, the backup's all-or-nothing
@@ -772,6 +772,27 @@ const numberOrNull = (value: unknown) => (typeof value === "number" ? value : nu
 /** Emulations of the migrations' functions, with the same rules (see 20261209020100_cycle_dig.sql). */
 const RPC: Record<string, RpcFunction> = {
   /** Claims the oldest queued run or running run with an expired lease (or `p_run_id`, if claimable). Returns 0 or 1 rows. */
+  /** One dig or re-dig at a time per gig (20261209170000_start_research_run.sql): the active one, or the new run. Runs in one step. */
+  start_research_run({ p_client_id, p_gig_id, p_run }) {
+    const db = mockDb();
+    const run = asObject(p_run);
+    if (typeof p_client_id !== "string" || typeof p_gig_id !== "string" || !run) {
+      throw new RpcError("22023", "start_research_run: a visitor id, a gig id and the run are required");
+    }
+    if (!db.tables.gigs.some((g) => g.id === p_gig_id && g.client_id === p_client_id)) {
+      throw new RpcError("23503", "start_research_run: the gig is not this visitor's");
+    }
+    if ((run.kind ?? "dig") === "refill") throw new RpcError("22023", "start_research_run: refills start elsewhere");
+    const latest = sortRows(
+      db.tables.research_runs.filter((r) => r.gig_id === p_gig_id && r.client_id === p_client_id && r.kind !== "refill"),
+      [{ column: "created_at", ascending: false, nullsFirst: false }]
+    )[0];
+    if (latest && (latest.status === "queued" || latest.status === "running")) return { created: false, run: latest };
+    const { id: _id, created_at: _created, updated_at: _updated, ...values } = run;
+    const { data, error } = new MockQuery("research_runs").insert({ ...values, client_id: p_client_id, gig_id: p_gig_id }).select("*").single().now();
+    if (error) throw new RpcError(error.code, error.message);
+    return { created: true, run: data };
+  },
   claim_research_run({ p_worker, p_lease_seconds, p_run_id }) {
     const db = mockDb();
     const now = Date.now();

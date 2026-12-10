@@ -45,7 +45,7 @@ import { hasPerplexityKey, type PerplexityError } from "@/lib/dig/perplexity";
 import { buildSearches } from "@/lib/dig/prompts";
 import { orderCandidates } from "@/lib/dig/rank";
 import { queueRefill, stepRefill } from "@/lib/dig/refill";
-import { claimRun, DigError, getRun, getTaste, gigReactions, insertRun, loadGig, poolRows, type Db } from "@/lib/dig/store";
+import { claimRun, createResearchRun, DigError, getRun, getTaste, gigReactions, loadGig, poolRows, type Db } from "@/lib/dig/store";
 import { tasteFingerprint, tasteFragments } from "@/lib/dig/taste";
 import { graveyardFingerprint, graveyardFragments, graveyardNote } from "@/lib/graveyard/model";
 import { loadGraveyard } from "@/lib/graveyard/store";
@@ -114,7 +114,7 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
     const cached = await findCachedRun(db, hash, at);
     if (cached) {
       const candidates = (cached.candidates as Candidate[]).filter((c) => !input.avoid_keys.includes(candidateKey(c)));
-      const row = await insertRun(db, {
+      const { row, created } = await createResearchRun(db, {
         ...base,
         candidates,
         cached_from: cached.id,
@@ -123,6 +123,7 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
         counts: { candidates: candidates.length },
         log: [line("info", `Same brief, settings and taste as a dig from ${String(cached.created_at).slice(0, 16).replace("T", " ")} UTC: reusing its ${candidates.length} candidates. No web searches spent.`), ...listsLog],
       });
+      if (!created) return { run: toRunView(row), created: false, cached: false };
       if (active) await cancelRun(db, active);
       return { run: toRunView(row), created: true, cached: true };
     }
@@ -132,11 +133,13 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
   const cap = await checkCaps(db, clientId, at);
   if (cap) throw new DigError(cap);
 
-  const row = await insertRun(db, {
+  const { row, created } = await createResearchRun(db, {
     ...base,
     stage: "Queued",
     log: [line("info", kind === "redig" ? `Re-dig queued. Keeping ${kept.length} locked/🔥 track${kept.length === 1 ? "" : "s"}.` : "Research queued."), ...listsLog],
   });
+  // Another start got there first (a double submit, another tab): that dig is the one.
+  if (!created) return { run: toRunView(row), created: false, cached: false };
   // A refill in flight would race the new research for the bench; the dig fills it anyway.
   if (active) await cancelRun(db, active);
   return { run: toRunView(row), created: true, cached: false };

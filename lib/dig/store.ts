@@ -167,6 +167,24 @@ export async function insertRun(db: Db, values: Row): Promise<Row> {
 }
 
 /**
+ * Creates a gig's dig or re-dig unless one is already queued or running:
+ * `start_research_run` (20261209170000) checks and inserts under a per-gig
+ * lock, so a double submit or two tabs start one dig, not two. Answers the
+ * new run (`created: true`) or the active one. Before that migration, a plain
+ * insert (the caller's own check is all there is).
+ */
+export async function createResearchRun(db: Db, values: Row): Promise<{ row: Row; created: boolean }> {
+  const { data, error } = await db.rpc("start_research_run", { p_client_id: values.client_id, p_gig_id: values.gig_id, p_run: values });
+  if (!error) {
+    const answer = data as { created: boolean; run: Row };
+    return { row: answer.run, created: answer.created };
+  }
+  if (!isMissingSchemaError(error)) fail(error, "create run");
+  warnMissingSchemaOnce("dig", error);
+  return { row: await insertRun(db, values), created: true };
+}
+
+/**
  * Writes `patch` to a run, only while `worker` holds its lease (pass null to
  * skip that check). Returns false when the lease was lost.
  */
