@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { createGig, deleteGig, getGig, GigStoreError, listGigs, updateGig } from "@/lib/gigs/store";
@@ -97,6 +97,32 @@ describe("gig store (mock DB)", () => {
     const exported = await updateGig(db, A, gig.id, { prep: { exported: { format: "rekordbox", at: "2026-12-09T21:31:00.000Z" } } });
     expect(exported.prep).toMatchObject({ owned: ["t1", "t2"], scanned: { folder: "Beatport" }, exported: { format: "rekordbox" } });
     expect(exported.status).toBe("digging");
+  });
+
+  it("concurrent Prep saves keep each other's keys, and two quick acknowledgements both stick", async () => {
+    const gig = await createGig(db, A, { name: "Racing saves" });
+    // Each query on `gigs` runs a millisecond after the last, like real saves, so updated_at moves on every write.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-09T21:30:00.000Z") });
+    onTestFinished(() => vi.useRealTimers());
+    const racing = {
+      from: (table: string) => {
+        if (table === "gigs") vi.setSystemTime(Date.now() + 1);
+        return db.from(table);
+      },
+    } as unknown as typeof db;
+
+    // The library match's background save and an export finishing at the same moment.
+    await Promise.all([
+      updateGig(racing, A, gig.id, { prep: { owned: ["t1"], scanned: { folder: "Music", at: "2026-12-09T21:30:00.000Z", owned: 1, total: 2 } } }),
+      updateGig(racing, A, gig.id, { prep: { exported: { format: "rekordbox", at: "2026-12-09T21:30:00.000Z" } } }),
+    ]);
+    expect((await getGig(db, A, gig.id)).prep).toMatchObject({ owned: ["t1"], scanned: { folder: "Music" }, exported: { format: "rekordbox" } });
+
+    // Two "I'll handle it live" clicks before either save returns.
+    await Promise.all([updateGig(racing, A, gig.id, { prep: { acknowledge: ["a>b"] } }), updateGig(racing, A, gig.id, { prep: { acknowledge: ["c>d"] } })]);
+    expect((await getGig(db, A, gig.id)).prep.acknowledged.sort()).toEqual(["a>b", "c>d"]);
+    const undone = await updateGig(racing, A, gig.id, { prep: { unacknowledge: ["a>b"] } });
+    expect(undone.prep).toMatchObject({ acknowledged: ["c>d"], owned: ["t1"], exported: { format: "rekordbox" } });
   });
 
   it("deleting a gig keeps its sets saved and unlinks them", async () => {
