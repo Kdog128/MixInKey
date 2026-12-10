@@ -4,6 +4,15 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Sidebar fits laptop screens — Kdog128/MixInKey#60
+
+#### Changed
+
+- The desktop sidebar fits a 1440×900 or 1280×800 laptop screen without scrolling, and the gray scrollbar is gone. Items are tighter, with smaller icons on short windows.
+- **Tools** in the sidebar collapses from its label and stays the way you left it. Collapsed, it still shows the page you're on.
+- Icons no longer slide sideways when the sidebar opens, and it opens for keyboard users too.
+- Only the page you're on keeps the purple-to-blue gradient in the sidebar and the phone bar.
+
 ### Phase 5 — Perform
 
 Kdog128/MixInKey#23 (stacked on Kdog128/MixInKey#22). Built in three passes: Perform mode (5a), the live visualizer and crowd screen (5b), guest requests, crowd reactions, the party playlist and Chill mode (5c).
