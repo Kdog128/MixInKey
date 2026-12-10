@@ -4,12 +4,8 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { CACHE_POOL_LIMIT, rankNextTracksFromCacheRows } from "@/lib/next-track-cache";
 import { isMockMode } from "@/lib/recs/mock/providers";
-import {
-  recommendNextTracks,
-  type NextTrackOutcome,
-  type NextTrackSeed,
-  type PairedTrack,
-} from "@/lib/recs/next-track";
+import { getRecommendations } from "@/lib/recs/engine";
+import type { NextTrackOutcome, NextTrackSeed, PairedTrack } from "@/lib/recs/next-track";
 import { getProviders } from "@/lib/recs/providers";
 import { getUserAccessToken } from "@/lib/spotify-session";
 import { createSupabaseServerClient } from "@/lib/supabase";
@@ -156,6 +152,8 @@ export async function POST(request: NextRequest) {
       limit?: unknown;
       widen?: unknown;
       paired_with?: unknown;
+      energy?: unknown;
+      popularity?: unknown;
     };
     const seed = parseSeed(body.track2);
 
@@ -187,22 +185,34 @@ export async function POST(request: NextRequest) {
     // A signed-in DJ's own playlists make results personal: don't serve or store them via the shared cache.
     const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken;
     const pairedWith = parsePaired(body.paired_with);
-    const cacheKey = `next:v4:${seed.spotify_id}:${pairedWith?.spotify_id ?? ""}`;
+    const energy = body.energy === "up" || body.energy === "down" || body.energy === "steady" ? body.energy : undefined;
+    const popularity =
+      typeof body.popularity === "number" && Number.isFinite(body.popularity)
+        ? Math.min(100, Math.max(0, body.popularity))
+        : undefined;
+    const cacheKey = `next:v5:${seed.spotify_id}:${pairedWith?.spotify_id ?? ""}:${energy ?? ""}:${popularity ?? ""}`;
 
     if (cacheable && request.nextUrl.searchParams.get("bust") !== "1") {
       const cached = await getFreshNextTrackCache(cacheKey);
       if (cached) return NextResponse.json(cached);
     }
 
-    const outcome = await recommendNextTracks(seed, {
-      providers,
-      pairedWith,
-      exclude: excludeIds,
-      widen,
-      userToken,
+    const result = await getRecommendations(
+      {
+        mode: "next",
+        seeds: [seed],
+        context: { pairedWith, exclude: excludeIds, widen, userToken, energy, popularity },
+      },
       // DJ-set and Beatport research runs after the response; results show up next time.
-      defer: (task) => after(task),
-    });
+      { providers, defer: (task) => after(task) }
+    );
+    const outcome: NextTrackOutcome = {
+      tracks: result.tracks,
+      sources_used: result.sourcesUsed,
+      empty: result.empty,
+      seed: result.seed ?? { mix_segment: false, mashup: false, low_confidence: false, originals: [] },
+      notes: result.notes,
+    };
     console.log("[next-track] Outcome:", {
       seed: seed.spotify_id,
       picks: outcome.tracks.length,

@@ -1,6 +1,6 @@
 // -- CREATE TABLE bridge_cache (cache_key text PRIMARY KEY, result jsonb NOT NULL, created_at timestamptz DEFAULT now());
 
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   getKeyCompatibility,
   parseMusicalKeyString,
@@ -11,6 +11,10 @@ import {
   findBridgePath,
   type BridgeGraphNode,
 } from "@/lib/bridge-path";
+import { keysClash } from "@/lib/key-shift";
+import { getRecommendations, type RankedTrack } from "@/lib/recs/engine";
+import { bpmGap } from "@/lib/recs/next-track";
+import { getProviders } from "@/lib/recs/providers";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import {
   getCachedTracksWithBpmAndKey,
@@ -35,6 +39,12 @@ export interface BridgePathStep {
   camelot: string;
   role: "start" | "bridge" | "end";
   fromPrevious: KeyCompatibility | null;
+  /** Engine bridges only: where it came from and why it fits. */
+  source?: RankedTrack["source"];
+  sources?: RankedTrack["sources"];
+  reason?: string;
+  label?: string | null;
+  links?: RankedTrack["links"];
 }
 
 export interface BridgeResponse {
@@ -44,7 +54,12 @@ export interface BridgeResponse {
   intermediateCount: number;
   path: BridgePathStep[];
   message: string;
+  /** Other single tracks that bridge the pair, best first (engine bridges only). */
+  alternatives?: BridgePathStep[];
 }
+
+/** How long the engine's sources may take before the bridge falls back to the cache path. */
+const ENGINE_BUDGET_MS = 6_000;
 
 interface BridgeCacheRow {
   cache_key: string;
@@ -55,7 +70,7 @@ interface BridgeCacheRow {
 const BRIDGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function buildBridgeCacheKey(track1Id: string, track2Id: string): string {
-  return `bridge:path:v1:${[track1Id, track2Id].sort().join(":")}`;
+  return `bridge:path:v3:${track1Id}:${track2Id}`;
 }
 
 function isBridgeCacheFresh(createdAt: string): boolean {
@@ -282,6 +297,60 @@ function buildMessage(
   return `No full path within 4 hops. This sequence gets ${intermediateCount} hop${intermediateCount === 1 ? "" : "s"} toward Track 2 (10% BPM).`;
 }
 
+function engineStep(track: RankedTrack, previous: CamelotKey): BridgePathStep {
+  const key = parseMusicalKeyString(track.camelot)!;
+  return {
+    spotify_id: track.spotify_id,
+    name: track.name,
+    artist: track.artist,
+    image: track.image,
+    bpm: track.bpm,
+    camelot: track.camelot,
+    role: "bridge",
+    fromPrevious: getKeyCompatibility(previous, key),
+    source: track.source,
+    sources: track.sources,
+    reason: track.reason,
+    ...(track.label ? { label: track.label } : {}),
+    ...(track.links ? { links: track.links } : {}),
+  };
+}
+
+/**
+ * One track that mixes out of Track 1 and into Track 2, from the recommendation
+ * engine (verified, in style, ranked by blended score), or null.
+ */
+async function engineBridge(
+  track1: BridgeInputTrack,
+  track2: BridgeInputTrack,
+  start: BridgeGraphNode,
+  end: BridgeGraphNode
+): Promise<BridgeResponse | null> {
+  if (!track1.name || !track1.artist || !track2.name || !track2.artist) return null;
+  const result = await getRecommendations(
+    { mode: "bridge", seeds: [track1, track2], count: 3 },
+    { providers: getProviders(), budgetMs: ENGINE_BUDGET_MS, defer: (task) => after(task) }
+  ).catch((err) => {
+    console.warn("[bridge] Engine bridge failed:", err);
+    return null;
+  });
+  const [best, ...others] = result?.tracks ?? [];
+  if (!best) return null;
+  const bridgeKey = parseMusicalKeyString(best.camelot)!;
+  const [startStep, endStep] = toPathSteps([start, end], true);
+  const gap = Math.max(bpmGap(track1.bpm, best.bpm), bpmGap(best.bpm, track2.bpm));
+  const bpmTolerancePercent = tolerancePercent(gap);
+  return {
+    type: "path",
+    complete: true,
+    bpmTolerancePercent,
+    intermediateCount: 1,
+    path: [startStep, engineStep(best, start.camelot), { ...endStep, fromPrevious: getKeyCompatibility(bridgeKey, end.camelot) }],
+    alternatives: others.map((t) => engineStep(t, start.camelot)),
+    message: buildMessage(true, 1, bpmTolerancePercent),
+  };
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
@@ -319,6 +388,23 @@ export async function POST(request: NextRequest) {
 
     if (!search) {
       return NextResponse.json({ error: "Unable to build bridge graph" }, { status: 500 });
+    }
+
+    // Unless the pair mixes cleanly as it is, prefer one verified, in-style bridge from the
+    // engine (both hops clean) over a path through whatever happens to be in the cache.
+    const direct = search.complete && search.nodes.length === 2 && !keysClash(track1Key, track2Key);
+    // The graph nodes carry names and artwork merged from the cache.
+    const byId = new Map(graphNodes.map((node) => [node.id, node]));
+    const fromEngine = direct
+      ? null
+      : await engineBridge(track1, track2, byId.get(track1.spotify_id)!, byId.get(track2.spotify_id)!);
+    if (fromEngine) {
+      console.log("[bridge] Engine bridge:", {
+        bridge: `${fromEngine.path[1].name} (${fromEngine.path[1].camelot}, ${fromEngine.path[1].bpm})`,
+        alternatives: fromEngine.alternatives?.length ?? 0,
+      });
+      await saveBridgeCache(cacheKey, fromEngine);
+      return NextResponse.json(fromEngine);
     }
 
     const bpmTolerancePercent = tolerancePercent(search.bpmTolerance);

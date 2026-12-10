@@ -4,6 +4,18 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### One recommendation engine (recs part 4)
+
+#### Changed
+
+- What's Next asks every source at once (DJ sets, Beatport charts, your playlists, public playlists, Last.fm, the cache, and AI picks you've already asked for). It ranks the results with one blended score: style first, then key, BPM fit and how strongly the sources back the track. Results come back after at most about 8 s of gathering, even if a source is slow.
+- A track found by several sources shows up to two of their badges (all of them on hover).
+- **Bridge Tracks** now suggests one verified track that mixes cleanly out of Track 1 and into Track 2 (same key, relative key, or a one-step energy move on both sides), in Track 1's style. Each suggestion has a reason, badges, links and up to two alternatives under **Or bridge with**. When no single track bridges the pair, it falls back to the path through MixInKey's cache, as before. Adjacent-key pairs used to be shown as a "direct mix"; they now get a bridge when a clean one exists.
+
+#### Added
+
+- `getRecommendations({ seeds, context, mode, count, sources })` in `lib/recs/engine.ts` with `next`, `bridge`, `set` and `bench` modes. The context takes an energy direction (`up`, `down`, `steady`) and a popularity slider; the What's Next API accepts both as `energy` and `popularity`.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added
