@@ -160,13 +160,23 @@ function parseReactions(raw: unknown): Record<string, PersonalReaction> {
   );
 }
 
+/** When the browser made each of `reactions` (`lib/set-feedback.ts`): Spotify id → ISO time, where it knows. */
+function parseReactedAt(raw: unknown, reactions: Record<string, PersonalReaction>): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw).filter(
+      (entry): entry is [string, string] => entry[0] in reactions && typeof entry[1] === "string" && entry[1].length <= 40 && Number.isFinite(Date.parse(entry[1]))
+    )
+  );
+}
+
 /** The visitor's 🔥/🧊 and learned taste; only the browser's record without a client id or database. */
-async function personalSignals(request: NextRequest, local: Record<string, PersonalReaction>): Promise<PersonalSignals> {
-  const browserOnly = { ...noSignals(), ids: local };
+async function personalSignals(request: NextRequest, local: Record<string, PersonalReaction>, localAt: Record<string, string>): Promise<PersonalSignals> {
+  const browserOnly = { ...noSignals(), ids: local, localAt };
   const clientId = readVisitorClientId(request);
   const db = clientId ? createSupabaseServerClient() : null;
   if (!clientId || !db) return browserOnly;
-  return loadPersonalSignals(db, clientId, local).catch((err) => {
+  return loadPersonalSignals(db, clientId, local, localAt).catch((err) => {
     console.warn("[next-track] Couldn't load reactions:", err instanceof Error ? err.message : err);
     return browserOnly;
   });
@@ -183,6 +193,7 @@ export async function POST(request: NextRequest) {
       energy?: unknown;
       popularity?: unknown;
       reactions?: unknown;
+      reacted_at?: unknown;
     };
     const seed = parseSeed(body.track2);
 
@@ -197,9 +208,10 @@ export async function POST(request: NextRequest) {
     const excludeIds = parseExcludeIds(body.exclude_spotify_ids);
     const setSoFar = parseSetSoFar(body.set_so_far);
     const widen = body.widen === true;
+    const reactions = parseReactions(body.reactions);
     const [userToken, personal] = await Promise.all([
       getUserAccessToken().catch(() => null),
-      personalSignals(request, parseReactions(body.reactions)),
+      personalSignals(request, reactions, parseReactedAt(body.reacted_at, reactions)),
     ]);
     // A signed-in DJ's own playlists and anyone's 🔥/🧊 make results personal: don't serve or store them via the shared cache.
     const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && setSoFar.length === 0 && !userToken && !hasSignals(personal);

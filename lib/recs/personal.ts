@@ -23,10 +23,9 @@
  * Used by `next-track.ts` (grading), `engine.ts` (AI picks), the next-track route
  * (`loadPersonalSignals`) and `app/api/recommendations/react` (`recordReaction`).
  */
-import { getTaste, readLearnedProfile, type Db } from "@/lib/dig/store";
+import { getTaste, inTurn, readLearnedProfile, saveReactionAtomically, type Db } from "@/lib/dig/store";
 import { forgotten, relearn, splitArtistNames, type LearnedScores, type LearnedSignals, type ReactedTrack } from "@/lib/dig/taste";
 import { foldText } from "@/lib/dig/text";
-import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { trackKey } from "@/lib/recs/normalize";
 
 export type PersonalReaction = "fire" | "ice";
@@ -45,6 +44,10 @@ export interface PersonalSignals {
    * it can't outrank the song's latest.
    */
   ids: Record<string, PersonalReaction>;
+  /** `trackKey` → when its reaction in `songs` was made. */
+  songsAt: Record<string, string>;
+  /** Spotify id → when the browser's reaction in `ids` was made, where it knows (older records don't say). */
+  localAt: Record<string, string>;
 }
 
 export const PERSONAL = { song: 0.15, artist: 0.03, artistCap: 0.12, style: 0.01, styleCap: 0.05, cap: 0.2 } as const;
@@ -54,7 +57,7 @@ const REACTION_PAGE = 1000;
 /** `track_reactions.context` for reactions made on recommendations. */
 const CONTEXT = "recs";
 
-export const noSignals = (): PersonalSignals => ({ artists: {}, styles: {}, songs: {}, ids: {} });
+export const noSignals = (): PersonalSignals => ({ artists: {}, styles: {}, songs: {}, ids: {}, songsAt: {}, localAt: {} });
 
 export function hasSignals(signals: PersonalSignals | null | undefined): signals is PersonalSignals {
   return Boolean(signals && Object.values(signals).some((map) => Object.keys(map).length > 0));
@@ -75,7 +78,12 @@ export function personalLift(
   track: { id: string; name: string; artist: string; genres: string[] }
 ): { lift: number; reason: string | null } | "iced" {
   if (!hasSignals(signals)) return { lift: 0, reason: null };
-  const song = signals.ids[track.id] ?? signals.songs[trackKey(track.name, track.artist)];
+  const key = trackKey(track.name, track.artist);
+  // The browser's record of this release, unless a newer reaction to the song (another release or device) is stored.
+  const localAt = signals.localAt[track.id];
+  const storedAt = signals.songsAt[key];
+  const stale = localAt != null && storedAt != null && Date.parse(storedAt) > Date.parse(localAt);
+  const song = (stale ? undefined : signals.ids[track.id]) ?? signals.songs[key];
   if (song === "ice") return "iced";
 
   const artist = strongest(splitArtistNames(track.artist).map((name) => [name, signals.artists[foldText(name)] ?? 0]));
@@ -96,7 +104,7 @@ export function personalLift(
   return { lift: Math.round(lift * 1000) / 1000, reason };
 }
 
-type ReactionRow = { id: unknown; spotify_id: string | null; title: string; artist: string; reaction: PersonalReaction };
+type ReactionRow = { id: unknown; spotify_id: string | null; title: string; artist: string; reaction: PersonalReaction; created_at: string };
 
 /**
  * Every 🔥/🧊 row of the visitor's, in every context (Dig's too), newest
@@ -108,7 +116,7 @@ async function latestReactions(db: Db, clientId: string): Promise<ReactionRow[]>
   for (;;) {
     const page = await db
       .from("track_reactions")
-      .select("id, spotify_id, title, artist, reaction")
+      .select("id, spotify_id, title, artist, reaction, created_at")
       .eq("client_id", clientId)
       .in("reaction", ["fire", "ice"])
       .order("created_at", { ascending: false })
@@ -128,19 +136,25 @@ async function superseded(db: Db, clientId: string, row: { id: unknown; title: s
   return latest != null && latest.id !== row.id && latest.reaction !== row.reaction;
 }
 
-/** The visitor's learned taste and latest 🔥/🧊 per song, plus the browser's record (`local`). */
+/**
+ * The visitor's learned taste and latest 🔥/🧊 per song, plus the browser's
+ * record (`local`, made at `localAt` where it knows). A browser reaction
+ * gives way to a newer stored one on the same song (`personalLift`).
+ */
 export async function loadPersonalSignals(
   db: Db,
   clientId: string,
-  local: Record<string, PersonalReaction> = {}
+  local: Record<string, PersonalReaction> = {},
+  localAt: Record<string, string> = {}
 ): Promise<PersonalSignals> {
   const [taste, rows] = await Promise.all([getTaste(db, clientId), latestReactions(db, clientId)]);
-  const signals: PersonalSignals = { artists: taste.learned.artists, styles: taste.learned.styles, songs: {}, ids: { ...local } };
+  const signals: PersonalSignals = { ...noSignals(), artists: taste.learned.artists, styles: taste.learned.styles, ids: { ...local }, localAt: { ...localAt } };
   for (const row of rows) {
     // Newest first: the first reaction seen for a song is its latest; older ones (any release) are superseded.
     const song = trackKey(row.title, row.artist);
     if (song in signals.songs) continue;
     signals.songs[song] = row.reaction;
+    signals.songsAt[song] = row.created_at;
     if (row.spotify_id && !(row.spotify_id in local)) signals.ids[row.spotify_id] ??= row.reaction;
   }
   return signals;
@@ -154,9 +168,8 @@ type StandingRow = {
   reaction: PersonalReaction;
   title: string;
   artist: string;
-  created_at?: string;
-  /** `learned_at`: when a re-saved row was first learned from (else `created_at`). */
-  track: { genres?: unknown; learned_at?: unknown } | null;
+  /** `taste_reset_at`: the profile's `learned_reset_at` it was learned under. */
+  track: { genres?: unknown; taste_reset_at?: unknown } | null;
 } & Record<string, unknown>;
 
 /** One reaction change, worked out from what was read: what it replaces, adds and makes the learned taste. */
@@ -180,7 +193,7 @@ type Row = Record<string, unknown>;
  * What 🔥/🧊 (or `null`) on `track` changes, or just the current taste when
  * it changes nothing. A changed reaction undoes the old one's learning first,
  * with the artist and genres it was learned from (the row's snapshot), unless
- * it predates a taste reset, and both move the uncapped totals (`relearn`),
+ * a taste reset has cleared it since, and both move the uncapped totals (`relearn`),
  * so undoing is exact in any order even past the ±5 cap. The reaction a release already has changes
  * nothing, unless another release of the song (or Dig) reacted differently
  * since: then the release's row moves to the front, so the song goes by the
@@ -211,13 +224,13 @@ async function planReaction(
   const { overflow, tracked, updatedAt: tasteUpdatedAt } = profile;
   const row = before[0];
   const current = row?.reaction ?? null;
-  // When the standing reaction was learned from: a re-saved row keeps its first time, so a reset still forgets it.
-  const learnedAt = typeof row?.track?.learned_at === "string" ? row.track.learned_at : row?.created_at;
+  // The reset its learning was saved under: re-saved rows keep it, so a reset since still forgets them.
+  const learnedUnder = typeof row?.track?.taste_reset_at === "string" ? row.track.taste_reset_at : null;
 
   if (current === reaction) {
     if (!current || !(await superseded(db, clientId, row))) return profile.learned;
     const { id: _id, created_at: _createdAt, ...again } = row;
-    return { standing: before, row: { ...again, track: { ...row.track, learned_at: learnedAt } }, learned: null, overflow, tracked, tasteUpdatedAt };
+    return { standing: before, row: again, learned: null, overflow, tracked, tasteUpdatedAt };
   }
 
   // Undo what was learned then: today's request may carry other genres.
@@ -230,7 +243,7 @@ async function planReaction(
     : null;
   const learning: ReactedTrack = { title: track.name, artist: track.artist, genres: track.genres };
   const next = relearn(profile, {
-    undo: current && learnt && !forgotten(learnedAt, profile.resetAt) ? { track: learnt, reaction: current } : null,
+    undo: current && learnt && !forgotten(learnedUnder, profile.resetAt) ? { track: learnt, reaction: current } : null,
     apply: reaction ? { track: learning, reaction } : null,
   });
   const after = { ...next, tracked, tasteUpdatedAt };
@@ -245,33 +258,10 @@ async function planReaction(
       track_key: trackKey(track.name, track.artist),
       title: track.name,
       artist: track.artist,
-      track: { spotify_id: track.spotify_id, title: track.name, artist: track.artist, genres: track.genres },
+      track: { spotify_id: track.spotify_id, title: track.name, artist: track.artist, genres: track.genres, taste_reset_at: profile.resetAt },
     },
     ...after,
   };
-}
-
-/**
- * Saves `change` in one transaction (`recs_record_reaction`): the old rows
- * out, the new one in and the learned taste, all or nothing, and only if
- * the rows and taste it was worked out from are still current. False when
- * they aren't (another tab, a double tap, a Dig 🔥), so the caller works it
- * out again; null when the function isn't in the database yet.
- */
-async function saveAtomically(db: Db, clientId: string, spotifyId: string, change: Change): Promise<boolean | null> {
-  const saved = await db.rpc("recs_record_reaction", {
-    p_client_id: clientId,
-    p_spotify_id: spotifyId,
-    p_standing: change.standing.map((r) => r.id),
-    p_row: change.row,
-    p_learned: change.learned,
-    p_overflow: change.overflow,
-    p_taste_updated_at: change.tasteUpdatedAt,
-  });
-  if (!saved.error) return saved.data === true;
-  if (!isMissingSchemaError(saved.error)) throw new Error(`save reaction: ${saved.error.message}`);
-  warnMissingSchemaOnce("recs/personal", saved.error);
-  return null;
 }
 
 /**
@@ -340,11 +330,13 @@ async function saveInSteps(db: Db, clientId: string, change: Change): Promise<bo
  * 🔥/🧊 on a recommended track, or `null` to take it back, as Dig records
  * one: a `track_reactions` row (context `recs`) and the learned artist and
  * style scores (`planReaction`). The row and the taste (with what the ±5 cap
- * holds back, so undo is exact) are saved together in one transaction (`saveAtomically`), checked against what
- * the change was worked out from, so a double tap is learned once and a
- * request that dies half way leaves nothing. Without the migration, the same
- * change is saved in steps (`saveInSteps`). Either way, a change that lost a
- * race is worked out again from the new state.
+ * holds back, so undo is exact) are saved together in one transaction
+ * (`saveReactionAtomically`, shared with Dig), checked against what the change
+ * was worked out from, so a double tap is learned once and a request that dies
+ * half way leaves nothing. Without the migration, the same change is saved in
+ * steps (`saveInSteps`). Either way, a change that lost a race is worked out
+ * again from the new state, and a visitor's changes run one at a time on a
+ * server (`inTurn`), which is all that keeps step-by-step saves apart there.
  */
 export async function recordReaction(
   db: Db,
@@ -352,13 +344,26 @@ export async function recordReaction(
   track: { spotify_id: string; name: string; artist: string; genres: string[] },
   reaction: PersonalReaction | null
 ): Promise<LearnedSignals> {
-  let atomic = true;
-  for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
-    const change = await planReaction(db, clientId, track, reaction);
-    if (!("standing" in change)) return change;
-    const saved = atomic ? await saveAtomically(db, clientId, track.spotify_id, change) : null;
-    if (saved === null) atomic = false;
-    if (saved ?? (await saveInSteps(db, clientId, change))) return change.learned ?? (await getTaste(db, clientId)).learned;
-  }
-  throw new Error("save reaction: it kept changing; try again");
+  return inTurn(db, clientId, async () => {
+    let atomic = true;
+    for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
+      const change = await planReaction(db, clientId, track, reaction);
+      if (!("standing" in change)) return change;
+      const saved = atomic
+        ? await saveReactionAtomically(db, clientId, {
+            context: CONTEXT,
+            gigId: null,
+            spotifyId: track.spotify_id,
+            kinds: ["fire", "ice"],
+            standing: change.standing.map((r) => r.id),
+            row: change.row,
+            learning: change.learned ? { learned: change.learned, overflow: change.overflow } : null,
+            tasteUpdatedAt: change.tasteUpdatedAt,
+          })
+        : null;
+      if (saved === null) atomic = false;
+      if (saved ?? (await saveInSteps(db, clientId, change))) return change.learned ?? (await getTaste(db, clientId)).learned;
+    }
+    throw new Error("save reaction: it kept changing; try again");
+  });
 }
