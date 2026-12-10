@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const keys = vi.hoisted(() => ({ getsongbpm: false, soundnet: false }));
 
-const provider = vi.hoisted(() => ({ down: false, featuresDown: false }));
+const provider = vi.hoisted(() => ({ down: false, featuresDown: false, deezerDownFor: "" }));
 
 vi.mock("./sources", () => {
   const fail = () => {
@@ -20,7 +20,11 @@ vi.mock("./sources", () => {
       { spotifyId: "1aL5jEWqfIwNDB3tdzyzH4", title: "SAY MY NAME (Radio Edit)", artists: ["Bomel"], isrc: "FR0000000002", durationMs: 180_000, popularity: 10 },
     ]),
     audioFeatures: vi.fn(async (ids: string[]) => provider.featuresDown ? fail() : new Map(ids.map((id) => [id, { bpm: 120, camelot: "7B", energy: 0.8, danceability: 0.8, instrumentalness: 0.1 }]))),
-    deezerByIsrc: vi.fn(async () => null),
+    deezerByIsrc: vi.fn(async (isrc: string) => {
+      if (isrc === provider.deezerDownFor) fail();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return null;
+    }),
     similarArtists: vi.fn(async () => []),
     deezerPlaylists: vi.fn(async () => (provider.down ? fail() : [])),
     deezerPlaylistArtists: vi.fn(async () => new Map()),
@@ -134,6 +138,7 @@ describe("processArtist and discover", () => {
   beforeEach(() => {
     provider.down = false;
     provider.featuresDown = false;
+    provider.deezerDownFor = "";
   });
 
   it("counts staged tracks in the round as they're staged (canonical version only)", async () => {
@@ -181,5 +186,20 @@ describe("processArtist and discover", () => {
     expect(r.known.find({ title: "SAY MY NAME", artist: "Bomel" })).toBeUndefined();
     await processArtist(r, { name: "Bomel", lane: "house", via: "test", priority: 1 });
     expect(Object.keys(r.state.staged)).toEqual(["0aL5jEWqfIwNDB3tdzyzH4"]);
+  });
+
+  it("lets every song finish before reporting one song's failure", async () => {
+    const r = run();
+    // Two distinct songs, the first one's Deezer lookup fails at once, the other's takes a while.
+    const { artistCatalog } = await import("./sources");
+    vi.mocked(artistCatalog).mockResolvedValueOnce([
+      { spotifyId: "2aL5jEWqfIwNDB3tdzyzH4", title: "Celebrate", artists: ["Bomel"], isrc: "FR0000000003", durationMs: 200_000, popularity: 50 },
+      { spotifyId: "3aL5jEWqfIwNDB3tdzyzH4", title: "Module", artists: ["Bomel"], isrc: "FR0000000004", durationMs: 200_000, popularity: 40 },
+    ]);
+    provider.deezerDownFor = "FR0000000003";
+    await expect(processArtist(r, { name: "Bomel", lane: "house", via: "test", priority: 1 })).rejects.toThrow("provider down");
+    // By the time the failure surfaces, the other song has already been staged: nothing is still running.
+    expect(Object.keys(r.state.staged)).toEqual(["3aL5jEWqfIwNDB3tdzyzH4"]);
+    expect(r.record.added).toBe(1);
   });
 });

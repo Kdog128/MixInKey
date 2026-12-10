@@ -81,6 +81,17 @@ function readings(votes: Vote[]): SourceReadings {
   return Object.fromEntries(votes.map((v) => [v.source, { bpm: v.bpm ?? null, camelot: v.camelot ?? null }]));
 }
 
+/**
+ * `Promise.all` that lets every task finish before rethrowing the first failure, so no sibling keeps
+ * staging rows or holding an Essentia worker after the caller has moved on (or the pool has closed).
+ */
+async function settleAll<T>(tasks: Array<Promise<T>>): Promise<T[]> {
+  const results = await Promise.allSettled(tasks);
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) throw failed.reason;
+  return results.map((r) => (r as PromiseFulfilledResult<T>).value);
+}
+
 export interface Run {
   state: BuilderState;
   opts: BuildOptions;
@@ -186,7 +197,7 @@ async function stageArtistTracks(run: Run, seed: SeedArtist, lane: LaneName, tag
   const genres = [...new Set([...tags, LANES[lane].tag])];
   const now = new Date().toISOString();
 
-  const staged = await Promise.all(
+  const staged = await settleAll(
     songs.map(async (song) => {
       const artist = song.artists.join(", ");
       // Another artist's catalogue may have staged this recording while we were analysing.
@@ -343,7 +354,7 @@ async function recheckSnapshot(run: Run): Promise<void> {
   run.opts.log(`Re-checking ${rows.length} existing cache rows`);
   const meta = new Map((await tracksById(rows.map((r) => r.spotify_id))).map((t) => [t.spotifyId, t]));
   const features = await audioFeatures(rows.map((r) => r.spotify_id));
-  await Promise.all(
+  await settleAll(
     rows.map(async (row) => {
       const track: CatalogTrack = meta.get(row.spotify_id) ?? {
         spotifyId: row.spotify_id,
@@ -409,7 +420,7 @@ export async function recheckLow(run: Run): Promise<void> {
   let raised = 0;
   // Bounded: once keys are set this can be over a thousand rows, each with a paced tie-breaker lookup.
   const limit = createLimiter(6);
-  await Promise.all(
+  await settleAll(
     rows.map((row) => limit(async () => {
       let votes: Vote[] = Object.entries(row.sources ?? {}).map(([source, reading]) => ({ source: source as VoteSource, ...reading }));
       // A new key profile replaces the Essentia vote only if the new analysis succeeds; otherwise the old
