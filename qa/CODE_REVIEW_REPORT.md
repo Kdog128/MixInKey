@@ -1,0 +1,103 @@
+# Code review report: Dec 8–9 merges
+
+About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 243 are real and 5 are not. Every real Critical and High is either fixed in one of 26 small PRs into `main` or handed to the agent whose PR changes that code. **Macroscope spend: $123.75** ($106.06 for the area reviews, $17.69 for reviewing the fixes).
+
+Triage of every finding: `qa/CODE_REVIEW.md`. How the review was run: `qa/REVIEW_LOG.md`. How to pick it up: `qa/REVIEW_HANDOFF.md`.
+
+## Scope
+
+- **Reviewed:** all production code in the diff: `app/`, `components/`, `lib/`, `supabase/migrations/`, platform config, and the mock-mode gate (`lib/mock/env.ts`, `install.ts`). That's 47,368 changed lines across 22 parts, each about 3,000 lines or fewer (Kdog128/MixInKey#36, #38–#49, #51–#59).
+- **Not sent to Macroscope:** tests (about 15k lines), mock fixtures (`lib/mock/**`, `lib/recs/mock/**`), `qa/`, docs, lockfiles and a committed `tsconfig.tsbuildinfo`. Macroscope bills per KB, and these were about 45% more bytes for little customer risk. They're still unreviewed; ask if you want them done.
+- **Outside the diff, but you asked for extra attention:**
+  - Main's Spotify OAuth flow and the orphan-setlist claim: read, both fine (`api-own-3`, `api-own-4`).
+  - The account data claim and the new Spotify/PKCE code: these exist only in the stranded Phases 6–8 PR Kdog128/MixInKey#31. I reviewed them there (`pr31-*`) and posted the findings on that PR.
+
+## Findings by severity
+
+| | Critical | High | Medium | Low | No severity given | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Macroscope's own rating | 4 | 59 | 97 | 32 | 40 | 232 |
+| Our rating, real | 2 | 14 | 74 | 153 | — | 243 |
+| Our rating, dismissed | — | — | — | 5 | — | 5 |
+
+"No severity given": Macroscope found 40 issues it never posted as comments. Kdog128/MixInKey#39 and #43 hit "failed to post", #48 hit its comment limit, and #42 marked one "out of scope". They sit only in the check runs' details. I parsed them from there instead of paying for a second review.
+
+Our ratings run lower than Macroscope's. It called many narrow races and UI edge cases High; we keep High for lost data, a broken main flow, a cost leak or a security weakness. Our "real" counts include the 16 findings from reading the code: 10 on `main` and 6 in Kdog128/MixInKey#31.
+
+## What was fixed
+
+26 PRs into `main` fix 48 findings: both Criticals, 12 Highs and 34 Mediums. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. "Ready to merge" means its latest review came back clean.
+
+| PR | Fixes | What |
+| --- | --- | --- |
+| Kdog128/MixInKey#63 | studio-own-1, studio-1-5 (**Critical**) | Studio AI assist (Claude Opus) caps were per server instance and keyed on any header string. They now use the shared `recs_ai_take_run` counter. |
+| Kdog128/MixInKey#73 | dig-1-8, dig-1-14 (High), dig-own-2 | Dig's Perplexity caps hold when digs start together, and a run searches once instead of up to 6 times. |
+| Kdog128/MixInKey#71 | perform-own-1 (High) | A guest link could make the server pay for BPM/key lookups (RapidAPI) for any track id. Lookups now count against per-link and site-wide caps. |
+| Kdog128/MixInKey#62 | api-own-1 (High) | The GetSongBPM API key was logged on every cold start (since June). Same fix as Kdog128/MixInKey#64; merge one. **Rotate the key.** |
+| Kdog128/MixInKey#75 | recs-2-4 (High), recs-2-6, recs-own-1 | One visitor could replace the shared tracklists that every visitor's "Played in sets" picks use. |
+| Kdog128/MixInKey#79 | api-own-2, perform-3-h7 (High) | Requests and guests could overwrite the shared track cache's titles and artwork that everyone sees. |
+| Kdog128/MixInKey#88 | dig-1-11, dig-1-12, dig-1-10 (High), dig-1-7 | A re-dig deleted the old pool before anything verified, and slow digs were failed. Stacked on #73. |
+| Kdog128/MixInKey#85 | plan-3-1 (High), plan-3-4, plan-2-h1 | The Set Planner saved a different order from the one it showed, and stale edits could overwrite the set. |
+| Kdog128/MixInKey#72 | midi-4 (High), midi-5, midi-3 | MIDI learn deleted the Load binding, and "Start set" logged the wrong track. |
+| Kdog128/MixInKey#76 | perform-own-2, perform-3-5 | Guest-sent artwork and preview URLs are checked; storage-blocked guests no longer share one id. |
+| Kdog128/MixInKey#78 | perform-3-h2, perform-3-h3 | Guest filter: `fag!` got through, and "Spicy" was blocked as a slur. |
+| Kdog128/MixInKey#80 | perform-3-13, perform-5-4, perform-5-5 | Crowd and request links showed as off before the server had actually turned them off. |
+| Kdog128/MixInKey#83 | perform-1-1 | The perform log dropped entries when browser storage was full. |
+| Kdog128/MixInKey#92 | perform-1-2, perform-1-6 | Perform log lost after a saved set was deleted; Perform mode crashed when storage was blocked. |
+| Kdog128/MixInKey#87 | perform-5-8 | Crowd publishes undid guest requests' "now playing", so reactions landed on the wrong track. |
+| Kdog128/MixInKey#94 | perform-3-h5 | The same race, from the guest-requests side. |
+| Kdog128/MixInKey#95 | perform-3-h6 | After 300 party suggestions, new ones never reached the DJ. |
+| Kdog128/MixInKey#77 | api-6, prep-2-7, prep-2-5 | Concurrent Prep saves erased each other. |
+| Kdog128/MixInKey#84 | prep-2-6 | Closing the export dialog dropped the last edit. |
+| Kdog128/MixInKey#86 | prep-2-2 | A BPM/key fix was reported as "Saved" when nothing was saved. |
+| Kdog128/MixInKey#89 | prep-1-3 | More spreadsheet formula starts are escaped in CSV exports (guest-supplied names can reach them). |
+| Kdog128/MixInKey#91 | dig-2-1 | Reordering the pool undid locks and brought back removed tracks. |
+| Kdog128/MixInKey#81 | dig-3-5 | Enter, or clicking a result, in the brief's track search submitted the brief and started paid research. |
+| Kdog128/MixInKey#82 | recs-2-1, recs-2-2 | One web research lookup could be paid for twice. |
+| Kdog128/MixInKey#70 | studio-2-5 | Loading Track B wiped Track A's Studio edits. |
+| Kdog128/MixInKey#74 | studio-2-1 | The Studio assist sent titles and artists, although it says it sends song structure only. |
+
+One more High needed no PR: `venues-11` (venue learning read the wrong fields from real perform logs) was already fixed on `main` by Kdog128/MixInKey#37.
+
+**Migrations: none.** No fix needs a new one. Kdog128/MixInKey#63 and #71 use the counter from `supabase/migrations/20261209030000_recs_research.sql`. If that isn't applied in production, the Studio assist stays rule-based and guest requests for uncached tracks arrive without BPM/key until it is. Both fail safe.
+
+## Sent to other agents instead of fixed
+
+- **Kdog128/MixInKey#31 (Phases 6–8, being rescued by the release agent):**
+  - The account claim and Spotify OAuth review (`pr31-1`…`pr31-6`). These include a High: seven per-visitor routes skip the claimed-id lock. There are also an open redirect after sign-in and a permanent takeover of any visitor id an account learns.
+  - `plan-3-3` (High): unmatched Rekordbox tracks come back as "Unknown Track" after Save. This needs a `setlist_tracks` migration and the setlists routes that #31 changes.
+  - A table of the fix PRs that touch files #31 also changes. They don't overlap its hunks.
+- **Kdog128/MixInKey#65 (carries the recs agent's engine to `main`):** 19 ranking findings in `lib/recs` (5 Medium, 14 Low). The recs agent owns ranking. First posted on Kdog128/MixInKey#34, which turned out to be closed. Kdog128/MixInKey#66 links to them.
+
+## Dismissed
+
+| ID | Why |
+| --- | --- |
+| recs-2-11 | The single-page Spotify reads are deliberate bounds (at most 20 playlists), not a missed pagination. |
+| studio-1-13 | The WAV encoder's only caller is always stereo, so the odd-frame mono case can't happen. |
+| api-10 | "Missing GRANTs": the migrations rely on Supabase's default privileges, as every earlier migration does, and `qa/db/bootstrap.sql` reproduces them. |
+| api-own-3 | Main's orphan-setlist claim is safe: it only moves rows with a null `client_id`, and only for the owner id set in the environment. |
+| api-own-4 | Main's Spotify OAuth flow is sound: random state in an httpOnly SameSite=Lax cookie, tokens in httpOnly cookies, same-origin redirects. |
+
+## Still open: top 5 risks
+
+1. **The account claim and sign-in in Kdog128/MixInKey#31.** None of this is on `main` yet, but it's being rescued:
+   - Seven routes skip the claimed-id lock, so a claimed id still opens the account's feed, venues and mashup ideas without signing in.
+   - `return_to=/%09/evil.com` redirects off-site after sign-in.
+   - Any account can permanently claim a visitor id it learns.
+
+   These must be fixed before that rescue merges.
+2. **The visitor id is the only credential.** `x-client-id` is a self-minted UUID with no secret behind it. RLS checks the same header, and `readVisitorClientId` also accepts `?client_id=` in URLs, where ids end up in logs and referrers. Anyone who learns an id has that visitor's data. Accounts (#31) are meant to fix this, which is why risk 1 matters.
+3. **Shared data anyone can write.** `/api/tracks/essentia` (older than this run) lets any caller store a BPM/key for any Spotify id in the shared cache that every visitor reads. #79 stops metadata overwrites but not readings. Pasted tracklists (#75) are also still shared by everyone, by design. Whether they should be is a product call.
+4. **Concurrency the database doesn't enforce.** Nothing stops two active research runs per gig (`dig-1-9`), and pool capacity (`dig-2-*`) and guest-request dedupe and caps (`perform-3-h8`, `h9`) are all check-then-write. Most of the review's race fixes use `updated_at` compare-and-swap in app code. The remaining ones need unique or partial indexes, which are migrations. They're deferred and listed in `qa/CODE_REVIEW.md`.
+5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 169 real findings remain open (32 Medium, 137 Low), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
+
+## Spend
+
+| What | Reviews | KB billed | $ |
+| --- | ---: | ---: | ---: |
+| 22 area review PRs | 22 | 2,120.4 | 106.06 |
+| 26 fix PRs, every push re-reviewed | 36 | 353.8 | 17.69 |
+| **Total** | **58** | **2,474.2** | **123.75** |
+
+All reviews ran in Balanced mode at $0.05/KB, with a $0.50 minimum per review. Each check run's "Billed Total" line gives the actual figure. Macroscope reviewed every PR on its own once the limit was raised, so I posted no `@macroscope-app review this PR` comments: on a PR it had already reviewed, a manual trigger would have billed a second review. Fix PRs that are still being revised after review comments will add about $0.50 per push.

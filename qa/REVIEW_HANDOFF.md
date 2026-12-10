@@ -5,8 +5,12 @@ How to pick up the Dec 8–9 correctness review if this agent stops. Log: `qa/RE
 ## State
 
 - Base: `review/base` = `7b8a93d`. Reviewed `main`: `525930c`.
-- Review PRs (draft, review-only, never merge; close when triage is done): Kdog128/MixInKey#36, #38–#49, #51–#59. One per area part; the part → files mapping is in the log's scope entry.
+- Review PRs (draft, review-only, never merge): Kdog128/MixInKey#36, #38–#49, #51–#59. One per area part; the part → files mapping is in the log's scope entry. Triage is done; they're closed at the end of the run.
 - Macroscope reviews each PR automatically. Don't comment `@macroscope-app review this PR` on a PR it has already reviewed: that bills again.
+- Triage: `qa/CODE_REVIEW.md` (248 rows, generated). Report: `qa/CODE_REVIEW_REPORT.md`.
+- Fix PRs into `main` (branches `murmur/review-fix-*`): Kdog128/MixInKey#62, #63, #70–#89, #91, #92, #94, #95. "Ready to merge" is posted once the latest Macroscope review is clean. #88 is stacked on #73: merge #73 first. #62 and Kdog128/MixInKey#64 are the same fix: merge one.
+- Sent elsewhere: account/OAuth + `plan-3-3` → Kdog128/MixInKey#31; `lib/recs` ranking → Kdog128/MixInKey#65.
+- Migrations: none new. #63 and #71 rely on `20261209030000_recs_research.sql` being applied (fail safe without it).
 
 ## Rules for this work
 
@@ -17,4 +21,6 @@ How to pick up the Dec 8–9 correctness review if this agent stops. Log: `qa/RE
 
 ## Next action
 
-Collect Macroscope's findings from every review PR into `qa/CODE_REVIEW.md` and triage them.
+1. For fix PRs still in a Macroscope round (#75, #79, #80, #83, #85, #88, #91, #92, #94, #95): when the latest review is clean, post "ready to merge" (`/home/murmur/review-tools/ready.py <n>` does it and refuses unless the check passed). If it only finds narrower edge cases than `main`'s behaviour, reply on the comment and post ready anyway, saying so.
+2. Re-run the spend total over all review and fix PRs (`spend.py <prs…>`) and update the report's Spend section.
+3. The deferred rows in `qa/CODE_REVIEW.md` (32 Medium, 137 Low) are the backlog; the report's top-5 risks are the ones to schedule.
