@@ -41,13 +41,22 @@ export interface MarkInput {
   context: MarkContext;
 }
 
-/** Puts the track on one list (taking it off the other), or clears its mark with `list: null`; answers the new lists. */
+/**
+ * Puts the track on one list (taking it off the other), or clears its mark
+ * with `list: null`; answers the new lists. The new mark is written before
+ * the old ones go, and the old ones go in one delete, so a failure never
+ * leaves the track with no mark: a failed insert changes nothing, and if the
+ * delete then fails the newer mark still wins (`readMarks`).
+ */
 export async function setTrackMark(db: Pick<Db, "from">, clientId: string, { track, list, context }: MarkInput): Promise<GraveyardLists> {
   const trackKey = markKey(track);
   const spotifyId = track.spotify_id || null;
-  const marks = () => db.from("track_reactions").delete().eq("client_id", clientId).in("reaction", ["never", "always"]);
-  for (const { error } of await Promise.all([marks().eq("track_key", trackKey), ...(spotifyId ? [marks().eq("spotify_id", spotifyId)] : [])])) {
-    if (error) fail(error, "clear the mark");
+  const marks = () => db.from("track_reactions").select("id").eq("client_id", clientId).in("reaction", ["never", "always"]);
+  const found = await Promise.all([marks().eq("track_key", trackKey), ...(spotifyId ? [marks().eq("spotify_id", spotifyId)] : [])]);
+  const older = new Set<string>();
+  for (const { data, error } of found) {
+    if (error) fail(error, "read the mark");
+    for (const row of (data ?? []) as { id: string }[]) older.add(row.id);
   }
   if (list) {
     const { error } = await db.from("track_reactions").insert({
@@ -62,6 +71,14 @@ export async function setTrackMark(db: Pick<Db, "from">, clientId: string, { tra
       track,
     });
     if (error) fail(error, "save the mark");
+  }
+  if (older.size > 0) {
+    const { error } = await db.from("track_reactions").delete().eq("client_id", clientId).in("id", [...older]);
+    if (error) {
+      // Saved: the new mark is the newest, so it's the one that counts; the older rows go next time.
+      if (list) console.warn("[graveyard] Couldn't clear the older marks:", error.message);
+      else fail(error, "clear the mark");
+    }
   }
   return loadGraveyard(db, clientId);
 }

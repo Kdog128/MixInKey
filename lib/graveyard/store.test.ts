@@ -44,6 +44,23 @@ describe("never-play / always-play marks", () => {
     expect(data).toEqual([]);
   });
 
+  it("a failed save keeps the old mark (the new one is written before the old one goes)", async () => {
+    await setTrackMark(db, A, { track: finally_, list: "never", context: "pool" });
+    const failingInsert = {
+      from: (table: string) => {
+        const query = db.from(table);
+        return new Proxy(query, {
+          get: (target, key) =>
+            key === "insert"
+              ? () => Promise.resolve({ data: null, error: { code: "XX000", message: "disk full", details: null, hint: null } })
+              : Reflect.get(target, key, target),
+        });
+      },
+    } as unknown as Db;
+    await expect(setTrackMark(failingInsert, A, { track: finally_, list: "always", context: "pool" })).rejects.toThrow();
+    expect((await loadGraveyard(db, A)).never.map((m) => m.title)).toEqual(["Finally"]);
+  });
+
   it("the next research run's prompt and don't-suggest lists carry them", async () => {
     await setTrackMark(db, A, { track: drop, list: "never", context: "pool" });
     await setTrackMark(db, A, { track: finally_, list: "always", context: "pool" });
