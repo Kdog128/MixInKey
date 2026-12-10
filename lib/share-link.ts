@@ -8,7 +8,7 @@
  * `components/requests/use-guest-requests.ts`. Key exports:
  * `turnOffShareLink`, `linkQueue`, `TrackedLinks`, `afterTurnOff`,
  * `replaceLink`, `linksToTurnOff`, `shownError`, `supersededLink`,
- * `LINK_STILL_ON`.
+ * `screensShown`, `LINK_STILL_ON`.
  */
 
 export const LINK_STILL_ON = "Couldn't turn the link off, so it still works. Check the connection and try again.";
@@ -83,3 +83,11 @@ export const linksToTurnOff = (links: TrackedLinks, sessionId: string): string[]
  * stays on screen, whatever later publishes say.
  */
 export const shownError = (links: Pick<TrackedLinks, "error" | "failedOff">): string | null => (links.failedOff.length > 0 ? LINK_STILL_ON : links.error);
+
+/**
+ * Crowd screens to show as watching: the server's count or Realtime's, and
+ * none once there's no live link (Realtime's count belongs to the channel
+ * that just closed).
+ */
+export const screensShown = (links: Pick<TrackedLinks, "token"> & { screens: number }, present: number): number =>
+  links.token ? Math.max(links.screens, present) : 0;

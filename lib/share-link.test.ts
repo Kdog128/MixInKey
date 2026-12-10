@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { LINK_STILL_ON, afterTurnOff, linkQueue, linksToTurnOff, replaceLink, shownError, supersededLink, turnOffShareLink, type TrackedLinks } from "@/lib/share-link";
+import { LINK_STILL_ON, afterTurnOff, linkQueue, linksToTurnOff, replaceLink, screensShown, shownError, supersededLink, turnOffShareLink, type TrackedLinks } from "@/lib/share-link";
 
 /** A share link's state as the DJ's screen keeps it, with the steps `turnOffShareLink` takes, in order. */
 function screen() {
@@ -128,5 +128,14 @@ describe("tracking links whose turn-off failed", () => {
     link = afterTurnOff(link, "B", true, OFF);
     expect(link).toEqual(OFF);
     expect(shownError(link)).toBeNull();
+  });
+});
+
+describe("screensShown", () => {
+  it("shows the larger count while a link is live, and none once sharing stopped", () => {
+    expect(screensShown({ token: "tok", screens: 1 }, 3)).toBe(3);
+    expect(screensShown({ token: "tok", screens: 2 }, 0)).toBe(2);
+    // Realtime's last count from the closed channel doesn't count once the link is off.
+    expect(screensShown({ token: null, screens: 0 }, 3)).toBe(0);
   });
 });

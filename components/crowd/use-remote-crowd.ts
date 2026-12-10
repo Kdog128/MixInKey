@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { REMOTE_HEARTBEAT_MS, type CrowdState } from "@/lib/crowd/protocol";
 import { openCrowdRealtime, type CrowdRealtime } from "@/lib/crowd/realtime";
-import { afterTurnOff, linkQueue, linksToTurnOff, replaceLink, shownError, supersededLink, turnOffShareLink } from "@/lib/share-link";
+import { afterTurnOff, linkQueue, linksToTurnOff, replaceLink, screensShown, shownError, supersededLink, turnOffShareLink } from "@/lib/share-link";
 import { visitorFetch } from "@/lib/visitor-id";
 
 export type RemoteStatus = "off" | "starting" | "live" | "needs-migration" | "unavailable" | "error";
@@ -141,6 +141,8 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
       window.clearInterval(beat);
       realtime.current?.close();
       realtime.current = null;
+      // That channel's viewers aren't watching this link any more (sharing stopped or the link changed).
+      setPresent(0);
     };
   }, [token, useRealtime, id, publish]);
 
@@ -149,7 +151,7 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
     if (token) void publish();
   }, [token, publish, changeKey]);
 
-  return { ...remote, error: shownError(remote), screens: Math.max(remote.screens, present), share, stop };
+  return { ...remote, error: shownError(remote), screens: screensShown(remote, present), share, stop };
 }
 
 export type RemoteCrowd = ReturnType<typeof useRemoteCrowd>;
