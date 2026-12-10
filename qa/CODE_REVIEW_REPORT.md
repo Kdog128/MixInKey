@@ -27,7 +27,7 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 
 ## What was fixed
 
-26 PRs into `main` fix 48 findings: both Criticals, 12 Highs and 34 Mediums. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the 3 narrower follow-ups above, answered on the PR. All 26 are marked ready to merge. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
+26 PRs into `main` fix 50 findings: both Criticals, 12 Highs, 34 Mediums and 2 Lows. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the 3 narrower follow-ups above, answered on the PR. All 26 are marked ready to merge. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
 
 | PR | Fixes | What |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 | Kdog128/MixInKey#79 | api-own-2, perform-3-h7 (High) | Requests and guests could overwrite the shared track cache's titles and artwork that everyone sees. |
 | Kdog128/MixInKey#88 | dig-1-11, dig-1-12, dig-1-10 (High), dig-1-7 | A re-dig deleted the old pool before anything verified, and slow digs were failed. Stacked on #73. |
 | Kdog128/MixInKey#85 | plan-3-1 (High), plan-3-4, plan-2-h1 | The Set Planner saved a different order from the one it showed, and stale edits could overwrite the set. |
-| Kdog128/MixInKey#72 | midi-4 (High), midi-5, midi-3 | MIDI learn deleted the Load binding, and "Start set" logged the wrong track. |
+| Kdog128/MixInKey#72 | midi-4 (High), midi-5, midi-3, midi-1, midi-2 | MIDI learn deleted the Load binding, and "Start set" logged the wrong track. The controller's port is now released when done, and device watching stops on unmount. |
 | Kdog128/MixInKey#76 | perform-own-2, perform-3-5 | Guest-sent artwork and preview URLs are checked; storage-blocked guests no longer share one id. |
 | Kdog128/MixInKey#78 | perform-3-h2, perform-3-h3 | Guest filter: `fag!` got through, and "Spicy" was blocked as a slur. |
 | Kdog128/MixInKey#80 | perform-3-13, perform-5-4, perform-5-5 | Crowd and request links showed as off before the server had actually turned them off. |
@@ -96,7 +96,7 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 2. **The visitor id is the only credential.** `x-client-id` is a self-minted UUID with no secret behind it. RLS checks the same header, and `readVisitorClientId` also accepts `?client_id=` in URLs, where ids end up in logs and referrers. Anyone who learns an id has that visitor's data. Accounts (#31) are meant to fix this, which is why risk 1 matters.
 3. **Shared data anyone can write.** `/api/tracks/essentia` (older than this run) lets any caller store a BPM/key for any Spotify id in the shared cache that every visitor reads. #79 stops metadata overwrites but not readings. Pasted tracklists (#75) are also still shared by everyone, by design. Whether they should be is a product call.
 4. **Concurrency the database doesn't enforce.** Nothing stops two active research runs per gig (`dig-1-9`), and pool capacity (`dig-2-*`) and guest-request dedupe and caps (`perform-3-h8`, `h9`) are all check-then-write. Most of the review's race fixes use `updated_at` compare-and-swap in app code. The remaining ones need unique or partial indexes, which are migrations. They're deferred and listed in `qa/CODE_REVIEW.md`.
-5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 172 real findings remain open (32 Medium, 140 Low, including the 3 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
+5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 170 real findings remain open (32 Medium, 138 Low, including the 3 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
 
 ## Spend
 
