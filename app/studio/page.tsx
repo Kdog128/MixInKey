@@ -15,7 +15,7 @@ import type { Placement } from "@/lib/studio/mashup";
 import { usePreview } from "@/lib/studio/use-preview";
 import { useStudioTrack, type StudioTrack } from "@/lib/studio/use-studio-track";
 import { useTrackAnalysis, type TrackAnalysis } from "@/lib/studio/use-track-analysis";
-import { PAGE_CONTENT_CLASS } from "@/lib/ui-surfaces";
+import { COHESIVE_PANEL_CLASS, COHESIVE_SURFACE_STYLE, PAGE_CONTENT_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const COLORS = { a: "#a855f7", b: "#3b82f6" } as const;
@@ -129,7 +129,10 @@ export default function StudioPage() {
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader icon="audio-waveform" title="Studio" />
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <p
+          className={cn("flex w-fit max-w-full items-center gap-2 rounded-xl border border-white/10 px-3 py-1 text-xs text-muted-foreground", COHESIVE_PANEL_CLASS)}
+          style={COHESIVE_SURFACE_STYLE}
+        >
           <ShieldCheck className="size-3.5 flex-shrink-0 text-emerald-400" />
           Runs on this device. Your files never leave the browser, and nothing is shared.
         </p>

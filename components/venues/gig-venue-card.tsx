@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, DatabaseZap, FilePenLine, Loader2, MapPin } from "lucide-react";
+import { ArrowRight, Check, DatabaseZap, FilePenLine, Loader2, MapPin, Settings2 } from "lucide-react";
 import { VenueProfileSummary } from "@/components/venues/venue-profile-summary";
 import { isGigsUnavailable } from "@/lib/gigs/client";
 import type { Gig, UpdateGigInput } from "@/lib/gigs/model";
-import { FIELD_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { FIELD_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, SKELETON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 import { briefFromVenue } from "@/lib/venues/brief";
 import { fetchGigVenue, setGigVenue } from "@/lib/venues/client";
@@ -14,11 +14,12 @@ import type { GigVenue } from "@/lib/venues/model";
 
 type State = { kind: "loading" } | { kind: "unavailable" } | { kind: "error"; message: string } | { kind: "ready"; data: GigVenue };
 
-/** The gig's venue: pick it, see what the room has taught, and start the brief from it. */
+/** The gig's venue: pick it (or manage the list), see what the room has taught, and start the brief from it. */
 export function GigVenueCard({ gig, onChange }: { gig: Gig; onChange: (patch: UpdateGigInput) => Promise<void> }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pickId = useId();
 
   useEffect(() => {
     fetchGigVenue(gig.id)
@@ -48,15 +49,12 @@ export function GigVenueCard({ gig, onChange }: { gig: Gig; onChange: (patch: Up
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-venue-title">
       <div className="flex items-center gap-2.5">
         <MapPin className="size-5 flex-shrink-0 text-[#a855f7]" />
-        <h2 id="gig-venue-title" className="flex-1 text-sm font-semibold tracking-wide text-foreground">
+        <h2 id="gig-venue-title" className="text-sm font-semibold tracking-wide text-foreground">
           Venue
         </h2>
-        <Link href="/gigs/venues" className="text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
-          All venues
-        </Link>
       </div>
 
-      {state.kind === "loading" && <Loader2 className="mx-auto my-2 size-5 animate-spin text-muted-foreground" aria-label="Loading venues" />}
+      {state.kind === "loading" && <span className={cn(SKELETON_CLASS, "block h-[3.75rem]")} aria-label="Loading venues" />}
       {state.kind === "unavailable" && (
         <p className="flex items-start gap-2 text-sm text-muted-foreground" role="status">
           <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-[#a855f7]" />
@@ -67,23 +65,32 @@ export function GigVenueCard({ gig, onChange }: { gig: Gig; onChange: (patch: Up
 
       {data && (
         <>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs text-muted-foreground">Where you&rsquo;re playing</span>
-            <select
-              value={data.venue?.id ?? ""}
-              disabled={busy}
-              onChange={(e) => void run(async () => setState({ kind: "ready", data: await setGigVenue(gig.id, e.target.value || null) }))}
-              className={FIELD_CLASS}
-            >
-              <option value="">No venue yet</option>
-              {data.venues.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                  {v.residency ? " · residency" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={pickId} className="text-xs text-muted-foreground">
+              Where you&rsquo;re playing
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <select
+                id={pickId}
+                value={data.venue?.id ?? ""}
+                disabled={busy}
+                onChange={(e) => void run(async () => setState({ kind: "ready", data: await setGigVenue(gig.id, e.target.value || null) }))}
+                className={cn(FIELD_CLASS, "w-auto min-w-48 flex-1 [color-scheme:dark]")}
+              >
+                <option value="">No venue yet</option>
+                {data.venues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                    {v.residency ? " · residency" : ""}
+                  </option>
+                ))}
+              </select>
+              <Link href="/gigs/venues" className={cn(SECONDARY_BUTTON_CLASS, "flex-shrink-0")} style={cohesiveSurfaceStyle()}>
+                <Settings2 className="size-4" />
+                Manage venues
+              </Link>
+            </div>
+          </div>
 
           {data.venue && data.profile && (
             <>

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GigStoreError, listGigs } from "@/lib/gigs/store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
-import { createVenue, getGigVenue, getVenueDetail, listVenues, setGigVenue, updateVenue } from "@/lib/venues/store";
+import { createVenue, getGigVenue, getVenueDetail, listVenueSummaries, listVenues, setGigVenue, updateVenue } from "@/lib/venues/store";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -103,6 +103,41 @@ describe("venues", () => {
     expect(detail.gigs.map((g) => [g.name, g.status])).toEqual([["Blue Light Friday", "planned"]]);
     expect(detail.learned.gigs).toBe(0);
     expect(detail.profile).toMatchObject({ works: "Vocal garage after midnight", avoid: "Anything over 132 BPM", peak_bpm: null });
+  });
+});
+
+describe("venue list", () => {
+  it("sums up each room: gig count, last and next gig, and its profile's peak tempo and top genres", async () => {
+    const venues = await listVenueSummaries(db, A, { today: "2026-12-09" });
+    expect(venues.map((v) => v.name)).toEqual(["Question Mark Tavern", "The Blue Light"]);
+    for (const venue of venues) {
+      const detail = await getVenueDetail(db, A, venue.id);
+      const dates = detail.gigs.flatMap((g) => (g.gig_date ? [g.gig_date] : [])).sort();
+      expect(venue.stats).toEqual({
+        gigs: detail.gigs.length,
+        last_gig_date: dates.filter((d) => d <= "2026-12-09").at(-1) ?? null,
+        next_gig_date: dates.find((d) => d > "2026-12-09") ?? null,
+        peak_bpm: detail.profile.peak_bpm,
+        genres: detail.profile.genres.slice(0, 3),
+      });
+    }
+    const [tavern, blueLight] = venues;
+    expect(tavern.stats).toMatchObject({ gigs: 1, next_gig_date: null });
+    expect(tavern.stats.last_gig_date).not.toBeNull();
+    expect(tavern.stats.peak_bpm).not.toBeNull();
+    expect(tavern.stats.genres).toHaveLength(3);
+    expect(blueLight.stats).toMatchObject({ gigs: 1, last_gig_date: null, peak_bpm: null, genres: [] });
+  });
+
+  it("shows the DJ's read of a new room, and nothing else until it has gigs", async () => {
+    const venue = await createVenue(db, A, { name: "Warehouse 9" });
+    const fresh = (await listVenueSummaries(db, A)).find((v) => v.id === venue.id)!;
+    expect(fresh.stats).toEqual({ gigs: 0, last_gig_date: null, next_gig_date: null, peak_bpm: null, genres: [] });
+
+    await updateVenue(db, A, venue.id, { profile: { peak_bpm_min: 128, peak_bpm_max: 134, genres: ["techno", "electro", "acid", "minimal"] } });
+    const read = (await listVenueSummaries(db, A)).find((v) => v.id === venue.id)!;
+    expect(read.stats).toMatchObject({ gigs: 0, peak_bpm: { min: 128, max: 134 }, genres: ["techno", "electro", "acid"] });
+    expect((await listVenueSummaries(db, B)).some((v) => v.id === venue.id)).toBe(false);
   });
 });
 

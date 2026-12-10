@@ -73,13 +73,17 @@ function copyStretchPublicAsset() {
 copyStretchPublicAsset();
 
 /** @type {import('next').NextConfig} */
-// DJ Track Compatibility Tool
 const nextConfig = {
   async redirects() {
-    // The Dig stage lives under /gigs; old links and bookmarks still say /dig.
+    // A stage's or nav label's own URL goes to its page: the Dig stage lives under /gigs, Plan is the
+    // Set Planner at /setlist, and Venues sits under /gigs. Old links and bookmarks still say /dig.
     return [
       { source: "/dig", destination: "/gigs", permanent: false },
       { source: "/dig/:path*", destination: "/gigs/:path*", permanent: false },
+      { source: "/plan", destination: "/setlist", permanent: false },
+      { source: "/set-planner", destination: "/setlist", permanent: false },
+      { source: "/venues", destination: "/gigs/venues", permanent: false },
+      { source: "/venues/:path*", destination: "/gigs/venues/:path*", permanent: false },
     ];
   },
   typescript: {

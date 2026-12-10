@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { TasteProfile } from "@/components/dig/taste-profile";
 import { PAGE_CONTENT_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Taste profile" };
 
 /** The taste profile: Krate's 10-question quiz, then what MixInKey learned (`components/dig/taste-profile.tsx`). */
 export default function TastePage() {

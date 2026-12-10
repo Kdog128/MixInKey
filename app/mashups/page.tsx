@@ -18,7 +18,6 @@ export default function MashupsPage() {
   const [ideasNote, setIdeasNote] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Mashups | MixInKey";
     const gig = new URLSearchParams(window.location.search).get("gig");
     Promise.all([fetchGigs().catch(() => []), fetchSavedSets().catch(() => [])]).then(([gigs, sets]) =>
       setTargets({
@@ -44,10 +43,7 @@ export default function MashupsPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader
-          icon="blend"
-          title="Mashups"
-        />
+        <PageHeader icon="blend" title="Mashups" />
         <MashupFinder targets={targets} onSaved={(idea) => setIdeas((current) => [idea, ...(current ?? [])])} />
         <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="ideas-title">
           <h2 id="ideas-title" className={EYEBROW_CLASS}>

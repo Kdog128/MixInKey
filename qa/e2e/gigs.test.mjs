@@ -86,7 +86,7 @@ test("create → edit → link a set → change stage → delete", async () => {
     await page.getByLabel("Move to stage").selectOption("prepped");
     await page.getByRole("list", { name: "Gig stage: Prep, 3 of 5" }).waitFor();
 
-    await page.getByRole("link", { name: "All gigs" }).click();
+    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Gigs" }).click();
     const card = page.getByRole("link", { name: /Warehouse New Year's Eve/ });
     assert.equal(await card.getByRole("list").getAttribute("aria-label"), "Gig stage: Prep, 3 of 5");
     await card.click();
@@ -119,7 +119,8 @@ test("missing gig tables: a clear notice, and /perform still works without gigs"
 
     await page.goto("/perform");
     await page.getByRole("radiogroup", { name: "Set to perform" }).waitFor();
-    assert.equal(await page.getByText("Gigs", { exact: true }).count(), 0);
+    // No Gigs group in the picker (the sidebar's Gigs link doesn't count).
+    assert.equal(await page.getByRole("main").getByText("Gigs", { exact: true }).count(), 0);
     await page.getByRole("radio", { name: /UKG Peak Hour/ }).check();
     await page.getByRole("heading", { name: "UKG Peak Hour" }).waitFor();
   } finally {

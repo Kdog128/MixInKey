@@ -8,13 +8,13 @@
  * `setGigVenue`.
  */
 import { callGigsApi } from "@/lib/gigs/client";
-import type { CreateVenueInput, GigVenue, UpdateVenueInput, Venue, VenueDetail } from "@/lib/venues/model";
+import type { CreateVenueInput, GigVenue, UpdateVenueInput, Venue, VenueDetail, VenueSummary } from "@/lib/venues/model";
 
 const venuePath = (id: string) => `/api/venues/${encodeURIComponent(id)}`;
 const gigVenuePath = (gigId: string) => `/api/gigs/${encodeURIComponent(gigId)}/venue`;
 
 export const fetchVenues = ({ archived = false } = {}) =>
-  callGigsApi<{ venues: Venue[] }>(`/api/venues${archived ? "?archived=1" : ""}`).then((data) => data.venues);
+  callGigsApi<{ venues: VenueSummary[] }>(`/api/venues${archived ? "?archived=1" : ""}`).then((data) => data.venues);
 
 export const createVenue = (input: CreateVenueInput) =>
   callGigsApi<{ venue: Venue }>("/api/venues", {

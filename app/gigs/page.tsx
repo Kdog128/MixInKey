@@ -22,7 +22,6 @@ export default function GigsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Gigs | MixInKey";
     fetchGigs()
       .then(setGigs)
       .catch((err: unknown) => {

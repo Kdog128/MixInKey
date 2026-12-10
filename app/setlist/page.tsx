@@ -55,6 +55,7 @@ import {
   cohesiveSurfaceStyle,
 } from "@/lib/ui-surfaces";
 import { analyzeTrackWithEssentia } from "@/lib/essentia-client";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { cn } from "@/lib/utils";
 
@@ -258,12 +259,7 @@ export default function SetlistPage() {
   const pageTitle = setlistName.trim() || "Set Planner";
   const hasNamedSet = setlistName.trim().length > 0;
 
-  useEffect(() => {
-    document.title =
-      pageTitle === "Set Planner"
-        ? "Set Planner | DJ Mix Compatibility"
-        : `${pageTitle} | Set Planner`;
-  }, [pageTitle]);
+  useDocumentTitle(hasNamedSet ? `${pageTitle} · Set Planner` : "Set Planner");
 
   const persistTracks = useCallback((next: SetlistTrack[]) => {
     setSetlistTracks(next);
