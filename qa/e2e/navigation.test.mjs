@@ -55,6 +55,35 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
   }
 });
 
+test("desktop sidebar: Tools collapses, stays collapsed, and still shows the current page", async () => {
+  const { context, page } = await open("desktop", "tools-toggle");
+  try {
+    const sidebar = page.getByRole("complementary", { name: "Main navigation" });
+    const toggle = sidebar.getByRole("button", { name: "Tools" });
+    const expanded = (value) => sidebar.locator(`button[aria-expanded="${value}"]`).waitFor();
+    const toolLinks = () =>
+      sidebar.getByRole("group", { name: "Tools" }).getByRole("link").evaluateAll((els) => els.map((el) => el.getAttribute("title")));
+
+    await page.goto("/gigs", { waitUntil: "networkidle" });
+    await expanded(true);
+    await sidebar.hover();
+    await toggle.click();
+    await expanded(false);
+    assert.deepEqual(await toolLinks(), []);
+
+    await page.goto("/history", { waitUntil: "networkidle" });
+    await expanded(false);
+    assert.deepEqual(await toolLinks(), ["History"]);
+
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expanded(true);
+    assert.equal((await toolLinks()).length, 6);
+  } finally {
+    await context.close();
+  }
+});
+
 test("phone bar: Dig, Plan, Prep, Perform and a Tools sheet with every tool", async () => {
   const { context, page } = await open("mobile", "bar");
   try {

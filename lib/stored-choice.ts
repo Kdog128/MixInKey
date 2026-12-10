@@ -4,7 +4,8 @@
  * A remembered UI choice — one of a fixed set of strings — kept per browser
  * in localStorage and shared live by every component (and tab) that reads it.
  *
- * Used by the Energy Arc's line colour toggle (`mixinkey:arc-line`). Key
+ * Used by the Energy Arc's line colour toggle (`mixinkey:arc-line`) and the
+ * desktop sidebar's Tools group (`mixinkey:sidebar-tools`). Key
  * exports: `useStoredChoice(key, choices, fallback)` → `[value, setValue]`,
  * `readStoredChoice`, `writeStoredChoice`.
  */

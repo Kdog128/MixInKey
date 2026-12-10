@@ -23,7 +23,7 @@ const NAV_ICON_ACTIVE_CLASS = cn(
   COHESIVE_PANEL_CLASS
 );
 
-const NAV_ICON_INACTIVE_CLASS = "border-transparent bg-transparent";
+const NAV_ICON_INACTIVE_CLASS = "border-transparent bg-transparent text-muted-foreground";
 
 const SLOT_CLASS = "flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 px-1";
 
@@ -162,7 +162,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
 function NavIcon({ icon, active }: { icon: GradientFlowIconName; active: boolean }) {
   return (
     <span className={cn(NAV_ICON_WRAPPER_CLASS, active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS)}>
-      <GradientFlowIcon name={icon} className="size-4" />
+      <GradientFlowIcon name={icon} muted={!active} className="size-4" />
     </span>
   );
 }
