@@ -11,7 +11,7 @@ import { getRun, loadDigView, poolRows, type Db } from "@/lib/dig/store";
 import type { VerifyOutcome } from "@/lib/dig/verify";
 
 /** When `only` is set, verification passes just that row and rejects every other candidate; `during` runs while it's in flight. */
-const verify = vi.hoisted(() => ({ only: null as null | Record<string, unknown>, during: null as null | (() => Promise<unknown>) }));
+const verify = vi.hoisted(() => ({ only: null as null | Record<string, unknown>, during: null as null | (() => PromiseLike<unknown>) }));
 vi.mock("@/lib/dig/verify", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/dig/verify")>();
   return {
