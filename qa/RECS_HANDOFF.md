@@ -36,9 +36,8 @@ in a no-key browser session stub `/api/tracks/metadata` and
 - Engine: `lib/recs/` (see `lib/recs/README.md`).
 - Route: `app/api/recommendations/next-track/route.ts`. Response:
   `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]}, notes[] }`. Sources: `sets`, `beatport_chart`, `own_playlists`, `playlists`, `lastfm_track`, `lastfm_artist`, `cache`. Each pick has `source`, `reason`, optional `label` and `links: {tracklist?, beatport?}`.
-  Request adds optional `widen: true` and `exclude_spotify_ids` (re-roll).
-  `pool: "tracks_cache"` (Set Planner) still returns `{ tracks }` only.
-- UI: `NextTrackSection` in `components/compatibility-card.tsx` (compact list in the dashboard's right column; `pairedWith` = Track 1, source badge, Tracklist/Beatport links, label) and `components/tracklist-import.tsx` (paste a set).
+  Request adds optional `widen: true` and `exclude_spotify_ids` (re-roll; the Set Planner sends the whole set). Requests with exclusions skip the `next_track_cache` table.
+- UI: `NextTrackSection` in `components/compatibility-card.tsx` (compact list in the dashboard's right column; `pairedWith` = Track 1, label), `components/setlist-recommended-next.tsx` (Set Planner, one pick at a time), `components/next-track-evidence.tsx` (reason, source badge and Tracklist/Beatport links for both) and `components/tracklist-import.tsx` (paste a set).
 - Quality bar: `grade()` in `lib/recs/next-track.ts` (`QUALITY_WEIGHTS`, `MIN_STYLE`, `MIN_QUALITY`) + `lib/recs/style.ts`. Request takes `paired_with` (Track 1) so neither track nor any mashup part comes back.
 - Playlist co-occurrence: `lib/recs/playlists.ts` (+ `deezer-playlists.ts`, `scan-cache.ts`). Spotify access facts: `qa/SPOTIFY_ACCESS.md`.
 
