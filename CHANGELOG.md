@@ -13,7 +13,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 #### Fixed
 
-- If the lab can't read its ratings or scores, it says so instead of showing an empty list, and **Score engine** no longer saves a score built without your ratings.
+- If the lab can't read its seeds, ratings or scores, it says so instead of showing stand-ins, and **Score engine** no longer saves a score built without them.
 
 ### One recommendation engine (recs part 4)
 
