@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { briefFromVenue, briefWithVenue, orderForVenue, hasVenueOpening, venueBriefSentences } from "@/lib/venues/brief";
 import { learnVenueProfile, type GigLog } from "@/lib/venues/learn";
-import { effectiveProfile, toVenue } from "@/lib/venues/model";
+import { effectiveProfile, toVenue, updateVenueSchema } from "@/lib/venues/model";
 
 const LA = "America/Los_Angeles";
 /** `HH:MM` on the night of 2026-12-04 in San Francisco (after midnight = the 5th), as ISO. */
@@ -142,6 +142,17 @@ const venue = toVenue({
   usual_end: "02:00:00",
   residency: true,
   profile: { works: "Vocal garage after midnight", avoid: "Hard techno" },
+});
+
+describe("updateVenueSchema", () => {
+  it("takes a peak BPM override as a pair or not at all, since one end alone would be ignored", () => {
+    const profile = (p: Record<string, unknown>) => updateVenueSchema.safeParse({ profile: p });
+    expect(profile({ peak_bpm_min: 125 }).success).toBe(false);
+    expect(profile({ peak_bpm_min: null, peak_bpm_max: 128 }).success).toBe(false);
+    expect(profile({ peak_bpm_min: 125, peak_bpm_max: 128 }).success).toBe(true);
+    expect(profile({ peak_bpm_min: null, peak_bpm_max: null, works: "Vocal garage" }).success).toBe(true);
+    expect(profile({ peak_bpm_min: 130, peak_bpm_max: 120 }).success).toBe(false);
+  });
 });
 
 describe("effectiveProfile", () => {
