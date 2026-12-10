@@ -84,6 +84,19 @@ function readTracks(): SetlistTrack[] {
   }
 }
 
+/**
+ * The working set exactly as stored (for `useSyncExternalStore`, which needs
+ * a stable snapshot), or null when there's none or the browser blocks
+ * storage: a blocked read throws, and must never take a page down with it.
+ */
+export function readStoredSetlistRaw(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function writeTracks(tracks: SetlistTrack[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(tracks));
 }
