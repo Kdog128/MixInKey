@@ -50,6 +50,11 @@ describe("assessConfidence", () => {
     expect(assessConfidence([web("Beatport", 122, "8A")])).toMatchObject({ level: "low", score: 0.25 });
   });
 
+  it("web only: one page cited by several searches is still one source", () => {
+    // Three search angles quoting the same Beatport page used to read as three agreeing sources (0.75, medium).
+    expect(assessConfidence([web("Beatport", 122, "8A"), web("Beatport", 122, "8A"), web("Beatport", 122, "8A")])).toMatchObject({ level: "low", score: 0.25 });
+  });
+
   it("web only: the most-cited value wins", () => {
     const c = assessConfidence([web("A", 120, "5A"), web("B", 122, "5A"), web("C", 122, "5A")]);
     expect(c).toMatchObject({ bpm: 122, bpmFrom: "B", camelot: "5A", keyFrom: "A" });

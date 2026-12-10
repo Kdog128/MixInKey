@@ -21,6 +21,17 @@ Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/M
 - A 1001Tracklists row with an apostrophe in a double-quoted title ("Don't Stop") is no longer cut short.
 - **Bridge Tracks** through the cache keeps to the pair's style: among equally short paths it takes the one whose tracks share the two tracks' genres or artists, then the smoothest key moves. An amapiano pair no longer bridges through whichever house tracks were cached first, so the same few tracks stop turning up in most bridges.
 
+### AI picks and MCP review fixes (release)
+
+Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog128/MixInKey#102 and #65 (via #120) didn't cover. Those already fixed the deadline, the up-front key check, the refusal reason, the MCP header check and the re-ask `exclude`.
+
+#### Fixed
+
+- When Claude's list of picks has a mistake in it, Claude now gets the error and fixes the list, instead of the run ending with "Claude didn't submit any picks".
+- The MCP `recommend_next_tracks` tool no longer says a track has no BPM and key when MixInKey's cache has one and a lookup finds the other. The AI picks tool uses the same helper, preferring cached values.
+- AI picks find tracks in MixInKey's cache that mix on tempo, instead of sometimes getting only tracks at the wrong BPM.
+- Cached AI picks are kept apart by Track 1's name, artist and album, so picks checked without them (which could include a song mashed into Track 1) aren't reused for a request that has them.
+
 ### Migrations safe to re-run (release)
 
 #### For developers

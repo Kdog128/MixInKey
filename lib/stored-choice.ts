@@ -11,9 +11,13 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 const listeners = new Map<string, Set<() => void>>();
+/** Choices storage refused to keep (blocked or full): they still apply for this page's life. */
+const unsaved = new Map<string, string>();
 
-/** The stored value when it is one of `choices`, else `fallback` (also when storage is blocked). */
+/** This page's unsaved choice, else the stored value, when it is one of `choices`; else `fallback`. */
 export function readStoredChoice<T extends string>(key: string, choices: readonly T[], fallback: T): T {
+  const kept = unsaved.get(key);
+  if (kept !== undefined && choices.includes(kept as T)) return kept as T;
   try {
     const value = localStorage.getItem(key);
     return choices.includes(value as T) ? (value as T) : fallback;
@@ -25,8 +29,10 @@ export function readStoredChoice<T extends string>(key: string, choices: readonl
 export function writeStoredChoice(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
+    unsaved.delete(key);
   } catch {
-    // Storage blocked: the choice still applies until the page reloads.
+    // Storage blocked or full: the choice still applies until the page reloads.
+    unsaved.set(key, value);
   }
   for (const listener of listeners.get(key) ?? []) listener();
 }
