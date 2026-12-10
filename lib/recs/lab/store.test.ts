@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GoldenStoreError, listRatings, listRuns, resetGoldenStore, saveRating, saveRun } from "@/lib/recs/lab/store";
+import { GoldenStoreError, listRatings, listRuns, listSeeds, resetGoldenStore, saveRating, saveRun } from "@/lib/recs/lab/store";
 
 /** A stand-in Supabase whose writes fail with `writeError` and reads with `readError` (null = succeed, reads return nothing). */
 let writeError: string | null = null;
@@ -56,11 +56,14 @@ describe("golden store reads", () => {
     readError = "canceling statement due to statement timeout";
     await expect(listRatings()).rejects.toThrow("Couldn't load the ratings.");
     await expect(listRuns()).rejects.toThrow("Couldn't load the scores.");
+    // The seeds too: ones added to the table would be missing, and scoring would drop their ratings.
+    await expect(listSeeds()).rejects.toThrow("Couldn't load the golden seeds.");
   });
 
   it("falls back to memory when the tables aren't there yet", async () => {
     readError = 'relation "public.recs_golden_ratings" does not exist';
     expect(await listRatings()).toEqual([]);
     expect(await listRuns()).toEqual([]);
+    expect((await listSeeds())[0].id).toBe("dont-believe-it");
   });
 });
