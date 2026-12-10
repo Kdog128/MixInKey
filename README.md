@@ -40,6 +40,7 @@ pnpm test:e2e   # browser tests; starts the app in mock mode itself (or set BASE
 pnpm test:db    # migrations + RLS assertions on a throwaway local Postgres 15 (qa/db/)
 pnpm typecheck  # tsc --noEmit
 pnpm lint       # ESLint
+pnpm cache:build round --dry-run   # grow the shared track cache in rounds (docs/CACHE_BUILDER.md)
 ```
 
 ## Mock mode

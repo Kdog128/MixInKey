@@ -66,6 +66,11 @@ describe("matchLibrary titles and artists", () => {
     ["non-Latin titles", target("東京", "坂本龍一"), file("東京", "坂本龍一")],
   ])("matches: %s", (_, t, f) => expect(matchOne(t, [f])?.version).toBe("exact"));
 
+  it("keeps mixed-script titles apart: 東京 Love is not 大阪 Love", () => {
+    expect(matchOne(target("東京 Love", "Neon Tokyo"), [file("大阪 Love", "Neon Tokyo")])).toBeNull();
+    expect(matchOne(target("東京 Love", "Neon Tokyo"), [file("東京 Love", "Neon Tokyo")])).not.toBeNull();
+  });
+
   it("treats trailing words of a longer (≥ 2-word) title as its version", () => {
     expect(matchOne(target("Move Your Body", "Marshall Jefferson"), [file("Move Your Body Extended Mix", "Marshall Jefferson")])?.version).toBe("equivalent");
     expect(matchOne(target("Strings of Life", "Rhythim Is Rhythim"), [file("Strings of Life Detroit Mix", "Rhythim Is Rhythim")])?.version).toBe("different");
