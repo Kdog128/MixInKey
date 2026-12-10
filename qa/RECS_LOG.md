@@ -93,6 +93,15 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
 - 2026-12-09T23:57Z Bridge: engine `target` mode requires both hops to mix cleanly (`keysClash` false, score ≥ 80), not just "not incompatible", or an 8A track would "bridge" 8A → 10A. The route prefers one engine bridge unless the pair already mixes cleanly; adjacent pairs (which the cache path calls a direct mix) now get a clean bridge when one exists. Falls back to the cache BFS otherwise.
 - 2026-12-10T00:03Z Fixes found on screenshots: the client's bridge fetch rebuilt the response field by field and dropped `alternatives`; typing that function's return also cleared 3 of `main`'s 11 tsc errors. The path connector now aligns with top-aligned artwork in taller rows. Badges capped at 2 (all sources on hover) after the 3-badge rows wrapped badly on phones.
 - 2026-12-10T00:05Z Tests: 360 passing.
+- 2026-12-10T00:35Z Fixed Macroscope's Part 4 findings (left on Kdog128/MixInKey#34, which still apply on Kdog128/MixInKey#65):
+  - High: a track found twice under different Spotify ids borrowed the other release's BPM and key (`mergeCandidates` now moves a track and its analysis together).
+  - High: Beatport metadata could leave a bridge that no longer steps cleanly into the target. Grading and the Beatport swap now share `mixProblem`, and in a bridge the Beatport tempo gets the 10% window.
+  - High: an engine bridge with a 0 BPM endpoint was cached as complete at 10%. Those pairs now go to the cache path.
+  - Medium: the slow DJ-set/chart lookups ran before the other sources started, so they could starve them. Every source now starts at once.
+  - Medium: `merge` counted two releases of one song twice. It now keys by song too.
+  - Medium: the bridge tolerance was rounded instead of rounded up.
+  - Low: bench now keeps the pair out, looks wider per seed before applying its bonus, and agent-only requests say why there are no AI picks. A fresh AI re-roll excludes what was shown, and the bridge target no longer leaks into `seed.originals`.
+  - 4 new regression tests fail on the old code. The Set Planner and mashup findings belong to those agents' code and are left to them.
 
 ## Set Planner recommendations (`murmur/w/mixinkey/github/291210863/fix-set-planner-recommendations`)
 

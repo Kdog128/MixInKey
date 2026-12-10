@@ -372,6 +372,22 @@ interface Graded extends NextTrackPick {
 
 type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & { album: string | null; popularity?: number };
 
+/**
+ * Why a key and BPM don't mix out of the seed within `seedGap` (and, in
+ * bridge mode, cleanly into the target), or null when they do.
+ */
+function mixProblem(run: Run, key: CamelotKey, bpm: number, seedGap: number): string | null {
+  if (getKeyCompatibility(run.seedKey, key).type === "incompatible") return `key ${key.label} clashes with ${run.seedKey.label}`;
+  if (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > seedGap) return `${bpm} BPM is too far from ${run.seedBpm}`;
+  if (!run.target) return null;
+  // A bridge only helps if both hops mix cleanly (same key, relative, or ±1 energy step).
+  if (keysClash(run.seedKey, key) || keysClash(key, run.target.key)) {
+    return `key ${key.label} isn't a clean step from ${run.seedKey.label} to ${run.target.key.label}`;
+  }
+  if (run.target.bpm > 0 && bpmGap(bpm, run.target.bpm) > MAX_BPM_GAP) return `${bpm} BPM is too far from ${run.target.bpm}`;
+  return null;
+}
+
 /** A pick with its quality score, or why it was dropped: it doesn't mix, isn't a release, or doesn't fit the style. */
 async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: TrackAnalysis): Promise<Graded | string> {
   const { source } = candidate;
@@ -379,23 +395,13 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
   if (isNonRelease(track.name, track.album) || detectMixSegment(track).lowConfidence) {
     return "not a release (radio rip, stream upload or DJ-mix cut)";
   }
+  const problem = mixProblem(run, analysis.camelot, analysis.bpm, run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP);
+  if (problem) return problem;
   const compatibility = getKeyCompatibility(run.seedKey, analysis.camelot);
-  if (compatibility.type === "incompatible") return `key ${analysis.camelot.label} clashes with ${run.seedKey.label}`;
-  if (run.seedBpm > 0 && bpmGap(run.seedBpm, analysis.bpm) > (run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP)) {
-    return `${analysis.bpm} BPM is too far from ${run.seedBpm}`;
-  }
-  let keyScore = compatibility.score / 100;
-  if (run.target) {
-    // A bridge only helps if both hops mix cleanly (same key, relative, or ±1 energy step).
-    const into = getKeyCompatibility(analysis.camelot, run.target.key);
-    if (keysClash(run.seedKey, analysis.camelot) || keysClash(analysis.camelot, run.target.key)) {
-      return `key ${analysis.camelot.label} isn't a clean step from ${run.seedKey.label} to ${run.target.key.label}`;
-    }
-    if (run.target.bpm > 0 && bpmGap(analysis.bpm, run.target.bpm) > MAX_BPM_GAP) {
-      return `${analysis.bpm} BPM is too far from ${run.target.bpm}`;
-    }
-    keyScore = Math.min(keyScore, into.score / 100);
-  }
+  const keyScore = Math.min(
+    compatibility.score / 100,
+    run.target ? getKeyCompatibility(analysis.camelot, run.target.key).score / 100 : 1
+  );
 
   const genres = candidate.genres ?? (await run.providers.trackGenres([track.id])).get(track.id) ?? [];
   const tags = genres.length > 0 ? genres : await run.providers.artistGenres(primaryArtist(track.artist)).catch(() => []);
@@ -501,8 +507,9 @@ function mergeCandidates(lists: Candidate[][]): Candidate[][] {
       if (first.source !== candidate.source && !first.alsoFrom?.includes(candidate.source)) {
         first.alsoFrom = [...(first.alsoFrom ?? []), candidate.source];
       }
-      first.track ??= candidate.track;
-      first.analysis ??= candidate.analysis;
+      // A track and its analysis travel together: another release's BPM and key would mislabel it.
+      if (!first.track && candidate.track) Object.assign(first, { track: candidate.track, analysis: candidate.analysis });
+      else if (first.track && first.track.id === candidate.track?.id) first.analysis ??= candidate.analysis;
       first.genres ??= candidate.genres;
       return false;
     })
@@ -594,7 +601,7 @@ function fromCharts(run: Run, neighbours: ChartNeighbour[]): Candidate[] {
 /**
  * Swap each pick for its canonical Beatport release when known: title with
  * mix, label, link, and Beatport's BPM/key — dropping a pick whose Beatport
- * key no longer mixes.
+ * key or BPM no longer mixes (in bridge mode, cleanly on both hops).
  */
 async function applyBeatportReleases(run: Run, notes: string[], defer?: Defer): Promise<void> {
   if (run.picks.length === 0) return;
@@ -604,15 +611,11 @@ async function applyBeatportReleases(run: Run, notes: string[], defer?: Defer): 
   run.picks = run.picks.flatMap((pick) => {
     const release = releases.get(trackKey(pick.name, pick.artist));
     if (!release) return [pick];
-    const key = beatportKey(release.key);
+    const key = beatportKey(release.key) ?? parseMusicalKeyString(pick.camelot);
     const bpm = release.bpm ?? pick.bpm;
-    const compatibility = key ? getKeyCompatibility(run.seedKey, key) : pick.compatibility;
-    const intoTarget = key && run.target ? getKeyCompatibility(key, run.target.key).type !== "incompatible" : true;
-    if (
-      compatibility.type === "incompatible" ||
-      !intoTarget ||
-      (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > MAX_BPM_GAP_WIDE)
-    ) {
+    // Beatport's tempo may differ a little from the analysed one, so the seed hop gets the wide
+    // window, except in a bridge, whose tempo window is part of what it promises.
+    if (!key || mixProblem(run, key, bpm, run.target ? MAX_BPM_GAP : MAX_BPM_GAP_WIDE)) {
       notes.push(`Left out “${pick.name}”: Beatport lists it at ${bpm} BPM in ${key?.label ?? pick.camelot}.`);
       return [];
     }
@@ -622,8 +625,8 @@ async function applyBeatportReleases(run: Run, notes: string[], defer?: Defer): 
         name: releaseTitle(release),
         artist: release.artists.join(", "),
         bpm,
-        camelot: key?.label ?? pick.camelot,
-        compatibility,
+        camelot: key.label,
+        compatibility: getKeyCompatibility(run.seedKey, key),
         label: release.label,
         links: { ...pick.links, beatport: release.url },
       },
@@ -915,7 +918,7 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
     originals = segment.lowConfidence ? await resolveOriginals(run, segment) : [];
     const lookups = segment.lowConfidence
       ? originals.length > 0
-        ? originals
+        ? [...originals]
         : segment.originals.map((o) => ({ title: o.title, artist: o.remixer ?? primaryArtist(artist) }))
       : [{ title: name, artist }];
     // Bridge mode: what's played around the target counts too.
@@ -925,20 +928,6 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
       ...new Set([...(segment.lowConfidence ? segment.artists : splitArtists(artist)), ...(target?.artist ? splitArtists(target.artist) : [])]),
     ];
     const seeds = [{ title: name, artist, spotify_id: seed.spotify_id }, ...lookups];
-    const [profile, sets, beatport] = await Promise.all([
-      styleProfile(providers, seed.spotify_id, seedTitle, artists),
-      ask("sets", async () =>
-        (await Promise.all(lookups.map((l) => providers.djSets(l.title, l.artist, { defer }).catch(() => [])))).flat()
-      ),
-      // Charts also boost picks from other sources, so they're read even when not a source themselves.
-      within("beatport_chart", left(), () =>
-        Promise.all(lookups.map((l) => providers.beatportCharts(l.title, l.artist, { defer }).catch(() => null)))
-      ),
-    ]);
-    run.profile = profile;
-    const chartNeighbours = rankChartNeighbours(beatport.flatMap((b) => b?.charts ?? []), seeds);
-    for (const n of chartNeighbours) run.chartBoost.set(trackKey(n.title, n.artist), chartLabel(n.charts[0]));
-
     const own = userToken
       ? ask("own_playlists", async () => {
           const playlists = await providers.ownPlaylists(userToken).catch(() => null);
@@ -949,17 +938,26 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
           return fromPlaylists(run, playlists, seeds, seedTitle, "own_playlists", []);
         })
       : Promise.resolve([]);
-    lists.push(
-      ...(await Promise.all([
-        Promise.resolve(fromSets(run, sets, seeds, now)),
-        Promise.resolve(allowed("beatport_chart") ? fromCharts(run, chartNeighbours) : []),
-        own,
-        ask("playlists", () => fromPublicPlaylists(run, seeds, lookups, artists, seedTitle)),
-        ask("lastfm_track", () => fromSimilarTracks(run, lookups, seedTitle)),
-        ask("lastfm_artist", () => fromSimilarArtists(run, artists)),
-        ask("cache", () => fromCachePool(run, seed)),
-      ]))
-    );
+    // Every source starts at once under the same budget, so a slow one can't starve the rest.
+    const [profile, sets, beatport, ...gathered] = await Promise.all([
+      styleProfile(providers, seed.spotify_id, seedTitle, artists),
+      ask("sets", async () =>
+        (await Promise.all(lookups.map((l) => providers.djSets(l.title, l.artist, { defer }).catch(() => [])))).flat()
+      ),
+      // Charts also boost picks from other sources, so they're read even when not a source themselves.
+      within("beatport_chart", left(), () =>
+        Promise.all(lookups.map((l) => providers.beatportCharts(l.title, l.artist, { defer }).catch(() => null)))
+      ),
+      own,
+      ask("playlists", () => fromPublicPlaylists(run, seeds, lookups, artists, seedTitle)),
+      ask("lastfm_track", () => fromSimilarTracks(run, lookups, seedTitle)),
+      ask("lastfm_artist", () => fromSimilarArtists(run, artists)),
+      ask("cache", () => fromCachePool(run, seed)),
+    ]);
+    run.profile = profile;
+    const chartNeighbours = rankChartNeighbours(beatport.flatMap((b) => b?.charts ?? []), seeds);
+    for (const n of chartNeighbours) run.chartBoost.set(trackKey(n.title, n.artist), chartLabel(n.charts[0]));
+    lists.push(fromSets(run, sets, seeds, now), allowed("beatport_chart") ? fromCharts(run, chartNeighbours) : [], ...gathered);
   } else {
     lists.push(await ask("cache", () => fromCachePool(run, seed)));
   }

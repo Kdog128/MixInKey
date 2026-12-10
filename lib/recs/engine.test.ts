@@ -108,6 +108,17 @@ describe("getRecommendations", () => {
     expect(result.tracks.some((t) => t.sources.includes("agent"))).toBe(true);
   });
 
+  it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {
+    vi.stubEnv("RECS_AGENT_ENABLED", "0");
+    const result = await getRecommendations(
+      { mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR }, sources: ["agent"] },
+      options
+    );
+    expect(result.tracks).toEqual([]);
+    expect(result.empty?.message).toBe("AI picks are switched off.");
+    expect(result.notes).toContain("AI picks are switched off.");
+  });
+
   it("bridge: one track that mixes cleanly out of Track 1 and into Track 2", async () => {
     const from = seedOf(TRACK_2.id); // 8A, 126
     const to = seedOf("mock-second-wind"); // 10A, 126: two steps away
@@ -141,5 +152,15 @@ describe("getRecommendations", () => {
     expect(result.tracks.length).toBeGreaterThan(0);
     expect(result.tracks.map((t) => t.spotify_id)).not.toContain(TRACK_2.id);
     expect(result.tracks.map((t) => t.spotify_id)).not.toContain("mock-concrete-bloom");
+  });
+
+  it("bench: never offers the paired track", async () => {
+    const result = await getRecommendations(
+      { mode: "bench", seeds: [seedOf("mock-concrete-bloom"), seedOf(TRACK_2.id)], context: { pairedWith: PAIR }, count: 5 },
+      options
+    );
+    expect(result.tracks.length).toBeGreaterThan(0);
+    expect(result.tracks.map((t) => t.spotify_id)).not.toContain(TRACK_1.id);
+    expect(result.tracks.map((t) => t.name).join(" ")).not.toMatch(/Witch Doctor/);
   });
 });

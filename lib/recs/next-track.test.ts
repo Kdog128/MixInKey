@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseMusicalKeyString, getKeyCompatibility } from "@/lib/camelot";
-import { TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
+import { keysClash } from "@/lib/key-shift";
+import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
 import {
   MAX_BPM_GAP,
@@ -10,6 +11,7 @@ import {
   type NextTrackSeed,
 } from "@/lib/recs/next-track";
 import type { RecsProviders } from "@/lib/recs/providers";
+import type { SpotifyTrackResult } from "@/lib/spotify-track";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 /** Track 1 of the production pair, sent as `paired_with`. */
@@ -161,6 +163,38 @@ describe("fallback chain", () => {
     expect(Date.now() - started).toBeLessThan(2000);
     expect(outcome.tracks.length).toBeGreaterThan(0);
     expect(outcome.sources_used).not.toContain("lastfm_artist");
+  });
+
+  it("starts every source at once, so a hung one can't starve the rest of the budget", async () => {
+    const cachePool = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return mockProviders.cachePool();
+    });
+    const p = providers({ ...noPlaylists, djSets: vi.fn(() => new Promise<never>(() => {})), cachePool });
+    const outcome = await run(seedOf(TRACK_2), p, { pairedWith: PAIR, budgetMs: 200 });
+    expect(outcome.sources_used).toContain("cache");
+  });
+
+  it("never pairs one release's Spotify id with another release's BPM and key", async () => {
+    const remix = { id: "mock-late-checkout-dub", name: "Late Checkout (Dub Remix)", artist: "Kilo Harbor", image: null, album: "Remixes" };
+    const p = providers({
+      similarArtists: vi.fn(async () => []),
+      publicPlaylists: vi.fn(async () => [
+        {
+          id: "remixes",
+          source: "spotify" as const,
+          name: "Remixes",
+          tracks: [
+            { title: TRACK_2.name, artist: TRACK_2.artists.join(", ") },
+            { title: remix.name, artist: remix.artist, spotify: remix as unknown as SpotifyTrackResult },
+          ],
+        },
+      ]),
+    });
+    const outcome = await run(seedOf(TRACK_2), p, { pairedWith: PAIR });
+    // The cache knows the original's 8A / 127; the remix needs its own lookup (and has none).
+    expect(p.lookupAnalysis).toHaveBeenCalledWith(remix.id);
+    expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain(remix.id);
   });
 
   it("step 1 retries without the remix credit before giving up", async () => {
@@ -447,6 +481,27 @@ describe("DJ sets and Beatport (production pair)", () => {
     );
     expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain("mock-static-bloom");
     expect(outcome.notes).toContain("Left out “Static Bloom”: Beatport lists it at 126 BPM in 2B.");
+  });
+
+  it("in a bridge, drops a pick whose Beatport key no longer steps cleanly into the target", async () => {
+    const secondWind = FIXTURE_TRACKS.find((t) => t.id === "mock-second-wind")!;
+    const outcome = await run(
+      seedOf(TRACK_2),
+      withResearch({
+        beatportReleases: vi.fn(async () =>
+          // 8A mixes out of the 8A seed but is two steps from the 10A target.
+          new Map([["static bloom::kilo harbor", { url: "u", title: "Static Bloom", mix: null, artists: ["Kilo Harbor"], label: null, bpm: 126, key: "A Minor", release_date: null }]])
+        ),
+      }),
+      { target: seedOf(secondWind) }
+    );
+    expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain("mock-static-bloom");
+    expect(outcome.notes).toContain("Left out “Static Bloom”: Beatport lists it at 126 BPM in 8A.");
+    const [from, to] = [parseMusicalKeyString("8A")!, parseMusicalKeyString("10A")!];
+    for (const t of outcome.tracks) {
+      const key = parseMusicalKeyString(t.camelot)!;
+      expect(keysClash(from, key) || keysClash(key, to)).toBe(false);
+    }
   });
 
   it("passes the defer hook to research-backed providers", async () => {
