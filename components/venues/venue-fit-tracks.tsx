@@ -24,6 +24,8 @@ interface Pick {
 export function VenueFitTracks({ profile }: { profile: VenueProfile }) {
   const seed = profile.best_tracks.find((t) => t.spotify_id && t.bpm != null && t.camelot);
   const [picks, setPicks] = useState<Pick[] | null>(null);
+  /** The engine's own reason when it has no picks (e.g. nothing cleared its style bar). */
+  const [empty, setEmpty] = useState<string | null>(null);
 
   useEffect(() => {
     if (!seed) return;
@@ -37,7 +39,12 @@ export function VenueFitTracks({ profile }: { profile: VenueProfile }) {
       }),
     })
       .then((res) => (res.ok ? res.json() : { tracks: [] }))
-      .then((data: { tracks?: Pick[] }) => !cancelled && setPicks(orderForVenue(data.tracks ?? [], profile).slice(0, 5)))
+      .then((data: { tracks?: Pick[]; empty?: { message: string } | null }) => {
+        if (cancelled) return;
+        // What's Next's empty reasons can point at its re-roll button, which this card doesn't have.
+        setEmpty(data.empty?.message.replace(/\s*Roll the dice[^.]*\.\s*$/, "") ?? null);
+        setPicks(orderForVenue(data.tracks ?? [], profile).slice(0, 5));
+      })
       .catch(() => !cancelled && setPicks([]));
     return () => {
       cancelled = true;
@@ -60,7 +67,11 @@ export function VenueFitTracks({ profile }: { profile: VenueProfile }) {
         </div>
       </div>
       {seed && picks == null && <Loader2 className="mx-auto my-2 size-5 animate-spin text-muted-foreground" aria-label="Loading recommendations" />}
-      {picks?.length === 0 && <p className="text-sm text-muted-foreground">No recommendations right now.</p>}
+      {picks?.length === 0 && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {empty ?? "No recommendations right now."}
+        </p>
+      )}
       {picks && picks.length > 0 && (
         <ul className="flex flex-col gap-2">
           {picks.map((p) => (

@@ -14,10 +14,12 @@ Routes: `GET/POST /api/venues` (`?archived=1` includes archived), `GET/PATCH /ap
 
 Tables (`supabase/migrations/20261209060000_venues.sql`): `venues` (one row per room; `profile` holds the DJ's overrides as JSON, `seed_key` makes the residency seed idempotent, `archived_at` instead of deletes) and `gigs.venue_id` (on delete set null; a trigger rejects another visitor's venue). Until the migration is applied the store reports `needs_migration`: the Venue card and pages say so, and gigs work as before.
 
-The learned profile is computed on read, so it updates as soon as a gig is marked reviewed; only `reviewed` gigs count. It reads what later phases write:
-- Phase 5 (Perform) writes `perform_events`: `track_started` with `track` {title, artist, spotify_id, bpm, camelot, genres}, and `crowd_reaction` with `payload.reaction` `fire`, `hands` or `ice` (or the emoji).
-- Phase 6 (Review) writes `track_reactions` with context `review`.
+The learned profile is computed on read, so it updates as soon as a gig is marked reviewed; only `reviewed` gigs count. It reads what the cycle phases write:
+- Phase 5 (Perform) writes `perform_events`:
+  - `track_started` with Phase 5's track snapshot {spotify_id, name, artist, image, bpm, camelot_label}. Genres come from `tracks_cache`. `title`, `camelot` and `genres` on the snapshot are accepted too.
+  - `crowd_reaction`, one event per guest's batch of taps, with `payload.counts` {fire, ice, hands}. A single `payload.reaction` (`fire`, `hands`, `ice` or the emoji) also counts.
+- Phase 6 (Review) writes `track_reactions` with context `review`, and marks the gig `reviewed`.
 
-Until then, only the mock demo has a reviewed gig: Question Mark Tavern Thursday, in `lib/mock/db/seed-venues.ts`.
+The mock demo's reviewed gig, Question Mark Tavern Thursday (`lib/mock/db/seed-venues.ts`), is logged in Phase 5's format.
 
 Tests: `learn.test.ts`, `store.test.ts` (mock DB, missing-table fakes), `qa/e2e/venues.test.mjs`, and RLS in `qa/db/assertions-venues.sql` (`pnpm test:db`).

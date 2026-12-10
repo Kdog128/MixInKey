@@ -13,6 +13,26 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Icons no longer slide sideways when the sidebar opens, and it opens for keyboard users too.
 - Only the page you're on keeps the purple-to-blue gradient in the sidebar and the phone bar.
 
+### Phase 16 — Mashup and acapella finder
+
+Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `main`).
+
+- **Mashups** (new, under Tools): pick a track and choose **Find vocals** (you have the instrumental) or **Find instrumentals** (you have the vocal).
+- **Ranked by fit:** matches are within 3 BPM, in the same or a compatible key, ranked by key fit, tempo, genre and energy. A score and chips show why each one fits.
+- **Key shifts:** when pitching the vocal makes the keys mix (e.g. "Vocal −1 → 8A"), the finder says so. It uses the same key-shift rules as Compatibility and the Set Planner.
+- **Ready-made parts first:** it looks for acapellas and vocal mixes, or instrumentals, tools and dubs, links the ones on Spotify, and searches Beatport for each.
+- **Save idea:** saves a match to a gig or a saved set, with a note. Ideas show as one card with both tracks, on the Mashups page and on the gig's page, with **Open in Studio** to build it.
+- Your cache's tracks are held to What's Next's bar too, so radio-stream uploads, untagged uploads and other genres don't show up.
+- Saving ideas needs the `20261209070000_mashup_ideas.sql` database update. Until it's applied, the finder works and the ideas cards say so.
+
+### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
+
+#### Fixed
+
+- **Recommended Next** on the Set Planner only suggested tracks from the cache, with no reason. It now uses the same engine and sources as What's Next (DJ sets, Beatport charts, playlists, Last.fm, then the cache) and never suggests a track already in the set. Each pick says why, with its source badge and Tracklist/Beatport links.
+- The dice steps through the picks, then looks wider for new ones. When there's nothing, the card says why instead of "No suggestions found in the cache".
+- Dragging the last track's BPM in the Energy Arc asks for new suggestions once it settles, not at every step.
+
 ### Phase 5 — Perform
 
 Kdog128/MixInKey#23 (stacked on Kdog128/MixInKey#22). Built in three passes: Perform mode (5a), the live visualizer and crowd screen (5b), guest requests, crowd reactions, the party playlist and Chill mode (5c).
@@ -116,6 +136,7 @@ Kdog128/MixInKey#15 (stacked on Kdog128/MixInKey#12).
 - **Your read of the room** wins: set the peak BPM range, genres, what works and what to avoid yourself, and they replace what was learned.
 - **Gig page → Venue:** pick where you're playing and see the venue's profile. **Start the brief from this venue** writes it at the top of the gig's brief for you to edit.
 - **Tracks that fit this room:** recommendations that mix out of the track that landed best there, with tracks iced at the venue left out and the room's peak tempo first.
+- **Learns from Perform mode:** the tracks it logs and the crowd's 🔥 🙌 ❄️ taps feed the venue's profile once the gig is reviewed. When nothing fits the room, Tracks that fit this room says why.
 - Needs the `20261209060000_venues.sql` database update. Until it's applied, the Venue card says so and gigs work as before.
 
 ### Phase 14 — Public gigs feed for your DJ site

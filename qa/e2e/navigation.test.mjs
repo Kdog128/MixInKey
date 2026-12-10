@@ -36,6 +36,7 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
     assert.deepEqual(await links("Tools"), [
       ["Compatibility", "/"],
       ["Studio", "/studio"],
+      ["Mashups", "/mashups"],
       ["Favorites", "/favorites"],
       ["Recommendations", "/recommendations"],
       ["History", "/history"],
@@ -66,6 +67,7 @@ test("desktop sidebar: Tools collapses, stays collapsed, and still shows the cur
 
     await page.goto("/gigs", { waitUntil: "networkidle" });
     await expanded(true);
+    const allTools = await toolLinks();
     await sidebar.hover();
     await toggle.click();
     await expanded(false);
@@ -78,7 +80,7 @@ test("desktop sidebar: Tools collapses, stays collapsed, and still shows the cur
     await toggle.focus();
     await page.keyboard.press("Enter");
     await expanded(true);
-    assert.equal((await toolLinks()).length, 6);
+    assert.deepEqual(await toolLinks(), allTools);
   } finally {
     await context.close();
   }
@@ -99,6 +101,7 @@ test("phone bar: Dig, Plan, Prep, Perform and a Tools sheet with every tool", as
     assert.deepEqual(await sheet.getByRole("link").allInnerTexts().then((t) => t.map((s) => s.split("\n")[0])), [
       "Compatibility",
       "Studio",
+      "Mashups",
       "Favorites",
       "Recommendations",
       "History",
@@ -141,6 +144,7 @@ test("every page loads without page errors", async () => {
       ["/taste", /^(Taste quiz|What MixInKey knows about you)$/],
       ["/prep", "Prep"],
       ["/perform", "Perform"],
+      ["/mashups", "Mashups"],
     ]) {
       const res = await page.goto(path);
       assert.equal(res?.status(), 200, path);
