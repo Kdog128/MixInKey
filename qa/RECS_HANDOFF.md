@@ -7,15 +7,16 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 
 | Part | Branch | Base | State |
 | --- | --- | --- | --- |
-| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** ([#3](https://github.com/Kdog128/MixInKey/pull/3)) |
-| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** ([#6](https://github.com/Kdog128/MixInKey/pull/6)) |
-| 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | PR open ([#9](https://github.com/Kdog128/MixInKey/pull/9)); now also carries 2b and `main`'s dashboard redesign |
-| 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | **Merged into 2a** ([#11](https://github.com/Kdog128/MixInKey/pull/11)) |
-| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | PR open (AI picks, `/api/agent`, `/api/mcp`, `docs/MCP.md`) |
-| 4. Unified engine | `murmur/recs-4-unified-engine` | recs-3 | PR open (`getRecommendations`, What's Next and Bridge wired) |
-| 5+. Lab/golden set, reactions, library/history, vibe, label graph, variety, new this week | — | recs-4 | Not started (owner's list, in that order) |
+| 1. What's Next fix | `murmur/recs-1-whats-next-fix` | `main` | **Merged** (Kdog128/MixInKey#3) |
+| 2. Spotify playlist source | `murmur/recs-2-spotify-playlists` | `main` | **Merged** (Kdog128/MixInKey#6) |
+| 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | **Merged** (Kdog128/MixInKey#9, with 2b) |
+| 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | **Merged into 2a** (Kdog128/MixInKey#11) |
+| 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | Merged into 2a (Kdog128/MixInKey#28) after 2a reached `main`, so not live. Rescued to `main` by Kdog128/MixInKey#50 (another agent). |
+| 4. Unified engine | `murmur/recs-4-unified-engine` | recs-2a | Merged into recs-3 (Kdog128/MixInKey#32), then stranded; Kdog128/MixInKey#34 carries it. The `fix-set-planner-recommendations` agent merged `main` into it and is opening one PR from it into `main` (it carries Part 3 too). |
+| 5. Recs lab + golden set | `murmur/recs-5-lab` | recs-4 | PR open (`/recs-lab`, `pnpm recs:score`) |
+| 6+. Reactions, library/history, vibe, label graph, variety, new this week | — | recs-5 | Not started (owner's list, in that order) |
 
-Merge order: 2a (with 2b) → 3 → 4 → 5+. Parts 1 and 2 were merged by the owner. No production database changes; the migration below is a file only.
+Merge order: recs-4 → `main` (Part 3 comes with it, or first via Kdog128/MixInKey#50) → 5 → 6+. No production database changes; the migrations below are files only.
 
 ## Run it
 
@@ -42,13 +43,17 @@ in a no-key browser session stub `/api/tracks/metadata` and
 - Unified engine: `getRecommendations` in `lib/recs/engine.ts` (modes `next`, `bridge`, `set`, `bench`; weights and the blend table in `lib/recs/README.md`). What's Next (`next-track` route, cache key `next:v5:<seed>:<pair>:<energy>:<popularity>`) and Bridge (`bridge` route: an engine bridge first, then the cache path; cache key `bridge:path:v3:<from>:<to>`) both call it, and so does the Set Planner's Recommended Next (through the `next-track` route, with the whole set excluded). Dig and the bench are the other agent's to wire (`lib/recs-client.ts` still calls `recommendNextTracks`).
 - AI picks: `lib/recs/agent/` (tools, run, guardrails, mock Claude), route `app/api/recommendations/agent/route.ts` (`{ seeds[], paired_with?, context?, count, exclude?, cached_only? }` → `{ status, picks[], dropped[], tool_calls, tokens, model, paused_reason?, message?, cached? }`), UI `AiPicks` in `components/compatibility-card.tsx`.
 - MCP: `app/api/mcp/route.ts` + `lib/recs/mcp-server.ts`; setup and clients in `docs/MCP.md`.
+- Recs lab: page `app/recs-lab/page.tsx` + `components/recs-lab.tsx`, API `app/api/recs-lab/route.ts` (`GET` → `{ seeds, ratings, runs, engine }`; `POST { action: "run", seed_id }`, `{ action: "rate", seed_id, pick, rating: 1 | -1 | 0 }`, `{ action: "score" }`; header `x-recs-lab-token`), code in `lib/recs/lab/`. Score every engine change with `pnpm recs:score` (fixture set) and, once deployed, **Score engine** in the lab (real set); put both in the PR.
 - Playlist co-occurrence: `lib/recs/playlists.ts` (+ `deezer-playlists.ts`, `scan-cache.ts`). Spotify access facts: `qa/SPOTIFY_ACCESS.md`.
 
-## Migrations (files only — not applied anywhere)
+## Migrations (files only; this agent applies nothing)
+
+`pnpm test:db` applies them to a throwaway local Postgres and runs `qa/db/assertions-recs.sql` (RLS on, no policies, visitors can't read or write).
 
 | File | Creates | Notes |
 | --- | --- | --- |
-| `supabase/migrations/20261209030000_recs_research.sql` | `dj_sets`, `recs_research_cache`, `recs_ai_usage`, `recs_ai_take_run()` | RLS on, no policies; function executable by `service_role` only. Without it: memory per instance, and **paid AI calls stay off on Vercel** (a per-instance cap would multiply across instances). |
+| `supabase/migrations/20261210010000_recs_golden.sql` | `recs_golden_seeds` (seeded: the test pair + 20 tracks), `recs_golden_ratings`, `recs_golden_runs` | RLS on, no policies. Without it the lab uses `GOLDEN_SEEDS` from code and keeps ratings and runs in memory per instance (lost on redeploy). Add seeds by inserting rows. |
+| `supabase/migrations/20261209030000_recs_research.sql` | `dj_sets`, `recs_research_cache`, `recs_ai_usage`, `recs_ai_take_run()` | RLS on, no policies; function executable by `service_role` only. Without it: memory per instance, and **paid AI calls stay off on Vercel** (a per-instance cap would multiply across instances). Kdog128/MixInKey#50 reports it as already applied on production. |
 | `supabase/migrations/20261209010000_playlist_scan_cache.sql` | `playlist_scan_cache` | RLS on, no policies (server-only via secret key). The app works without it (memory cache only). |
 
 ## Env vars
@@ -64,6 +69,7 @@ in a no-key browser session stub `/api/tracks/metadata` and
 | `RECS_AGENT_ENABLED`, `RECS_AGENT_VISITOR_DAILY_CAP` (5), `RECS_AGENT_GLOBAL_DAILY_CAP` (100), `RECS_AGENT_MAX_TOOL_CALLS` (20), `RECS_AGENT_MAX_ITERATIONS` (10), `RECS_AGENT_TIMEOUT_MS` (45000), `RECS_AGENT_CACHE_TTL_HOURS` (24), `RECS_AGENT_EFFORT` (medium), `RECS_AGENT_WEB_SEARCH` (on) | AI picks limits | optional |
 | `MCP_TOKEN` | bearer token for `/api/mcp` (unset = MCP off) | for MCP |
 | `MCP_RATE_PER_MINUTE` (60), `MCP_DAILY_CAP` (1000) | MCP limits per token | optional |
+| `RECS_LAB_TOKEN` | key for `/recs-lab` (unset = lab off; not needed in mock mode) | for the lab |
 | `RECS_AI_PROVIDER`, `RECS_AI_MODEL` | force `anthropic`/`gateway`; model (default `claude-opus-5-5`, gateway `anthropic/claude-opus-5.5`) | optional |
 | `RECS_RESEARCH_ENABLED`, `RECS_RESEARCH_DAILY_CAP`, `RECS_RESEARCH_EFFORT`, `RECS_RESEARCH_TIMEOUT_MS`, `RECS_AI_FALLBACKS` | research switch, lookups/day (60), effort (low), timeout (50 s), refusal fallbacks (on, Anthropic API only) | optional |
 | `SPOTIFY_REDIRECT_URI` | OAuth; scope now includes `playlist-read-private` | for own playlists |
@@ -75,5 +81,4 @@ in a no-key browser session stub `/api/tracks/metadata` and
 - Live check (production, after #3): DON'T BELIEVE IT (`5TbTOkgK8UAjtjIuIVPAjE`, 128 BPM, 4B) returns 3 cache-pool picks. Last.fm contributes nothing on production, probably because `LASTFM_API_KEY` is missing or invalid on Vercel; check the logs. Reproduce with `curl -X POST https://mixinkey.vercel.app/api/recommendations/next-track -H 'content-type: application/json' -d '{"track2":{"spotify_id":"5TbTOkgK8UAjtjIuIVPAjE","camelot":"4B","bpm":128,"name":"DON'"'"'T BELIEVE IT","artist":"John Summit, Absolutely"}}'`.
 - Spotify tier unknown: run `scripts/check-spotify-access.mjs` with the app's credentials. If `/playlists/{id}/items` on someone else's playlist works, the public co-occurrence source uses Spotify; otherwise it uses Deezer.
 - DJs who connected Spotify before this change must reconnect to grant `playlist-read-private`; until then What's Next shows a reconnect note.
-- `findNextTracksFromCache` in `lib/next-track-cache.ts` is no longer called by the route (the route ranks `providers.cachePool()` rows directly so mock mode works). Kept for the other agent's phases.
 - When `murmur/phase-*` lands, `lib/recs/mock/providers.ts#isMockMode` can delegate to `lib/mock/env.ts`.

@@ -3,8 +3,8 @@
 Server-side code that finds tracks to play next and proves they mix. Used by
 `app/api/recommendations/next-track` (the "What's Next" card on Compatibility
 and Recommended Next on the Set Planner, which excludes the whole set),
-`app/api/recommendations/agent` (AI picks) and the MCP server at
-`app/api/mcp` (`docs/MCP.md`).
+`app/api/recommendations/agent` (AI picks), the MCP server at
+`app/api/mcp` (`docs/MCP.md`) and the recs lab at `/recs-lab`.
 
 **Entry point:** `getRecommendations({ seeds, context, mode, count, sources? }, { providers })`
 in `engine.ts`, for every mode: `next` (What's Next), `bridge` (Bridge
@@ -45,6 +45,7 @@ when `sources` includes `"agent"`. All weights are constants in
 | `next-track.ts` | `recommendNextTracks(seed, { providers, context, target, budgetMs, sources })`: DJ sets, Beatport charts, the DJ's own playlists, public playlist co-occurrence, Last.fm similar tracks and artists, and the `tracks_cache` pool, gathered in parallel and verified once; `target` makes it bridge mode. Returns picks with `score`, `source`, `sources` and `reason`, an `empty` reason code and message when there are none, and `notes` for the DJ. `blendScore`, `bpmFit` and the weights live here. |
 | `next-track.ts` (cont.) | `gradeTracks(seed, found, { providers, source })` holds tracks found elsewhere (the agent's picks) to the same bar and says why each dropped one failed. |
 | `agent/` | The Claude agent ("AI picks"). `tools.ts`: read-only tools (`search_tracks`, `get_bpm_key`, `check_compatibility`, `lastfm_similar`, `playlist_cooccurrence`, `dj_sets`, `beatport_charts`, `cache_pool`) that record what they returned in a `ToolLedger`. `run.ts`: `runAgent` (SDK tool runner, tool-call budget, timeout; picks must be in the ledger and pass `gradeTracks`) and `agentRecommend` (cache per seed + context, then caps). `guardrails.ts`: `agentConfig` (`RECS_AGENT_*`), per-visitor and global daily caps, result cache. `mock-claude.ts`: scripted Claude for `MOCK_APIS=1` and tests. |
+| `lab/` | The recs lab (`/recs-lab`, `app/api/recs-lab`). `golden.ts`: `GOLDEN_SEEDS` (the test pair plus 20 house, UK garage and Afro house tracks), `scoreGolden` (per seed, liked − disliked over the top `GOLDEN_K` = 3, averaged over rated seeds, −1…1) and `formatGoldenScore`; fixture seeds and ratings with `MOCK_GOLDEN_BASELINE`. `run.ts`: `runSeed` (find the seed, then What's Next picks with its pair) and `scoreEngine`. `store.ts`: the seeds (`recs_golden_seeds`, else `GOLDEN_SEEDS`), ratings and score history. `pnpm recs:score` prints the fixture score; `golden.test.ts` fails below the baseline. |
 | `mcp-server.ts` | `registerRecsTools(server, providers)`: the agent's tools plus `recommend_next_tracks`, for the MCP route. |
 | `providers.ts` | `RecsProviders`, the engine's data-access interface. `getProviders()` returns the live implementation (Last.fm, Spotify, playlist scans, `tracks_cache`, ReccoBeats → SoundNet) or the mock one when `MOCK_APIS=1`. |
 | `playlists.ts` | `rankCooccurrence` ("people who played X also played Y": closeness, directly-after bonus, own playlists ×2, artist anchors ×0.35). `scanPublicPlaylists` (Spotify if the app may read playlist contents, else Deezer) and `scanOwnPlaylists` (the DJ's Spotify playlists). |
@@ -74,9 +75,12 @@ counts as a connected DJ with one fixture playlist.
 
 `supabase/migrations/20261209010000_playlist_scan_cache.sql` adds
 `playlist_scan_cache`; `20261209030000_recs_research.sql` adds `dj_sets`,
-`recs_research_cache`, `recs_ai_usage` and `recs_ai_take_run`. RLS is on with
-no policies (server-only). Until they're applied, everything is kept in memory
-per instance.
+`recs_research_cache`, `recs_ai_usage` and `recs_ai_take_run`;
+`20261210010000_recs_golden.sql` adds `recs_golden_seeds` (seeded with the
+golden set), `recs_golden_ratings` and `recs_golden_runs` (the lab). RLS is on with
+no policies (server-only; `qa/db/assertions-recs.sql` checks it with
+`pnpm test:db`). Until they're applied, everything is kept in memory per
+instance.
 
 ## Tests
 
@@ -86,3 +90,6 @@ test in `next-track.test.ts`; the route contract is covered by
 the real SDK tool runner against scripted Claude (verification, budget,
 timeout, caps, cache); `app/api/mcp/route.test.ts` speaks JSON-RPC to the MCP
 route (auth, tool list, `recommend_next_tracks`, rate limit).
+`lab/golden.test.ts` scores the engine on the fixture golden set and fails
+below `MOCK_GOLDEN_BASELINE`; `app/api/recs-lab/route.test.ts` covers the lab
+API (token, run, rate, score).
