@@ -14,9 +14,9 @@ The `/studio` page (Phase 17): split two tracks into stems in the browser, lay t
 | `edits.ts` | Re-edits as an edit list (extend intro or outro, cut, drum-only intro, quantized loop roll, echo-out ending), plus their arrangement and render (pure). | `arrange`, `renderArrangement`, `radioToExtended`, `rollIntoDrop`, `echoTail`, `EditOp` |
 | `stretch.ts` | Time-stretch and pitch-shift with formant compensation (Signalsmith Stretch, offline AudioWorklet). | `stretch` |
 | `mix.ts`, `render.ts` | Mixing, the peak limiter, the mashup and edit renders, the WAV download. | `renderMashup`, `renderEdit`, `downloadWav` |
-| `wav.ts`, `naming.ts` | 16/24-bit WAV with INFO tags; export names with BPM and key (pure, import-free). | `encodeWav`, `exportFileName` |
+| `wav.ts`, `naming.ts` | 16/24-bit WAV with INFO tags; export names with BPM and key; m:ss times (pure, import-free). | `encodeWav`, `exportFileName`, `minutesSeconds` |
 | `assist.ts` | Assist input and output schemas, validation, rule-based ideas (pure). | `AssistInputSchema`, `validateSuggestions`, `ruleBasedSuggestions` |
 | `fixtures.ts` | Synthesized test songs with a known BPM, key and arrangement (import-free). | `renderFixture`, `STUDIO_FIXTURES` |
-| `use-studio-track.ts`, `use-track-analysis.ts`, `use-preview.ts` | Page hooks: a deck, its grid and sections, the preview voice. | `useStudioTrack`, `useTrackAnalysis`, `usePreview` |
+| `use-studio-track.ts`, `use-track-analysis.ts`, `use-preview.ts` | Page hooks: a deck, its grid and sections, the preview voice. | `useStudioTrack`, `useTrackAnalysis`, `usePreview`, `playsDeck` |
 
 Tests: `separation.test.ts`, `studio.test.ts` and `assist.test.ts` (Vitest), plus `qa/e2e/studio.test.mjs`, which runs the real model in Chromium. User-facing notes (licences, measured times, limits) are in `docs/STUDIO.md`.

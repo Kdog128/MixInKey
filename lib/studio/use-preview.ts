@@ -58,3 +58,6 @@ export function usePreview() {
 }
 
 export type Preview = ReturnType<typeof usePreview>;
+
+/** Whether the preview voice is playing something of `deck` (keys are "<deck>:full" or "<deck>:<stem>"). */
+export const playsDeck = (playing: string | null, deck: string): boolean => playing != null && playing.startsWith(`${deck}:`);

@@ -4,6 +4,7 @@ import {
   MAX_MASHUP_MOMENTS,
   findRmxMoments,
   parseStudioTask,
+  taskTrackMismatch,
   studioTaskHref,
   type RmxTrack,
 } from "@/lib/rmx/moments";
@@ -148,5 +149,25 @@ describe("Studio task links", () => {
     for (const task of crafted) expect(parseStudioTask(JSON.stringify(task)), JSON.stringify(task)).toBeNull();
     // Unknown BPM and key are fine.
     expect(parseStudioTask(JSON.stringify({ mode: "edit", a: { ...track, bpm: null, key: null }, note: "" }))).not.toBeNull();
+  });
+});
+
+describe("radio edit titles", () => {
+  it("never reads a length as 3:60", () => {
+    const radio = { ...t("8A"), durationMs: 239_600 };
+    const moment = findRmxMoments([t("8A"), radio, t("8A")]).find((m) => m.kind === "extend");
+    expect(moment?.title).toMatch(/\(4:00\)$/);
+  });
+});
+
+describe("taskTrackMismatch", () => {
+  const expected = { title: "T", artist: "A", bpm: 124, key: "8A" };
+
+  it("compares whatever BPM and key the deck has, analysed or corrected by hand", () => {
+    expect(taskTrackMismatch(expected, { bpm: 124, key: "8A" })).toBeNull();
+    expect(taskTrackMismatch(expected, { bpm: 124.5, key: "8A" })).toBeNull();
+    expect(taskTrackMismatch(expected, { bpm: 130, key: "8A" })).toMatch(/reads 130 BPM, the set has 124/);
+    expect(taskTrackMismatch(expected, { bpm: null, key: "9A" })).toMatch(/reads 9A, the set has 8A/);
+    expect(taskTrackMismatch(expected, { bpm: null, key: null })).toBeNull();
   });
 });
