@@ -5,11 +5,14 @@
  *
  * Normalization (`normalizeForFilter`): lower case, accents stripped
  * (NFKD), look-alike digits and symbols read as letters (`0→o 1→i 3→e
- * 4→a 5→s 7→t @→a $→s !→i`). Matching is by whole word, so "class",
+ * 4→a 5→s 7→t @→a $→s !→i`) inside a word, while a symbol at its edge
+ * stays punctuation ("fag!", "shit!!"). Matching is by whole word, so "class",
  * "Scunthorpe" or "assassin" pass; stretched words ("fuuuck") match once
  * squeezed, words spelled out with separators ("f.u.c.k", "f u c k") are
  * joined first, the list covers common suffixed forms ("…ing", "…er",
- * "…s"), and a handful of unmistakable stems match anywhere ("fuckyou").
+ * "…s"; only the plural for short stems that start ordinary words, so
+ * "spicy" and "gooky" pass), and a handful of unmistakable stems match
+ * anywhere ("fuckyou").
  *
  * Two tiers:
  * - `slur` — hate speech; blocked in every field, track titles too.
@@ -38,6 +41,8 @@ const PROFANITY = [
 const INFIXES: [string, ProfanityTier][] = [["nigger", "slur"], ["faggot", "slur"], ["fuck", "profanity"], ["motherf", "profanity"]];
 
 const SUFFIXES = ["", "s", "es", "ed", "er", "ers", "ing", "in", "y", "ey", "ies", "head", "face"];
+// Short stems that start ordinary words ("spicy", "spiced", "gooky", "Fagin") take only the plural.
+const PLURAL_ONLY = new Set(["spic", "gook", "fag", "kike"]);
 
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", $: "s", "!": "i", "|": "l", "+": "t" };
 
@@ -53,7 +58,7 @@ export function normalizeForFilter(text: string): string {
 }
 
 function buildIndex(stems: readonly string[]) {
-  const exact = new Set(stems.flatMap((stem) => SUFFIXES.map((suffix) => stem + suffix)));
+  const exact = new Set(stems.flatMap((stem) => (PLURAL_ONLY.has(stem) ? ["", "s"] : SUFFIXES).map((suffix) => stem + suffix)));
   return { exact, squeezed: new Set([...exact].map(squeeze)) };
 }
 
@@ -61,6 +66,9 @@ const INDEX: [ProfanityTier, ReturnType<typeof buildIndex>][] = [
   ["slur", buildIndex(SLURS)],
   ["profanity", buildIndex(PROFANITY)],
 ];
+
+/** Look-alike symbols at the edges of a word are punctuation ("fag!" is "fag"); `normalizeForFilter` reads the ones inside ("b!tch"). */
+const dropEdgeSymbols = (text: string) => text.replace(/(?<![\p{L}\p{N}])[@$!|+]+|[@$!|+]+(?![\p{L}\p{N}])/gu, " ");
 
 /** Every way to read the text as words: as written, and single letters split by separators joined ("f.u.c.k", "f u c k"). */
 function words(normalized: string): string[] {
@@ -87,7 +95,7 @@ export function checkText(text: string | null | undefined): ProfanityTier | null
   const hit = ([infix]: [string, ProfanityTier]) => joined.includes(infix) || (squeeze(infix) === infix && squeeze(joined).includes(infix));
   let found: ProfanityTier | null = INFIXES.find(hit)?.[1] ?? null;
   if (found === "slur") return found;
-  for (const word of words(normalized)) {
+  for (const word of [...words(normalized), ...words(normalizeForFilter(dropEdgeSymbols(text)))]) {
     const tier = tierOf(word);
     if (tier === "slur") return tier;
     found ??= tier;
