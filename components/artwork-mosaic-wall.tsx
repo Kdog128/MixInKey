@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
+import { isFullScreenPath } from "@/lib/full-screen-routes";
 import { cn } from "@/lib/utils";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { useVisualizerRunning } from "@/lib/visualizer/use-running";
@@ -18,17 +20,35 @@ interface ArtworkMosaicWallProps {
   className?: string;
 }
 
-const TILE_COUNT = 72;
-const IMAGE_OPACITY = 0.19;
+/** Upper bound so very tall or very wide windows don't request hundreds of covers. */
+const MAX_TILES = 168;
+const IMAGE_OPACITY = 0.22;
 const CROSSFADE_MS = 1000;
 const ARTWORK_FETCH_LIMIT = 500;
+/** Rendered tile width per breakpoint (grid cols below), for srcset selection. */
+const TILE_SIZES = "(min-width: 1024px) 9vw, (min-width: 768px) 10vw, (min-width: 640px) 13vw, 17vw";
+
+/** Covers that failed to load this session; never assigned again. */
+const brokenArtworkUrls = new Set<string>();
+
+/**
+ * Spotify CDN covers come in 64/300/640 px variants under the same hash; the
+ * cache stores the 300 px one. Offer the 640 px one too so retina and wide
+ * screens get a sharp tile, and let the browser pick by tile size.
+ */
+function artworkSrcSet(url: string): string | undefined {
+  const match = url.match(/^(https:\/\/i\.scdn\.co\/image\/ab67616d0000)(1e02|b273|4851)([0-9a-f]+)$/);
+  if (!match) return undefined;
+  const [, prefix, , hash] = match;
+  return `${prefix}1e02${hash} 300w, ${prefix}b273${hash} 640w`;
+}
 
 function dedupeArtworkUrls(urls: string[]): string[] {
   const seen = new Set<string>();
   const unique: string[] = [];
   for (const raw of urls) {
     const url = raw?.trim();
-    if (!url || seen.has(url)) continue;
+    if (!url || seen.has(url) || brokenArtworkUrls.has(url)) continue;
     seen.add(url);
     unique.push(url);
   }
@@ -51,20 +71,17 @@ async function fetchArtworkUrls(): Promise<string[]> {
         unique_count?: number;
         count?: number;
       };
-      if (res.ok && Array.isArray(data.artwork_urls)) {
+      if (res.ok && Array.isArray(data.artwork_urls) && data.artwork_urls.length > 0) {
         cachedArtworkUrls = dedupeArtworkUrls(data.artwork_urls);
-        console.log("[mosaic] Fetched artwork URLs:", {
-          apiReportedUnique: data.unique_count ?? data.count ?? data.artwork_urls.length,
-          clientUniqueAfterDedupe: cachedArtworkUrls.length,
-          rawFromApi: data.artwork_urls.length,
-        });
         return cachedArtworkUrls;
       }
     } catch (err) {
       console.warn("[mosaic] Artwork fetch failed:", err);
     }
-    cachedArtworkUrls = [];
-    return cachedArtworkUrls;
+    // Leave the cache empty so the next navigation retries instead of
+    // pinning a blank wall for the whole session.
+    artworkFetchPromise = null;
+    return [];
   })();
 
   return artworkFetchPromise;
@@ -86,17 +103,37 @@ function getGridCols(width: number): number {
   return 6;
 }
 
-function useMosaicGridCols(): number {
-  const [cols, setCols] = useState(6);
+/** Sidebar rail (4rem) is outside the wall from md up; p-3 + gap-2 match the grid classes. */
+function computeTileCount(width: number, height: number): number {
+  const cols = getGridCols(width);
+  const wallWidth = width >= 768 ? width - 64 : width;
+  const tile = (wallWidth - 24 - 8 * (cols - 1)) / cols;
+  const rows = Math.ceil((height - 24 + 8) / (tile + 8)) + 1;
+  return Math.min(MAX_TILES, Math.max(cols, cols * rows));
+}
+
+function useMosaicGridDims(): { cols: number; tileCount: number } {
+  const [dims, setDims] = useState({ cols: 6, tileCount: 72 });
 
   useEffect(() => {
-    const update = () => setCols(getGridCols(window.innerWidth));
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const cols = getGridCols(window.innerWidth);
+        const tileCount = computeTileCount(window.innerWidth, window.innerHeight);
+        setDims((prev) => (prev.cols === cols && prev.tileCount === tileCount ? prev : { cols, tileCount }));
+      });
+    };
     update();
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", update);
+    };
   }, []);
 
-  return cols;
+  return dims;
 }
 
 function pickUrlAvoiding(
@@ -105,6 +142,10 @@ function pickUrlAvoiding(
   exclude?: string
 ): string {
   if (pool.length === 0) return "";
+
+  const live = pool.filter((url) => !brokenArtworkUrls.has(url));
+  if (live.length === 0) return "";
+  pool = live;
 
   const blocked = new Set(forbidden);
   if (exclude) blocked.add(exclude);
@@ -254,18 +295,21 @@ function CyclingTile({
   const [urlA, setUrlA] = useState(initialUrlA);
   const [urlB, setUrlB] = useState(initialUrlB);
   const [showB, setShowB] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedA, setLoadedA] = useState(false);
+  const [loadedB, setLoadedB] = useState(false);
+  /** Layer waiting to fade in once its image has decoded. */
+  const pendingRef = useRef<"A" | "B" | null>(null);
+  const loadedARef = useRef(false);
+  const loadedBRef = useRef(false);
 
   const showBRef = useRef(showB);
   const urlARef = useRef(urlA);
   const urlBRef = useRef(urlB);
 
-  useEffect(() => {
-    setUrlA(initialUrlA);
-    setUrlB(initialUrlB);
-    setShowB(false);
-    setLoaded(false);
-  }, [initialUrlA, initialUrlB]);
+  // No reset effect on new initial URLs: the wall re-keys tiles when the
+  // layout changes, so each tile mounts fresh. (A reset effect here used to
+  // clear `loaded` after a cached cover had already fired onLoad, leaving the
+  // tile blank until its first cycle.)
 
   useEffect(() => {
     showBRef.current = showB;
@@ -283,6 +327,39 @@ function CyclingTile({
     setVisibleUrl(tileIndex, showB ? urlB : urlA);
   }, [tileIndex, showB, urlA, urlB, setVisibleUrl]);
 
+  const handleLoad = (layer: "A" | "B") => {
+    if (layer === "A") {
+      loadedARef.current = true;
+      setLoadedA(true);
+    } else {
+      loadedBRef.current = true;
+      setLoadedB(true);
+    }
+    if (pendingRef.current === layer) {
+      pendingRef.current = null;
+      setShowB(layer === "B");
+    }
+  };
+
+  /** Queue a layer to fade in; flips now if it already holds a decoded cover. */
+  const reveal = (layer: "A" | "B", sourceChanged: boolean) => {
+    const ready = layer === "A" ? loadedARef.current : loadedBRef.current;
+    if (!sourceChanged && ready) {
+      pendingRef.current = null;
+      setShowB(layer === "B");
+    } else {
+      pendingRef.current = layer;
+    }
+  };
+
+  const handleError = (layer: "A" | "B", failedUrl: string) => {
+    brokenArtworkUrls.add(failedUrl);
+    const replacement = pickCycleUrl(tileIndex, failedUrl);
+    if (!replacement || replacement === failedUrl || brokenArtworkUrls.has(replacement)) return;
+    if (layer === "A") setUrlA(replacement);
+    else setUrlB(replacement);
+  };
+
   useEffect(() => {
     if (!canCycle) return;
 
@@ -294,12 +371,26 @@ function CyclingTile({
       timeoutId = setTimeout(() => {
         if (cancelled) return;
 
+        // Swap the hidden layer's source; it fades in from onLoad, so a slow
+        // or dead cover never replaces a visible one with a blank square.
         if (showBRef.current) {
-          setUrlA(pickCycleUrl(tileIndex, urlBRef.current));
-          setShowB(false);
+          const next = pickCycleUrl(tileIndex, urlBRef.current);
+          const changed = Boolean(next) && next !== urlARef.current;
+          if (changed) {
+            loadedARef.current = false;
+            setLoadedA(false);
+            setUrlA(next);
+          }
+          reveal("A", changed);
         } else {
-          setUrlB(pickCycleUrl(tileIndex, urlARef.current));
-          setShowB(true);
+          const next = pickCycleUrl(tileIndex, urlARef.current);
+          const changed = Boolean(next) && next !== urlBRef.current;
+          if (changed) {
+            loadedBRef.current = false;
+            setLoadedB(false);
+            setUrlB(next);
+          }
+          reveal("B", changed);
         }
 
         scheduleCycle();
@@ -317,38 +408,57 @@ function CyclingTile({
 
   return (
     <div className="relative aspect-square w-full overflow-hidden rounded-sm">
-      <img
-        src={urlA}
-        alt=""
-        decoding="async"
-        referrerPolicy="no-referrer"
-        onLoad={() => setLoaded(true)}
-        className="absolute inset-0 size-full object-cover transition-opacity ease-in-out"
-        style={{
-          opacity: loaded ? (showB ? 0 : IMAGE_OPACITY) : 0,
-          transitionDuration: `${CROSSFADE_MS}ms`,
-        }}
-      />
-      <img
-        src={urlB}
-        alt=""
-        decoding="async"
-        referrerPolicy="no-referrer"
-        className="absolute inset-0 size-full object-cover transition-opacity ease-in-out"
-        style={{
-          opacity: showB ? IMAGE_OPACITY : 0,
-          transitionDuration: `${CROSSFADE_MS}ms`,
-        }}
-      />
+      {urlA ? (
+        <img
+          src={urlA}
+          srcSet={artworkSrcSet(urlA)}
+          sizes={TILE_SIZES}
+          alt=""
+          decoding="async"
+          referrerPolicy="no-referrer"
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0 && !loadedARef.current) handleLoad("A");
+          }}
+          onLoad={() => handleLoad("A")}
+          onError={() => handleError("A", urlA)}
+          className="absolute inset-0 size-full object-cover transition-opacity ease-in-out"
+          style={{
+            opacity: loadedA && !showB ? IMAGE_OPACITY : 0,
+            transitionDuration: `${CROSSFADE_MS}ms`,
+          }}
+        />
+      ) : null}
+      {urlB ? (
+        <img
+          src={urlB}
+          srcSet={artworkSrcSet(urlB)}
+          sizes={TILE_SIZES}
+          alt=""
+          decoding="async"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0 && !loadedBRef.current) handleLoad("B");
+          }}
+          onLoad={() => handleLoad("B")}
+          onError={() => handleError("B", urlB)}
+          className="absolute inset-0 size-full object-cover transition-opacity ease-in-out"
+          style={{
+            opacity: loadedB && showB ? IMAGE_OPACITY : 0,
+            transitionDuration: `${CROSSFADE_MS}ms`,
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWallProps) {
+export function ArtworkMosaicWall({ active: wanted = true, className }: ArtworkMosaicWallProps) {
+  // Full-screen guest and crowd pages cover the wall: don't download covers nobody sees.
+  const fullScreen = isFullScreenPath(usePathname() ?? "");
+  const active = wanted && !fullScreen;
   const [artworkUrls, setArtworkUrls] = useState<string[]>(() => cachedArtworkUrls ?? []);
-  /** Fresh random seed each mount so tile order is never memoized across page loads. */
-  const [layoutSeed] = useState(() => Math.random());
-  const cols = useMosaicGridCols();
+  const { cols, tileCount } = useMosaicGridDims();
   const documentVisible = useDocumentVisible();
   // A running visualizer gets the GPU: the covers hold still behind it.
   const visualizerRunning = useVisualizerRunning();
@@ -371,32 +481,19 @@ export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWal
     const uniqueUrls = dedupeArtworkUrls(artworkUrls);
     if (uniqueUrls.length === 0) return null;
 
-    const assignments = expandAndShuffleAssignments(uniqueUrls, TILE_COUNT);
+    const assignments = expandAndShuffleAssignments(uniqueUrls, tileCount);
     const initialPairs = buildInitialPairs(assignments, uniqueUrls);
 
-    const assignmentCounts = new Map<string, number>();
-    for (const url of assignments) {
-      assignmentCounts.set(url, (assignmentCounts.get(url) ?? 0) + 1);
-    }
 
-    console.log("[mosaic] Grid layout:", {
-      layoutSeed,
-      uniquePoolSize: uniqueUrls.length,
-      tileCount: TILE_COUNT,
-      cols,
-      maxRepeatCount: Math.max(...assignmentCounts.values()),
-      firstEightTiles: assignments.slice(0, 8),
-    });
-
-    return { uniqueUrls, initialPairs };
-  }, [artworkUrls, cols, layoutSeed]);
+    return { uniqueUrls, initialPairs, layoutKey: `${tileCount}:${assignments.join("|")}` };
+  }, [artworkUrls, tileCount]);
 
   if (!active) return null;
 
   return (
     <div
       className={cn(
-        "pointer-events-none fixed inset-y-0 left-16 right-0 z-0 overflow-hidden isolate",
+        "pointer-events-none fixed inset-y-0 left-0 right-0 md:left-16 z-0 overflow-hidden isolate",
         className
       )}
       style={{ contain: "strict" }}
@@ -408,10 +505,10 @@ export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWal
           cols={cols}
           initialPairs={gridLayout.initialPairs}
         >
-          <div className="absolute inset-0 grid grid-cols-6 gap-2 p-3 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12">
+          <div className="absolute inset-0 grid auto-rows-min grid-cols-6 content-start gap-2 p-3 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12">
             {gridLayout.initialPairs.map((pair, tileIndex) => (
               <CyclingTile
-                key={tileIndex}
+                key={`${gridLayout.layoutKey}-${tileIndex}`}
                 tileIndex={tileIndex}
                 initialUrlA={pair.urlA}
                 initialUrlB={pair.urlB}

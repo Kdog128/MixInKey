@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Blend, DatabaseZap, Loader2, Plus, Trash2, Wand2 } from "lucide-react";
 import { Artwork, PartChip } from "@/components/mashups/mashup-match";
@@ -8,6 +8,7 @@ import { isGigsUnavailable } from "@/lib/gigs/client";
 import { formatSemitones } from "@/lib/key-shift";
 import { deleteIdea, fetchIdeas } from "@/lib/mashups/client";
 import type { IdeaTrack, MashupIdea } from "@/lib/mashups/model";
+import { shiftedVocalKey } from "@/lib/mashups/rank";
 import { studioTaskHref } from "@/lib/rmx/moments";
 import { COHESIVE_INNER_CARD_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export function MashupIdeaCard({ idea, onDelete, gigId }: { idea: MashupIdea; on
   const gap = instrumental.bpm != null && vocal.bpm != null ? Math.round(vocal.bpm - instrumental.bpm) : null;
   const where = [idea.gig_id !== gigId && idea.gig_name, idea.setlist_name && `set “${idea.setlist_name}”`].filter(Boolean).join(" and ");
   const facts = [
-    key_shift ? `Vocal ${formatSemitones(key_shift)} → ${instrumental.camelot}` : "No key shift",
+    key_shift ? [`Vocal ${formatSemitones(key_shift)}`, shiftedVocalKey(vocal.camelot, key_shift)].filter(Boolean).join(" → ") : "No key shift",
     gap != null && (gap === 0 ? "same tempo" : `${Math.abs(gap)} BPM apart`),
     where && `Saved to ${where}`,
   ].filter(Boolean);
@@ -79,17 +80,8 @@ export function MashupIdeaCard({ idea, onDelete, gigId }: { idea: MashupIdea; on
   );
 }
 
-/** Ideas with removal, newest first. */
-export function MashupIdeaList({
-  ideas,
-  onChange,
-  gigId,
-}: {
-  ideas: MashupIdea[];
-  /** The ideas' state setter: a removal applies to the latest list, not the one shown when it was clicked. */
-  onChange: Dispatch<SetStateAction<MashupIdea[] | null>>;
-  gigId?: string;
-}) {
+/** Ideas with removal, newest first. `onRemoved` gets the id, so the parent drops it from its latest list. */
+export function MashupIdeaList({ ideas, onRemoved, gigId }: { ideas: MashupIdea[]; onRemoved: (id: string) => void; gigId?: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <>
@@ -102,7 +94,7 @@ export function MashupIdeaList({
             onDelete={() => {
               setError(null);
               deleteIdea(idea.id)
-                .then(() => onChange((current) => current?.filter((i) => i.id !== idea.id) ?? null))
+                .then(() => onRemoved(idea.id))
                 .catch((err: unknown) => setError(err instanceof Error ? err.message : "Couldn't remove the idea"));
             }}
           />
@@ -114,18 +106,35 @@ export function MashupIdeaList({
 }
 
 /** The gig page's mashup ideas: saved to the gig or to its linked set. */
-export function GigMashupIdeasCard({ gigId }: { gigId: string }) {
+export function GigMashupIdeasCard({
+  gigId,
+  setIds,
+}: {
+  gigId: string;
+  /** The gig's linked sets; linking or unlinking one reloads the list. */
+  setIds: readonly string[];
+}) {
+  const setKey = setIds.join(",");
   const [ideas, setIdeas] = useState<MashupIdea[] | null>(null);
   const [state, setState] = useState<"ready" | "unavailable" | string>("ready");
 
   useEffect(() => {
+    let current = true;
     fetchIdeas({ gigId })
-      .then(setIdeas)
+      .then((loaded) => {
+        if (!current) return;
+        setState("ready");
+        setIdeas(loaded);
+      })
       .catch((err: unknown) => {
+        if (!current) return;
         setIdeas([]);
         setState(isGigsUnavailable(err) ? "unavailable" : err instanceof Error ? err.message : "Couldn't load mashup ideas");
       });
-  }, [gigId]);
+    return () => {
+      current = false;
+    };
+  }, [gigId, setKey]);
 
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-mashups-title">
@@ -151,7 +160,7 @@ export function GigMashupIdeasCard({ gigId }: { gigId: string }) {
       ) : ideas.length === 0 ? (
         <p className="text-sm text-muted-foreground">No ideas yet. Find a vocal for one of your instrumentals, or a beat for a vocal, and save it to this gig or its set.</p>
       ) : (
-        <MashupIdeaList ideas={ideas} onChange={setIdeas} gigId={gigId} />
+        <MashupIdeaList ideas={ideas} onRemoved={(id) => setIdeas((current) => current && current.filter((i) => i.id !== id))} gigId={gigId} />
       )}
     </section>
   );

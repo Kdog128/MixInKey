@@ -96,7 +96,7 @@ function ProfileView({ taste, onRetake, onReset, resetting }: { taste: TasteResp
 
 /**
  * `/taste`: the 10-question quiz until it's complete (or while retaking),
- * then "What MixInKey knows about you" — the answers and the learned 🔥/🧊
+ * then "Taste profile" — the answers and the learned 🔥/🧊
  * signals, with Retake and Reset.
  */
 export function TasteProfile() {
@@ -140,8 +140,7 @@ export function TasteProfile() {
     <>
       <PageHeader
         icon="sliders-horizontal"
-        title={quizMode ? "Taste quiz" : "What MixInKey knows about you"}
-        description={quizMode ? "Ten calls that shape every dig's research and how the bench is ranked." : "Your quiz answers and what your reactions taught it. Every new dig is tuned to both."}
+        title={quizMode ? "Taste quiz" : "Taste profile"}
       />
       {error && (
         <p className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()}>

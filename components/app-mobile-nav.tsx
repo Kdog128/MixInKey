@@ -11,6 +11,7 @@ import {
   mobileNavLayout,
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
+import { isFullScreenPath } from "@/lib/full-screen-routes";
 import { getVisitorClientId } from "@/lib/visitor-id";
 import { COHESIVE_PANEL_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,8 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
     };
   }, [toolsOpen]);
 
+  if (isFullScreenPath(pathname)) return null;
+
   return (
     <nav
       className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar/95 backdrop-blur-md md:hidden"
@@ -81,11 +84,11 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
           ref={sheetRef}
           id={sheetId}
           role="dialog"
-          aria-label="Tools"
+          aria-label="More"
           className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-2xl border border-border bg-popover p-2 shadow-2xl"
         >
           <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Tools
+            More
           </p>
           <ul className="flex flex-col">
             {SHEET_ITEMS.map(({ href, label, icon, description }) => {
@@ -151,7 +154,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
             className={SLOT_CLASS}
           >
             <NavIcon icon="layout-grid" active={toolsActive || toolsOpen} />
-            <SlotLabel active={toolsActive || toolsOpen}>Tools</SlotLabel>
+            <SlotLabel active={toolsActive || toolsOpen}>More</SlotLabel>
           </button>
         </li>
       </ul>

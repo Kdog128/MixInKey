@@ -5,8 +5,6 @@
 import { parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
 import type { AudioAnalysis } from "@/lib/audio-analysis";
 
-console.log("[getsongbpm] process.env.GETSONGBPM_API_KEY:", process.env.GETSONGBPM_API_KEY);
-
 const API_BASE = "https://api.getsong.co";
 const GETSONGBPM_TIMEOUT_MS = 3000;
 
