@@ -82,7 +82,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
           id={sheetId}
           role="dialog"
           aria-label="More"
-          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-2xl border border-border bg-popover p-2 shadow-2xl"
+          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] max-h-[calc(100dvh-100%-1rem)] overflow-y-auto rounded-2xl border border-border bg-popover p-2 shadow-2xl"
         >
           {SHEET_GROUPS.map((group) => (
             <div key={group.id} role="group" aria-labelledby={`${sheetId}-${group.id}`}>

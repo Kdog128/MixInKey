@@ -16,6 +16,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 #### Fixed
 
 - Sidebar labels have more room (168 px; "Recommendations" needs about 129 px), and the icons stay in place when the sidebar opens. All links fit without scrolling at 1440×900, 1280×800 and 1280×720, with room for two more, so there's no shrinking for short windows anymore. On shorter windows the list scrolls, with the scrollbar hidden.
+- On a landscape phone the More sheet no longer runs off the top of the screen. Its height is capped above the bar, and it scrolls (code review `shared-2-3`).
 
 ### AI picks and MCP server (recs part 3)
 

@@ -1,8 +1,9 @@
 /**
  * Navigation: the desktop sidebar's Core, Gigs, Create and You groups (fitting
- * a 1280×720 window with no label clipped), the phone bar with its More sheet,
- * the old stage URLs opening the current gig's tab, and every page still
- * loading. `pnpm test:e2e` starts the app in mock mode (or uses BASE_URL).
+ * a 1280×720 window with no label clipped), the phone bar with its More sheet
+ * (on screen on a landscape phone too), the old stage URLs opening the current
+ * gig's tab, and every page still loading. `pnpm test:e2e` starts the app
+ * in mock mode (or uses BASE_URL).
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -106,6 +107,15 @@ test("phone bar: Core and Gigs, then a More sheet with Create and You", async ()
 
     await nav.getByRole("link", { name: "Gigs" }).click();
     await page.getByRole("heading", { level: 1, name: "Gigs" }).waitFor();
+
+    // A landscape phone: the sheet stays on screen and scrolls to its last link.
+    await page.setViewportSize({ width: 568, height: 320 });
+    await more.click();
+    assert.ok((await sheet.boundingBox()).y >= 0, "the More sheet's top is on screen");
+    const venues = sheet.getByRole("link", { name: /Venues/ });
+    await venues.scrollIntoViewIfNeeded();
+    const box = await venues.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 320, "the last link scrolls into view");
   } finally {
     await context.close();
   }
