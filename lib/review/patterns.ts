@@ -324,7 +324,7 @@ function offPlanStats(sets: readonly ReviewedSet[]): OffPlanStats {
   let skipped = 0;
   for (const { log } of planned) {
     const length = setLengthMs(log);
-    skipped += log.skipped.length;
+    skipped += log.skipped.filter((s) => s.source === "plan").length;
     for (const track of log.played) {
       if (track.source === "off_plan") picks++;
       if (track.source === "request") requests++;

@@ -16,6 +16,8 @@
  * came from outside the plan; any other is matched to the first unused plan
  * entry with the same `spotify_id` (a set can hold a track twice). One that
  * matches nothing (an older log, Chill mode's queue) counts as off-plan.
+ * Skips and swaps carry the same payload, so a skipped request or off-plan
+ * pick is never mistaken for a skipped plan entry.
  *
  * Works on stored events (ISO `at`) and on the browser's outbox (epoch ms),
  * so the review can be built from a log that never reached the server.
@@ -79,6 +81,8 @@ export interface MovedTrack {
   track: TrackSnapshot | null;
   at: number;
   position: number | null;
+  /** Where the track came from; a log without the payload says "plan". */
+  source: PlayedSource;
 }
 
 export interface SetLog {
@@ -126,6 +130,10 @@ export function readSnapshot(raw: unknown): TrackSnapshot | null {
   };
 }
 
+/** Where a skipped or swapped track came from, by the payload Perform mode logs on every event. */
+const movedFrom = (payload: Record<string, unknown> | null): PlayedSource =>
+  text(payload?.request_id) ? "request" : text(payload?.off_plan) ? "off_plan" : "plan";
+
 /** The set as it was played, from the session's plan snapshot and its events (any order). */
 export function readSetLog(
   session: { plan?: readonly TrackSnapshot[] | null; ended_at?: string | number | null },
@@ -152,10 +160,10 @@ export function readSetLog(
         if (event.position != null) starts = starts.slice(0, event.position + 1);
         break;
       case "skipped":
-        skipped.push({ track: event.track, at, position: event.position });
+        skipped.push({ track: event.track, at, position: event.position, source: movedFrom(event.payload) });
         break;
       case "swapped":
-        swapped.push({ track: event.track, at, position: event.position });
+        swapped.push({ track: event.track, at, position: event.position, source: movedFrom(event.payload) });
         break;
       case "request_accepted": {
         const payload = event.payload ?? {};

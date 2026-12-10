@@ -130,6 +130,24 @@ describe("buildSetReview", () => {
     expect(review.counts).toMatchObject({ planned: 5, played: 3, skipped: 1, unplayed: 1, as_planned: 1, reordered: 1 });
   });
 
+  it("doesn't count a skipped request or off-plan pick as a skipped plan entry, even for the same track", () => {
+    const { session, events } = played([next, request("C", 1), { type: "skip" }, offPlan("D"), { type: "skip" }, next, end]);
+    const log = readSetLog(session, events);
+    expect(log.skipped.map((s) => [s.track?.name, s.source])).toEqual([
+      ["C", "request"],
+      ["D", "off_plan"],
+    ]);
+    const review = buildSetReview(log);
+    expect(review.planned.map((s) => [s.track.name, s.fate])).toEqual([
+      ["A", "played"],
+      ["B", "played"],
+      ["C", "unplayed"],
+      ["D", "unplayed"],
+      ["E", "unplayed"],
+    ]);
+    expect(review.counts).toMatchObject({ played: 2, skipped: 0, unplayed: 3 });
+  });
+
   it("badges every transition and says how it came about", () => {
     const { session, events } = played([next, offPlan("X", 126, "9A"), next, next, { type: "swap" }, next, end]);
     const review = buildSetReview(readSetLog(session, events));

@@ -120,7 +120,7 @@ export function wheelSteps(a: CamelotKey, b: CamelotKey): number {
 
 function planFates(log: SetLog): Pick<PlannedSlot, "fate" | "played_position">[] {
   const byIndex = new Map(log.played.flatMap((p) => (p.plan_index != null ? [[p.plan_index, p.position] as const] : [])));
-  const skipped = log.skipped.flatMap((s) => (s.track ? [s.track.spotify_id] : []));
+  const skipped = log.skipped.flatMap((s) => (s.track && s.source === "plan" ? [s.track.spotify_id] : []));
   return log.plan.map((track, i) => {
     const position = byIndex.get(i);
     if (position != null) return { fate: "played", played_position: position };
@@ -210,7 +210,7 @@ export function buildSetReview(log: SetLog): SetReview {
       reordered: count("reordered"),
       off_plan: log.played.filter((p) => p.source === "off_plan").length,
       requests: log.played.filter((p) => p.source === "request").length,
-      skipped: log.skipped.length,
+      skipped: fates.filter((f) => f.fate === "skipped").length,
       swapped: log.swapped.length,
       unplayed: fates.filter((f) => f.fate === "unplayed").length,
     },
