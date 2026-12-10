@@ -20,6 +20,17 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Adding the venue to a gig's brief no longer wipes unsaved changes to its name, date, times or notes. The details form takes the new brief only if you haven't edited the brief yourself (code review `api-5`).
 - Opening the Studio from the sidebar, the phone nav or the 404 page loads it as a full page, so its cross-origin isolation headers apply and stem separation can use several threads (code review `api-8`).
 
+### AI picks and MCP review fixes (release)
+
+Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog128/MixInKey#102 and #65 (via #120) didn't cover. Those already fixed the deadline, the up-front key check, the refusal reason, the MCP header check and the re-ask `exclude`.
+
+#### Fixed
+
+- When Claude's list of picks has a mistake in it, Claude now gets the error and fixes the list, instead of the run ending with "Claude didn't submit any picks".
+- The MCP `recommend_next_tracks` tool no longer says a track has no BPM and key when MixInKey's cache has one and a lookup finds the other. The AI picks tool uses the same helper, preferring cached values.
+- AI picks find tracks in MixInKey's cache that mix on tempo, instead of sometimes getting only tracks at the wrong BPM.
+- Cached AI picks are kept apart by Track 1's name, artist and album, so picks checked without them (which could include a song mashed into Track 1) aren't reused for a request that has them.
+
 ### Migrations safe to re-run (release)
 
 #### For developers
