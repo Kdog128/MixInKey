@@ -10,6 +10,7 @@ import {
   setReason,
   songKeys,
   type DjSet,
+  type SetTrack,
 } from "@/lib/recs/sets";
 
 const SEED = { title: "DON’T BELIEVE IT", artist: "John Summit, Absolutely" };
@@ -109,6 +110,22 @@ describe("rankSetCooccurrence", () => {
     const ranked = rankSetCooccurrence([set("a", "Mara Vey"), set("b", "Duskline"), set("c", "Mara Vey & Duskline")], [SEED], NOW);
     expect(ranked.map((n) => [n.title, n.after, n.sets.length])).toEqual([["Fever Logic", 3, 3]]);
     expect(ranked[0].score).toBeCloseTo(3 * rankSetCooccurrence([set("a", "Mara Vey")], [SEED], NOW)[0].score, 6);
+  });
+
+  it("keeps both adjacencies of a track between two seeds when merging its credits", () => {
+    const other = { title: "Late Checkout", artist: "Kilo Harbor" };
+    const set = (url: string, tracks: SetTrack[]): DjSet => ({ url, title: url, dj: null, date: null, notability: 0.5, origin: "pasted", tracks });
+    const ranked = rankSetCooccurrence(
+      [
+        // Fever Logic, credited to Mara Vey, sits right after one seed and right before the other.
+        set("a", [SEED, { title: "Fever Logic", artist: "Mara Vey" }, other]),
+        set("b", [SEED, { title: "Fever Logic", artist: "Duskline" }]),
+        set("c", [SEED, { title: "Fever Logic", artist: "Mara Vey & Duskline" }]),
+      ],
+      [SEED, other],
+      NOW
+    );
+    expect(ranked.find((n) => n.title === "Fever Logic")).toMatchObject({ after: 3, before: 1 });
   });
 
   it("names a set where the relation actually happened", () => {

@@ -88,7 +88,8 @@ export function songIndex<T extends object>(merge: (into: T, from: T) => void) {
   };
 }
 
-type Ranked = SetNeighbour & { weights: number[] };
+/** Per set, alongside `sets`: its weight, and whether the track came right after and/or right before a seed there (both can hold). */
+type Ranked = SetNeighbour & { weights: number[]; adjacent: Array<{ after: boolean; before: boolean }> };
 
 /** `from`'s sets in `into` (a set both saw keeps its stronger weight), with the totals recounted. */
 function mergeNeighbours(into: Ranked, from: Ranked): void {
@@ -97,14 +98,16 @@ function mergeNeighbours(into: Ranked, from: Ranked): void {
     if (at < 0) {
       into.sets.push(s);
       into.weights.push(from.weights[i]);
+      into.adjacent.push(from.adjacent[i]);
     } else if (from.weights[i] > into.weights[at]) {
       into.sets[at] = s;
       into.weights[at] = from.weights[i];
+      into.adjacent[at] = from.adjacent[i];
     }
   });
   into.score = into.weights.reduce((sum, w) => sum + w, 0);
-  into.after = into.sets.filter((s) => s.relation === "after").length;
-  into.before = into.sets.filter((s) => s.relation === "before").length;
+  into.after = into.adjacent.filter((a) => a.after).length;
+  into.before = into.adjacent.filter((a) => a.before).length;
 }
 
 export function sameSong(a: SetTrack, b: SetTrack): boolean {
@@ -137,7 +140,7 @@ export function rankSetCooccurrence(sets: DjSet[], seeds: SetTrack[], now = Date
       if (anchors.includes(i) || isUnknownTrack(track)) return;
       const keys = songKeys(track.title, track.artist);
       if (keys.length === 0) return;
-      const entry = index.entry(keys, () => ({ ...track, score: 0, strength: 0, after: 0, before: 0, sets: [], weights: [] }));
+      const entry = index.entry(keys, () => ({ ...track, score: 0, strength: 0, after: 0, before: 0, sets: [], weights: [], adjacent: [] }));
       // A set counts once per song, at its first appearance.
       if (entry.sets.some((s) => s.url === set.url)) return;
       const after = anchors.includes(i - 1);
@@ -150,12 +153,13 @@ export function rankSetCooccurrence(sets: DjSet[], seeds: SetTrack[], now = Date
       if (before) entry.before++;
       entry.sets.push({ title: set.title, url: set.url, dj: set.dj, date: set.date, relation: after ? "after" : before ? "before" : "same" });
       entry.weights.push(points * weight);
+      entry.adjacent.push({ after, before });
     });
   }
 
   return index
     .values()
-    .map(({ weights, ...n }) => ({
+    .map(({ weights, adjacent: _adjacent, ...n }) => ({
       ...n,
       strength: 1 - Math.exp(-n.score / 3),
       sets: n.sets.map((s, i) => ({ s, w: weights[i] })).sort((a, b) => b.w - a.w).map(({ s }) => s),
