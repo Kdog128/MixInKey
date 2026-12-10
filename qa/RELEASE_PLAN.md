@@ -1,0 +1,136 @@
+# Release plan: open PRs, merge order, migrations and env vars
+
+Written 2026-12-10 00:40 UTC. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
+
+## Where things stand
+
+On `main` now:
+
+| Merged into `main` | What | Migrations it needs |
+| --- | --- | --- |
+| Kdog128/MixInKey#2, #8 | Phase 0: mock mode, QA tooling | none |
+| #3, #6, #9 (recs agent) | What's Next, playlist co-occurrence, quality bar + DJ-set/Beatport research | `20261209010000_playlist_scan_cache`, `20261209030000_recs_research` |
+| #7, #13/#14 (phases 10–18) | Web MIDI live sync, Studio, RMX | none |
+| #10, #29 | Compatibility dashboard | none |
+| #12 (carrying #15, #21, #22, #23, #18, #19) | Phases 1–5 (gigs, Dig, Plan, Prep, Perform) + public gigs feed + venue memory | `…020000` → `…020300`, `…030500`, `…050000`, `…060000` |
+
+Still open, or stranded:
+
+| PR / branch | What | Status |
+| --- | --- | --- |
+| **Kdog128/MixInKey#31** `murmur/phase-8-hardening` → `main` | Phases 6, 7 and 8 | Open, mergeable. Phases 6 and 7 were stranded: #24 (with #25 inside) was merged into `murmur/phase-1-foundations` 8 s after #12 had merged that branch into `main`. #31 carries them. |
+| Kdog128/MixInKey#30 (recs agent) | Set Planner recommendations from the engine | Open. Conflicts with #31 (see below). |
+| `murmur/phase-13-venues` (no PR) | Phase 16: mashup and acapella finder | **Stranded.** #20 was merged into this branch 9 s after #19 had merged it into `murmur/phase-14-gig-feed`, so it reached neither #18 nor `main`. It also fails its own test (`lib/mashups/find.test.ts`) once combined with `main`'s recs engine (#9), independent of this track. The phases 10–18 agent needs to fix that and open a PR from this branch to `main`. |
+| #1 `macroscope-test` → `pre-scope` | Old test PR | Not part of this release. |
+
+## Merge order
+
+1. **Apply the migrations `main` already needs** (section "Migrations", step A). `main` is live with Phases 1–5 + gigs feed + venues; until these are applied, those pages show their "needs the database update" state.
+2. **Merge Kdog128/MixInKey#31** (Phases 6–8) after applying step B.
+3. **Merge Kdog128/MixInKey#30** (recs agent).
+   - Expected conflicts with #31 (`git merge-tree`): `README.md`, `app/setlist/page.tsx`, `components/compatible-track-row.tsx`, `components/setlist-recommended-next.tsx`.
+   - If #30 goes first instead, I merge `main` into #31 and resolve it on our side. Either order works; the second PR resolves.
+4. **Mashups PR** (phases 10–18 agent, from `murmur/phase-13-venues`) once its test is fixed, after applying step C. Expected conflicts with `main`: `CHANGELOG.md`, `lib/nav-items.ts`, `lib/nav-items.test.ts`, `lib/gradient-flow-masks.ts`, `lib/mock/db/schema.ts`, `lib/reccobeats.ts`, `qa/e2e/server.mjs`. I resolved the same set in a dry run: all unions. The one real change is `lib/reccobeats.ts`, where both sides added a field (`danceability` here, `instrumentalness` there) and both helpers collapse into one.
+5. Phase 9 (final QA) comes last, as its own PR.
+
+Why the conflicts were so many: three agents stacked PRs on the same base branch (`murmur/phase-1-foundations`). Whichever stack landed second conflicted in ~15 files. To make the stack linear, I merged #18's branch into Phase 2 and resolved everything on this track's branches (main ← Phase 1 ← #18 ← Phase 2 … 8). That's why #18 was marked merged together with #15. From here on, the plan is one PR per feature, straight to `main`.
+
+## Migrations
+
+Apply in the Supabase SQL editor, one file at a time in the order below. Paste each file from `supabase/migrations/` on the branch named. The `supabase` CLI also works (`supabase db push --include-all`): `--include-all` is needed because several versions are older than ones already applied (e.g. `030500` after `030000`).
+
+Never touch `sf7x7_*` tables; none of these files do.
+
+**A. Needed now (the code is already on `main`), in this order:**
+
+1. `20261209010000_playlist_scan_cache.sql` (recs agent, #6). Skip if already applied.
+2. `20261209020000_cycle_gigs.sql`
+3. `20261209020100_cycle_dig.sql`
+4. `20261209020200_cycle_perform.sql`
+5. `20261209020300_cycle_share.sql`
+6. `20261209030000_recs_research.sql` (recs agent, #9)
+7. `20261209030500_dig_research_state.sql`
+8. `20261209050000_gig_feed.sql` (phases 10–18, #18)
+9. `20261209060000_venues.sql` (phases 10–18, #19)
+
+**B. Before merging Kdog128/MixInKey#31:**
+
+10. `20261209040000_review_share.sql`
+11. `20261209045000_festival_lookups.sql`
+12. `20261209046000_accounts_claim.sql`
+13. `20261209047000_share_scope_set_owner.sql`. Replaces `shared_gig()` so a tracklist token can't read the pool, and adds two restrictive RLS policies.
+14. `20261209080000_accounts_claim_all_tables.sql`. Replaces the two claim functions so the claim covers every table with a `client_id`.
+
+**C. Before merging the mashups PR:**
+
+15. `20261209070000_mashup_ideas.sql` (phases 10–18). No re-run of step 14 is needed: the claim finds `mashup_ideas` at run time.
+
+**Version collisions fixed** (owner request, 2026-12-09 23:33Z): `030000`, `050000` and `060000` were each used twice. Ours were renamed, SQL byte-identical:
+- `030000_dig_research_state` → `030500` (in 07b328f)
+- `050000_accounts_claim` → `046000` (in 5999b31)
+- `060000_share_scope_set_owner` → `047000` (in 6e70219)
+
+The recs and phases 10–18 files kept their numbers. Every version is now unique, and the version order matches the merge order of each track.
+
+### How the migrations were checked
+
+`qa/db/test-migrations.sh` (`pnpm test:db`) runs everything on a throwaway local Postgres 15 in the VM:
+1. A Supabase-like bootstrap (roles `anon`/`authenticated`/`service_role`, `auth.uid()`, `request.headers`).
+2. The **pre-existing production schema**, as reconstructed from the code in `qa/db/baseline-inferred.sql`: `tracks_cache`, `bridge_cache`, `next_track_cache`, `favorites`, `setlists`, `setlist_tracks`, `comparison_history`, and an `sf7x7_guard` stand-in.
+3. The migrations.
+4. Every assertion file. Those cover:
+   - RLS isolation between visitors
+   - share tokens read-only
+   - RLS on for every new table
+   - no existing column changed
+   - `sf7x7_*` untouched
+   - claim races across two sessions
+   - the gig-feed, venues and mashup checks from the other track
+
+Results, with all 15 files:
+
+| Run | Result |
+| --- | --- |
+| Version order (empty DB + inferred production schema) | **355 / 355 passed** |
+| The real merge order above (A, then B, then C) | **355 / 355 passed** |
+| On a completely empty database (no production tables) | Fails at `020000_cycle_gigs` (`setlists` doesn't exist), as expected: these migrations extend production's existing tables. |
+
+**Not verified against the real production schema.** The VM has no Supabase credentials, and the live site doesn't ship the anon key, so I couldn't introspect production. To run the same check against the real schema (read-only, nothing applied to production):
+
+```bash
+supabase db dump --schema public -f prod-schema.sql   # from your machine, linked to the project
+BASELINE_SQL=prod-schema.sql pnpm test:db
+```
+
+If production's legacy tables have extra columns or constraints, this is where it would show.
+
+## Env vars (Vercel → Production)
+
+Set before or with the merge that uses them. Values are never in the repo; `docs/SECRETS.md` has every variable and the rotation checklist.
+
+**Already relevant (code on `main`):**
+
+| Variable | Needed for | Without it |
+| --- | --- | --- |
+| `PERPLEXITY_API_KEY` | Dig research (Phase 2), Festival Match page lookups (#31) | Dig says "research is paused"; pasted lineups still work |
+| `DIG_DAILY_CAP_PER_VISITOR` / `DIG_DAILY_CAP_GLOBAL` / `DIG_CACHE_TTL_HOURS` | Perplexity cost caps | defaults 5 / 100 / 48 h |
+| `PERPLEXITY_MODEL`, `PERPLEXITY_TIMEOUT_MS` | optional | sensible defaults |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | the Dig worker calling itself, if deployment protection is on | research steps run only while someone polls |
+| `GUEST_FINGERPRINT_SALT` | guest request rate limits (Phase 5) | a built-in salt |
+| `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY`, `RECS_AI_MODEL`, `RECS_RESEARCH_DAILY_CAP`, `RECS_RESEARCH_ENABLED` | recs agent's DJ-set/Beatport research (#9) | that research stays off |
+
+**For #31 (all optional; features stay hidden until set):**
+
+| Variable | Needed for |
+| --- | --- |
+| `SPOTIFY_OAUTH=1`, `SPOTIFY_TOKEN_SECRET` (32+ chars), optional `SPOTIFY_REDIRECT_URI` | Spotify sign-in, recently played, export to playlist. Also add the redirect URIs and allow-list users in the Spotify dashboard (`docs/SPOTIFY_SETUP.md`). |
+| `ACCOUNTS=1`, `ACCOUNT_SESSION_SECRET`, optional `ACCOUNT_OAUTH_PROVIDERS` | Optional accounts. Also configure Supabase Auth (`docs/ACCOUNTS_SETUP.md`). |
+
+**Remove:** `ACOUSTICBRAINZ_API_URL` (dead provider, code removed in #31).
+
+**Never set in production:** `MOCK_APIS`, `MOCK_*`, `RATE_LIMIT_SCALE`.
+
+## After each merge
+
+- Load `/gigs`, `/perform`, `/review` (after #31) and `/settings` on production as a fresh visitor. Each should render, not show "needs the database update".
+- The Vercel deploy for the merge commit should be green. Builds for `murmur/*` agent branches are off by design (#16), so a PR's preview may not exist.
