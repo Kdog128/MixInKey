@@ -5,16 +5,43 @@ Server-side code that finds tracks to play next and proves they mix. Used by
 and the Set Planner's cache-pool suggestion), `app/api/recommendations/agent`
 (AI picks) and the MCP server at `app/api/mcp` (`docs/MCP.md`).
 
+**Entry point:** `getRecommendations({ seeds, context, mode, count, sources? }, { providers })`
+in `engine.ts`, for every mode: `next` (What's Next), `bridge` (Bridge
+tracks), `set` (the next track for a set so far) and `bench` (backups for a
+set). It returns `{ tracks: RankedTrack[], sourcesUsed, notes, empty, seed }`;
+each `RankedTrack` has `score`, `source`, `sources` and a one-line `reason`.
+
 Every suggestion must exist on Spotify, be a real release (no radio rips,
 stream uploads or DJ-mix cuts), not be either track of the pair or a song
 inside a mashup in it, have a known BPM and Camelot key that mix from the seed,
-and match the seed's style. Picks rank by style, then key, then BPM, then the
-source's own signal (`QUALITY_WEIGHTS` in `next-track.ts`), and must clear
-`MIN_QUALITY`; fewer picks beat filler. Nothing unverified reaches the UI.
+and match the seed's style. Nothing unverified reaches the UI; fewer picks
+beat filler.
+
+## Blended score
+
+All sources gather candidates in parallel; a source that misses the budget
+(`SOURCE_BUDGET_MS`, 8 s) is left out. Candidates are verified round-robin
+across sources (strongest first) until there are twice `count` passing, then
+ranked by `blendScore` (`next-track.ts`):
+
+| Signal | Weight (`QUALITY_WEIGHTS`) | Evidence-led (`sets`, `own_playlists`) |
+| --- | --- | --- |
+| Style: shared specific genre, genre family or similar artist (`styleMatch`, floored per source) | 0.45 | 0.25 |
+| Key: Camelot relation (the weaker of both hops in bridge mode) | 0.25 | 0.20 |
+| BPM fit: closeness (half/double time counts); with `context.energy`, half of it is direction (`bpmFit`) | 0.15 | 0.10 |
+| Evidence: co-occurrence strength (sets, playlists), Last.fm match, chart strength, AI confidence; + up to 0.25 for a shared Beatport chart or extra sources | 0.15 | 0.45 |
+| Popularity: closeness to `context.popularity` (0–100), only when set | `POPULARITY_WEIGHT` 0.1 of the total | same |
+
+A pick needs style ≥ `MIN_STYLE` (0.4) and score ≥ `MIN_QUALITY` (0.55). After
+the bar, `SOURCE_LIFT` ranks the DJ's own playlists (+0.1) and DJ sets (+0.05)
+first. Cached AI picks join the blend for free; a fresh agent run only happens
+when `sources` includes `"agent"`. All weights are constants in
+`next-track.ts` with unit tests in `engine.test.ts`.
 
 | Module | What it does |
 | --- | --- |
-| `next-track.ts` | `recommendNextTracks(seed, { providers, userToken })`: the DJ's own playlists → public playlist co-occurrence → Last.fm `track.getSimilar` → Last.fm `artist.getSimilar` + top tracks → `tracks_cache` pool, verifying each candidate. Returns picks with `source` and `reason`, an `empty` reason code and message when there are none, and `notes` for the DJ. |
+| `engine.ts` | `getRecommendations`: the four modes over the engine and AI picks, merging duplicates and crediting every source. |
+| `next-track.ts` | `recommendNextTracks(seed, { providers, context, target, budgetMs, sources })`: DJ sets, Beatport charts, the DJ's own playlists, public playlist co-occurrence, Last.fm similar tracks and artists, and the `tracks_cache` pool, gathered in parallel and verified once; `target` makes it bridge mode. Returns picks with `score`, `source`, `sources` and `reason`, an `empty` reason code and message when there are none, and `notes` for the DJ. `blendScore`, `bpmFit` and the weights live here. |
 | `next-track.ts` (cont.) | `gradeTracks(seed, found, { providers, source })` holds tracks found elsewhere (the agent's picks) to the same bar and says why each dropped one failed. |
 | `agent/` | The Claude agent ("AI picks"). `tools.ts`: read-only tools (`search_tracks`, `get_bpm_key`, `check_compatibility`, `lastfm_similar`, `playlist_cooccurrence`, `dj_sets`, `beatport_charts`, `cache_pool`) that record what they returned in a `ToolLedger`. `run.ts`: `runAgent` (SDK tool runner, tool-call budget, timeout; picks must be in the ledger and pass `gradeTracks`) and `agentRecommend` (cache per seed + context, then caps). `guardrails.ts`: `agentConfig` (`RECS_AGENT_*`), per-visitor and global daily caps, result cache. `mock-claude.ts`: scripted Claude for `MOCK_APIS=1` and tests. |
 | `mcp-server.ts` | `registerRecsTools(server, providers)`: the agent's tools plus `recommend_next_tracks`, for the MCP route. |

@@ -37,8 +37,10 @@ describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
     const data = await res.json();
     expect(data.empty).toBeNull();
     expect(data.notes).toEqual([]);
-    expect(data.sources_used).toEqual(["sets"]);
+    expect(data.sources_used[0]).toBe("sets");
     expect(data.tracks).toHaveLength(3);
+    expect(data.tracks[0].score).toBeGreaterThan(0.8);
+    expect(data.tracks[0].sources[0]).toBe("sets");
     expect(data.tracks[0]).toMatchObject({
       name: "Static Bloom (Extended Mix)",
       artist: "Kilo Harbor",

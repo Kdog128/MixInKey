@@ -12,7 +12,7 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 | 2a. Quality fixes (owner report) | `murmur/recs-2a-quality` | `main` | PR open ([#9](https://github.com/Kdog128/MixInKey/pull/9)); now also carries 2b and `main`'s dashboard redesign |
 | 2b. DJ sets + Beatport | `murmur/recs-2b-sets-and-beatport` | recs-2a | **Merged into 2a** ([#11](https://github.com/Kdog128/MixInKey/pull/11)) |
 | 3. Claude agent + MCP | `murmur/recs-3-agent-and-mcp` | recs-2a | PR open (AI picks, `/api/agent`, `/api/mcp`, `docs/MCP.md`) |
-| 4. Unified engine | `murmur/recs-4-unified-engine` | recs-3 | Not started |
+| 4. Unified engine | `murmur/recs-4-unified-engine` | recs-3 | PR open (`getRecommendations`, What's Next and Bridge wired) |
 | 5+. Lab/golden set, reactions, library/history, vibe, label graph, variety, new this week | — | recs-4 | Not started (owner's list, in that order) |
 
 Merge order: 2a (with 2b) → 3 → 4 → 5+. Parts 1 and 2 were merged by the owner. No production database changes; the migration below is a file only.
@@ -40,6 +40,7 @@ in a no-key browser session stub `/api/tracks/metadata` and
   `pool: "tracks_cache"` (Set Planner) still returns `{ tracks }` only.
 - UI: `NextTrackSection` in `components/compatibility-card.tsx` (compact list in the dashboard's right column; `pairedWith` = Track 1, source badge, Tracklist/Beatport links, label) and `components/tracklist-import.tsx` (paste a set).
 - Quality bar: `grade()` in `lib/recs/next-track.ts` (`QUALITY_WEIGHTS`, `MIN_STYLE`, `MIN_QUALITY`) + `lib/recs/style.ts`. Request takes `paired_with` (Track 1) so neither track nor any mashup part comes back.
+- Unified engine: `getRecommendations` in `lib/recs/engine.ts` (modes `next`, `bridge`, `set`, `bench`; weights and the blend table in `lib/recs/README.md`). What's Next (`next-track` route, cache key `next:v5:<seed>:<pair>:<energy>:<popularity>`) and Bridge (`bridge` route: an engine bridge first, then the cache path; cache key `bridge:path:v3:<from>:<to>`) both call it. Set Planner, Dig and the bench are the other agent's to wire.
 - AI picks: `lib/recs/agent/` (tools, run, guardrails, mock Claude), route `app/api/recommendations/agent/route.ts` (`{ seeds[], paired_with?, context?, count, exclude?, cached_only? }` → `{ status, picks[], dropped[], tool_calls, tokens, model, paused_reason?, message?, cached? }`), UI `AiPicks` in `components/compatibility-card.tsx`.
 - MCP: `app/api/mcp/route.ts` + `lib/recs/mcp-server.ts`; setup and clients in `docs/MCP.md`.
 - Playlist co-occurrence: `lib/recs/playlists.ts` (+ `deezer-playlists.ts`, `scan-cache.ts`). Spotify access facts: `qa/SPOTIFY_ACCESS.md`.

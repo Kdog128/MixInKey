@@ -126,6 +126,12 @@ interface BridgePathStep {
   camelot: string;
   role: "start" | "bridge" | "end";
   fromPrevious: KeyCompatibility | null;
+  /** Engine bridges only. */
+  source?: string;
+  sources?: string[];
+  reason?: string;
+  label?: string | null;
+  links?: { tracklist?: string; beatport?: string };
 }
 
 interface BridgeTracksResponse {
@@ -135,6 +141,8 @@ interface BridgeTracksResponse {
   intermediateCount: number;
   path: BridgePathStep[];
   message: string;
+  /** Other single tracks that bridge the pair (engine bridges only). */
+  alternatives?: BridgePathStep[];
 }
 
 const bridgeFetchInflight = new Map<string, Promise<BridgeTracksResponse>>();
@@ -151,6 +159,8 @@ interface NextTrackResult {
   low_confidence?: boolean;
   /** Where it came from (badge) and its record label, source tracklist and Beatport page. */
   source?: string;
+  /** Every source that found it, strongest first. */
+  sources?: string[];
   label?: string | null;
   links?: { tracklist?: string; beatport?: string };
 }
@@ -271,7 +281,7 @@ async function fetchBridgeTracksOnce(
     if (existing) return existing;
   }
 
-  const promise = (async () => {
+  const promise = (async (): Promise<BridgeTracksResponse> => {
     const url = bust
       ? "/api/recommendations/bridge?bust=1"
       : "/api/recommendations/bridge";
@@ -293,6 +303,7 @@ async function fetchBridgeTracksOnce(
       intermediateCount: data.intermediateCount ?? Math.max(0, (data.path?.length ?? 0) - 2),
       path: data.path ?? [],
       message: data.message ?? "",
+      alternatives: data.alternatives ?? [],
     };
   })();
 
@@ -396,7 +407,7 @@ function BridgePathRow({ step, label }: { step: BridgePathStep; label: string })
 
   return (
     // The rule under each artwork joins the steps into one path.
-    <li className="relative flex items-center gap-3 py-1 after:absolute after:left-[15.5px] after:top-[calc(50%+18px)] after:h-[calc(100%-36px)] after:w-px after:bg-[#a855f7]/30 last:after:hidden">
+    <li className="relative flex items-start gap-3 py-1 after:absolute after:-bottom-1 after:left-[15.5px] after:top-[40px] after:w-px after:bg-[#a855f7]/30 last:after:hidden">
       <Artwork src={step.image} className="size-8" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
@@ -410,7 +421,14 @@ function BridgePathRow({ step, label }: { step: BridgePathStep; label: string })
           {step.artist && <span className="min-w-0 truncate">{step.artist}</span>}
           <span className="shrink-0 font-mono text-[10px]">{step.bpm} BPM</span>
           <KeyChip camelot={step.camelot} />
+          {step.label && <span className="min-w-0 truncate text-[10px] text-muted-foreground/80">{step.label}</span>}
         </div>
+        {step.reason && (
+          <p className="mt-0.5 truncate text-[11px] leading-snug text-muted-foreground/80" title={step.reason}>
+            {step.reason}
+          </p>
+        )}
+        {step.role === "bridge" && <RecsMeta item={step} />}
       </div>
     </li>
   );
@@ -489,6 +507,7 @@ function BridgeTracksSection({
   }, [trackAId, trackBId, camelotA.label, camelotB.label, bpmA, bpmB]);
 
   const path = bridgeResponse?.path ?? [];
+  const alternatives = (bridgeResponse?.alternatives ?? []).filter((step) => step.fromPrevious);
   const looserMatch = (bridgeResponse?.bpmTolerancePercent ?? 6) > 6;
   return (
     <CollapsibleSection
@@ -497,7 +516,7 @@ function BridgeTracksSection({
       icon={GitBranch}
       summary={
         loading
-          ? "Searching the cache…"
+          ? "Finding bridge tracks…"
           : path.length === 0
             ? "No mixable path found"
             : `${bridgeResponse!.intermediateCount} bridge track${bridgeResponse!.intermediateCount === 1 ? "" : "s"} · ${bridgeResponse!.bpmTolerancePercent}% BPM window${bridgeResponse!.complete ? "" : " · partial path"}`
@@ -507,7 +526,7 @@ function BridgeTracksSection({
     >
       <p className="text-[11px] leading-snug text-muted-foreground/80">
         {loading
-          ? "Searching the cache for a mixable path…"
+          ? "Looking for tracks that connect both keys…"
           : bridgeResponse?.message || "Play through this sequence to connect both tracks"}
         {!loading && bridgeResponse && (
           <span className="font-medium" style={{ color: looserMatch ? "#fbbf24" : "#c084fc" }}>
@@ -537,20 +556,30 @@ function BridgeTracksSection({
           ))}
         </ol>
       )}
+      {!loading && alternatives.length > 0 && (
+        <div className="flex flex-col">
+          <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Or bridge with</p>
+          <ul className="@container flex flex-col divide-y divide-border/40">
+            {alternatives.map((step) => (
+              <NextTrackRow key={step.spotify_id} from="Track 1" track={{ ...step, compatibility: step.fromPrevious! }} />
+            ))}
+          </ul>
+        </div>
+      )}
     </CollapsibleSection>
   );
 }
 
 // ─── What's Next ──────────────────────────────────────────────────────────────
 
-function NextTrackRow({ track }: { track: NextTrackResult }) {
+function NextTrackRow({ track, from = "Track 2" }: { track: NextTrackResult; from?: string }) {
   return (
     <li className="flex items-start gap-3 py-2">
       <Artwork src={track.image} className="size-10" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{track.name}</p>
-          <CompatBadge compat={track.compatibility} prefix="Track 2" />
+          <CompatBadge compat={track.compatibility} prefix={from} />
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
           <span className="min-w-0 truncate">{track.artist}</span>
@@ -571,29 +600,47 @@ function NextTrackRow({ track }: { track: NextTrackResult }) {
             {track.reason}
           </p>
         )}
-        {(track.source && SOURCE_BADGES[track.source]) || track.links?.tracklist || track.links?.beatport ? (
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {track.source && SOURCE_BADGES[track.source] && (
-              <span className="inline-flex items-center rounded-md border border-[#a855f7]/30 bg-[#a855f7]/10 px-1.5 py-px text-[10px] font-semibold leading-tight text-[#c084fc]">
-                {SOURCE_BADGES[track.source]}
-              </span>
-            )}
-            {track.links?.tracklist && (
-              <a href={track.links.tracklist} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
-                Tracklist
-                <ExternalLink className="size-3" aria-hidden="true" />
-              </a>
-            )}
-            {track.links?.beatport && (
-              <a href={track.links.beatport} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
-                Beatport
-                <ExternalLink className="size-3" aria-hidden="true" />
-              </a>
-            )}
-          </div>
-        ) : null}
+        <RecsMeta item={track} />
       </div>
     </li>
+  );
+}
+
+/**
+ * Badges for the two strongest sources that found a pick (all of them on
+ * hover), then its Tracklist and Beatport links.
+ */
+function RecsMeta({ item }: { item: Pick<NextTrackResult, "source" | "sources" | "links"> }) {
+  const all = [...new Set((item.sources ?? (item.source ? [item.source] : [])).map((s) => SOURCE_BADGES[s]).filter(Boolean))];
+  const badges = all.slice(0, 2);
+  if (badges.length === 0 && !item.links?.tracklist && !item.links?.beatport) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+      {badges.length > 0 && (
+        <span className="inline-flex flex-wrap gap-1" title={all.length > badges.length ? `Found by ${all.join(", ")}` : undefined}>
+          {badges.map((badge) => (
+            <span
+              key={badge}
+              className="inline-flex items-center rounded-md border border-[#a855f7]/30 bg-[#a855f7]/10 px-1.5 py-px text-[10px] font-semibold leading-tight text-[#c084fc]"
+            >
+              {badge}
+            </span>
+          ))}
+        </span>
+      )}
+      {item.links?.tracklist && (
+        <a href={item.links.tracklist} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
+          Tracklist
+          <ExternalLink className="size-3" aria-hidden="true" />
+        </a>
+      )}
+      {item.links?.beatport && (
+        <a href={item.links.beatport} target="_blank" rel="noopener noreferrer" className={RECS_LINK_CLASS}>
+          Beatport
+          <ExternalLink className="size-3" aria-hidden="true" />
+        </a>
+      )}
+    </div>
   );
 }
 
