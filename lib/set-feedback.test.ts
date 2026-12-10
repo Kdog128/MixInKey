@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SET_FEEDBACK_KEY, parseSetFeedback, readSetFeedback, writeSetFeedback } from "@/lib/set-feedback";
+import { SET_FEEDBACK_KEY, parseSetFeedback, readSetFeedback, readSetFeedbackTimes, writeSetFeedback } from "@/lib/set-feedback";
 
 let store: Map<string, string>;
 
@@ -29,6 +29,21 @@ describe("set feedback (🔥/🧊 kept on this device)", () => {
     writeSetFeedback("t2", null);
     expect(readSetFeedback()).toEqual({ t1: "ice" });
     expect(JSON.parse(store.get(SET_FEEDBACK_KEY)!)).toEqual({ t1: "ice" });
+  });
+
+  it("notes when each reaction was made, and forgets it with the reaction", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T08:00:00Z") });
+    try {
+      writeSetFeedback("t1", "fire");
+      vi.setSystemTime(new Date("2026-12-10T08:05:00Z"));
+      writeSetFeedback("t1", "ice");
+      writeSetFeedback("t2", "fire");
+      expect(readSetFeedbackTimes()).toEqual({ t1: "2026-12-10T08:05:00.000Z", t2: "2026-12-10T08:05:00.000Z" });
+      writeSetFeedback("t2", null);
+      expect(readSetFeedbackTimes()).toEqual({ t1: "2026-12-10T08:05:00.000Z" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("returns the same object until the stored value changes", () => {
