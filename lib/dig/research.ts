@@ -218,15 +218,16 @@ async function searchStep(job: Job): Promise<boolean> {
  * Re-dig: drop the pool rows that aren't kept, and the bench, just before the
  * first replacement is written (so a re-dig that adds nothing leaves the gig
  * as it was). Kept = locked or 🔥 now, or when the re-dig was queued. Returns
- * false, clearing nothing, when `spotifyId` is a kept track: it stays where it
- * is, so it isn't a replacement.
+ * false, clearing nothing, when `spotifyId` is a kept track (it stays where it
+ * is) or one the DJ has iced or skipped since (it won't be added): neither is a
+ * replacement.
  */
 async function clearForRedig(job: Job, state: GigState, spotifyId: string): Promise<boolean> {
   const [pool, reactions] = await Promise.all([poolRows(job.db, job.clientId, job.gigId), gigReactions(job.db, job.clientId, job.gigId)]);
   const queued = new Set(job.input.keep_ids ?? []);
   const kept = (row: Record<string, unknown>) => queued.has(String(row.id)) || row.locked === true || reactions.standing.get(String(row.spotify_id)) === "fire";
   const keep = pool.filter(kept);
-  if (keep.some((row) => String(row.spotify_id) === spotifyId)) return false;
+  if (keep.some((row) => String(row.spotify_id) === spotifyId) || reactions.removed.has(spotifyId)) return false;
   const drop = pool.filter((row) => !kept(row)).map((row) => String(row.id));
   // Only while this worker still holds the run: a lapsed lease must not delete anything.
   await job.save();
