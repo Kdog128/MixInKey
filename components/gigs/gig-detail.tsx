@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
 import { DigSection } from "@/components/dig/dig-section";
 import { useGigDig } from "@/components/dig/use-gig-dig";
@@ -57,13 +57,6 @@ export function GigDetail({ id }: { id: string }) {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "max-w-7xl gap-4")}>
-        <Link
-          href="/gigs"
-          className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]"
-        >
-          <ArrowLeft className="size-3.5" />
-          All gigs
-        </Link>
 
         {load.kind === "loading" && (
           <div className="flex justify-center py-16">
@@ -77,9 +70,10 @@ export function GigDetail({ id }: { id: string }) {
         {load.kind === "ready" && gig && (
           <>
             <PageHeader
-              icon="shovel"
+              icon="calendar"
               title={gig.name}
-              description={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
+              back={{ href: "/gigs", label: "Gigs" }}
+              meta={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
             />
             <StageCard gig={gig} onChange={save} />
             {dig && <GigPlanCard gig={gig} pool={dig.pool} onImported={() => void refresh()} />}
