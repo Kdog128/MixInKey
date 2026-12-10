@@ -5,8 +5,9 @@
  * ranked by Dig's preferences (`rankBench`). Server only.
  *
  * Key exports: `rankBench`, `topUpPool`, `moveToPool`, `moveToBench`,
- * `renumber`, `check`.
+ * `renumber`, `check`, `RankFields`.
  */
+import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { readBriefSettings } from "@/lib/dig/brief";
 import { POOL_SIZE } from "@/lib/dig/model";
 import { rankContext, rankTracks, type RankContext } from "@/lib/dig/rank";
@@ -28,18 +29,25 @@ export async function check<T>(promise: PromiseLike<{ data: T; error: { code?: s
   return data;
 }
 
+/** What a reorder may write besides `position`: the bench's ranking. */
+export type RankFields = { rank_score?: unknown; rank_reason?: unknown };
+
 /**
- * Gives `rows` positions 0…n−1 in the given order. Writes only `position` and
- * `extra`'s fields, by id, so a lock, reading or removal that landed after the
- * rows were read isn't undone (and a removed row isn't re-inserted).
+ * Gives `rows` positions 0…n−1 in the given order, writing only `position`
+ * (and `ranks`' fields), so a lock, reading or removal that landed after the
+ * rows were read isn't undone and a removed row isn't re-inserted. One
+ * statement (`dig_renumber`), so overlapping reorders end as one of them;
+ * before that migration, one update per moved row.
  */
-export async function renumber(db: Db, table: "gig_pool_tracks" | "gig_bench_tracks", clientId: string, rows: Row[], extra: (row: Row, i: number) => Row = () => ({})) {
-  const changed = rows
-    .map((row, position) => ({ row, position, patch: extra(row, position) }))
-    .filter(({ row, position, patch }) => row.position !== position || Object.keys(patch).length > 0);
-  await Promise.all(
-    changed.map(({ row, position, patch }) => check(db.from(table).update({ position, ...patch }).eq("id", String(row.id)).eq("client_id", clientId), `reorder ${table}`))
-  );
+export async function renumber(db: Db, table: "gig_pool_tracks" | "gig_bench_tracks", clientId: string, rows: Row[], ranks: (row: Row) => RankFields = () => ({})) {
+  if (rows.length === 0) return;
+  const order = rows.map((row, position) => ({ id: String(row.id), position, ...ranks(row) }));
+  const { error } = await db.rpc("dig_renumber", { p_table: table, p_client_id: clientId, p_rows: order });
+  if (!error) return;
+  if (!isMissingSchemaError(error)) fail(error, `reorder ${table}`);
+  warnMissingSchemaOnce("dig_renumber", error);
+  const moved = order.filter((entry, i) => rows[i].position !== entry.position || "rank_score" in entry || "rank_reason" in entry);
+  await Promise.all(moved.map(({ id, ...patch }) => check(db.from(table).update(patch).eq("id", id).eq("client_id", clientId), `reorder ${table}`)));
 }
 
 /** Re-ranks the bench with the gig's current taste and brief; returns its size. */
