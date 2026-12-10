@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { int } from "@/lib/recs/ai/config";
 import { hashKey, takeDailyRun } from "@/lib/recs/ai/usage";
 import { saveSets } from "@/lib/recs/set-store";
 import { extractTracklist, isTracklistHost, parseTracklistText, type DjSet } from "@/lib/recs/sets";
@@ -8,15 +9,23 @@ import { readVisitorClientId } from "@/lib/visitor-id";
 /**
  * "Add a DJ set tracklist": a public tracklist URL (1001Tracklists, YouTube,
  * SoundCloud, MixesDB) or pasted text becomes a stored set that feeds the
- * Played-in-sets source for every seed it contains.
+ * Played-in-sets source for every seed it contains — for every visitor.
  *
  * One fetch per paste, from the allow-listed hosts only (no logins, no
  * crawling), following at most two redirects that stay on those hosts.
+ * Pasted text is stored as `pasted:<digest>`, never under a link the caller
+ * names, so nobody can replace a real tracklist or put their own link on
+ * other visitors' cards. Daily caps per visitor, per IP and site-wide
+ * (`RECS_PASTE_DAILY_CAP`) bound how much anyone can add; input that's
+ * refused doesn't count.
  */
 
 const MIN_TRACKS = 5;
 const MAX_HTML_BYTES = 3_000_000;
 const PASTES_PER_VISITOR_PER_DAY = 20;
+/** Visitor ids are self-minted; a venue or office shares an IP, so this one is looser. */
+const PASTES_PER_IP_PER_DAY = 40;
+const PASTES_PER_DAY = 200;
 const USER_AGENT = "MixInKey/1.0 (+https://mixinkey.vercel.app; tracklist import)";
 
 async function fetchPage(start: URL): Promise<string> {
@@ -43,6 +52,22 @@ async function fetchPage(start: URL): Promise<string> {
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
+/** One paste against today's caps: this visitor, this IP, the whole site. */
+async function takePaste(request: NextRequest): Promise<boolean> {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim() || "local";
+  const visitor = readVisitorClientId(request) ?? ip;
+  return (
+    (await takeDailyRun(`paste:${hashKey(visitor)}`, PASTES_PER_VISITOR_PER_DAY)) &&
+    (await takeDailyRun(`paste:ip:${hashKey(ip)}`, PASTES_PER_IP_PER_DAY)) &&
+    (await takeDailyRun("paste:site", int(process.env.RECS_PASTE_DAILY_CAP, PASTES_PER_DAY)))
+  );
+}
+
+const tooMany = () => NextResponse.json({ error: "That's enough tracklists for today. Try again tomorrow." }, { status: 429 });
+
+const tooShort = (found: number) =>
+  NextResponse.json({ error: `Found ${found} tracks; a tracklist needs at least ${MIN_TRACKS} “Artist - Title” lines.` }, { status: 422 });
+
 export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const rawUrl = text(body.url, 2000);
@@ -51,13 +76,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Paste a tracklist link or the tracklist text." }, { status: 400 });
   }
 
-  const visitor = readVisitorClientId(request) ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anonymous";
-  if (!(await takeDailyRun(`paste:${hashKey(visitor)}`, PASTES_PER_VISITOR_PER_DAY))) {
-    return NextResponse.json({ error: "That's enough tracklists for today. Try again tomorrow." }, { status: 429 });
-  }
-
   let parsed: Omit<DjSet, "notability" | "origin">;
-  if (rawUrl && !pasted) {
+  if (pasted) {
+    // Text is stored under its own digest, whatever link came with it.
+    const digest = createHash("sha256").update(pasted).digest("hex").slice(0, 16);
+    parsed = { url: `pasted:${digest}`, title: "", dj: null, date: null, tracks: parseTracklistText(pasted) };
+    if (parsed.tracks.length < MIN_TRACKS) return tooShort(parsed.tracks.length);
+    if (!(await takePaste(request))) return tooMany();
+  } else {
     let url: URL;
     try {
       url = new URL(rawUrl);
@@ -70,6 +96,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    if (!(await takePaste(request))) return tooMany();
     try {
       parsed = extractTracklist(url, await fetchPage(url));
     } catch (err) {
@@ -79,16 +106,7 @@ export async function POST(request: NextRequest) {
         { status: 422 }
       );
     }
-  } else {
-    const digest = createHash("sha256").update(pasted).digest("hex").slice(0, 16);
-    parsed = { url: rawUrl || `pasted:${digest}`, title: "", dj: null, date: null, tracks: parseTracklistText(pasted) };
-  }
-
-  if (parsed.tracks.length < MIN_TRACKS) {
-    return NextResponse.json(
-      { error: `Found ${parsed.tracks.length} tracks; a tracklist needs at least ${MIN_TRACKS} “Artist - Title” lines.` },
-      { status: 422 }
-    );
+    if (parsed.tracks.length < MIN_TRACKS) return tooShort(parsed.tracks.length);
   }
 
   const title = text(body.title, 200) || parsed.title || "Pasted tracklist";

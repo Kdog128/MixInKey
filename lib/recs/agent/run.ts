@@ -33,6 +33,7 @@ import {
 import { MOCK_CLAUDE_BASE_URL, mockClaudeFetch } from "@/lib/recs/agent/mock-claude";
 import { createTools, toolDescriptions, toolSchemas, type ToolLedger, type ToolName } from "@/lib/recs/agent/tools";
 import { gradeTracks, type NextTrackPick, type PairedTrack } from "@/lib/recs/next-track";
+import { trackKey } from "@/lib/recs/normalize";
 import type { Defer, RecsProviders } from "@/lib/recs/providers";
 
 export interface AgentSeed {
@@ -138,11 +139,16 @@ export async function verifyPicks(
   const seed = request.seeds.at(-1)!;
   const dropped: AgentOutcome["dropped"] = [];
   const confidence = new Map<string, number>();
+  // The set so far comes as names (no Spotify ids), so it's matched by song.
+  const inSet = new Set((request.context?.set_so_far ?? []).map((t) => trackKey(t.name, t.artist)));
   const found = submitted.flatMap((pick) => {
     const track = ledger.tracks.get(pick.spotify_id);
     const analysis = ledger.analyses.get(pick.spotify_id);
     if (!track) dropped.push({ spotify_id: pick.spotify_id, why: "not found on Spotify by the tools" });
-    else if (!analysis) dropped.push({ spotify_id: pick.spotify_id, why: "no BPM and key from the tools" });
+    else if (inSet.has(trackKey(track.name, track.artist))) {
+      dropped.push({ spotify_id: pick.spotify_id, why: "already in the set" });
+      return [];
+    } else if (!analysis) dropped.push({ spotify_id: pick.spotify_id, why: "no BPM and key from the tools" });
     if (!track || !analysis || confidence.has(pick.spotify_id)) return [];
     confidence.set(pick.spotify_id, pick.confidence);
     return [
@@ -242,6 +248,7 @@ export async function runAgent(
   const tokens = { input: 0, output: 0 };
   let status: AgentStatus = "ok";
   let message: string | undefined;
+  const timeoutMessage = `AI picks took longer than ${Math.round(config.timeoutMs / 1000)} s.`;
 
   try {
     const runner = client.beta.messages.toolRunner({ ...params, stream: false }, { signal: controller.signal });
@@ -262,27 +269,34 @@ export async function runAgent(
   } catch (err) {
     if (err instanceof Anthropic.APIUserAbortError) {
       status = "timeout";
-      message = `AI picks took longer than ${Math.round(config.timeoutMs / 1000)} s.`;
+      message = timeoutMessage;
     } else {
       status = "error";
       message = err instanceof Anthropic.APIError ? `Claude API error ${err.status ?? ""}`.trim() : "AI picks failed.";
       console.warn("[recs/agent] Run failed:", err);
     }
-  } finally {
-    clearTimeout(timer);
   }
 
   const outcome = { ...base, tool_calls: toolCalls, tokens };
-  if (!submitted) {
-    return { ...outcome, status: status === "ok" ? "error" : status, message: message ?? "Claude didn't submit any picks." };
+  try {
+    if (!submitted) {
+      return { ...outcome, status: status === "ok" ? "error" : status, message: message ?? "Claude didn't submit any picks." };
+    }
+    // Verification runs under the same deadline, so a stalled lookup can't hold the request open.
+    const verified = await Promise.race([verifyPicks(submitted, tools.ledger, request, providers), aborted]);
+    return {
+      ...outcome,
+      ...verified,
+      status,
+      ...(message ? { message } : verified.picks.length === 0 ? { message: "None of the AI’s suggestions passed MixInKey’s checks." } : {}),
+    };
+  } catch (err) {
+    if (err instanceof Anthropic.APIUserAbortError) return { ...outcome, status: "timeout", message: timeoutMessage };
+    console.warn("[recs/agent] Verification failed:", err);
+    return { ...outcome, status: "error", message: "AI picks couldn’t be checked. Try again." };
+  } finally {
+    clearTimeout(timer);
   }
-  const verified = await verifyPicks(submitted, tools.ledger, request, providers);
-  return {
-    ...outcome,
-    ...verified,
-    status,
-    ...(message ? { message } : verified.picks.length === 0 ? { message: "None of the AI’s suggestions passed MixInKey’s checks." } : {}),
-  };
 }
 
 /** Cache key for a seed + context: same request, same model → same answer for a day. */

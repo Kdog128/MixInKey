@@ -20,6 +20,14 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Adding the venue to a gig's brief no longer wipes unsaved changes to its name, date, times or notes. The details form takes the new brief only if you haven't edited the brief yourself (code review `api-5`).
 - Opening the Studio from the sidebar, the phone nav or the 404 page loads it as a full page, so its cross-origin isolation headers apply and stem separation can use several threads (code review `api-8`).
 
+### Guest and crowd pages (release)
+
+#### Fixed
+
+- A guest page whose link was turned off or has expired stops asking the server every 5 seconds.
+- The request and party pages a guest opens from a QR, and the crowd screens, no longer load the app's artwork wall behind the page. On a guest's phone that's about 60 cover images nobody could see.
+- Keyboard users on those pages no longer tab through the app's hidden navigation first.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added

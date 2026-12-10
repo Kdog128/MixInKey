@@ -8,6 +8,7 @@ import { GradientFlowIcon } from "@/components/gradient-flow-icon";
 import { NavLink } from "@/components/nav-link";
 import { getActiveNavHref, handleNavClick, NAV_GROUPS, type NavGroup } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
+import { isFullScreenPath } from "@/lib/full-screen-routes";
 import { getVisitorClientId } from "@/lib/visitor-id";
 import { COHESIVE_PANEL_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,8 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
   useEffect(() => {
     getVisitorClientId();
   }, []);
+
+  if (isFullScreenPath(pathname)) return null;
 
   return (
     <aside

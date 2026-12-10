@@ -253,9 +253,14 @@ test("the Set Planner exports the working set, and an export of a gig's set tick
     await page.goto("/setlist");
     await page.mouse.move(700, 5);
     await page.getByRole("link", { name: gig.name }).waitFor();
+    const settingsRead = page.waitForResponse((res) => new URL(res.url()).pathname === "/api/export-settings" && res.request().method() === "GET");
     await page.getByRole("button", { name: "Export", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("heading", { name: /^Export / }).waitFor();
+    // This visitor has saved no settings on the server: once that's read back, they're still this browser's.
+    assert.equal((await (await settingsRead).json()).saved, false);
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    assert.equal(await dialog.getByText(/^Saved (for you|in this browser)$/).textContent(), "Saved in this browser");
     const m3u = parseM3u8((await download(page, dialog, /^M3U8 playlist/)).text);
     assert.deepEqual(
       m3u.entries.map((e) => e.label),

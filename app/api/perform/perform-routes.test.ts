@@ -5,11 +5,13 @@ import { GET as listSessions, POST as createSession } from "@/app/api/perform/se
 import { GET as getSession, PATCH as patchSession } from "@/app/api/perform/sessions/[id]/route";
 import { POST as logEvents } from "@/app/api/perform/sessions/[id]/events/route";
 import { GET as listSetlists } from "@/app/api/setlists/route";
+import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const SESSION = "a5000000-0000-4000-8000-000000000001";
+const OTHER_SESSION = "a5000000-0000-4000-8000-000000000002";
 const eventId = (n: number) => `e5000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 function request(path: string, { clientId, method = "GET", body }: { clientId?: string; method?: string; body?: unknown } = {}) {
@@ -62,6 +64,23 @@ describe("/api/perform (MOCK_APIS=1)", () => {
     const again = await start(A, { gig_id: gigId, setlist_id: setId, plan: [] });
     expect(again.status).toBe(201);
     expect((await again.json()).session.plan).toEqual([track]);
+  });
+
+  it("still logs a session whose saved set was deleted before or after it reached the server", async () => {
+    const { gigId, setId, otherSet } = await demo(A);
+    const db = createMockSupabaseClient();
+    expect((await start(A, { gig_id: gigId, setlist_id: setId })).status).toBe(201);
+    // The DJ deletes the set while the outbox is still retrying the create (it never heard back).
+    await db.from("setlists").delete().eq("id", setId);
+    const retried = await start(A, { gig_id: gigId, setlist_id: setId });
+    expect(retried.status).toBe(201);
+    expect((await retried.json()).session).toMatchObject({ id: SESSION, gig_id: gigId, status: "live" });
+
+    // Offline the whole time: the set was gone before the first create arrived.
+    await db.from("setlists").delete().eq("id", otherSet);
+    const late = await createSession(request("/api/perform/sessions", { clientId: A, method: "POST", body: { id: OTHER_SESSION, started_at: "2026-12-09T21:30:00.000Z", plan: [track], setlist_id: otherSet } }));
+    expect(late.status).toBe(201);
+    expect((await late.json()).session).toMatchObject({ id: OTHER_SESSION, setlist_id: null });
   });
 
   it("refuses another visitor's gig or set, and a session id another visitor holds", async () => {
