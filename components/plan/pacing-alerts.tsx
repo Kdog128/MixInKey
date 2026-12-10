@@ -45,7 +45,8 @@ export function PacingAlerts({
   const open = alerts.find((a) => a.id === openId) ?? null;
   const warnings = alerts.filter((a) => a.severity === "warn").length;
 
-  if (tracks.length < 2) return null;
+  // One track can already run past the gig's slot (a time alert), so only an empty set has nothing to show.
+  if (tracks.length === 0) return null;
   return (
     <section aria-label="Pacing" className="mt-4 flex flex-col gap-2 border-t border-border/50 pt-3">
       <div className="flex flex-wrap items-center gap-1.5">

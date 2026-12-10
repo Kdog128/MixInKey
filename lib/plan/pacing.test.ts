@@ -140,6 +140,8 @@ describe("time awareness", () => {
   it("handles a slot past midnight and no gig times at all", () => {
     expect(pacingAlerts(SET, { gig: { start_time: "23:30", end_time: "01:30", peak_time: null } }).find((a) => a.id === "time-end")).toBeUndefined();
     expect(pacingAlerts(SET, { gig: { start_time: "23:30", end_time: "00:30", peak_time: null } }).find((a) => a.id === "time-end")?.title).toBe("6 min over");
+    // One track can already overrun a short slot: the panel shows it for a one-track set too.
+    expect(pacingAlerts([t("Long mix", 124, "8A", 75)], { gig: { start_time: "22:00", end_time: "23:00", peak_time: null } }).find((a) => a.id === "time-end")).toBeDefined();
     expect(kinds(SET, { gig: { start_time: null, end_time: "02:00", peak_time: "00:30" } })).not.toContain("time");
     expect(kinds(SET)).not.toContain("time");
   });
