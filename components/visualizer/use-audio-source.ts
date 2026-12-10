@@ -115,7 +115,10 @@ export function useAudioSource({
     () =>
       void (async () => {
         await resumeAudio();
-        const playing = (await input.current?.start?.()) ?? true;
+        const current = input.current;
+        const playing = (await current?.start?.()) ?? true;
+        // A source opened meanwhile (the next track's preview) has its own status.
+        if (input.current !== current) return;
         setState((s) => (s.analyser ? { ...s, status: playing && !audioSuspended() ? "on" : "needs-click" } : s));
       })(),
     []
