@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AudioLines, Loader2, Mic, Search } from "lucide-react";
 import { MashupMatchRow, type SaveTargets } from "@/components/mashups/mashup-match";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
@@ -34,31 +34,50 @@ async function fetchFeatures(track: TrackResult): Promise<Features | null> {
 }
 
 /** Pick a track and what you need for it; the other half of the mashup, ranked, with saving to a gig or set. */
-export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSaved: (idea: MashupIdea) => void }) {
+export function MashupFinder({
+  targets,
+  savedIds,
+  onSaved,
+}: {
+  targets: SaveTargets;
+  /** Ideas that exist now (the page's list), so a removed idea can be saved again. */
+  savedIds: ReadonlySet<string>;
+  onSaved: (idea: MashupIdea) => void;
+}) {
   const [want, setWant] = useState<Want>("vocals");
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<FindResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Bumped whenever the inputs change; a search only shows its answer if it's still the latest. */
+  const search = useRef(0);
+
   const features = picked?.features;
   const ready = picked != null && features?.bpm != null && features.camelot != null;
 
-  async function pick(track: TrackResult) {
-    setPicked({ track, features: null });
+  /** Drops the shown results and any search in flight. */
+  function invalidate() {
+    search.current++;
     setResult(null);
+    setBusy(false);
     setError(null);
+  }
+
+  async function pick(track: TrackResult) {
+    invalidate();
+    setPicked({ track, features: null });
     const found = await fetchFeatures(track);
     setPicked((current) => (current?.track.id === track.id ? { track, features: found ?? { bpm: null, camelot: null, musical_key: null, genres: [] } } : current));
   }
 
   async function find() {
     if (!picked || !ready) return;
+    const id = ++search.current;
     setBusy(true);
     setError(null);
     try {
-      setResult(
-        await findMashups({
+      const found = await findMashups({
           want,
           seed: {
             spotify_id: picked.track.id,
@@ -69,12 +88,12 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
             image: storableImage(picked.track.image),
             genres: features.genres.slice(0, 20),
           },
-        })
-      );
+        });
+      if (id === search.current) setResult(found);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't search for mashups");
+      if (id === search.current) setError(err instanceof Error ? err.message : "Couldn't search for mashups");
     } finally {
-      setBusy(false);
+      if (id === search.current) setBusy(false);
     }
   }
 
@@ -103,7 +122,7 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
                   checked={checked}
                   onChange={() => {
                     setWant(value);
-                    setResult(null);
+                    invalidate();
                   }}
                   className="absolute inset-0 cursor-pointer appearance-none rounded-xl opacity-0"
                 />
@@ -122,8 +141,8 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
           selectedTrack={picked?.track ?? null}
           onSelect={(track) => void pick(track)}
           onClear={() => {
+            invalidate();
             setPicked(null);
-            setResult(null);
           }}
           bpm={features?.bpm ?? null}
           musicalKey={features?.camelot?.label ?? null}
@@ -168,7 +187,7 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
           {result.matches.length > 0 && (
             <ul className="flex flex-col gap-2" aria-labelledby="matches-title">
               {result.matches.map((match) => (
-                <MashupMatchRow key={match.track.spotify_id ?? match.track.title} match={match} result={result} targets={targets} onSaved={onSaved} />
+                <MashupMatchRow key={match.track.spotify_id ?? match.track.title} match={match} result={result} targets={targets} savedIds={savedIds} onSaved={onSaved} />
               ))}
             </ul>
           )}

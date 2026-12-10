@@ -50,6 +50,12 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { CamelotWheel } from "@/components/camelot-wheel";
 import { TracklistImport } from "@/components/tracklist-import";
 import { NextTrackEvidence } from "@/components/next-track-evidence";
+import { Chip } from "@/components/dig/chip";
+import { ReactionButtons } from "@/components/dig/reaction-buttons";
+import { readSetFeedback, readSetFeedbackTimes, useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
+import type { LibraryFile } from "@/lib/library/scan";
+import { lastLibrary } from "@/lib/library/store";
+import { LIBRARY_POOL, liftOwned } from "@/lib/recs/library";
 import {
   CollapsibleSection,
   SectionLayoutControl,
@@ -128,6 +134,12 @@ interface BridgePathStep {
   camelot: string;
   role: "start" | "bridge" | "end";
   fromPrevious: KeyCompatibility | null;
+  /** Engine bridges only. */
+  source?: NextTrackSource;
+  sources?: NextTrackSource[];
+  reason?: string;
+  label?: string | null;
+  links?: { tracklist?: string; beatport?: string };
 }
 
 interface BridgeTracksResponse {
@@ -137,11 +149,19 @@ interface BridgeTracksResponse {
   intermediateCount: number;
   path: BridgePathStep[];
   message: string;
+  /** Other single tracks that bridge the pair (engine bridges only). */
+  alternatives?: BridgePathStep[];
 }
 
 const bridgeFetchInflight = new Map<string, Promise<BridgeTracksResponse>>();
 
 interface NextTrackResult {
+  /** Owned per the browser's library scan (`lib/recs/library.ts`). */
+  in_library?: boolean;
+  /** The list's wildcard (`lib/recs/variety.ts`). */
+  wildcard?: boolean;
+  /** Released in the last 7 days. */
+  new_this_week?: boolean;
   spotify_id: string;
   name: string;
   artist: string;
@@ -153,6 +173,8 @@ interface NextTrackResult {
   low_confidence?: boolean;
   /** Where it came from (badge) and its record label, source tracklist and Beatport page. */
   source?: NextTrackSource;
+  /** Every source that found it, strongest first. */
+  sources?: NextTrackSource[];
   label?: string | null;
   links?: { tracklist?: string; beatport?: string };
 }
@@ -167,6 +189,8 @@ interface NextTrackResponse {
 }
 
 interface NextTrackRequest {
+  /** Picks wanted (default 3); more when the card lifts owned tracks. */
+  count?: number;
   track2: {
     spotify_id: string;
     camelot: string;
@@ -179,7 +203,16 @@ interface NextTrackRequest {
   widen?: boolean;
   /** Track 1: never suggested, nor any song mashed into it. */
   paired_with?: { spotify_id: string; name?: string; artist?: string };
+  /** The vibe: Same energy, Build or Cool down (`lib/recs/next-track.ts` `energyFit`). */
+  energy?: Vibe;
 }
+
+type Vibe = "steady" | "up" | "down";
+const VIBES: ReadonlyArray<{ id: Vibe; label: string }> = [
+  { id: "steady", label: "Same energy" },
+  { id: "up", label: "Build" },
+  { id: "down", label: "Cool down" },
+];
 
 const nextTrackFetchInflight = new Map<string, Promise<NextTrackResponse>>();
 
@@ -209,10 +242,11 @@ async function fetchNextTracksOnce(
     const url = bust
       ? "/api/recommendations/next-track?bust=1"
       : "/api/recommendations/next-track";
-    const res = await fetch(url, {
+    // The visitor id and the browser's 🔥/🧊 make picks personal (lib/recs/personal.ts).
+    const res = await visitorFetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, reactions: readSetFeedback(), reacted_at: readSetFeedbackTimes() }),
     });
 
     if (!res.ok) throw new Error("Next track request failed");
@@ -283,6 +317,7 @@ async function fetchBridgeTracksOnce(
       intermediateCount: data.intermediateCount ?? Math.max(0, (data.path?.length ?? 0) - 2),
       path: data.path ?? [],
       message: data.message ?? "",
+      alternatives: data.alternatives ?? [],
     };
   })();
 
@@ -386,7 +421,7 @@ function BridgePathRow({ step, label }: { step: BridgePathStep; label: string })
 
   return (
     // The rule under each artwork joins the steps into one path.
-    <li className="relative flex items-center gap-3 py-1 after:absolute after:left-[15.5px] after:top-[calc(50%+18px)] after:h-[calc(100%-36px)] after:w-px after:bg-[#a855f7]/30 last:after:hidden">
+    <li className="relative flex items-start gap-3 py-1 after:absolute after:-bottom-1 after:left-[15.5px] after:top-[40px] after:w-px after:bg-[#a855f7]/30 last:after:hidden">
       <Artwork src={step.image} className="size-8" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
@@ -400,7 +435,9 @@ function BridgePathRow({ step, label }: { step: BridgePathStep; label: string })
           {step.artist && <span className="min-w-0 truncate">{step.artist}</span>}
           <span className="shrink-0 font-mono text-[10px]">{step.bpm} BPM</span>
           <KeyChip camelot={step.camelot} />
+          {step.label && <span className="min-w-0 truncate text-[10px] text-muted-foreground/80">{step.label}</span>}
         </div>
+        <NextTrackEvidence reason={step.reason} source={step.source} sources={step.sources} links={step.links} />
       </div>
     </li>
   );
@@ -479,6 +516,7 @@ function BridgeTracksSection({
   }, [trackAId, trackBId, camelotA.label, camelotB.label, bpmA, bpmB]);
 
   const path = bridgeResponse?.path ?? [];
+  const alternatives = (bridgeResponse?.alternatives ?? []).filter((step) => step.fromPrevious);
   const looserMatch = (bridgeResponse?.bpmTolerancePercent ?? 6) > 6;
   return (
     <CollapsibleSection
@@ -487,7 +525,7 @@ function BridgeTracksSection({
       icon={GitBranch}
       summary={
         loading
-          ? "Searching the cache…"
+          ? "Finding bridge tracks…"
           : path.length === 0
             ? "No mixable path found"
             : `${bridgeResponse!.intermediateCount} bridge track${bridgeResponse!.intermediateCount === 1 ? "" : "s"} · ${bridgeResponse!.bpmTolerancePercent}% BPM window${bridgeResponse!.complete ? "" : " · partial path"}`
@@ -497,7 +535,7 @@ function BridgeTracksSection({
     >
       <p className="text-[11px] leading-snug text-muted-foreground/80">
         {loading
-          ? "Searching the cache for a mixable path…"
+          ? "Looking for tracks that connect both keys…"
           : bridgeResponse?.message || "Play through this sequence to connect both tracks"}
         {!loading && bridgeResponse && (
           <span className="font-medium" style={{ color: looserMatch ? "#fbbf24" : "#c084fc" }}>
@@ -527,20 +565,56 @@ function BridgeTracksSection({
           ))}
         </ol>
       )}
+      {!loading && alternatives.length > 0 && (
+        <div className="flex flex-col">
+          <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Or bridge with</p>
+          <ul className="@container flex flex-col divide-y divide-border/40">
+            {alternatives.map((step) => (
+              <NextTrackRow key={step.spotify_id} from="Track 1" track={{ ...step, compatibility: step.fromPrevious! }} />
+            ))}
+          </ul>
+        </div>
+      )}
     </CollapsibleSection>
   );
 }
 
+/** What's Next shows this many picks. */
+const NEXT_TRACK_COUNT = 3;
+let libraryFiles: Promise<LibraryFile[] | null> | null = null;
+/** The files of the library scan cached in this browser (Prep's library check), read once per page. */
+const localLibraryFiles = () => (libraryFiles ??= lastLibrary().then((l) => l?.files ?? null, () => null));
+
+/** What's Next as this DJ sees it: with a library scan in the browser, a few more picks and the owned ones lifted. */
+async function fetchNextTracksForDj(requestKey: string, body: NextTrackRequest, options?: { bust?: boolean }): Promise<NextTrackResponse> {
+  const files = await localLibraryFiles();
+  if (!files?.length) return fetchNextTracksOnce(requestKey, body, options);
+  const result = await fetchNextTracksOnce(`${requestKey}:library`, { ...body, count: LIBRARY_POOL }, options);
+  return { ...result, tracks: liftOwned(result.tracks, files, NEXT_TRACK_COUNT) };
+}
+
 // ─── What's Next ──────────────────────────────────────────────────────────────
 
-function NextTrackRow({ track }: { track: NextTrackResult }) {
+const REC_REACTIONS = ["fire", "ice"] as const;
+const REC_REACTION_HINTS = { fire: "More like this", ice: "Less like this; it won't be suggested again" };
+
+function NextTrackRow({
+  track,
+  from = "Track 2",
+  feedback,
+}: {
+  track: NextTrackResult;
+  from?: string;
+  /** 🔥/🧊 on the pick (What's Next). */
+  feedback?: { reaction: SetReaction | null; busy: boolean; onReact: (reaction: SetReaction | null) => void };
+}) {
   return (
-    <li className="flex items-start gap-3 py-2">
+    <li className="flex flex-wrap items-start gap-x-3 py-2">
       <Artwork src={track.image} className="size-10" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{track.name}</p>
-          <CompatBadge compat={track.compatibility} prefix="Track 2" />
+          <CompatBadge compat={track.compatibility} prefix={from} />
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
           <span className="min-w-0 truncate">{track.artist}</span>
@@ -556,8 +630,30 @@ function NextTrackRow({ track }: { track: NextTrackResult }) {
           <KeyChip camelot={track.camelot} />
           {track.label && <span className="min-w-0 truncate text-[10px] text-muted-foreground/80">{track.label}</span>}
         </div>
-        <NextTrackEvidence reason={track.reason} source={track.source} links={track.links} />
+        <NextTrackEvidence
+          reason={track.reason}
+          source={track.source}
+          sources={track.sources}
+          links={track.links}
+          inLibrary={track.in_library}
+          wildcard={track.wildcard}
+          newThisWeek={track.new_this_week}
+        />
       </div>
+      {feedback && (
+        <>
+          {/* Narrow lists (phones): 🔥/🧊 get a second line under the text, so the title keeps the first, as in the Set Planner. */}
+          <span aria-hidden="true" className="order-last basis-full @md:hidden" />
+          <ReactionButtons
+            track={{ title: track.name, reaction: feedback.reaction }}
+            busy={feedback.busy}
+            onReact={(reaction) => feedback.onReact(reaction === "fire" || reaction === "ice" ? reaction : null)}
+            reactions={REC_REACTIONS}
+            hints={REC_REACTION_HINTS}
+            className="order-last -mb-1 -ml-1 pl-[52px] @md:order-none @md:-mr-1 @md:mb-0 @md:ml-0 @md:pl-0"
+          />
+        </>
+      )}
     </li>
   );
 }
@@ -596,11 +692,12 @@ async function fetchAiPicks(body: string, cachedOnly: boolean): Promise<AiPicksR
 function AiPicks({
   seed,
   pairedWith,
-  shownIds,
+  hiddenIds,
 }: {
   seed: { spotify_id: string; name: string; artist: string; camelot: string; bpm: number };
   pairedWith?: NextTrackRequest["paired_with"];
-  shownIds: Set<string>;
+  /** Tracks not to list again: those What's Next shows, and the ones the DJ 🧊'd. */
+  hiddenIds: Set<string>;
 }) {
   const [state, setState] = useState<{ loading: boolean; result: AiPicksResponse | null }>({ loading: false, result: null });
   const body = JSON.stringify({ seeds: [seed], paired_with: pairedWith ?? null, count: 3 });
@@ -616,12 +713,15 @@ function AiPicks({
   }, [body]);
 
   async function ask() {
+    // The last answer's picks are all in What's Next already (it blends cached AI picks): ask past them,
+    // or the cache gives the same answer again. A first ask stays unfiltered, so the cache can serve it later.
+    const exclude = state.result?.picks.length ? [...hiddenIds].slice(0, 50) : [];
     setState({ loading: true, result: null });
-    const data = await fetchAiPicks(body, false);
+    const data = await fetchAiPicks(exclude.length > 0 ? JSON.stringify({ ...JSON.parse(body), exclude }) : body, false);
     setState({ loading: false, result: data ?? { status: "error", picks: [], message: "Couldn’t reach MixInKey. Try again." } });
   }
 
-  const picks = state.result?.picks.filter((p) => !shownIds.has(p.spotify_id)) ?? [];
+  const picks = state.result?.picks.filter((p) => !hiddenIds.has(p.spotify_id)) ?? [];
   if (state.loading) return <ListLoading>Claude is finding and checking picks…</ListLoading>;
   if (picks.length > 0) {
     return (
@@ -678,8 +778,11 @@ function NextTrackSection({
   const [result, setResult] = useState<NextTrackResponse | null>(null);
   /** Every track shown for this seed, so re-rolls bring new ones. */
   const seenRef = useRef(new Set<string>());
+  const reactions = useSetFeedback();
+  const [reactingId, setReactingId] = useState<string | null>(null);
+  const [vibe, setVibe] = useState<Vibe | null>(null);
 
-  const requestKey = `${trackBId}:${camelotB.label}:${bpmB ?? 0}:${trackBName ?? ""}:${trackBArtist ?? ""}:${pairedWith?.spotify_id ?? ""}`;
+  const requestKey = `${trackBId}:${camelotB.label}:${bpmB ?? 0}:${trackBName ?? ""}:${trackBArtist ?? ""}:${pairedWith?.spotify_id ?? ""}:${vibe ?? ""}`;
   const requestBody: NextTrackRequest = {
     track2: {
       spotify_id: trackBId,
@@ -690,6 +793,7 @@ function NextTrackSection({
       release_date: trackBReleaseDate,
     },
     ...(pairedWith ? { paired_with: pairedWith } : {}),
+    ...(vibe ? { energy: vibe } : {}),
   };
 
   function show(next: NextTrackResponse | null) {
@@ -700,7 +804,7 @@ function NextTrackSection({
   async function reload() {
     setLoading(true);
     try {
-      show(await fetchNextTracksOnce(requestKey, requestBody, { bust: true }));
+      show(await fetchNextTracksForDj(requestKey, requestBody, { bust: true }));
     } catch {
       show(null);
     } finally {
@@ -708,11 +812,30 @@ function NextTrackSection({
     }
   }
 
+  /** 🔥/🧊 a pick: saved in this browser (shared with the Set Planner) and to the visitor's taste, then re-ranked in place. */
+  async function react(track: NextTrackResult, reaction: SetReaction | null) {
+    setReactingId(track.spotify_id);
+    writeSetFeedback(track.spotify_id, reaction);
+    if (reaction === "ice") setResult((r) => r && { ...r, tracks: r.tracks.filter((t) => t.spotify_id !== track.spotify_id) });
+    try {
+      await visitorFetch("/api/recommendations/react", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ track: { spotify_id: track.spotify_id, name: track.name, artist: track.artist }, reaction }),
+      }).catch(() => null);
+      show(await fetchNextTracksForDj(requestKey, requestBody, { bust: true }));
+    } catch {
+      // Keep the current list; the reaction is saved in this browser either way.
+    } finally {
+      setReactingId(null);
+    }
+  }
+
   async function handleReroll() {
     setLoading(true);
     try {
       const exclude = [...seenRef.current];
-      let next = await fetchNextTracksOnce(
+      let next = await fetchNextTracksForDj(
         requestKey,
         { ...requestBody, widen: true, exclude_spotify_ids: exclude },
         { bust: true }
@@ -720,7 +843,7 @@ function NextTrackSection({
       if (next.tracks.length === 0 && exclude.length > 0) {
         // Every verified pick has been shown: start the cycle again.
         seenRef.current.clear();
-        next = await fetchNextTracksOnce(requestKey, { ...requestBody, widen: true }, { bust: true });
+        next = await fetchNextTracksForDj(requestKey, { ...requestBody, widen: true }, { bust: true });
       }
       show(next);
     } catch {
@@ -737,7 +860,7 @@ function NextTrackSection({
     async function loadInitialNextTracks() {
       setLoading(true);
       try {
-        const results = await fetchNextTracksOnce(requestKey, requestBody);
+        const results = await fetchNextTracksForDj(requestKey, requestBody);
         if (cancelled) return;
         show(results);
       } catch {
@@ -751,7 +874,7 @@ function NextTrackSection({
     return () => {
       cancelled = true;
     };
-  }, [trackBId, camelotB.label, bpmB, trackBName, trackBArtist, pairedWith?.spotify_id]);
+  }, [trackBId, camelotB.label, bpmB, trackBName, trackBArtist, pairedWith?.spotify_id, vibe]);
 
   const tracks = result?.tracks ?? [];
   const emptyMessage = result
@@ -798,6 +921,13 @@ function NextTrackSection({
       bodyClassName="flex flex-col gap-1"
     >
       <p className="text-[11px] leading-snug text-muted-foreground/80">Tracks that flow well after Track 2</p>
+      <div role="group" aria-label="Vibe" className="flex flex-wrap gap-1.5 pt-1">
+        {VIBES.map(({ id, label }) => (
+          <Chip key={id} pressed={vibe === id} onClick={() => setVibe(vibe === id ? null : id)} className="min-h-7 px-2.5 text-[11px]">
+            {label}
+          </Chip>
+        ))}
+      </div>
       {!loading && result?.seed?.low_confidence && (
         <p className="text-[11px] font-medium leading-snug text-[#fbbf24]">
           DJ-mix segment — matched on{" "}
@@ -826,7 +956,15 @@ function NextTrackSection({
       ) : (
         <ul className="@container flex flex-col divide-y divide-border/40">
           {tracks.map((track) => (
-            <NextTrackRow key={track.spotify_id} track={track} />
+            <NextTrackRow
+              key={track.spotify_id}
+              track={track}
+              feedback={{
+                reaction: reactions[track.spotify_id] ?? null,
+                busy: reactingId !== null,
+                onReact: (reaction) => void react(track, reaction),
+              }}
+            />
           ))}
         </ul>
       )}
@@ -835,7 +973,9 @@ function NextTrackSection({
           key={`${trackBId}:${pairedWith?.spotify_id ?? ""}`}
           seed={{ spotify_id: trackBId, name: trackBName, artist: trackBArtist, camelot: camelotB.label, bpm: bpmB }}
           pairedWith={pairedWith}
-          shownIds={new Set(tracks.map((t) => t.spotify_id))}
+          hiddenIds={
+            new Set([...tracks.map((t) => t.spotify_id), ...Object.keys(reactions).filter((id) => reactions[id] === "ice")])
+          }
         />
       )}
       <TracklistImport onAdded={() => void reload()} />

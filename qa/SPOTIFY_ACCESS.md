@@ -33,6 +33,7 @@ credentials. It makes about 11 requests and never prints the token.
 | Endpoint | Personal tier (Development Mode) | Business tier (Extended Quota) | Used by MixInKey |
 | --- | --- | --- | --- |
 | `GET /search?type=track` | Works. `limit` is 1–10 (was 50) | Works, `limit` up to 50 | Track search, recs verification (`limit=5`) |
+| `GET /search?type=album` with `tag:new` | Works like track search (`limit` 1–10) | Works | New releases where the feed is gone: one search per artist, at most 4 per request, kept 6 hours |
 | `GET /search?type=playlist` | Works with an app token; returns playlist metadata and track count only | Works | Finding playlists for co-occurrence |
 | `GET /playlists/{id}/items` (replaces `/tracks`) | Only playlists the signed-in user owns or collaborates on; 403 otherwise, including with app tokens | Works; no owner restriction documented | Co-occurrence (public lists: probed; DJ's own lists: works) |
 | `GET /playlists/{id}` | Metadata only unless it's the user's playlist | Works | — |
@@ -44,7 +45,7 @@ credentials. It makes about 11 requests and never prints the token.
 | `GET /audio-features`, `/audio-analysis` | Unavailable since 2024-11-27 | Deprecated and restricted | Not used (BPM/key come from ReccoBeats, GetSongBPM, SoundNet, MusicBrainz, Essentia) |
 | `GET /artists/{id}/related-artists` | Unavailable since 2024-11-27 | Deprecated and restricted | Not used (Last.fm `artist.getSimilar` instead) |
 | `GET /artists/{id}/top-tracks` | Removed (Feb 2026) | Works | Not used (Last.fm `artist.getTopTracks` instead) |
-| `GET /browse/new-releases`, `/browse/categories`, featured/category playlists | Removed or unavailable | Featured/category playlists restricted; the rest works | Not used |
+| `GET /browse/new-releases`, `/browse/categories`, featured/category playlists | Removed or unavailable | Featured/category playlists restricted; the rest works | New releases (What's Next "New this week"): tried first; on a 403/404 not asked again for a day |
 | `GET /users/{id}`, `GET /users/{id}/playlists` | Removed (Feb 2026) | Works | Not used |
 
 Sources: [Personal reference](https://developer.spotify.com/personal/documentation/web-api),
