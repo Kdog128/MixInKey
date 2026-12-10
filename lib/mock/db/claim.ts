@@ -1,13 +1,15 @@
 /**
  * Mock mode's emulation of the accounts migration's functions
- * (`supabase/migrations/20261209046000_accounts_claim.sql`):
+ * (`supabase/migrations/20261209046000_accounts_claim.sql`, with the phases
+ * 10–18 tables from `20261209080000_accounts_claim_phases_10_18.sql`):
  * `client_data_counts`, `account_claim_preview` and `claim_client_data`,
  * with the same answers and the same rules — first claim links without
  * moving, a repeat is 'already' with the recorded result, another account
  * gets 'taken', a second device gets 'needs_merge' until it merges, and a
  * merge re-keys `client_id` on every per-visitor table while the account's
- * favorites and taste profile win over the device's duplicates (kept, not
- * deleted).
+ * favorites, taste profile and public feed win over the device's duplicates
+ * (kept, not deleted), as do seeded residencies the account already has (the
+ * moved gigs point at the account's copy).
  *
  * Postgres serialises claims with advisory locks; here each call runs to the
  * end synchronously on one thread, which gives the same guarantee: two
@@ -21,16 +23,26 @@ import type { MockTables, Row, TableName } from "@/lib/mock/db/schema";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Tables moved by rewriting client_id (favorites and taste_profiles have their own rules; setlist_tracks follow their set). */
+/** Tables moved by rewriting client_id (favorites, taste_profiles, gig_feeds and venues have their own rules; setlist_tracks follow their set). */
 const MOVED_TABLES = [
   "gigs", "setlists", "comparison_history", "gig_pool_tracks", "gig_bench_tracks", "track_reactions",
   "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs", "festival_lookups",
+  "gig_publications",
 ] as const satisfies readonly TableName[];
 
 const COUNTED_TABLES = [
   "gigs", "setlists", "favorites", "comparison_history", "gig_pool_tracks", "gig_bench_tracks", "track_reactions",
   "taste_profiles", "perform_sessions", "perform_events", "guest_requests", "share_tokens", "research_runs", "festival_lookups",
+  "gig_feeds", "gig_publications", "venues",
 ] as const satisfies readonly TableName[];
+
+/**
+ * Per-visitor tables that may not be in this branch's mock schema yet
+ * (`mashup_ideas` arrives with Phase 16): counted and moved when present,
+ * like the migration's `to_regclass` checks.
+ */
+const OPTIONAL_TABLES = ["mashup_ideas"] as const;
+const optional = (tables: MockTables, name: string) => (tables as unknown as Record<string, Row[] | undefined>)[name];
 
 export class RpcError extends Error {
   constructor(
@@ -44,6 +56,10 @@ export class RpcError extends Error {
 function counts(tables: MockTables, clientId: string): Record<string, number> {
   const out: Record<string, number> = {};
   for (const table of COUNTED_TABLES) out[table] = tables[table].filter((row) => row.client_id === clientId).length;
+  for (const name of OPTIONAL_TABLES) {
+    const rows = optional(tables, name);
+    if (rows) out[name] = rows.filter((row) => row.client_id === clientId).length;
+  }
   const sets = new Set(tables.setlists.filter((s) => s.client_id === clientId).map((s) => s.id));
   out.setlist_tracks = tables.setlist_tracks.filter((t) => sets.has(t.setlist_id)).length;
   return out;
@@ -137,6 +153,32 @@ export const CLAIM_RPC: Record<string, (args: Row) => unknown> = {
       moved[table] = tables[table].filter((row) => row.client_id === p_client_id).length;
       tables[table] = tables[table].map((row) => (row.client_id === p_client_id ? rekey(row) : row));
     }
+    for (const name of OPTIONAL_TABLES) {
+      const rows = optional(tables, name);
+      if (!rows) continue;
+      moved[name] = rows.filter((row) => row.client_id === p_client_id).length;
+      (tables as unknown as Record<string, Row[]>)[name] = rows.map((row) => (row.client_id === p_client_id ? rekey(row) : row));
+    }
+
+    // One public feed per visitor: the account's wins.
+    const deviceFeeds = tables.gig_feeds.filter((f) => f.client_id === p_client_id).length;
+    if (tables.gig_feeds.some((f) => f.client_id === canonical)) {
+      kept.gig_feeds = deviceFeeds;
+      moved.gig_feeds = 0;
+    } else {
+      moved.gig_feeds = deviceFeeds;
+      tables.gig_feeds = tables.gig_feeds.map((f) => (f.client_id === p_client_id ? rekey(f) : f));
+    }
+
+    // Seeded residencies the account already has stay behind; moved gigs point at the account's copy.
+    const accountSeeded = new Map(tables.venues.filter((v) => v.client_id === canonical && v.seed_key).map((v) => [v.seed_key, v.id]));
+    const replaced = new Map(
+      tables.venues.filter((v) => v.client_id === p_client_id && v.seed_key && accountSeeded.has(v.seed_key)).map((v) => [v.id, accountSeeded.get(v.seed_key)])
+    );
+    tables.gigs = tables.gigs.map((g) => (g.client_id === canonical && replaced.has(g.venue_id) ? { ...g, venue_id: replaced.get(g.venue_id) } : g));
+    kept.venues = replaced.size;
+    moved.venues = tables.venues.filter((v) => v.client_id === p_client_id && !replaced.has(v.id)).length;
+    tables.venues = tables.venues.map((v) => (v.client_id === p_client_id && !replaced.has(v.id) ? rekey(v) : v));
 
     const claim = { client_id: p_client_id, user_id: p_user_id, canonical_client_id: canonical, mode: "merge", moved, kept, claimed_at: stamp };
     tables.client_claims = [...tables.client_claims, claim];

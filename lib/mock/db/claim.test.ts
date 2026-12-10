@@ -77,6 +77,34 @@ describe("mock claim_client_data (same rules as the migration)", () => {
     expect(await preview(U1, D)).toMatchObject({ claim: { mine: true, mode: "merge", canonical_client_id: C }, device: null });
   });
 
+  it("a merge carries the phases 10–18 tables: the account's feed and residencies win, gigs follow to the account's copy", async () => {
+    const client = db();
+    await client.from("venues").insert([
+      { id: "c3000000-0000-4000-8000-000000000001", client_id: C, name: "The Blue Light", seed_key: "the-blue-light", residency: true },
+      { id: "d3000000-0000-4000-8000-000000000001", client_id: D, name: "The Blue Light", seed_key: "the-blue-light", residency: true },
+      { id: "d3000000-0000-4000-8000-000000000002", client_id: D, name: "Warehouse 9" },
+    ]);
+    await client.from("gigs").update({ venue_id: "d3000000-0000-4000-8000-000000000001" }).eq("id", "d1000000-0000-4000-8000-000000000001");
+    await client.from("gig_feeds").insert([
+      { client_id: C, token: "feed-c-0123456789abcdefghij" },
+      { client_id: D, token: "feed-d-0123456789abcdefghij" },
+    ]);
+    await client.from("gig_publications").insert({ gig_id: "d1000000-0000-4000-8000-000000000001", client_id: D, venue: "The Blue Light" });
+
+    await claim(U1, C);
+    const merged = await claim(U1, D, "merge");
+    expect(merged).toMatchObject({
+      moved: { gig_feeds: 0, gig_publications: 1, venues: 1 },
+      kept: { gig_feeds: 1, venues: 1 },
+    });
+    const tables = mockDb().tables;
+    expect(tables.gigs.find((g) => g.id === "d1000000-0000-4000-8000-000000000001")).toMatchObject({ client_id: C, venue_id: "c3000000-0000-4000-8000-000000000001" });
+    expect(tables.venues.find((v) => v.id === "d3000000-0000-4000-8000-000000000002")?.client_id).toBe(C);
+    expect(tables.venues.find((v) => v.id === "d3000000-0000-4000-8000-000000000001")?.client_id).toBe(D);
+    expect(tables.gig_feeds.find((f) => f.client_id === C)?.token).toBe("feed-c-0123456789abcdefghij");
+    expect(tables.gig_publications[0].client_id).toBe(C);
+  });
+
   it("concurrent claims can't interleave: two accounts → one wins; one account's two devices → one canonical id", async () => {
     const [a, b] = await Promise.all([claim(U1, C), claim(U2, C)]);
     expect([a.status, b.status]).toEqual(["claimed", "taken"]);
