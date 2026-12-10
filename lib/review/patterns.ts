@@ -614,11 +614,17 @@ function insights(p: Omit<SetPatterns, "insights">, sets: readonly ReviewedSet[]
   }
   const topArtist = p.top_artists.find((a) => a.sets >= GO_TO_MIN_SETS && a.plays >= GO_TO_ARTIST_PLAYS);
   if (topArtist && topArtist === p.top_artists[0]) {
-    const tied = p.top_artists.filter((a) => a !== topArtist && a.plays === topArtist.plays);
-    const next = p.top_artists.filter((a) => a !== topArtist && !tied.includes(a)).slice(0, 2).map((a) => `${a.name} (${a.plays})`);
+    // Level with it: named only when they too span GO_TO_MIN_SETS sets; a one-set artist isn't a pattern.
+    const level = p.top_artists.filter((a) => a !== topArtist && a.plays === topArtist.plays);
+    const tied = level.filter((a) => a.sets >= GO_TO_MIN_SETS);
+    const next = p.top_artists.filter((a) => a.plays < topArtist.plays).slice(0, 2).map((a) => `${a.name} (${a.plays})`);
     drafts.push({
       id: "go-to-artist",
-      title: tied.length ? `Your most-played artists are ${[topArtist, ...tied].map((a) => a.name).join(" and ")}.` : `You play ${topArtist.name} more than anyone.`,
+      title: tied.length
+        ? `Your most-played artists are ${[topArtist, ...tied].map((a) => a.name).join(" and ")}.`
+        : level.length
+          ? `${topArtist.name} is your most-played artist across sets.`
+          : `You play ${topArtist.name} more than anyone.`,
       body: `${plural(topArtist.plays, "track")} across ${topArtist.sets} of ${n} sets.${next.length ? ` Next: ${next.join(", ")}.` : ""}`,
       evidence: setsEvidence(n, `${p.played_count} tracks played`),
       strong: n >= STRONG_SETS && topArtist.sets >= STRONG_SETS,

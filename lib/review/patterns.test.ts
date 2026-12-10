@@ -169,6 +169,20 @@ describe("setPatterns", () => {
     expect(p.insights.find((i) => i.id === "go-to-artist")!.title).toBe("You play Kayla Strand more than anyone.");
   });
 
+  it("names a tied artist only when they too span 2 or more sets", () => {
+    // Kayla: 2 tracks in each of 2 sets (4 plays). Rook: 4 tracks, all in set c.
+    const kayla = (g: string) => [{ track: snap(`${g}k1`, 126, "9A", "Kayla Strand") }, { track: snap(`${g}k2`, 126, "9A", "Kayla Strand") }];
+    const rook = ["r1", "r2", "r3", "r4"].map((id) => ({ track: snap(id, 126, "9A", "Rook") }));
+    const p = setPatterns([reviewed("a", kayla("a")), reviewed("b", kayla("b")), reviewed("c", rook)]);
+    expect(p.top_artists.slice(0, 2)).toMatchObject([{ name: "Kayla Strand", sets: 2, plays: 4 }, { name: "Rook", sets: 1, plays: 4 }]);
+    const card = p.insights.find((i) => i.id === "go-to-artist")!;
+    expect(card.title).toBe("Kayla Strand is your most-played artist across sets.");
+    expect(card.body).not.toContain("Rook");
+
+    const both = setPatterns([reviewed("a", [...kayla("a"), ...rook.slice(0, 2)]), reviewed("b", [...kayla("b"), ...rook.slice(2)])]);
+    expect(both.insights.find((i) => i.id === "go-to-artist")!.title).toBe("Your most-played artists are Kayla Strand and Rook.");
+  });
+
   it("finds tracks iced every time (crowd or Dig) and pool tracks never played", () => {
     const cold = snap("cold");
     const setWith = (g: string, reactions: Step["reactions"]) => [{ track: snap(`${g}1`) }, { track: cold, reactions }, { track: snap(`${g}2`) }];
