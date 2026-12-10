@@ -205,22 +205,6 @@
   }
 }
 
-/* Reduced motion: no endless loops. Gradient titles hold still, the save toast's glow runs once, skeletons and loading lines don't throb. */
-@media (prefers-reduced-motion: reduce) {
-  .empty-state-gradient-text,
-  .gradient-flow-text,
-  .gradient-flow-icon,
-  .animate-pulse,
-  .animate-ping,
-  .animate-bounce {
-    animation: none;
-  }
-
-  .save-success-toast {
-    animation-iteration-count: 1;
-  }
-}
-
 .energy-arc-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.45) rgba(255, 255, 255, 0.06);
@@ -477,4 +461,21 @@ input[type="number"]::-webkit-inner-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* Reduced motion: no endless loops. Gradient titles hold still, the save toast's glow runs once, skeletons and loading lines don't throb.
+   Kept at the end of the file so it wins over the animations declared above (same specificity, later rule). */
+@media (prefers-reduced-motion: reduce) {
+  .empty-state-gradient-text,
+  .gradient-flow-text,
+  .gradient-flow-icon,
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce {
+    animation: none;
+  }
+
+  .save-success-toast {
+    animation-iteration-count: 1;
+  }
 }
