@@ -582,6 +582,14 @@ describe("DJ sets and Beatport (production pair)", () => {
     expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain("off-style");
   });
 
+  it("doesn't let a slow lookup of the pair's name use up the budget", async () => {
+    const stalled = withResearch({
+      trackMetadata: vi.fn((id: string) => (id === PAIR.spotify_id ? new Promise<never>(() => {}) : mockProviders.trackMetadata(id))),
+    });
+    const outcome = await run(seedOf(TRACK_2), stalled, { pairedWith: { spotify_id: PAIR.spotify_id }, budgetMs: 400 });
+    expect(outcome.tracks.length).toBeGreaterThan(0);
+  });
+
   it("keeps looking when Beatport regrading drops a kept pick below the next one", async () => {
     const none = withResearch({ beatportReleases: vi.fn(async () => new Map()) });
     const [, second] = (await run(seedOf(TRACK_2), none, { count: 2 })).tracks;

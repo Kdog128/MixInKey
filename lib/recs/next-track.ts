@@ -364,18 +364,28 @@ function isRecent(releaseDate: string | null | undefined, now: number): boolean 
 
 const songTitle = (title: string) => foldText(cleanTitle(title, { dropRemix: true }));
 
-/** Whether two tracks are the same song (any release, edit or remix) by a shared credited artist. */
-export function isSameSong(a: { name: string; artist: string }, b: { name: string; artist: string }): boolean {
-  const credits = new Set(splitArtists(b.artist).map(foldText));
-  return songTitle(a.name) === songTitle(b.name) && splitArtists(a.artist).some((x) => credits.has(foldText(x)));
+/** A song kept out of the picks, by title and credited artists. */
+export interface BlockedSong {
+  title: string;
+  artists: string[];
+}
+
+/** The song a track is, plus the songs inside it when it's a mashup ("A / B"). */
+export function songsIn(track: { name: string; artist: string; album?: string | null }): BlockedSong[] {
+  const info = detectMixSegment(track);
+  const artists = splitArtists(track.artist);
+  return [track.name, ...info.originals.map((o) => o.title)].map((title) => ({ title: songTitle(title), artists }));
+}
+
+/** Whether a track is one of `blocked`, in any release, by a shared credited artist. */
+export function inBlocked(blocked: readonly BlockedSong[], name: string, artist: string): boolean {
+  const title = songTitle(name);
+  const credits = new Set(splitArtists(artist).map(foldText));
+  return blocked.some((b) => b.title === title && b.artists.some((a) => credits.has(foldText(a))));
 }
 
 /** The pair's tracks and the songs inside their mashups. */
-function isBlocked(run: Run, name: string, artist: string): boolean {
-  const title = songTitle(name);
-  const credits = new Set(splitArtists(artist).map(foldText));
-  return run.blocked.some((b) => b.title === title && b.artists.some((a) => credits.has(foldText(a))));
-}
+const isBlocked = (run: Run, name: string, artist: string) => inBlocked(run.blocked, name, artist);
 
 /** Why it fits: the source's own evidence, or style evidence where the source has none to offer. */
 function fitReason(source: NextTrackSource, candidate: Candidate, style: StyleMatch): string {
@@ -897,22 +907,19 @@ async function newRun(
   if (target && !targetKey) throw new Error(`Invalid Camelot key: ${target.camelot}`);
 
   const needsMeta = !seed.name || !seed.artist || seed.album == null || seed.release_date == null;
+  // Another release of the pair is the same track, so it's left out by song too: look up its name if the caller
+  // didn't send it. It only sharpens what's left out, so it gets a quarter of the budget, alongside the seed's.
+  const pairedMeta =
+    pairedWith && !(pairedWith.name && pairedWith.artist)
+      ? inTime("paired metadata", budgetMs / 4, providers.trackMetadata(pairedWith.spotify_id), null)
+      : Promise.resolve(null);
   const meta = needsMeta ? await providers.trackMetadata(seed.spotify_id).catch(() => null) : null;
   const name = seed.name || meta?.name || "";
   const artist = seed.artist || meta?.artist || "";
   const album = seed.album ?? meta?.album ?? null;
   const releaseDate = seed.release_date ?? meta?.release_date ?? null;
   const segment = detectMixSegment({ name, artist, album });
-  // Another release of the pair is the same track, so it's left out by song too: look up its name if the caller didn't send it.
-  const paired =
-    pairedWith && !(pairedWith.name && pairedWith.artist)
-      ? { ...pairedWith, ...(await providers.trackMetadata(pairedWith.spotify_id).catch(() => null)) }
-      : pairedWith;
-  const songsIn = (track: { name: string; artist: string; album?: string | null }) => {
-    const info = detectMixSegment(track);
-    const artists = splitArtists(track.artist);
-    return [track.name, ...info.originals.map((o) => o.title)].map((title) => ({ title: songTitle(title), artists }));
-  };
+  const paired = pairedWith ? { ...pairedWith, ...(await pairedMeta) } : null;
 
   const run: Run = {
     providers,

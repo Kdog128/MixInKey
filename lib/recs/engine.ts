@@ -29,9 +29,10 @@
  */
 import { agentRecommend, cachedAgentPicks, type AgentRequest } from "@/lib/recs/agent/run";
 import {
-  isSameSong,
+  inBlocked,
   recommendNextTracks,
   sameRecording,
+  songsIn,
   SOURCE_BUDGET_MS,
   SOURCE_PRIORITY,
   type BlendContext,
@@ -238,7 +239,9 @@ async function nextFor(
     })),
   ]);
   const excluded = new Set(exclude);
-  const aiShown = ai.picks.filter((p) => !excluded.has(p.spotify_id) && !excludeSongs.some((song) => isSameSong(song, p)));
+  // The same songs the engine keeps out, mashups' parts included, apply to AI picks.
+  const blocked = excludeSongs.flatMap((song) => songsIn(song));
+  const aiShown = ai.picks.filter((p) => !excluded.has(p.spotify_id) && !inBlocked(blocked, p.name, p.artist));
   const tracks = onePerArtist(merge([(outcome?.tracks ?? []).map(ranked), aiShown])).slice(0, count);
   return {
     tracks,
@@ -285,7 +288,8 @@ export async function getRecommendations(request: RecsRequest, options: RecsOpti
       const results = await Promise.all(
         recent.map((seed) =>
           // Wider than `count` per seed, so a track that fits several seeds survives to get its bonus.
-          nextFor([seed], { ...context, exclude, pairedWith: context.pairedWith ?? null }, count * recent.length, sources, {
+          // Every seed stays out by song (another release of one is still that track), not just by id.
+          nextFor([seed], { ...context, setSoFar: [...(context.setSoFar ?? []), ...seeds], exclude, pairedWith: context.pairedWith ?? null }, count * recent.length, sources, {
             ...options,
             budgetMs,
           })
