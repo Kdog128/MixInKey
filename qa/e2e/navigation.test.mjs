@@ -79,6 +79,19 @@ test("desktop sidebar: a group collapses, stays collapsed, and still shows the c
     await expanded(false);
     assert.deepEqual(await createLinks(), []);
 
+    // The server renders it collapsed too (a cookie, not localStorage), so it never flashes open on load.
+    const noJs = await browser.newContext({ baseURL: BASE_URL, javaScriptEnabled: false });
+    try {
+      await noJs.addCookies(await context.cookies());
+      const html = await noJs.newPage();
+      await html.goto("/gigs");
+      const ssrSidebar = html.getByRole("complementary", { name: "Main navigation" });
+      assert.equal(await ssrSidebar.getByRole("button", { name: "Create" }).getAttribute("aria-expanded"), "false");
+      assert.equal(await ssrSidebar.getByRole("group", { name: "Create" }).getByRole("link").count(), 0);
+    } finally {
+      await noJs.close();
+    }
+
     await page.goto("/studio", { waitUntil: "networkidle" });
     await expanded(false);
     assert.deepEqual(await createLinks(), ["Studio"]);

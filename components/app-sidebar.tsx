@@ -6,27 +6,31 @@
  * in app/globals.css). Icons stay put as it widens.
  *
  * One block per group in `NAV_GROUPS` (`lib/nav-items.ts`). Each group
- * collapses from its label (open by default, remembered per browser); a
- * collapsed group still shows the current page. Every group fits a laptop
+ * collapses from its label (open by default, remembered per browser in the
+ * `CLOSED_NAV_GROUPS_COOKIE` cookie, which `app/layout.tsx` reads so the
+ * server renders it collapsed); a collapsed group still shows the current page. Every group fits a laptop
  * screen without scrolling — short viewports (`short:`) get smaller items —
  * and anything that still doesn't fit scrolls with the scrollbar hidden.
  *
  * Phones get `components/app-mobile-nav.tsx` instead.
  */
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Ellipsis } from "lucide-react";
 import { MixInKeyLogo } from "@/components/mixinkey-logo";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
-import { getActiveNavHref, handleNavClick, NAV_GROUPS, type NavGroup as NavGroupDef } from "@/lib/nav-items";
+import {
+  CLOSED_NAV_GROUPS_COOKIE,
+  getActiveNavHref,
+  handleNavClick,
+  NAV_GROUPS,
+  type NavGroup as NavGroupDef,
+} from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
-import { useStoredChoice } from "@/lib/stored-choice";
 import { getVisitorClientId } from "@/lib/visitor-id";
 import { COHESIVE_PANEL_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
-
-const GROUP_STATES = ["open", "closed"] as const;
 
 /** Active nav items use the same purple ring + glow as page headers. */
 const NAV_ICON_WRAPPER_CLASS =
@@ -45,14 +49,31 @@ const revealClass =
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50";
 
-interface AppSidebarProps {
-  initialPathname: string;
+type GroupId = NavGroupDef["id"];
+
+/** Remembers the collapsed groups for a year, where the server can read them. */
+function saveClosedGroups(ids: ReadonlySet<GroupId>) {
+  document.cookie = `${CLOSED_NAV_GROUPS_COOKIE}=${[...ids].join(",")}; path=/; max-age=31536000; samesite=lax`;
 }
 
-export function AppSidebar({ initialPathname }: AppSidebarProps) {
+interface AppSidebarProps {
+  initialPathname: string;
+  /** Groups the visitor collapsed, from the cookie (read on the server). */
+  closedGroups: readonly GroupId[];
+}
+
+export function AppSidebar({ initialPathname, closedGroups }: AppSidebarProps) {
   const clientPathname = usePathname();
   const pathname = resolveNavPathname(clientPathname, initialPathname);
   const activeHref = getActiveNavHref(pathname);
+  const [closed, setClosed] = useState<ReadonlySet<GroupId>>(() => new Set(closedGroups));
+
+  function toggle(id: GroupId) {
+    const next = new Set(closed);
+    if (!next.delete(id)) next.add(id);
+    setClosed(next);
+    saveClosedGroups(next);
+  }
 
   useEffect(() => {
     getVisitorClientId();
@@ -91,7 +112,15 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
 
         <nav className="scrollbar-hide mt-2 flex w-full flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-clip overscroll-contain short:gap-1">
           {NAV_GROUPS.map((group, index) => (
-            <NavGroup key={group.id} group={group} activeHref={activeHref} pathname={pathname} divider={index > 0} />
+            <NavGroup
+              key={group.id}
+              group={group}
+              open={!closed.has(group.id)}
+              onToggle={() => toggle(group.id)}
+              activeHref={activeHref}
+              pathname={pathname}
+              divider={index > 0}
+            />
           ))}
         </nav>
       </div>
@@ -107,17 +136,19 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
  */
 function NavGroup({
   group,
+  open,
+  onToggle,
   activeHref,
   pathname,
   divider,
 }: {
   group: NavGroupDef;
+  open: boolean;
+  onToggle: () => void;
   activeHref: string | null;
   pathname: string;
   divider: boolean;
 }) {
-  const [state, setState] = useStoredChoice(`mixinkey:sidebar-group:${group.id}`, GROUP_STATES, "open");
-  const open = state === "open";
   const labelId = useId();
   const listId = useId();
   const shown = open ? group.items : group.items.filter((item) => item.href === activeHref);
@@ -133,7 +164,7 @@ function NavGroup({
         </span>
         <button
           type="button"
-          onClick={() => setState(open ? "closed" : "open")}
+          onClick={onToggle}
           aria-expanded={open}
           aria-controls={listId}
           className={cn("group/toggle flex h-full w-full items-center justify-between rounded-md", RAIL_INSET_CLASS, FOCUS_RING)}

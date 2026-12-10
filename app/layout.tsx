@@ -1,11 +1,12 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { AppMobileNav } from '@/components/app-mobile-nav'
 import { AppShell } from '@/components/app-shell'
 import { AppSidebar } from '@/components/app-sidebar'
 import { Toaster } from '@/components/ui/toast'
+import { CLOSED_NAV_GROUPS_COOKIE, parseClosedNavGroups } from '@/lib/nav-items'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -49,11 +50,12 @@ export default async function RootLayout({
 }>) {
   const headersList = await headers()
   const initialPathname = headersList.get('x-pathname') ?? '/'
+  const closedNavGroups = parseClosedNavGroups((await cookies()).get(CLOSED_NAV_GROUPS_COOKIE)?.value)
 
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} bg-background`}>
       <body className="font-sans antialiased">
-        <AppSidebar initialPathname={initialPathname} />
+        <AppSidebar initialPathname={initialPathname} closedGroups={closedNavGroups} />
         <AppMobileNav initialPathname={initialPathname} />
         <AppShell>{children}</AppShell>
         <Toaster />
