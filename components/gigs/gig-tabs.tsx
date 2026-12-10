@@ -72,7 +72,7 @@ export function GigPrepTab() {
   return (
     <>
       <PrepSection gig={gig} pool={dig?.pool ?? null} onSave={save} onDigChanged={() => void refresh()} />
-      <GigMashupIdeasCard gigId={gig.id} />
+      <GigMashupIdeasCard gigId={gig.id} setIds={gig.sets.map((s) => s.id)} />
     </>
   );
 }
