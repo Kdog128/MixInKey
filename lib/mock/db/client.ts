@@ -32,7 +32,7 @@
  *   `setof` function), `heartbeat_research_run` (boolean), and the share
  *   reads `shared_gig` / `shared_tracklist` (JSON or null), the accounts
  *   claim functions from `claim.ts`, the backup's all-or-nothing
- *   `restore_backup_replace` from `restore.ts` (async), and the taste
+ *   `restore_backup_replace` from `restore.ts` (run in one go), and the taste
  *   profile's partial `update_taste_learned` from `taste.ts`. Unknown
  *   functions answer PGRST202, like PostgREST before a migration is applied.
  *
@@ -59,7 +59,7 @@ import { restoreBackupReplace } from "@/lib/mock/db/restore";
 import { updateTasteLearned } from "@/lib/mock/db/taste";
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
 
-interface MockResult {
+export interface MockResult {
   data: unknown;
   error: { message: string; code: string; details: string | null; hint: string | null } | null;
   count: number | null;
@@ -403,7 +403,7 @@ function sortRows(rows: Row[], orders: { column: string; ascending: boolean; nul
 type Action = "select" | "insert" | "update" | "upsert" | "delete";
 type CountOption = { count?: "exact" | "planned" | "estimated" };
 
-class MockQuery implements PromiseLike<MockResult> {
+export class MockQuery implements PromiseLike<MockResult> {
   private action: Action = "select";
   private columns = "*";
   private returning = false;
@@ -561,6 +561,15 @@ class MockQuery implements PromiseLike<MockResult> {
   maybeSingle(): this {
     this.cardinality = "maybeSingle";
     return this;
+  }
+
+  /**
+   * Runs the query now, synchronously. Mock-internal: an emulated database
+   * function made of several queries runs start to finish this way, so no
+   * other request's write lands in between (as a transaction would ensure).
+   */
+  now(): MockResult {
+    return this.execute();
   }
 
   then<A = MockResult, B = never>(
@@ -879,7 +888,7 @@ const RPC: Record<string, RpcFunction> = {
     };
   },
   ...CLAIM_RPC,
-  restore_backup_replace: (args: Row) => restoreBackupReplace(client as unknown as SupabaseClient, args),
+  restore_backup_replace: (args: Row) => restoreBackupReplace((table) => new MockQuery(table), args),
   update_taste_learned: updateTasteLearned,
 };
 

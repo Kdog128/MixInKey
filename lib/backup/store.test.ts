@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportBackup, restoreBackup } from "@/lib/backup/store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { mockDb, resetMockDb } from "@/lib/mock/db/store";
-import type { Backup } from "@/lib/backup/format";
+import { BACKUP_TABLES, type Backup } from "@/lib/backup/format";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -88,6 +88,23 @@ describe("replace restore is all or nothing (restore_backup_replace)", () => {
     const bad: Backup = { ...backup, data: { ...backup.data, gigs: [...backup.data.gigs, { id: "9f000000-0000-4000-8000-000000000001", name: "Bad", brief: null }] } };
     await expect(restoreBackup(db, A, bad, "replace")).rejects.toMatchObject({ status: 500, message: expect.stringContaining("nothing was changed") });
     expect(snapshot()).toBe(before);
+  });
+
+  it("a failed restore doesn't undo another request's write made meanwhile (mock mode runs it in one step)", async () => {
+    const db = createMockSupabaseClient();
+    await exportBackup(db, A); // seeds A
+    // Replace everything, with a gig the database refuses (brief null): the call fails and rolls back.
+    const tables = { ...Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])), gigs: [{ name: "Bad", brief: null }] };
+    const [restored, other] = await Promise.all([
+      db.rpc("restore_backup_replace", { p_client_id: A, p_tables: tables }),
+      (async () => {
+        for (let i = 0; i < 6; i++) await Promise.resolve(); // lands mid-restore (the old step-by-step emulation lost it at 1–30)
+        return db.from("favorites").insert({ client_id: B, spotify_id: "written-meanwhile" });
+      })(),
+    ]);
+    expect(restored.error).toMatchObject({ code: "23502" });
+    expect(other.error).toBeNull();
+    expect(mockDb().tables.favorites.some((f) => f.client_id === B && f.spotify_id === "written-meanwhile")).toBe(true);
   });
 
   it("without the database update, replace is refused before anything is deleted; merge still works", async () => {
