@@ -389,10 +389,13 @@ function mixProblem(run: Run, key: CamelotKey, bpm: number, seedGap: number): st
 }
 
 /** A pick with its quality score, or why it was dropped: it doesn't mix, isn't a release, or doesn't fit the style. */
+/** A real release: not a radio rip, stream upload or DJ-mix cut. */
+const isRelease = (track: TrackRef) => !isNonRelease(track.name, track.album) && !detectMixSegment(track).lowConfidence;
+
 async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: TrackAnalysis): Promise<Graded | string> {
   const { source } = candidate;
   if (!analysis.camelot || analysis.bpm == null) return "no BPM and key";
-  if (isNonRelease(track.name, track.album) || detectMixSegment(track).lowConfidence) {
+  if (!isRelease(track)) {
     return "not a release (radio rip, stream upload or DJ-mix cut)";
   }
   const problem = mixProblem(run, analysis.camelot, analysis.bpm, run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP);
@@ -513,8 +516,11 @@ function mergeCandidates(lists: Candidate[][]): Candidate[][] {
         first.alsoFrom = [...(first.alsoFrom ?? []), candidate.source];
       }
       // A track and its analysis travel together: another release's BPM and key would mislabel it.
-      if (!first.track && candidate.track) Object.assign(first, { track: candidate.track, analysis: candidate.analysis });
-      else if (first.track && first.track.id === candidate.track?.id) first.analysis ??= candidate.analysis;
+      // Only a real release is adopted (the key ignores versions, so it may be a "- Mixed" cut), and
+      // it replaces one that isn't, which grading would reject.
+      if (candidate.track && isRelease(candidate.track) && (!first.track || !isRelease(first.track))) {
+        Object.assign(first, { track: candidate.track, analysis: candidate.analysis });
+      } else if (first.track && first.track.id === candidate.track?.id) first.analysis ??= candidate.analysis;
       first.genres ??= candidate.genres;
       return false;
     })

@@ -374,6 +374,21 @@ describe("guardrails", () => {
     expect(searchTrack.mock.calls.length).toBeLessThanOrEqual(MAX_SEARCHES_PER_REQUEST);
   });
 
+  it("doesn't let a DJ-mix cut of the same song stand in for a DJ-set pick", async () => {
+    // The cache holds a "- Mixed" cut of Static Bloom; the DJ sets name the release itself.
+    const real = await mockProviders.cachePool();
+    const bloom = real.find((r) => r.title === "Static Bloom (Extended Mix)") ?? real[0];
+    const mixed = { ...bloom, spotify_id: "mixed-static-bloom", title: "Static Bloom (Extended Mix) - Mixed", artist: "Kilo Harbor" };
+    const outcome = await run(
+      seedOf(TRACK_2),
+      withResearch({ cachePool: vi.fn(async () => [mixed, ...real.filter((r) => r.spotify_id !== bloom.spotify_id)]) }),
+      { pairedWith: PAIR }
+    );
+    const ids = outcome.tracks.map((t) => t.spotify_id);
+    expect(ids).not.toContain("mixed-static-bloom");
+    expect(outcome.tracks.find((t) => t.name.startsWith("Static Bloom"))).toMatchObject({ spotify_id: "mock-static-bloom", source: "sets" });
+  });
+
   it("still verifies candidates that come with their Spotify track once the search budget is spent", async () => {
     // Last.fm spends every search; 40 radio-show rows the cache ranks first fail the release check,
     // so the cache's real picks sit past the point where searches run out.
