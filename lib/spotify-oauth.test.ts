@@ -111,6 +111,14 @@ describe("safeReturnTo", () => {
     expect(safeReturnTo("/gigs/abc")).toBe("/gigs/abc");
     for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "evil", "", null]) expect(safeReturnTo(bad)).toBe("/settings");
   });
+
+  it("refuses paths the URL parser turns into another site (tabs and newlines are dropped), and never returns a control character", () => {
+    // `?return_to=/%09/evil.example` arrives decoded.
+    for (const bad of ["/\t/evil.example", "/\n/evil.example", "/\r\\evil.example", "/\t\\evil.example"]) expect(safeReturnTo(bad), JSON.stringify(bad)).toBe("/settings");
+    expect(safeReturnTo("/gigs\t/abc")).toBe("/gigs/abc");
+    expect(safeReturnTo("/%09/evil.example")).toBe("/%09/evil.example");
+    expect(new URL(safeReturnTo("/%09/evil.example"), "https://mixinkey.app").origin).toBe("https://mixinkey.app");
+  });
 });
 
 describe("sealed cookies", () => {

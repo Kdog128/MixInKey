@@ -158,9 +158,18 @@ export function requestOrigin(request: { headers: Headers; nextUrl: URL }): stri
   return host ? `${proto}://${host}` : request.nextUrl.origin;
 }
 
-/** A same-site path to come back to after sign-in; anything else → `/settings`. */
+const SAME_SITE = "https://mixinkey.invalid";
+
+/**
+ * A same-site path to come back to after sign-in; anything else → `/settings`.
+ * Judged as the redirect will read it: the URL parser drops tabs and newlines
+ * (`/\t/evil.example` is `//evil.example`) and reads `\` as `/`, so the path
+ * must stay on this origin once parsed, and what comes back is the parsed path.
+ */
 export function safeReturnTo(value: string | null | undefined): string {
-  return value && /^\/(?![/\\])/.test(value) ? value : "/settings";
+  if (!value?.startsWith("/")) return "/settings";
+  const url = new URL(value, SAME_SITE);
+  return url.origin === SAME_SITE ? `${url.pathname}${url.search}${url.hash}` : "/settings";
 }
 
 const callbackSchema = z.object({
