@@ -5,7 +5,8 @@
  * - `recs`: the recommendation engine's providers (`lib/recs/providers.ts`),
  *   which the finder hands to `recommendNextTracks` and reads the cache pool
  *   from. Nothing here duplicates the engine.
- * - `traits`: energy, instrumentalness and genres from ReccoBeats.
+ * - `traits`: energy, instrumentalness and genres from ReccoBeats, 40 ids per
+ *   request (its limit).
  * - `versions`: a song's acapella, vocal-mix, instrumental, tool and dub
  *   releases, from one rate-limited Spotify search per song
  *   (`spotifyGet` in `lib/recs/spotify.ts`, sharing the engine's budget).
@@ -14,7 +15,8 @@
  * `lib/mashups/mock.ts`; catalog tracks get theirs from the mocked ReccoBeats.
  *
  * Key exports: `MashupProviders`, `TrackTraits`, `liveMashupProviders`,
- * `mockMashupProviders`, `getMashupProviders`, `versionsIn`.
+ * `mockMashupProviders`, `getMashupProviders`, `versionsIn`, `reccoTraits`,
+ * `RECCO_BATCH`.
  */
 import { MOCK_TRAITS, MOCK_VERSIONS } from "@/lib/mashups/mock";
 import type { Version } from "@/lib/mashups/model";
@@ -39,9 +41,17 @@ export interface MashupProviders {
   versions(track: { title: string; artist: string }): Promise<Version[]>;
 }
 
-async function reccoTraits(spotifyIds: string[]): Promise<Map<string, TrackTraits>> {
-  const data = await fetchReccoBeatsBySpotifyIds(spotifyIds);
-  return new Map([...data].map(([id, d]) => [id, { energy: d.energy, instrumentalness: d.instrumentalness, genres: d.genres }]));
+/** ReccoBeats' `/audio-features` takes at most 40 ids per request. */
+export const RECCO_BATCH = 40;
+
+/** Traits from ReccoBeats, in batches of 40; a failed batch only loses its own ids. */
+export async function reccoTraits(spotifyIds: string[]): Promise<Map<string, TrackTraits>> {
+  const ids = [...new Set(spotifyIds)];
+  const batches = Array.from({ length: Math.ceil(ids.length / RECCO_BATCH) }, (_, i) => ids.slice(i * RECCO_BATCH, (i + 1) * RECCO_BATCH));
+  const results = await Promise.all(batches.map((batch) => fetchReccoBeatsBySpotifyIds(batch).catch(() => new Map())));
+  return new Map(
+    results.flatMap((data) => [...data].map(([id, d]) => [id, { energy: d.energy, instrumentalness: d.instrumentalness, genres: d.genres }] as const))
+  );
 }
 
 /** Versions among search results: the same song by the same artist, with a version credit. */

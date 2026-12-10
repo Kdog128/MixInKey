@@ -49,7 +49,11 @@ const rpcError = (status: number, message: string, headers?: HeadersInit) =>
 
 async function handler(request: Request): Promise<Response> {
   if (!process.env.MCP_TOKEN?.trim()) return rpcError(503, "MixInKey's MCP server isn't switched on here (MCP_TOKEN is not set).");
-  const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  const header = request.headers.get("authorization");
+  // Exactly "Bearer <token>". withMcpAuth authorizes the second space-separated field, so anything
+  // looser could pass its check with a token these limits never counted.
+  const bearer = header?.match(/^Bearer (\S+)$/i)?.[1];
+  if (header && !bearer) return rpcError(401, "Send the token as: Authorization: Bearer <token>");
   if (bearer && verifyToken(request, bearer)) {
     const key = `mcp:${hashKey(bearer)}`;
     if (overMinuteLimit(key, int(process.env.MCP_RATE_PER_MINUTE, 60))) {

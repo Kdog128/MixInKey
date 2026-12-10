@@ -13,8 +13,10 @@ import {
 
 const requests: Array<Record<string, unknown>> = [];
 let reportInput: unknown = null;
+/** Reports Claude sends before `reportInput`, one per reply (e.g. one that fails the schema). */
+const firstReports: unknown[] = [];
 
-/** A Claude that immediately calls `report` with `reportInput`. */
+/** A Claude that immediately calls `report` with `reportInput` (after any `firstReports`). */
 const fakeClaude = new Anthropic({
   apiKey: "test",
   authToken: null,
@@ -23,11 +25,11 @@ const fakeClaude = new Anthropic({
   fetch: async (_url, init) => {
     requests.push(JSON.parse(String(init?.body)));
     return Response.json({
-      id: "msg_1",
+      id: `msg_${requests.length}`,
       type: "message",
       role: "assistant",
       model: "claude-opus-5-5",
-      content: [{ type: "tool_use", id: "toolu_1", name: "report", input: reportInput }],
+      content: [{ type: "tool_use", id: `toolu_${requests.length}`, name: "report", input: firstReports.length ? firstReports.shift() : reportInput }],
       stop_reason: "tool_use",
       stop_sequence: null,
       usage: { input_tokens: 900, output_tokens: 300 },
@@ -56,6 +58,7 @@ const set = {
 
 beforeEach(() => {
   requests.length = 0;
+  firstReports.length = 0;
   resetUsage();
   resetScanCache();
   resetSetStore();
@@ -100,6 +103,23 @@ describe("researchDjSets", () => {
     reportInput = { sets: [] };
     await researchDjSets("Song A", "Artist");
     expect(await researchDjSets("Song B", "Artist")).toBeNull();
+    expect(requests).toHaveLength(1);
+  });
+
+  it("a report that fails the schema gets corrected in the same paid run", async () => {
+    vi.stubEnv("RECS_RESEARCH_DAILY_CAP", "1");
+    firstReports.push({ sets: [{ ...set, tracks: [] }] });
+    reportInput = { sets: [set] };
+    expect(await researchDjSets(SEED.title, SEED.artist)).toBe(1);
+    // Claude saw the tool error and sent a valid report: two turns, one run against the cap.
+    expect(requests).toHaveLength(2);
+    expect(await findSetsWithSong(SEED.title, SEED.artist)).toMatchObject([{ title: "Defected Ibiza 2026" }]);
+  });
+
+  it("concurrent misses for the same song share one paid run", async () => {
+    reportInput = { sets: [set] };
+    const results = await Promise.all([researchDjSets(SEED.title, SEED.artist), researchDjSets("Don't Believe It", "john summit")]);
+    expect(results).toEqual([1, 1]);
     expect(requests).toHaveLength(1);
   });
 

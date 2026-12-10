@@ -16,7 +16,7 @@
  * Guest paths (a live `requests` or `collab` token, nothing else):
  * `guestView` (what the page shows, including the guest's own requests and
  * their status), `submitGuest` (profanity filter, rate limits, dedupe, the
- * track's BPM/key through MixInKey's pipeline, then a `guest_requests` row
+ * track's BPM/key from the cache or, within daily caps, MixInKey's pipeline, then a `guest_requests` row
  * under the DJ's client_id), `reactGuest` (a batch of 🔥/❄️/🙌 taps logged as
  * one `crowd_reaction` event at now playing's position).
  *
@@ -35,6 +35,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchTrackAudioAnalysis } from "@/lib/audio-analysis";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { importToPool } from "@/lib/dig/pool";
+import { int } from "@/lib/recs/ai/config";
+import { hashKey, takeDailyRun } from "@/lib/recs/ai/usage";
 import type { Db as DigDb } from "@/lib/dig/store";
 import { GigStoreError } from "@/lib/gigs/store";
 import { snapshotTrack } from "@/lib/perform/model";
@@ -54,6 +56,7 @@ import { checkText, PROFANITY_MESSAGE } from "@/lib/requests/profanity";
 import { RateLimiter, type RateDecision } from "@/lib/requests/rate-limit";
 import { addCounts, countsFromPayload } from "@/lib/requests/reactions";
 import { currentShareToken, liveShareToken, resolveShareToken, revokeShareTokens, type ResolvedShareToken } from "@/lib/share-tokens";
+import { getCachedTrackAnalysis, isFreshNegativeCache } from "@/lib/tracks-cache";
 
 type Db = Pick<SupabaseClient, "from">;
 type DbError = { code?: string; message: string };
@@ -160,9 +163,11 @@ interface SessionRow {
   settings: Record<string, unknown> | null;
 }
 
+const sessionNotFound = () => new GigStoreError("not_found", "Session not found. Start the set first: requests need the set saved on the server.");
+
 async function ownSession(db: Db, clientId: string, sessionId: string): Promise<SessionRow> {
   const data = await rows(db.from("perform_sessions").select("id, gig_id, status, settings").eq("id", sessionId).eq("client_id", clientId).maybeSingle(), "load session");
-  if (!data) throw new GigStoreError("not_found", "Session not found. Start the set first: requests need the set saved on the server.");
+  if (!data) throw sessionNotFound();
   return data as SessionRow;
 }
 
@@ -178,11 +183,35 @@ export async function closeRequests(db: Db, clientId: string, sessionId: string)
 
 const nowOf = (settings: Record<string, unknown> | null): NowPlaying | null => (settings?.requests_now as NowPlaying | null | undefined) ?? null;
 
+/** Tries at writing now playing before giving up on a session whose settings keep changing under it. */
+const SETTINGS_ATTEMPTS = 5;
+
+/**
+ * Writes `requests_now` into the session's settings, leaving every other key
+ * as it is on the server. The crowd screen's publish shares `settings` and
+ * also writes on every track change, so the write only lands if the row is
+ * unchanged since it was read (`updated_at`, bumped by a trigger); otherwise
+ * it reads again and retries.
+ */
 export async function publishNowPlaying(db: Db, clientId: string, sessionId: string, now: NowPlaying | null): Promise<void> {
-  const session = await ownSession(db, clientId, sessionId);
-  const settings = { ...(session.settings ?? {}), requests_now: now };
-  const { error } = await db.from("perform_sessions").update({ settings }).eq("id", sessionId).eq("client_id", clientId);
-  if (error) fail(error, "publish now playing");
+  for (let attempt = 0; attempt < SETTINGS_ATTEMPTS; attempt++) {
+    const session = (await rows(db.from("perform_sessions").select("settings, updated_at").eq("id", sessionId).eq("client_id", clientId).maybeSingle(), "load session")) as {
+      settings: Record<string, unknown> | null;
+      updated_at: string;
+    } | null;
+    if (!session) throw sessionNotFound();
+    const settings = { ...(session.settings ?? {}), requests_now: now };
+    const { data, error } = await db
+      .from("perform_sessions")
+      .update({ settings })
+      .eq("id", sessionId)
+      .eq("client_id", clientId)
+      .eq("updated_at", session.updated_at)
+      .select("id");
+    if (error) fail(error, "publish now playing");
+    if ((data ?? []).length > 0) return;
+  }
+  fail({ message: "the session's settings kept changing" }, "publish now playing");
 }
 
 async function reactionTotals(db: Db, clientId: string, sessionId: string, position: number): Promise<ReactionCounts> {
@@ -222,19 +251,19 @@ export async function decideRequest(
   scope: { session_id: string } | { gig_id: string }
 ): Promise<GuestRequest> {
   const [column, id] = "session_id" in scope ? ["session_id", scope.session_id] : ["gig_id", scope.gig_id];
-  const data = await rows(
-    db
-      .from("guest_requests")
-      .update({ status, ...(score != null && { score }), ...(score_detail && { score_detail }), decided_at: new Date().toISOString() })
-      .eq("id", requestId)
-      .eq("client_id", clientId)
-      .eq(column, id)
-      .select(REQUEST_COLUMNS)
-      .maybeSingle(),
-    "decide request"
-  );
-  if (!data) throw new GigStoreError("not_found", "Request not found.");
-  return toGuestRequest(data as Record<string, unknown>);
+  let update = db
+    .from("guest_requests")
+    .update({ status, ...(score != null && { score }), ...(score_detail && { score_detail }), decided_at: new Date().toISOString() })
+    .eq("id", requestId)
+    .eq("client_id", clientId)
+    .eq(column, id);
+  // Played is final: an accept or dismiss sent before the track started, landing after, doesn't move it back.
+  if (status !== "played") update = update.neq("status", "played");
+  const data = await rows(update.select(REQUEST_COLUMNS).maybeSingle(), "decide request");
+  if (data) return toGuestRequest(data as Record<string, unknown>);
+  const current = status !== "played" ? await rows(db.from("guest_requests").select(REQUEST_COLUMNS).eq("id", requestId).eq("client_id", clientId).eq(column, id).maybeSingle(), "load request") : null;
+  if (!current) throw new GigStoreError("not_found", "Request not found.");
+  return toGuestRequest(current as Record<string, unknown>);
 }
 
 // ─── Owner: a gig's party playlist ──────────────────────────────────────────
@@ -255,17 +284,20 @@ export async function closeParty(db: Db, clientId: string, gigId: string): Promi
   await revokeShareTokens(db, clientId, { gig_id: gigId }, "collab", fail);
 }
 
-/** The gig's party link (null while off) and its suggestions: pending ones first (oldest first), then the 20 decided most recently. */
+/**
+ * The gig's party link (null while off) and its suggestions: pending ones
+ * first (oldest first, up to 300), then the 20 decided most recently. Two
+ * queries, so however many a gig has had, new ones still show.
+ */
 export async function partyQueue(db: Db, clientId: string, gigId: string): Promise<{ token: string | null; suggestions: GuestRequest[] }> {
   await ownGig(db, clientId, gigId);
   const token = await currentShareToken(db, clientId, { gig_id: gigId }, "collab", fail);
-  const data = await rows(
-    db.from("guest_requests").select(REQUEST_COLUMNS).eq("client_id", clientId).eq("gig_id", gigId).eq("kind", "collab").order("created_at", { ascending: true }).limit(300),
-    "load suggestions"
-  );
-  const all = ((data ?? []) as Record<string, unknown>[]).map(toGuestRequest);
-  const decided = all.filter((r) => r.status !== "pending").sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? ""));
-  return { token, suggestions: [...all.filter((r) => r.status === "pending"), ...decided.slice(0, 20)] };
+  const suggestions = () => db.from("guest_requests").select(REQUEST_COLUMNS).eq("client_id", clientId).eq("gig_id", gigId).eq("kind", "collab");
+  const [pending, decided] = await Promise.all([
+    rows(suggestions().eq("status", "pending").order("created_at", { ascending: true }).limit(300), "load suggestions"),
+    rows(suggestions().neq("status", "pending").order("decided_at", { ascending: false, nullsFirst: false }).limit(20), "load decided suggestions"),
+  ]);
+  return { token, suggestions: [...(pending ?? []), ...(decided ?? [])].map((row) => toGuestRequest(row as Record<string, unknown>)) };
 }
 
 const importTrack = (track: GuestTrack) => ({
@@ -374,6 +406,26 @@ export async function guestView(db: Db, token: string, guest: GuestIdentity): Pr
 export type Enrich = (track: GuestSubmit["track"]) => Promise<{ bpm: number | null; musical_key: string | null; camelot_label: string | null }>;
 
 const ENRICH_TIMEOUT_MS = 6000;
+const NO_READING = { bpm: null, musical_key: null, camelot_label: null };
+
+/**
+ * A guest's track reading. A cached one is free. A lookup can call paid
+ * providers (SoundNet on RapidAPI), and anyone holding the link can ask, so
+ * lookups count on the shared daily counter per link
+ * (`GUEST_LOOKUPS_PER_LINK_DAILY`, default 40) and for the site
+ * (`GUEST_LOOKUPS_SITE_DAILY`, default 400); over either, or on Vercel
+ * without the counter, the request goes in without BPM/key.
+ */
+async function guestReading(token: string, track: GuestSubmit["track"], enrich: Enrich): ReturnType<Enrich> {
+  const cached = await getCachedTrackAnalysis(track.id).catch(() => null);
+  if (cached && ((cached.bpm != null && cached.musicalKey != null) || isFreshNegativeCache(cached))) {
+    return { bpm: cached.bpm, musical_key: cached.musicalKey, camelot_label: cached.camelot?.label ?? null };
+  }
+  const allowed =
+    (await takeDailyRun(`guest-lookup:${hashKey(token)}`, int(process.env.GUEST_LOOKUPS_PER_LINK_DAILY, 40), { paid: true })) &&
+    (await takeDailyRun("guest-lookup", int(process.env.GUEST_LOOKUPS_SITE_DAILY, 400), { paid: true }));
+  return allowed ? enrich(track) : NO_READING;
+}
 
 export const enrichWithPipeline: Enrich = async (track) => {
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), ENRICH_TIMEOUT_MS));
@@ -434,7 +486,7 @@ export async function submitGuest(
     throw new GuestError(429, tooFast(what, retryAfterMs), retryAfterMs);
   }
 
-  const reading = await enrich(input.track);
+  const reading = await guestReading(token, input.track, enrich);
   const track: GuestTrack = {
     spotify_id: input.track.id,
     name: input.track.name,
