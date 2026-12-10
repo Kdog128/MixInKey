@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialPerformState, perform, playingIndex, toPerformTrack, upNextIndex, type PerformAction, type PerformState } from "@/lib/perform/state";
+import { initialPerformState, perform, playingIndex, runningOrderMark, toPerformTrack, upNextIndex, type PerformAction, type PerformState } from "@/lib/perform/state";
 import type { SetlistTrack } from "@/lib/setlist";
 
 const row = (name: string, bpm = 124, camelot = "8A"): SetlistTrack => ({
@@ -53,6 +53,15 @@ describe("perform state", () => {
     ]);
     expect(events[1]).toMatchObject({ id: "e2", at: 1_001_000, source: "manual", spotify_id: "id-A", track: { name: "A", bpm: 124, camelot_label: "8A", duration_ms: 300_000 } });
     expect(events[0].payload).toEqual({ tracks: 5 });
+  });
+
+  it("marks the running order Playing / Next only while the set is going", () => {
+    const going = run([{ type: "next" }, { type: "next" }]).state;
+    expect(going.order.map((_, i) => runningOrderMark(going, i))).toEqual(["Played", "Playing", "Next", null, null]);
+    const ended = perform(going, { type: "end" }, { at: 2e6, newId: () => "x" }).state;
+    expect(ended.endedAt).not.toBeNull();
+    // An ended set has played what it played; nothing is playing or next.
+    expect(ended.order.map((_, i) => runningOrderMark(ended, i))).toEqual(["Played", "Played", null, null, null]);
   });
 
   it("next on the last track does nothing", () => {
