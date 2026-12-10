@@ -8,7 +8,7 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | --- | --- | --- | --- |
 | `model.ts` | both | API shapes (`DigView`, `PoolTrack`, `BenchTrack`, `ResearchRunView`), row mapping, sizes | `POOL_SIZE`, `BENCH_TARGET`, `BENCH_MIN`, `POLL_MS`, `toDigTrack`, `toRunView`, `trackLine` |
 | `copy.ts` | both | Error codes (status + "research is paused" copy) and Krate-voice toasts | `DIG_ERRORS`, `digError`, `TOASTS` |
-| `brief.ts` | both | Brief settings schema (Krate's + popularity + wanted tracks), chips, example briefs, auto-title, summary | `briefSettingsSchema`, `EXAMPLE_BRIEFS`, `autoTitle`, `settingsSummary` |
+| `brief.ts` | both | Brief settings schema (Krate's + popularity + wanted tracks), chips, example briefs, auto-title, summary, the wanted-track search's Enter guard | `briefSettingsSchema`, `EXAMPLE_BRIEFS`, `autoTitle`, `settingsSummary`, `cancelsBriefSubmit` |
 | `taste.ts` | both | Krate's 10 quiz questions, learned signals, prompt lines, ranking weights, fingerprint | `QUIZ`, `learnFromReaction`, `tasteFragments`, `tasteWeights`, `learnedView`, `tasteBody` |
 | `vibe.ts` | both | Seed-one-track flow: 6 emoji questions → brief + settings | `VIBE_QUESTIONS`, `vibeBrief` |
 | `sort.ts` | both | The pool's four orders | `sortPool`, `POOL_SORTS` |

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   autoTitle,
   briefSettingsSchema,
+  cancelsBriefSubmit,
   EXAMPLE_BRIEFS,
   GENRE_CHIPS,
   popularityLabel,
@@ -89,5 +90,17 @@ describe("settingsSummary", () => {
       "Leaning mainstream",
       "Mainstream",
     ]);
+  });
+});
+
+describe("cancelsBriefSubmit", () => {
+  it("cancels Enter in the brief's track search, so it never submits the brief and starts paid research", () => {
+    expect(cancelsBriefSubmit({ key: "Enter" })).toBe(true);
+    expect(cancelsBriefSubmit({ key: "Enter", isComposing: false })).toBe(true);
+  });
+
+  it("leaves other keys and an input method's composing Enter alone", () => {
+    for (const key of ["ArrowDown", "ArrowUp", "Escape", "a", " ", "Tab"]) expect(cancelsBriefSubmit({ key })).toBe(false);
+    expect(cancelsBriefSubmit({ key: "Enter", isComposing: true })).toBe(false);
   });
 });
