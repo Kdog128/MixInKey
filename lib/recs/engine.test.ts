@@ -8,7 +8,8 @@ import { getRecommendations, type RecsSource } from "@/lib/recs/engine";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2, type FixtureTrack } from "@/lib/recs/mock/fixtures";
 import { mockProviders, toCacheRow } from "@/lib/recs/mock/providers";
 import { noSignals, PERSONAL, type PersonalSignals } from "@/lib/recs/personal";
-import { blendScore, bpmFit, energyFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, SOURCE_PRIORITY, type NextTrackSeed } from "@/lib/recs/next-track";
+import { blendScore, bpmFit, energyFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, SOURCE_PRIORITY, styleTags, type NextTrackSeed } from "@/lib/recs/next-track";
+import { foldText } from "@/lib/recs/normalize";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 const seedOf = (id: string): NextTrackSeed => {
@@ -330,6 +331,20 @@ describe("getRecommendations", () => {
       const cold = { ...noSignals(), artists: { [both.artist.split(",")[0].trim().toLowerCase()]: -4 } };
       const demoted = (await run(cold)).tracks.find((t) => t.spotify_id === both.spotify_id)!;
       expect(demoted.score).toBeCloseTo(both.score - PERSONAL.artistCap, 3);
+    });
+
+    it("a style the DJ leans away from demotes an AI pick, and one they lean into lifts it", async () => {
+      const [first] = (await cacheAiPicks()).picks;
+      const tags = await styleTags(mockProviders, { id: first.spotify_id, artist: first.artist });
+      expect(tags.length).toBeGreaterThan(0);
+      const lean = (score: number) => ({ ...noSignals(), styles: Object.fromEntries(tags.map((tag) => [foldText(tag), score])) });
+      const score = async (personal?: PersonalSignals) =>
+        (await run(personal, ["agent"])).tracks.find((t) => t.spotify_id === first.spotify_id)!;
+      const plain = await score();
+      expect((await score(lean(-5))).score).toBeCloseTo(plain.score - PERSONAL.styleCap, 3);
+      const warm = await score(lean(5));
+      expect(warm.score).toBeCloseTo(Math.min(1, plain.score + PERSONAL.styleCap), 3);
+      expect(warm.reason).toMatch(/You lean into /);
     });
   });
 

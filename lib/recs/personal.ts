@@ -17,7 +17,7 @@
  * The reason names the strongest signal that lifts it ("You 🔥'd Duskline");
  * negative taste only lowers a pick, unremarked.
  *
- * Used by `next-track.ts` (grading), the next-track route
+ * Used by `next-track.ts` (grading), `engine.ts` (AI picks), the next-track route
  * (`loadPersonalSignals`) and `app/api/recommendations/react` (`recordReaction`).
  */
 import { getTaste, type Db } from "@/lib/dig/store";
