@@ -1,6 +1,6 @@
 -- Assertions for the recommendation engine's server-only tables
 -- (20261209010000_playlist_scan_cache.sql, 20261209030000_recs_research.sql,
--- 20261210010000_recs_golden.sql, 20261210020000_recs_reaction_locks.sql). Run by qa/db/test-migrations.sh after
+-- 20261210010000_recs_golden.sql, 20261210020000_recs_record_reaction.sql). Run by qa/db/test-migrations.sh after
 -- assertions.sql, with the same helpers (snapshot.sql). Uses its own rows.
 --
 -- Only the server touches these tables, with the secret key (service_role,
@@ -16,7 +16,7 @@ select qa.headers('{}');
 
 select qa.ok(
   'recs structure: RLS on, no policies, on every recs table',
-  count(*) = 8 and bool_and(c.relrowsecurity) and not bool_or(exists (
+  count(*) = 7 and bool_and(c.relrowsecurity) and not bool_or(exists (
     select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname
   )),
   string_agg(format('%s rls=%s', c.relname, c.relrowsecurity), '; ')
@@ -24,7 +24,7 @@ select qa.ok(
   from pg_class c
  where c.relnamespace = 'public'::regnamespace
    and c.relname in ('playlist_scan_cache', 'dj_sets', 'recs_research_cache', 'recs_ai_usage',
-                     'recs_golden_seeds', 'recs_golden_ratings', 'recs_golden_runs', 'recs_reaction_locks')
+                     'recs_golden_seeds', 'recs_golden_ratings', 'recs_golden_runs')
    and c.relkind = 'r';
 
 select qa.ok(
@@ -32,6 +32,13 @@ select qa.ok(
   has_function_privilege('service_role', 'public.recs_ai_take_run(text, integer)', 'execute')
   and not has_function_privilege('anon', 'public.recs_ai_take_run(text, integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.recs_ai_take_run(text, integer)', 'execute')
+);
+
+select qa.ok(
+  'recs structure: recs_record_reaction runs for the server only',
+  has_function_privilege('service_role', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, timestamptz)', 'execute')
+  and not has_function_privilege('anon', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, timestamptz)', 'execute')
+  and not has_function_privilege('authenticated', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, timestamptz)', 'execute')
 );
 
 -- ─── 2. The server (service_role) reads and writes ──────────────────────────
@@ -70,10 +77,53 @@ select qa.scalar_is(
   $$select string_agg(public.recs_ai_take_run('qa-scope', 2)::text, ',' order by n) from generate_series(1, 3) n$$,
   'true,true,false'
 );
-select qa.succeeds(
-  'recs server: takes a reaction lease',
-  $$insert into public.recs_reaction_locks (client_id, spotify_id, token, expires_at)
-    values ('qa-client', 'qa-track', gen_random_uuid(), now() + interval '5 seconds')$$
+select qa.scalar_is(
+  'recs server: saves a 🔥 and its learning together',
+  $$select public.recs_record_reaction('qa-client', 'qa-track', '{}',
+      '{"reaction": "fire", "track_key": "t::a", "title": "T", "artist": "A", "track": {"applied": {"artists": {"a": 1}, "styles": {}}}}',
+      '{"artists": {"a": 1}, "styles": {}, "notes": []}', null)::text$$,
+  'true'
+);
+select qa.scalar_is(
+  'recs server: the row (with what it taught) and the taste are both saved',
+  $$select count(*) || ' ' || min(r.track->'applied'->'artists'->>'a') || ' ' || min(t.learned->'artists'->>'a')
+      from public.track_reactions r join public.taste_profiles t using (client_id)
+     where r.client_id = 'qa-client' and r.context = 'recs' and r.spotify_id = 'qa-track'$$,
+  '1 1 1'
+);
+select qa.scalar_is(
+  'recs server: a 🔥 worked out from a stale read (a double tap) saves nothing',
+  $$select public.recs_record_reaction('qa-client', 'qa-track', '{}',
+      '{"reaction": "fire", "track_key": "t::a", "title": "T", "artist": "A", "track": {}}',
+      '{"artists": {"a": 2}, "styles": {}, "notes": []}', null)::text$$,
+  'false'
+);
+select qa.scalar_is(
+  'recs server: a take-back from a stale taste saves nothing',
+  $$select public.recs_record_reaction('qa-client', 'qa-track',
+      (select array_agg(id) from public.track_reactions where client_id = 'qa-client'),
+      null, '{"artists": {}, "styles": {}, "notes": []}', '2000-01-01T00:00:00Z')::text$$,
+  'false'
+);
+select qa.scalar_is(
+  'recs server: stale saves changed nothing',
+  $$select count(*) || ' ' || min(t.learned->'artists'->>'a')
+      from public.track_reactions r join public.taste_profiles t using (client_id) where r.client_id = 'qa-client'$$,
+  '1 1'
+);
+select qa.scalar_is(
+  'recs server: a take-back from a current read removes the row and its learning',
+  $$select public.recs_record_reaction('qa-client', 'qa-track',
+      (select array_agg(id) from public.track_reactions where client_id = 'qa-client'),
+      null, '{"artists": {}, "styles": {}, "notes": []}',
+      (select updated_at from public.taste_profiles where client_id = 'qa-client'))::text$$,
+  'true'
+);
+select qa.scalar_is(
+  'recs server: after the take-back, no row and no learning are left',
+  $$select (select count(*) from public.track_reactions where client_id = 'qa-client') || ' '
+    || (select learned->>'artists' from public.taste_profiles where client_id = 'qa-client')$$,
+  '0 {}'
 );
 
 reset role;
@@ -97,11 +147,9 @@ select qa.denied(
 );
 select qa.row_count('recs anon: deleting ratings changes 0 rows', $$delete from public.recs_golden_ratings$$, 0);
 select qa.denied('recs anon: can''t take an AI run', $$select public.recs_ai_take_run('qa-scope', 100)$$);
-select qa.row_count('recs anon: reads no reaction leases', $$select * from public.recs_reaction_locks$$, 0);
 select qa.denied(
-  'recs anon: can''t take a reaction lease',
-  $$insert into public.recs_reaction_locks (client_id, spotify_id, token, expires_at)
-    values ('qa-client', 'other', gen_random_uuid(), now())$$
+  'recs anon: can''t save a reaction through the server''s function',
+  $$select public.recs_record_reaction('qa-client', 'x', '{}', null, null, null)$$
 );
 
 reset role;
@@ -136,17 +184,8 @@ exception when check_violation then
 end
 $$;
 
-do $$
-begin
-  insert into public.recs_reaction_locks (client_id, spotify_id, token, expires_at)
-  values ('qa-client', 'qa-track', gen_random_uuid(), now() + interval '5 seconds');
-  perform qa.ok('recs constraint: one reaction lease per visitor and track', false, 'insert succeeded');
-exception when unique_violation then
-  perform qa.ok('recs constraint: one reaction lease per visitor and track', true);
-end
-$$;
-
 delete from public.recs_golden_ratings where seed_id = 'qa-seed';
 delete from public.recs_golden_runs where engine = 'qa';
 delete from public.recs_ai_usage where scope = 'qa-scope';
-delete from public.recs_reaction_locks where client_id = 'qa-client';
+delete from public.track_reactions where client_id = 'qa-client';
+delete from public.taste_profiles where client_id = 'qa-client';
