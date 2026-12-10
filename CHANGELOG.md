@@ -61,6 +61,14 @@ Kdog128/MixInKey#24, branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey
 - New in 6b: `lib/graveyard/` (+ README), `lib/review/share.ts` + `share-store.ts`, `lib/mix-embed.ts`, `lib/backup/` (+ README); routes `/api/graveyard`, `/api/graveyard/archive`, `/api/gigs/[id]/share`, `/api/share/[token]`, `/api/backup`, `/api/backup/import`, `/api/backup/token`, `/api/backup/pull/[token]`; pages `/review/graveyard`, `/t/[token]`, `/s/[token]`, `/settings`.
 - New: `lib/review/` (`log.ts`, `review.ts`, `patterns.ts`, `feed.ts`, `store.ts`, `patterns-store.ts`, `client.ts`), routes `GET/PUT /api/gigs/[id]/review` and `GET /api/review`, `components/review/`, `flushPerformLog` in `lib/perform/use-perform-log.ts`, `CamelotWheel`'s `legend` / `children` props and `camelotWheelPoint`. Mock mode seeds five past nights with perform logs, reactions and ratings.
 
+### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
+
+#### Fixed
+
+- **Recommended Next** on the Set Planner only suggested tracks from the cache, with no reason. It now uses the same engine and sources as What's Next (DJ sets, Beatport charts, playlists, Last.fm, then the cache) and never suggests a track already in the set. Each pick says why, with its source badge and Tracklist/Beatport links.
+- The dice steps through the picks, then looks wider for new ones. When there's nothing, the card says why instead of "No suggestions found in the cache".
+- Dragging the last track's BPM in the Energy Arc asks for new suggestions once it settles, not at every step.
+
 ### Phase 5 — Perform
 
 Kdog128/MixInKey#23 (stacked on Kdog128/MixInKey#22). Built in three passes: Perform mode (5a), the live visualizer and crowd screen (5b), guest requests, crowd reactions, the party playlist and Chill mode (5c).

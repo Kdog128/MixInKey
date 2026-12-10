@@ -25,11 +25,14 @@ export const COMPATIBLE_TRACK_ROW_GRID_CLASS =
 export function CompatibleTrackRow({
   track,
   from,
+  detail,
   actions,
   className,
 }: {
   track: CompatibleTrackDisplay;
   from: MixBadgeTrack;
+  /** Full-width line under the row, aligned with the title, e.g. why the track was suggested. */
+  detail?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
@@ -43,6 +46,7 @@ export function CompatibleTrackRow({
       className={cn(
         COHESIVE_INNER_CARD_CLASS,
         "relative px-3 py-4 min-w-0 flex items-center gap-2 sm:gap-0",
+        detail != null && "flex-wrap",
         COMPATIBLE_TRACK_ROW_GRID_CLASS,
         backdrop.className,
         className
@@ -108,6 +112,8 @@ export function CompatibleTrackRow({
           {actions}
         </div>
       ) : null}
+
+      {detail != null && <div className="basis-full min-w-0 pl-14 sm:col-[2/-1] sm:pl-0">{detail}</div>}
     </div>
   );
 }
