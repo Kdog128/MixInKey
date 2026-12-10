@@ -15,7 +15,7 @@ The `/studio` page (Phase 17): split two tracks into stems in the browser, lay t
 | `stretch.ts` | Time-stretch and pitch-shift with formant compensation (Signalsmith Stretch, offline AudioWorklet). | `stretch` |
 | `mix.ts`, `render.ts` | Mixing, the peak limiter, the mashup and edit renders, the WAV download. | `renderMashup`, `renderEdit`, `downloadWav` |
 | `wav.ts`, `naming.ts` | 16/24-bit WAV with INFO tags; export names with BPM and key (pure, import-free). | `encodeWav`, `exportFileName` |
-| `assist.ts` | Assist input and output schemas, validation, rule-based ideas (pure). | `AssistInputSchema`, `validateSuggestions`, `ruleBasedSuggestions` |
+| `assist.ts` | Assist input and output schemas, validation, rule-based ideas, and which input a response belongs to (pure). | `AssistInputSchema`, `validateSuggestions`, `ruleBasedSuggestions`, `assistInputKey`, `currentSuggestions` |
 | `fixtures.ts` | Synthesized test songs with a known BPM, key and arrangement (import-free). | `renderFixture`, `STUDIO_FIXTURES` |
 | `use-studio-track.ts`, `use-track-analysis.ts`, `use-preview.ts` | Page hooks: a deck, its grid and sections, the preview voice. | `useStudioTrack`, `useTrackAnalysis`, `usePreview` |
 
