@@ -22,7 +22,7 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `job.ts` | server | The worker's machinery: claimed-run state with lease-checked saves, verification into pool/bench, searches with heartbeats (saved on the run, then checked against the caps, before they're paid for), mock pacing | `Job`, `verifyFromCursor`, `runSearches`, `CapReached` |
 | `refill.ts` | server | Bench refills: recommendation engine → leftovers → one small search; pool top-up | `queueRefill`, `stepRefill` |
 | `pool.ts` | server | Reactions, lock, promote, reorder/sort | `reactToTrack`, `setLocked`, `promoteFromBench`, `reorderPool` |
-| `bench.ts` | server | Pool stays at 50, bench stays ranked | `topUpPool`, `rankBench` |
+| `bench.ts` | server | Pool stays at 50, bench stays ranked; reorders write positions only, in one statement (`dig_renumber`) | `topUpPool`, `rankBench`, `renumber` |
 | `caps.ts` | server | Daily caps (checked when a dig starts, and again with the run counted just before it searches), `GET /api/dig/status`, brief cache | `digStatus`, `checkCaps`, `overCaps`, `briefHash`, `findCachedRun` |
 | `store.ts` | server | Data access, always scoped by client_id; `needs_migration` errors | `loadDigView`, `getTaste`, `claimRun`, `digSummaries` |
 | `schedule.ts`, `http.ts` | server | `after()` + self-fetch between steps; route plumbing | `runInBackground`, `requestNextStep`, `withDigDb`, `digForGigPage` |
@@ -97,7 +97,7 @@ ReccoBeats' audio features carry energy and danceability (0–1); `lib/reccobeat
 
 ## Database
 
-Phase 1's tables plus `supabase/migrations/20261209030500_dig_research_state.sql` (add-only: `research_runs.candidates`, `cursor`, `searches`, `cached_from`, two indexes). Until they're applied every Dig route answers 503 `needs_migration` (logged once), `GET /api/gigs/[id]` returns the gig with `dig: null` + `dig_error`, `GET /api/gigs` returns `dig: null` per gig, and `GET /api/dig/status` reports `paused` with `needs_migration`. Nothing else in the app depends on them.
+Phase 1's tables plus `supabase/migrations/20261209030500_dig_research_state.sql` (add-only: `research_runs.candidates`, `cursor`, `searches`, `cached_from`, two indexes). Until they're applied every Dig route answers 503 `needs_migration` (logged once), `GET /api/gigs/[id]` returns the gig with `dig: null` + `dig_error`, `GET /api/gigs` returns `dig: null` per gig, and `GET /api/dig/status` reports `paused` with `needs_migration`. Nothing else in the app depends on them. `20261210000000_dig_renumber.sql` adds `dig_renumber`, which reorders a pool or bench in one statement; until it's applied, `renumber` falls back to one update per moved row (logged once).
 
 ## Tests
 
