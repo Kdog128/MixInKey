@@ -108,6 +108,30 @@ describe("findMashups: style lookups", () => {
   });
 });
 
+describe("findMashups: cache rows", () => {
+  const cacheRow = (over: Record<string, unknown>) => ({
+    spotify_id: "x", artist: "A", title: "T", bpm: 126, musical_key: null, camelot_label: null, source: null, popularity: null,
+    genres: [], artwork_url: null, release_date: null, cached_at: null, lookup_attempted_at: null, essentia_attempted_at: null,
+    ...over,
+  });
+  const noTraits = { async traits() { return new Map(); } };
+
+  it("reads a row's key from musical_key when it has no Camelot label", async () => {
+    const pool = [cacheRow({ spotify_id: "minor-key", artist: "Keyed Artist", title: "Minor Key Tool", musical_key: "Am", genres: ["tech house"] })];
+    const result = await findMashups({ want: "vocals", seed: SEED }, { providers: providers({ recs: { ...mockProviders, cachePool: async () => pool } }) });
+    expect(result.matches.find((m) => m.track.title === "Minor Key Tool")?.track.camelot).toBe("8A");
+  });
+
+  it("fills a recommendation's missing genres from its cache row", async () => {
+    // The engine picks Concrete Bloom for DON'T BELIEVE IT; its cache row is tagged tech house. No traits.
+    const seed = { spotify_id: "mock-dont-believe-it", title: "DON’T BELIEVE IT", artist: "John Summit, Absolutely", bpm: 126, camelot: "8A", genres: ["tech house"] };
+    const result = await findMashups({ want: "instrumentals", seed }, { providers: providers(noTraits) });
+    const bloom = result.matches.find((m) => m.track.title === "Concrete Bloom")!;
+    expect(bloom.from).toBe("recs");
+    expect(bloom.genres).toEqual(["tech house"]);
+  });
+});
+
 describe("findMashups: instrumentals for a vocal", () => {
   it("prefers ready-made instrumentals and tools, shifts the vocal onto the instrumental's key, and keeps vocal tracks (the Studio splits stems)", async () => {
     const result = await findMashups({ want: "instrumentals", seed: SEED }, { providers: providers() });

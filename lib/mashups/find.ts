@@ -112,6 +112,13 @@ export async function findMashups(
   for (const p of outcome.tracks) {
     add({ spotify_id: p.spotify_id, title: p.name, artist: p.artist, bpm: p.bpm, camelot: p.camelot, image: p.image, genres: [], from: "recs", reason: p.reason });
   }
+  // A recs pick that's also in the cache takes the cache row's genres (the engine's picks carry none).
+  for (const row of pool) {
+    const pick = candidates.get(row.spotify_id);
+    if (pick && pick.genres.length === 0 && row.genres?.length) pick.genres = row.genres;
+  }
+  /** A cache row's key: its Camelot label, else its musical key ("Am"). */
+  const rowKey = (row: (typeof pool)[number]) => parseMusicalKeyString(row.camelot_label || row.musical_key || "");
   /** How the vocal sits on the instrumental, either way round; null when no ±3 shift fits. */
   const keyFit = (key: CamelotKey, bpm: number) => (want === "vocals" ? vocalKeyFit(seedKey, key, bpm) : vocalKeyFit(key, seedKey, seed.bpm));
 
@@ -120,7 +127,7 @@ export async function findMashups(
   const eligible = pool.filter((row) => {
     if (!row.title || !row.artist || row.bpm == null || !row.spotify_id || row.spotify_id === seed.spotify_id) return false;
     if (candidates.has(row.spotify_id) || Math.abs(row.bpm - seed.bpm) > MAX_BPM_GAP) return false;
-    const key = row.camelot_label ? parseMusicalKeyString(row.camelot_label) : null;
+    const key = rowKey(row);
     return key != null && keyFit(key, row.bpm) != null;
   });
   const lookup = createLimiter(STYLE_LOOKUPS);
@@ -132,7 +139,7 @@ export async function findMashups(
       title: row.title,
       artist: row.artist,
       bpm: row.bpm,
-      camelot: row.camelot_label,
+      camelot: rowKey(row)?.label ?? null,
       image: row.artwork_url,
       genres: row.genres ?? [],
       from: "cache",

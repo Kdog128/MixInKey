@@ -106,18 +106,35 @@ export function MashupIdeaList({ ideas, onRemoved, gigId }: { ideas: MashupIdea[
 }
 
 /** The gig page's mashup ideas: saved to the gig or to its linked set. */
-export function GigMashupIdeasCard({ gigId }: { gigId: string }) {
+export function GigMashupIdeasCard({
+  gigId,
+  setIds,
+}: {
+  gigId: string;
+  /** The gig's linked sets; linking or unlinking one reloads the list. */
+  setIds: readonly string[];
+}) {
+  const setKey = setIds.join(",");
   const [ideas, setIdeas] = useState<MashupIdea[] | null>(null);
   const [state, setState] = useState<"ready" | "unavailable" | string>("ready");
 
   useEffect(() => {
+    let current = true;
     fetchIdeas({ gigId })
-      .then(setIdeas)
+      .then((loaded) => {
+        if (!current) return;
+        setState("ready");
+        setIdeas(loaded);
+      })
       .catch((err: unknown) => {
+        if (!current) return;
         setIdeas([]);
         setState(isGigsUnavailable(err) ? "unavailable" : err instanceof Error ? err.message : "Couldn't load mashup ideas");
       });
-  }, [gigId]);
+    return () => {
+      current = false;
+    };
+  }, [gigId, setKey]);
 
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-mashups-title">

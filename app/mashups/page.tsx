@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { MashupFinder } from "@/components/mashups/mashup-finder";
 import { MashupIdeaList } from "@/components/mashups/mashup-ideas";
@@ -16,6 +16,9 @@ export default function MashupsPage() {
   const [targets, setTargets] = useState<SaveTargets>({ gigs: [], sets: [], initial: null });
   const [ideas, setIdeas] = useState<MashupIdea[] | null>(null);
   const [ideasNote, setIdeasNote] = useState<string | null>(null);
+  /** Set once a save works: the table exists, so a slower failed load mustn't hide the list. */
+  const savedOnce = useRef(false);
+  const savedIds = useMemo(() => new Set((ideas ?? []).map((i) => i.id)), [ideas]);
 
   useEffect(() => {
     document.title = "Mashups | MixInKey";
@@ -28,9 +31,11 @@ export default function MashupsPage() {
       })
     );
     fetchIdeas()
-      .then(setIdeas)
+      // Ideas saved before the list arrived stay first; the loaded ones follow, without duplicates.
+      .then((loaded) => setIdeas((current) => (current ? [...current, ...loaded.filter((l) => !current.some((c) => c.id === l.id))] : loaded)))
       .catch((err: unknown) => {
-        setIdeas([]);
+        setIdeas((current) => current ?? []);
+        if (savedOnce.current) return;
         setIdeasNote(
           isGigsUnavailable(err)
             ? "Saving ideas needs a database update that hasn't been applied to this site yet. The finder works."
@@ -51,7 +56,9 @@ export default function MashupsPage() {
         />
         <MashupFinder
           targets={targets}
+          savedIds={savedIds}
           onSaved={(idea) => {
+            savedOnce.current = true;
             // A save that works means the table is there: drop an earlier load error and show the list.
             setIdeasNote(null);
             setIdeas((current) => [idea, ...(current ?? [])]);

@@ -171,6 +171,12 @@ Phases 10–18 come from a second brief, "MixInKey — additional phases (append
   - **Idea card label:** it printed the instrumental's key as where the vocal lands. `shiftedVocalKey()` applies the saved shift to the vocal's key (3B −1 → 8B, not 8A). The mock demo can't show the difference, since 3A −1 is 8A, so it's covered by a unit test.
   - **Load error after a save:** after a failed load, a successful save still hid the list behind the error. The save now clears it.
   - **Style lookups:** on a cold instance the finder asked Last.fm about every untagged cache row, even ones 27 BPM off. It now pre-filters by tempo, key fit and id, and runs at most 4 lookups at a time (`createLimiter` from `lib/recs/limiter`).
+- 2026-12-10T00:34Z [phase-16] Five more Macroscope findings on #33, all real, fixed on the same branch (Kdog128/MixInKey#67). Each reproduced on the earlier code first, by a browser check or a unit test that fails there:
+  - **Saved status:** after the idea was removed, its match row kept "Saved to …". The row now derives its status from the page's current ideas (`savedIds`), so it offers **Save idea** again.
+  - **Late first load:** a slow initial load replaced ideas saved meanwhile (0 left; now 1). The load merges by id behind them, and a failed load after a save keeps the list.
+  - **Gig card and linked sets:** the card refetches when the gig's linked set ids change (`setIds`), and ignores answers from an earlier request. Unlinking the set now drops its ideas: 1 → 0, where it stayed 1.
+  - **Cache row keys:** rows with only `musical_key` (e.g. "Am") were dropped. The key now falls back to it.
+  - **Genres on duplicates:** an engine pick that's also cached kept `genres: []` and missed the shared-genre points. It takes the cache row's genres.
 
 ## Compatibility dashboard (agent `mixinkey/compatibility-dashboard`)
 

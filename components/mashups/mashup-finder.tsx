@@ -34,7 +34,16 @@ async function fetchFeatures(track: TrackResult): Promise<Features | null> {
 }
 
 /** Pick a track and what you need for it; the other half of the mashup, ranked, with saving to a gig or set. */
-export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSaved: (idea: MashupIdea) => void }) {
+export function MashupFinder({
+  targets,
+  savedIds,
+  onSaved,
+}: {
+  targets: SaveTargets;
+  /** Ideas that exist now (the page's list), so a removed idea can be saved again. */
+  savedIds: ReadonlySet<string>;
+  onSaved: (idea: MashupIdea) => void;
+}) {
   const [want, setWant] = useState<Want>("vocals");
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<FindResult | null>(null);
@@ -178,7 +187,7 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
           {result.matches.length > 0 && (
             <ul className="flex flex-col gap-2" aria-labelledby="matches-title">
               {result.matches.map((match) => (
-                <MashupMatchRow key={match.track.spotify_id ?? match.track.title} match={match} result={result} targets={targets} onSaved={onSaved} />
+                <MashupMatchRow key={match.track.spotify_id ?? match.track.title} match={match} result={result} targets={targets} savedIds={savedIds} onSaved={onSaved} />
               ))}
             </ul>
           )}

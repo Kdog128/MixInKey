@@ -23,6 +23,11 @@ Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `m
 - An idea card showed the instrumental's key as where the shifted vocal lands. It now shows the vocal's actual key after the shift (e.g. 3B −1 → 8B over an 8A beat).
 - If Saved ideas failed to load, saving a new idea still left the error showing. The list now appears.
 - On a large cache, the finder asked Last.fm about tracks that could never match. It now looks up only tracks within 3 BPM and a fitting key, four at a time.
+- After you removed a saved idea, its match still said "Saved to …" and couldn't be saved again. It offers **Save idea** again.
+- An idea saved while Saved ideas was still loading could vanish when the list arrived. It stays.
+- Linking or unlinking a set on a gig now updates the gig's Mashup ideas right away, without a reload.
+- Cached tracks with a musical key but no Camelot label were never offered. Their key is read now.
+- A recommended track that's also in your cache gets the cache's genres, so it scores the shared-genre points it should.
 
 ### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
 
