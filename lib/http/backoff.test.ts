@@ -115,6 +115,19 @@ describe("providerFetch", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("doesn't retry once another call has opened the circuit during the wait", async () => {
+    const clock = fakeClock();
+    const calls = answers([429, { "retry-after": "1" }], 200);
+    vi.mocked(backoffClock.sleep).mockImplementationOnce(async (ms) => {
+      clock.advance(ms);
+      coolDown("deezer", 30_000); // a concurrent call gave up meanwhile
+    });
+    const res = await providerFetch("deezer", "https://api.deezer.com/search?q=x");
+    expect(isCircuitResponse(res)).toBe(true);
+    expect(res.headers.get("retry-after")).toBe("30");
+    expect(calls).toHaveLength(1);
+  });
+
   it("closes the circuit when the cooldown ends", async () => {
     const clock = fakeClock();
     const calls = answers([429, { "retry-after": "1" }], [429, { "retry-after": "1" }], 200);

@@ -17,8 +17,10 @@
  *   that time is answered locally with a synthetic 429 (`Retry-After` = the
  *   time left, `x-mixinkey-circuit: open`) without touching the network — so
  *   each caller's existing "provider failed" branch runs and we stop
- *   hammering a provider that asked us to back off. The circuit closes by
- *   itself when the cooldown ends.
+ *   hammering a provider that asked us to back off. A call waiting to retry
+ *   checks it again before each attempt, so it stops too when another call
+ *   opened the circuit meanwhile. The circuit closes by itself when the
+ *   cooldown ends.
  * - **A timeout per attempt** (`timeoutMs`), combined with the caller's own
  *   `init.signal` (which spans every attempt).
  *
@@ -205,11 +207,11 @@ export async function providerFetch(
   options: BackoffOptions = {}
 ): Promise<Response> {
   const { attempts, baseMs, maxWaitMs, budgetMs, cooldownMs, retryOn, coolOn, timeoutMs } = { ...DEFAULTS, ...PROVIDER_BACKOFF[provider], ...options };
-  const left = cooldownLeft(provider);
-  if (left > 0) return circuitResponse(provider, left);
-
   let waited = 0;
   for (let attempt = 0; ; attempt++) {
+    // Before every request: another call may have opened the circuit while this one waited to retry.
+    const left = cooldownLeft(provider);
+    if (left > 0) return circuitResponse(provider, left);
     const signal = timeoutMs ? (init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)) : init.signal;
     const res = await fetch(input, { ...init, signal });
     if (!retryOn(res.status, attempt) && !coolOn(res.status)) return res;
