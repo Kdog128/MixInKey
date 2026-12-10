@@ -28,6 +28,7 @@
 import { agentRecommend, cachedAgentPicks, type AgentRequest } from "@/lib/recs/agent/run";
 import {
   recommendNextTracks,
+  sameRecording,
   SOURCE_BUDGET_MS,
   SOURCE_PRIORITY,
   type BlendContext,
@@ -127,12 +128,15 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
     if (known) {
       const best = pick.score > known.score ? pick : known;
       const other = best === pick ? known : pick;
-      // The winner's fields, plus evidence only the other had (its tracklist or Beatport link, its label).
-      const links = { ...other.links, ...best.links };
+      // The winner's fields, plus evidence only the other had: its tracklist (sets match by song), and its
+      // Beatport page and label only if it's the same recording (an Extended Mix's page isn't a remix's).
+      const same = best.spotify_id === other.spotify_id || sameRecording(best.name, other.name);
+      const tracklist = other.links?.tracklist;
+      const links = { ...(same ? other.links : tracklist ? { tracklist } : {}), ...best.links };
       merged[at] = {
         ...best,
         ...(Object.keys(links).length > 0 ? { links } : {}),
-        label: best.label ?? other.label,
+        ...(best.label == null && same && other.label ? { label: other.label } : {}),
         sources: credit(best.source, [...known.sources, ...pick.sources]),
         repeats: known.repeats + 1,
       };
