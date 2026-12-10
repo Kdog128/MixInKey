@@ -61,10 +61,16 @@ function record(kind, row) {
   console.log(kind, JSON.stringify(line));
 }
 
-/** Runs `fn` with `app/page.tsx` (and the config, when patched) restored afterwards, even on a crash. */
+/** What a scenario must put back even if it fails or is interrupted (a moved `node_modules/next`, a switched branch); run last first. */
+const undo = [];
+
+/** Runs `fn` with `undo` and then `files` restored afterwards: on success, on a crash and on Ctrl-C. */
 async function withRestore(files, fn) {
   const saved = files.map((file) => [file, readFileSync(file, "utf8")]);
-  const restore = () => saved.forEach(([file, text]) => writeFileSync(file, text));
+  const restore = () => {
+    while (undo.length) undo.pop()();
+    saved.forEach(([file, text]) => writeFileSync(file, text));
+  };
   process.once("SIGINT", () => (restore(), process.exit(130)));
   try {
     return await fn();
@@ -421,20 +427,30 @@ function git(...args) {
   return execFileSync("git", args, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
 }
 
-/** Refuses to switch branches over real edits; `next-env.d.ts` (rewritten by every build/dev) is reset. */
+/** Refuses to switch branches over real edits; `next-env.d.ts` (rewritten by every build/dev) is reset. Run before the bench's own edits. */
 function assertClean(what) {
   git("checkout", "--", "next-env.d.ts");
   if (git("status", "--porcelain", "--untracked-files=no")) throw new Error(`commit or stash first: ${what} switches branches`);
 }
 
+/** `git switch` with the bench's own edits set aside: `next-env.d.ts` and the fs-cache patch are reset, and the patch is reapplied on the other side. */
+function switchTo(...args) {
+  git("checkout", "--", "next-env.d.ts", "next.config.mjs");
+  git("switch", ...args);
+  if (opts["fs-cache"] === "off") fsCacheOff();
+}
+
+/** Switches back to `here` if a scenario stopped elsewhere. */
+const backTo = (here) => () => git("rev-parse", "--abbrev-ref", "HEAD") !== here && switchTo(here);
+
 /** Dev on another branch's code (in this checkout), then back on ours with its `.next/dev` left in place. */
 async function foreign(bundler) {
   const from = opts.from ?? "origin/murmur/phase-3-plan";
   const here = git("rev-parse", "--abbrev-ref", "HEAD");
-  assertClean("foreign");
   const before = panicLogs();
   rmSync(join(DIST, "dev"), { recursive: true, force: true });
-  git("switch", "--detach", from);
+  undo.push(backTo(here));
+  switchTo("--detach", from);
   let old;
   try {
     old = startNext("dev", bundler, { logFile: join(OUT, `foreign-old-${bundler}.log`) });
@@ -445,7 +461,7 @@ async function foreign(bundler) {
     record("stress", { scenario: "foreign-seed", bundler, from, oldStatuses, devMb: sizeMb(join(DIST, "dev")) });
   } finally {
     if (old && !old.exited) await stop(old);
-    git("switch", here);
+    backTo(here)();
   }
   const server = startNext("dev", bundler, { logFile: join(OUT, `foreign-${bundler}.log`) });
   const ready = await waitForOutput(server, /Ready in/);
@@ -462,23 +478,23 @@ async function foreign(bundler) {
 async function switchUnderDev(bundler, cycles) {
   const from = opts.from ?? "origin/murmur/phase-3-plan";
   const here = git("rev-parse", "--abbrev-ref", "HEAD");
-  assertClean("switch");
   const before = panicLogs();
+  undo.push(backTo(here));
   const server = startNext("dev", bundler, { logFile: join(OUT, `switch-${bundler}.log`) });
   await waitForOutput(server, /Ready in/);
   const rows = [];
   try {
     for (let cycle = 1; cycle <= cycles; cycle++) {
       await loadPages(PORT, ["/", "/gigs"]);
-      git("switch", "--detach", from);
+      switchTo("--detach", from);
       await delay(2000);
       const onOld = await loadPages(PORT, ["/", "/gigs", "/setlist"]);
-      git("switch", here);
+      switchTo(here);
       await delay(2000);
       rows.push({ cycle, onOld, back: await loadPages(PORT) });
     }
   } finally {
-    if (git("rev-parse", "--abbrev-ref", "HEAD") !== here) git("switch", here);
+    backTo(here)();
   }
   await stop(server);
   const restarted = startNext("dev", bundler, { logFile: join(OUT, `switch-restart-${bundler}.log`) });
@@ -497,11 +513,13 @@ async function modules(bundler) {
   const nextDir = join(ROOT, "node_modules/next");
   const backup = join(ROOT, "node_modules/.next-bench-backup");
   // pnpm links node_modules/next; moving the link away is what a reinstall does for a moment.
+  const relink = () => existsSync(backup) && execFileSync("mv", [backup, nextDir]);
+  undo.push(relink);
   execFileSync("mv", [nextDir, backup]);
   const missing = await loadPages(PORT, ["/gigs", "/setlist"]);
   setHeading("Compatibility modules");
   await delay(3000);
-  execFileSync("mv", [backup, nextDir]);
+  relink();
   await delay(3000);
   const relinked = await loadPages(PORT);
   await stop(server);
@@ -515,6 +533,7 @@ async function modules(bundler) {
 async function stress() {
   const scenario = positional[0];
   const cycles = Number(opts.cycles ?? 10);
+  if (scenario === "foreign" || scenario === "switch") assertClean(scenario);
   await withRestore([PAGE, CONFIG, LAYOUT], async () => {
     if (opts["fs-cache"] === "off") fsCacheOff();
     for (const bundler of BUNDLERS) {
@@ -570,7 +589,16 @@ function report() {
   console.log(`\nload (1 min) during runs: ${Math.min(...loads)}–${Math.max(...loads)}`);
   console.log("\n| Stress scenario | Turbopack | webpack |\n| --- | --- | --- |");
   const stressRows = rows("stress");
-  const bad = (row) => [row.statuses, row.afterRestart, row.devAfterBuild].flat().some((s) => s != null && s !== 200) || row.files?.length || row.lines?.length || row.broken?.length;
+  // "Clean" as docs/BUNDLER.md defines it, over everything a scenario recorded. Not counted: a refused
+  // second build (`codes`; the dist-dir lock working) and pages loaded while `next` was missing (`missing`).
+  const pages = (row) => [row.statuses, row.afterRestart, row.devAfterBuild, row.devStatuses, row.oldStatuses, row.warm, row.relinked, row.rows?.map((r) => [r.onOld, r.back])];
+  const panicked = (row) => [row.lines, row.files, row.victimPanic, row.panicB, row.buildPanic, row.restartPanic].some((list) => list?.length);
+  const bad = (row) =>
+    pages(row).flat(Infinity).some((s) => s != null && s !== 200) ||
+    [row.buildCode, row.buildUnderDev].some((code) => code != null && code !== 0) ||
+    row.festivalRendered === false ||
+    panicked(row) ||
+    row.broken?.length;
   for (const scenario of [...new Set(stressRows.map((row) => row.scenario))]) {
     const cell = (b) => {
       const list = stressRows.filter((row) => row.scenario === scenario && row.bundler === b);
