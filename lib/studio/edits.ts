@@ -56,14 +56,21 @@ function cut(segments: Segment[], from: number, to: number): Segment[] {
   });
 }
 
-/** Splits the first mix segment holding original `bar` so that bar stands alone; returns its index. */
+/**
+ * Splits the first mix segment holding original `bar` so that bar stands alone
+ * (keeping its roll or echo); returns its index. A bar that already stands
+ * alone with a roll is reused, so an echo-out can follow a roll on it.
+ */
 function isolate(segments: Segment[], bar: number): { segments: Segment[]; index: number } {
-  const i = segments.findIndex((s) => s.source === "mix" && !s.roll && bar >= s.from && bar < s.from + s.bars);
+  const i = segments.findIndex(
+    (s) => s.source === "mix" && (!s.roll || (s.from === bar && s.bars === 1)) && bar >= s.from && bar < s.from + s.bars
+  );
   if (i === -1) return { segments, index: -1 };
   const s = segments[i];
+  if (s.roll) return { segments, index: i };
   const parts: Segment[] = [
     { ...s, bars: bar - s.from },
-    { source: "mix", from: bar, bars: 1 },
+    { ...s, from: bar, bars: 1 },
     { ...s, from: bar + 1, bars: s.from + s.bars - bar - 1 },
   ];
   const kept = parts.filter((p) => p.bars > 0);
@@ -71,15 +78,24 @@ function isolate(segments: Segment[], bar: number): { segments: Segment[]; index
   return { segments: out, index: i + (bar > s.from ? 1 : 0) };
 }
 
+/** Phrase-sized loops: the longest of 8, 4, 2 or 1 bars that fits four times. */
+const loopUnit = (total: number) => [LOOP_BARS, 4, 2, 1].find((u) => u * 4 <= total) ?? 1;
+
+/** Bars a drum intro loops on a track of `total` bars (up to 4). */
+export const drumLoopBars = (total: number) => Math.min(4, loopUnit(total));
+
 /** The arrangement after applying `ops` in order to an untouched track of `total` bars. */
 export function arrange(total: number, ops: EditOp[]): Segment[] {
-  // Phrase-sized loops: the longest of 8, 4, 2 or 1 bars that fits four times.
-  const unit = [LOOP_BARS, 4, 2, 1].find((u) => u * 4 <= total) ?? 1;
+  const unit = loopUnit(total);
   let segments: Segment[] = [{ source: "mix", from: 0, bars: total }];
   for (const op of ops) {
     if (op.kind === "extend-intro") segments = [...loop("mix", 0, unit, op.bars), ...segments];
     if (op.kind === "extend-outro") segments = [...segments, ...loop("mix", total - unit, unit, op.bars)];
-    if (op.kind === "drum-intro") segments = [...loop("drums", op.from, Math.min(4, unit), op.bars), ...segments];
+    if (op.kind === "drum-intro") {
+      // Never loop past the track's end: those bars would render as silence.
+      const length = Math.min(drumLoopBars(total), total - op.from);
+      if (length >= 1) segments = [...loop("drums", op.from, length, op.bars), ...segments];
+    }
     if (op.kind === "cut") segments = cut(segments, op.from, op.to);
     if (op.kind === "loop-roll" || op.kind === "echo-out") {
       const { segments: split, index } = isolate(segments, op.bar);

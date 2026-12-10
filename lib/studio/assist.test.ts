@@ -92,6 +92,27 @@ describe("ruleBasedSuggestions", () => {
     expect(validateSuggestions({ suggestions: [raw({ vocalStart: 4, bars: 4, landing: 56 })] }, lateDrop)).toHaveLength(1);
   });
 
+  it("suggests no tease longer than A's vocal, and no drum intro that would loop past the end", () => {
+    const short: AssistInput = {
+      a: {
+        ...input.a,
+        bars: 64,
+        sections: [
+          { label: "groove", start: 0, bars: 61, vocals: false, drums: false },
+          { label: "outro", start: 61, bars: 3, vocals: true, drums: true }, // the only vocal: 3 bars, at the very end
+        ],
+      },
+      b: input.b,
+    };
+    const out = ruleBasedSuggestions(short);
+    expect(out.filter((s) => s.kind === "pair").map((s) => s.kind === "pair" && s.bars)).toEqual([3]); // no 4-bar tease
+    // A's first drums start at bar 62 of 64: a 4-bar drum loop doesn't fit, so no drum intro for A.
+    expect(out.some((s) => s.kind === "edit" && s.track === "a" && s.edit.kind === "drum-intro")).toBe(false);
+    expect(
+      validateSuggestions({ suggestions: [raw({ kind: "edit", track: "b", edit: "drum-intro", editBars: 16, editFrom: 61 })] }, input)
+    ).toEqual([]);
+  });
+
   it("copes with a track that has no vocal section", () => {
     const noVocal = { ...input, a: { ...input.a, sections: input.a.sections.map((x) => ({ ...x, vocals: false })) } };
     expect(ruleBasedSuggestions(noVocal)[0]).toMatchObject({ kind: "pair", vocalStart: 4, landing: 16 });

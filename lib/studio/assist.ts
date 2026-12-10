@@ -6,7 +6,7 @@
  * in mock mode, without a key, or when Claude is unavailable.
  */
 import { z } from "zod";
-import type { EditOp } from "@/lib/studio/edits";
+import { drumLoopBars, type EditOp } from "@/lib/studio/edits";
 import { tempoMatch } from "@/lib/studio/mashup";
 import type { SectionLabel } from "@/lib/studio/structure";
 
@@ -135,7 +135,7 @@ function toEdit(v: z.infer<typeof ClaudeSuggestion>, total: number): EditOp | nu
   }
   if (v.edit === "drum-intro") {
     const from = v.editFrom ?? 0;
-    return n && n > 0 && n <= 64 && from >= 0 && from < total ? { kind: "drum-intro", bars: n, from } : null;
+    return n && n > 0 && n <= 64 && from >= 0 && from + drumLoopBars(total) <= total ? { kind: "drum-intro", bars: n, from } : null;
   }
   if (v.edit === "cut") {
     const { editFrom: from, editTo: to } = v;
@@ -165,7 +165,7 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
       landing: drop.start,
     });
     const build = first(b, "build");
-    if (build && barsToEndOfB(input, build.start) >= 4) {
+    if (build && vocal.bars >= 4 && barsToEndOfB(input, build.start) >= 4) {
       out.push({
         kind: "pair",
         title: `Tease 4 bars of A's vocal at bar ${build.start + 1} of B`,
@@ -179,7 +179,7 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
   for (const [key, t] of [["a", a], ["b", b]] as const) {
     const intro = t.sections[0];
     const firstDrums = t.sections.find((s) => s.drums);
-    if (firstDrums && (!intro || intro.label !== "intro" || intro.bars < 16)) {
+    if (firstDrums && firstDrums.start + drumLoopBars(t.bars) <= t.bars && (!intro || intro.label !== "intro" || intro.bars < 16)) {
       out.push({
         kind: "edit",
         title: `16-bar drum intro on ${key.toUpperCase()}`,
