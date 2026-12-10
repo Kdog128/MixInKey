@@ -59,7 +59,12 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 
 One more High needed no PR: `venues-11` (venue learning read the wrong fields from real perform logs) was already fixed on `main` by Kdog128/MixInKey#37.
 
-**Migrations: none.** No fix needs a new one. Kdog128/MixInKey#63 and #71 use the counter from `supabase/migrations/20261209030000_recs_research.sql`. If that isn't applied in production, the Studio assist stays rule-based and guest requests for uncached tracks arrive without BPM/key until it is. Both fail safe.
+**Migrations for you to apply (none applied by me):**
+
+| File | PR | What | Until it's applied |
+| --- | --- | --- | --- |
+| `supabase/migrations/20261210000000_dig_renumber.sql` | Kdog128/MixInKey#91 | `dig_renumber()`: sets a gig's pool or bench positions (and the bench's rank) in one `UPDATE`, service role only, add-only | Reorders use position-only updates, one per row: no reverted locks or resurrected tracks, but two reorders at once can interleave |
+| `supabase/migrations/20261209030000_recs_research.sql` (existing, from Dec 9) | Kdog128/MixInKey#63, #71 | `recs_ai_usage` and `recs_ai_take_run`, the shared daily counter the caps use | On Vercel the Studio assist stays rule-based, and guest requests for uncached tracks arrive without BPM/key (both fail safe) |
 
 ## Sent to other agents instead of fixed
 

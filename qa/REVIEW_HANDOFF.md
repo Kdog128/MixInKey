@@ -10,7 +10,7 @@ How to pick up the Dec 8–9 correctness review if this agent stops. Log: `qa/RE
 - Triage: `qa/CODE_REVIEW.md` (248 rows, generated). Report: `qa/CODE_REVIEW_REPORT.md`.
 - Fix PRs into `main` (branches `murmur/review-fix-*`): Kdog128/MixInKey#62, #63, #70–#89, #91, #92, #94, #95. "Ready to merge" is posted once the latest Macroscope review is clean. #88 is stacked on #73: merge #73 first. #62 and Kdog128/MixInKey#64 are the same fix: merge one.
 - Sent elsewhere: account/OAuth + `plan-3-3` → Kdog128/MixInKey#31; `lib/recs` ranking → Kdog128/MixInKey#65.
-- Migrations: none new. #63 and #71 rely on `20261209030000_recs_research.sql` being applied (fail safe without it).
+- Migrations for the owner (never apply them yourself): `20261210000000_dig_renumber.sql` (Kdog128/MixInKey#91). #63 and #71 rely on the existing `20261209030000_recs_research.sql` being applied (fail safe without it).
 
 ## Rules for this work
 
