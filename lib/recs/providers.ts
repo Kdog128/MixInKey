@@ -20,6 +20,7 @@ import {
   type LastFmSimilarTrack,
 } from "@/lib/lastfm";
 import { fetchReccoBeatsBySpotifyIds } from "@/lib/reccobeats";
+import { foldText } from "@/lib/recs/normalize";
 import { isMockMode, mockProviders } from "@/lib/recs/mock/providers";
 import type { BeatportRelease } from "@/lib/recs/beatport";
 import { scanOwnPlaylists, scanPublicPlaylists, type ScannedPlaylist } from "@/lib/recs/playlists";
@@ -90,6 +91,8 @@ export interface RecsProviders {
   labelTracks(label: string): Promise<SpotifyTrackResult[]>;
   /** Remixes and edits credited to an artist ("Song (Artist Remix)"), for the label & remixer graph. */
   remixesBy(artist: string): Promise<SpotifyTrackResult[]>;
+  /** This week's new releases (Spotify's new-releases feed) by any of these artists, as tracks. */
+  newReleases(artists: string[]): Promise<SpotifyTrackResult[]>;
   /** Energy, 0–1, from audio features (ReccoBeats), by Spotify id; unknown ids are missing. */
   energies(spotifyIds: string[]): Promise<Map<string, number>>;
   /** True while Spotify is rate-limiting us and searches are being skipped. */
@@ -198,6 +201,26 @@ export const liveProviders: RecsProviders = {
   async remixesBy(artist) {
     const credit = new RegExp(`[([]\\s*${escapeRegExp(artist)}\\s+(?:remix|edit|rework|re-?edit)\\s*[)\\]]`, "i");
     return (await spotifyTracks(`"${artist.replaceAll('"', "")}" remix`)).filter((track) => credit.test(track.name));
+  },
+  async newReleases(artists) {
+    const wanted = new Set(artists.map((a) => foldText(a)));
+    const feed = await spotifyGet<{ albums?: { items?: Array<{ id: string; artists: Array<{ name: string }> }> } }>("/browse/new-releases", {
+      limit: "50",
+    });
+    const albums = feed.ok ? (feed.data.albums?.items ?? []).filter((a) => a.artists.some((x) => wanted.has(foldText(x.name)))) : [];
+    // A few albums at most: one request each for their tracks.
+    const full = await Promise.all(
+      albums.slice(0, 4).map((a) =>
+        spotifyGet<{ tracks?: { items?: Array<Omit<SpotifyApiTrack, "album">> }; name: string; images?: Array<{ url: string }>; release_date?: string }>(`/albums/${a.id}`)
+      )
+    );
+    return full.flatMap((res) =>
+      res.ok
+        ? (res.data.tracks?.items ?? []).map((t) =>
+            mapSpotifyTrack({ ...t, album: { name: res.data.name, images: res.data.images ?? [], release_date: res.data.release_date } } as SpotifyApiTrack)
+          )
+        : []
+    );
   },
   async energies(spotifyIds) {
     // ReccoBeats takes at most 40 ids per request.

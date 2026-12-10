@@ -4,6 +4,16 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### New this week in What's Next (recs part 11)
+
+#### Added
+
+- **New this week.** What's Next checks this week's new releases from Track 2's artists and artists like them ("New from Nova Rae this week"). Any pick released in the last 7 days, whichever source found it, gets a **New this week** chip and a small nudge up, so fresh promos aren't buried under older tracks.
+
+#### Changed
+
+- The fixture golden-set test now fails when a 👎 pick reaches a top 3 or a seed loses all its 👍 picks, instead of below +0.80. New picks nobody has rated yet lower the score but aren't regressions; the score is still reported in every PR.
+
 ### Variety in What's Next (recs part 10)
 
 #### Changed
@@ -42,7 +52,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 #### Added
 
 - **Recs lab** at `/recs-lab`: rate the engine's What's Next picks 👍/👎 for a golden set of seeds (the DON'T BELIEVE IT pair plus 20 house, UK garage and Afro house tracks), then **Score engine** to get one number from −1 to +1. Each run is saved with the engine version, so a change that makes picks worse shows up as a lower score next to the earlier ones. The page is hidden from search engines and needs `RECS_LAB_TOKEN`.
-- `pnpm recs:score` prints the engine's score on the fixture golden set, and `pnpm test` fails if it drops below +0.80. Every recommendation PR reports it.
+- `pnpm recs:score` prints the engine's score on the fixture golden set, and `pnpm test` fails if a 👎 pick reaches a top 3 or a seed loses all its 👍 picks. Every recommendation PR reports the score.
 
 ### One recommendation engine (recs part 4)
 

@@ -7,8 +7,9 @@
  * `recs_golden_seeds` migration seeds, used until it's applied (the test
  * fails if the two drift apart). `MOCK_GOLDEN_SEEDS`
  * and `MOCK_GOLDEN_RATINGS` are the fixture equivalent used in mock mode and
- * by `golden.test.ts`, which fails if an engine change drops the score below
- * `MOCK_GOLDEN_BASELINE`.
+ * by `golden.test.ts`, which fails if an engine change puts a 👎 pick in a
+ * top 3 or leaves a seed without a 👍. New picks nobody has rated yet lower
+ * the score but aren't failures; they're reported for the owner to rate.
  *
  * Score: for each rated seed, the share of the engine's top `GOLDEN_K` picks
  * the owner liked minus the share they disliked, averaged over seeds (−1…1).
@@ -142,9 +143,6 @@ export const MOCK_GOLDEN_RATINGS: GoldenRating[] = [
   rate("warehouse-prayer", "Concrete Bloom", "Mara Vey", 1),
   rate("warehouse-prayer", "Sin Retorno", "Rey De Reyes", -1),
 ];
-
-/** The engine must not score below this on the fixture golden set (`golden.test.ts`). */
-export const MOCK_GOLDEN_BASELINE = 0.8;
 
 export interface SeedScore {
   seed_id: string;

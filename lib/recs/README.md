@@ -22,10 +22,12 @@ beat filler.
 ## Blended score
 
 All sources gather candidates in parallel (DJ sets, Beatport charts, own and
-public playlists, Last.fm, the label & remixer graph, the cache); a source that misses the budget
+public playlists, Last.fm, the label & remixer graph, this week's new releases,
+the cache); a source that misses the budget
 (`SOURCE_BUDGET_MS`, 8 s) is left out. Candidates are verified round-robin
 across sources (strongest first; DJ sets and own playlists take two per round,
-so more sources can't starve them) until there are twice `count` passing, then
+so more sources can't starve them) until there are twice `count` passing (or `pool` + `count` when the caller
+chooses among them), then
 ranked by `blendScore` (`next-track.ts`):
 
 | Signal | Weight (`QUALITY_WEIGHTS`) | Evidence-led (`sets`, `own_playlists`) |
@@ -54,9 +56,10 @@ when `sources` includes `"agent"`. All weights are constants in
 | `agent/` | The Claude agent ("AI picks"). `tools.ts`: read-only tools (`search_tracks`, `get_bpm_key`, `check_compatibility`, `lastfm_similar`, `playlist_cooccurrence`, `dj_sets`, `beatport_charts`, `cache_pool`) that record what they returned in a `ToolLedger`. `run.ts`: `runAgent` (SDK tool runner, tool-call budget, timeout; picks must be in the ledger and pass `gradeTracks`) and `agentRecommend` (cache per seed + context, then caps). `guardrails.ts`: `agentConfig` (`RECS_AGENT_*`), per-visitor and global daily caps, result cache. `mock-claude.ts`: scripted Claude for `MOCK_APIS=1` and tests. |
 | `personal.ts` | Personal ranking from 🔥/🧊 on the reaction model Dig shares with Krate: `taste_profiles.learned` artist/style scores plus `track_reactions` (latest per song) plus the browser's Set Planner/What's Next record. `personalLift` (after the bar: played in the last `HISTORY_SETS` (3) Perform sets −0.25 with "In your set on 5 Dec"; 🔥'd song +0.15, artist 0.03/point up to 0.12, style 0.01/point up to 0.05, at most ±0.2; a 🧊'd song is left out; the reason names the strongest positive signal), `loadPersonalSignals`, `recordReaction` (as Dig records one, context `recs`). |
 | `next-track.ts` (label graph) | `fromLabelGraph`: remixes credited to the seed's artists (`providers.remixesBy`), the remixer's own tracks when the seed is a remix (`artistTopTracks`), and tracks on the seed's label from its Beatport release (`providers.labelTracks`, Spotify `label:` search). Source `label_graph`, style floor 0.5, signal 0.4–0.5. |
+| `next-track.ts` (new this week) | `fromNewReleases`: Spotify's new-releases feed (`providers.newReleases`) filtered to the seed's artists and its Last.fm-similar artists, released in the last `NEW_THIS_WEEK_DAYS` (7). Any pick that new gets `new_this_week` and `NEW_LIFT` (0.05) after the bar. |
 | `variety.ts` | `varied(ranked, count)`: one track per artist (any shared credit), and every third slot (`WILDCARD_EVERY`) a wildcard: the best remaining pick from a source not in the list yet, else one with a different key move; `wildcard: true`, reason "Wildcard · …". Applied by `engine.ts` in `next`/`set` mode over `pool: count × 2` verified picks. |
 | `library.ts` | "In your library", in the browser: the card asks for `LIBRARY_POOL` (6) picks when a Prep library scan is cached, and `liftOwned` matches them with `matchLibrary` (`lib/library/match.ts`), adds `OWNED_LIFT` (0.1) to owned ones, marks them `in_library` and keeps the best 3. The scan never leaves the browser. |
-| `lab/` | The recs lab (`/recs-lab`, `app/api/recs-lab`). `golden.ts`: `GOLDEN_SEEDS` (the test pair plus 20 house, UK garage and Afro house tracks), `scoreGolden` (per seed, liked − disliked over the top `GOLDEN_K` = 3, averaged over rated seeds, −1…1) and `formatGoldenScore`; fixture seeds and ratings with `MOCK_GOLDEN_BASELINE`. `run.ts`: `runSeed` (find the seed, then What's Next picks with its pair) and `scoreEngine`. `store.ts`: the seeds (`recs_golden_seeds`, else `GOLDEN_SEEDS`), ratings and score history. `pnpm recs:score` prints the fixture score; `golden.test.ts` fails below the baseline. |
+| `lab/` | The recs lab (`/recs-lab`, `app/api/recs-lab`). `golden.ts`: `GOLDEN_SEEDS` (the test pair plus 20 house, UK garage and Afro house tracks), `scoreGolden` (per seed, liked − disliked over the top `GOLDEN_K` = 3, averaged over rated seeds, −1…1) and `formatGoldenScore`; fixture seeds and ratings. `run.ts`: `runSeed` (find the seed, then What's Next picks with its pair) and `scoreEngine`. `store.ts`: the seeds (`recs_golden_seeds`, else `GOLDEN_SEEDS`), ratings and score history. `pnpm recs:score` prints the fixture score; `golden.test.ts` fails on a 👎 pick in a top 3 or a seed without a 👍. |
 | `mcp-server.ts` | `registerRecsTools(server, providers)`: the agent's tools plus `recommend_next_tracks`, for the MCP route. |
 | `providers.ts` | `RecsProviders`, the engine's data-access interface (`energies` reads audio-feature energy from ReccoBeats, 40 ids per request). `getProviders()` returns the live implementation (Last.fm, Spotify, playlist scans, `tracks_cache`, ReccoBeats → SoundNet) or the mock one when `MOCK_APIS=1`. |
 | `playlists.ts` | `rankCooccurrence` ("people who played X also played Y": closeness, directly-after bonus, own playlists ×2, artist anchors ×0.35). `scanPublicPlaylists` (Spotify if the app may read playlist contents, else Deezer) and `scanOwnPlaylists` (the DJ's Spotify playlists). |
@@ -102,5 +105,5 @@ the real SDK tool runner against scripted Claude (verification, budget,
 timeout, caps, cache); `app/api/mcp/route.test.ts` speaks JSON-RPC to the MCP
 route (auth, tool list, `recommend_next_tracks`, rate limit).
 `lab/golden.test.ts` scores the engine on the fixture golden set and fails
-below `MOCK_GOLDEN_BASELINE`; `app/api/recs-lab/route.test.ts` covers the lab
+if a 👎 pick reaches a top 3 or a seed has no 👍 left; `app/api/recs-lab/route.test.ts` covers the lab
 API (token, run, rate, score).

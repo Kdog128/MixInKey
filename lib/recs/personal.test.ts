@@ -109,7 +109,7 @@ describe("What's Next with reactions (production pair)", () => {
 
   it("🔥 lifts the song, saying so; 🧊 takes a song out", async () => {
     const before = await next();
-    expect(before.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Inside Out (John Summit Remix)", "Hold The Floor (Extended Mix)"]);
+    expect(before.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Inside Out (John Summit Remix)", "First Light"]);
 
     const after = await next(signals({ songs: { "hold the floor::duskline": "fire" }, ids: { "mock-late-checkout": "ice" }, artists: { duskline: 1 } }));
     // Static Bloom, played right after the seed in 3 sets, still leads: taste reorders, it doesn't override evidence.
@@ -121,7 +121,7 @@ describe("What's Next with reactions (production pair)", () => {
 
   it("pushes a track played in a recent set below fresh picks", async () => {
     const after = await next(signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }));
-    expect(after.tracks.map((t) => t.name)).toEqual(["Inside Out (John Summit Remix)", "Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)"]);
+    expect(after.tracks.map((t) => t.name)).toEqual(["Inside Out (John Summit Remix)", "First Light", "Late Checkout (Original Mix)"]);
     // In a longer, unvaried list it still shows, saying why it's lower.
     const longer = await recommendNextTracks(seed, {
       providers: mockProviders,

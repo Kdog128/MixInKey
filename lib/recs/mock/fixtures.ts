@@ -31,6 +31,8 @@ export interface FixtureTrack {
   hue: number;
   /** Audio-feature energy, 0–1 (the mocked `energies`); unknown when missing. */
   energy?: number;
+  /** In the mocked new-releases feed, dated 3 days before "now". */
+  fresh?: boolean;
 }
 
 export const TRACK_1_ID = "mock-witch-doctor-mixed";
@@ -133,6 +135,8 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
   // The label & remixer graph: a John Summit remix, and a label mate on DON'T BELIEVE IT's label.
   track("inside-out-js-remix", "Inside Out (John Summit Remix)", ["Mara Vey", "John Summit"], 126, "8A", { hue: 310, energy: 0.8 }),
   track("night-drive", "Night Drive", ["Oto Ferro"], 125, "9A", { hue: 190, energy: 0.76 }),
+  // New this week: the mocked new-releases feed dates it 3 days before "now".
+  track("first-light", "First Light", ["Nova Rae"], 126, "8A", { hue: 40, energy: 0.79, fresh: true, genres: ["tech house"] }),
   track("paper-satellites", "Paper Satellites", ["Duskline"], 124, "9B", {
     cached: true,
     genres: ["deep house"],
@@ -154,6 +158,7 @@ export const SIMILAR_ARTISTS: Record<string, Array<{ name: string; match: number
     { name: "Oto Ferro", match: 0.74 },
     { name: "Jaya Ren", match: 0.66 },
     { name: "Low Tide Club", match: 0.6 },
+    { name: "Nova Rae", match: 0.55 },
   ],
 };
 

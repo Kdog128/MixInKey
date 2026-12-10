@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseMusicalKeyString, getKeyCompatibility } from "@/lib/camelot";
 import { keysClash } from "@/lib/key-shift";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
@@ -34,7 +34,7 @@ function withResearch(overrides: Partial<RecsProviders> = {}): RecsProviders {
   return { ...base, ...overrides };
 }
 
-/** Same, but DJ sets, Beatport and the label & remixer graph know nothing, so the later steps are exercised. */
+/** Same, but DJ sets, Beatport, the label & remixer graph and new releases know nothing, so the later steps are exercised. */
 function providers(overrides: Partial<RecsProviders> = {}): RecsProviders {
   return withResearch({
     djSets: vi.fn(async () => []),
@@ -42,6 +42,7 @@ function providers(overrides: Partial<RecsProviders> = {}): RecsProviders {
     beatportReleases: vi.fn(async () => new Map()),
     labelTracks: vi.fn(async () => []),
     remixesBy: vi.fn(async () => []),
+    newReleases: vi.fn(async () => []),
     ...overrides,
   });
 }
@@ -60,7 +61,14 @@ function expectVerified(tracks: Awaited<ReturnType<typeof run>>["tracks"], seed:
 }
 
 beforeEach(() => {
+  // The clock matches NOW, so the mocked new-releases feed (dated from Date.now()) agrees with it.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
   vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** Public playlists know nothing, so the Last.fm and cache steps are exercised. */
@@ -523,6 +531,23 @@ describe("DJ sets and Beatport (production pair)", () => {
     const outcome = await run(seedOf(TRACK_2, { name: "DON'T BELIEVE IT (Kilo Harbor Remix)" }), p, { pairedWith: PAIR });
     expect(artistTopTracks).toHaveBeenCalledWith("Kilo Harbor", 10);
     expect(outcome.tracks).toContainEqual(expect.objectContaining({ name: "Static Bloom", source: "label_graph", reason: "By Kilo Harbor, who remixed it" }));
+  });
+
+  it("new this week: releases from the seed's and similar artists, flagged and lifted", async () => {
+    const outcome = await run(seedOf(TRACK_2), withResearch(), { pairedWith: PAIR, count: 10 });
+    // Nova Rae is a Last.fm-similar artist of John Summit; the mocked feed dates First Light 3 days before NOW.
+    expect(outcome.tracks).toContainEqual(
+      expect.objectContaining({ name: "First Light", source: "new_releases", new_this_week: true, reason: "New from Nova Rae this week" })
+    );
+    expect(outcome.tracks.filter((t) => t.new_this_week).map((t) => t.name)).toEqual(["First Light"]);
+  });
+
+  it("new this week: nothing older than 7 days, and nothing from artists outside the seed's circle", async () => {
+    const tenDaysOld = { id: "old", name: "Old News", artist: "Nova Rae", artist_id: null, album: "", image: null, preview_url: null, duration_ms: 0, popularity: 0, explicit: false, release_date: "2026-11-29", isrc: null };
+    const newReleases = vi.fn(async () => [tenDaysOld]);
+    const outcome = await run(seedOf(TRACK_2), withResearch({ newReleases }), { pairedWith: PAIR, count: 10 });
+    expect(outcome.tracks.map((t) => t.name)).not.toContain("Old News");
+    expect((newReleases.mock.calls[0] as unknown as [string[]])[0]).toEqual(expect.arrayContaining(["John Summit", "Nova Rae"]));
   });
 
   it("passes the defer hook to research-backed providers", async () => {

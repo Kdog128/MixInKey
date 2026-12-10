@@ -159,6 +159,8 @@ interface NextTrackResult {
   in_library?: boolean;
   /** The list's wildcard (`lib/recs/variety.ts`). */
   wildcard?: boolean;
+  /** Released in the last 7 days. */
+  new_this_week?: boolean;
   spotify_id: string;
   name: string;
   artist: string;
@@ -634,6 +636,7 @@ function NextTrackRow({
           links={track.links}
           inLibrary={track.in_library}
           wildcard={track.wildcard}
+          newThisWeek={track.new_this_week}
         />
       </div>
       {feedback && (

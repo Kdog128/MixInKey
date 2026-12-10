@@ -80,7 +80,8 @@ export type NextTrackSource =
   | "lastfm_artist"
   | "cache"
   | "agent"
-  | "label_graph";
+  | "label_graph"
+  | "new_releases";
 
 export interface NextTrackSeed {
   spotify_id: string;
@@ -111,6 +112,8 @@ export interface NextTrackPick {
   label?: string | null;
   /** Blended score, 0–1 (`blendScore`). */
   score?: number;
+  /** Released in the last `NEW_THIS_WEEK_DAYS` days (Spotify's release date). */
+  new_this_week?: boolean;
   /** Every source that found it, strongest first; `source` is the first. */
   sources?: NextTrackSource[];
 }
@@ -232,6 +235,7 @@ export const SOURCE_PRIORITY: NextTrackSource[] = [
   "playlists",
   "lastfm_track",
   "label_graph",
+  "new_releases",
   "agent",
   "lastfm_artist",
   "cache",
@@ -332,6 +336,9 @@ const MAX_BPM_GAP_WIDE = 0.16;
 const SEARCH_CHUNK = 8;
 const ANALYSIS_BATCH = 3;
 const NEW_RELEASE_DAYS = 365;
+/** "New this week": released this many days ago or less; such picks get `NEW_LIFT` after the bar. */
+export const NEW_THIS_WEEK_DAYS = 7;
+export const NEW_LIFT = 0.05;
 
 interface Candidate {
   source: NextTrackSource;
@@ -380,6 +387,10 @@ interface Run {
   vibe: { seed: number | null; tracks: Map<string, number> } | null;
   /** Verification stops here (epoch ms), keeping what passed. */
   deadline: number;
+  /** "Now" for release-date checks (epoch ms). */
+  now: number;
+  /** Picks the caller wants back (`NextTrackOptions.pool`, default `count`). */
+  pool: number;
 }
 
 /**
@@ -392,9 +403,9 @@ export function bpmGap(a: number, b: number): number {
   return Math.min(ratio - 1, Math.abs(ratio / 2 - 1));
 }
 
-function isRecent(releaseDate: string | null | undefined, now: number): boolean {
+function isRecent(releaseDate: string | null | undefined, now: number, days = NEW_RELEASE_DAYS): boolean {
   const released = releaseDate ? Date.parse(releaseDate) : Number.NaN;
-  return Number.isFinite(released) && now - released < NEW_RELEASE_DAYS * 86_400_000;
+  return Number.isFinite(released) && released <= now && now - released < days * 86_400_000;
 }
 
 const songTitle = (title: string) => foldText(cleanTitle(title, { dropRemix: true }));
@@ -417,7 +428,11 @@ interface Graded extends NextTrackPick {
   quality: number;
 }
 
-type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & { album: string | null; popularity?: number };
+type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & {
+  album: string | null;
+  popularity?: number;
+  release_date?: string | null;
+};
 
 /**
  * Why a key and BPM don't mix out of the seed within `seedGap` (and, in
@@ -485,7 +500,9 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
   ]
     .filter(Boolean)
     .join(" · ");
-  const ranked = quality + (SOURCE_LIFT[source] ?? 0) + personal.lift + (vibe != null ? (vibe - 0.5) * VIBE_WEIGHT : 0);
+  const fresh = isRecent(track.release_date, run.now, NEW_THIS_WEEK_DAYS);
+  const ranked =
+    quality + (SOURCE_LIFT[source] ?? 0) + personal.lift + (vibe != null ? (vibe - 0.5) * VIBE_WEIGHT : 0) + (fresh ? NEW_LIFT : 0);
 
   return {
     spotify_id: track.id,
@@ -500,6 +517,7 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
     ...(candidate.links ? { links: candidate.links } : {}),
     score: Math.round(Math.max(0, Math.min(1, ranked)) * 1000) / 1000,
     sources: [source, ...alsoFrom],
+    ...(fresh ? { new_this_week: true } : {}),
     quality: ranked,
   };
 }
@@ -518,7 +536,8 @@ function claim(run: Run, id: string, name: string, artist: string): boolean {
  * deadline passes. Passing picks collect in `run.passing`.
  */
 async function verify(run: Run, candidates: Candidate[]): Promise<void> {
-  const wanted = run.count * OVERFETCH;
+  // A caller that chooses among the picks (variety: `pool`) needs that many plus `count` to choose from.
+  const wanted = Math.max(run.count * OVERFETCH, run.pool + run.count);
   const queue = candidates.filter((c) => !run.seenKeys.has(trackKey(c.name, c.artist)));
   const done = () => run.passing.length >= wanted || Date.now() > run.deadline;
   const consider = async (items: Array<{ candidate: Candidate; track: TrackRef; analysis: TrackAnalysis }>) => {
@@ -700,6 +719,16 @@ async function fromLabelGraph(run: Run, title: string, artist: string, release: 
   ];
   run.similarFound += candidates.length;
   return candidates.slice(0, 30);
+}
+
+/** This week's releases by the seed's artists and their Last.fm-similar artists (Spotify's new-releases feed). */
+async function fromNewReleases(run: Run, artists: string[], profile: Promise<StyleProfile>): Promise<Candidate[]> {
+  const similar = (await profile).similar.slice(0, 15).map((s) => s.name);
+  const fresh = (await run.providers.newReleases([...artists, ...similar])).filter((t) => isRecent(t.release_date, run.now, NEW_THIS_WEEK_DAYS));
+  run.similarFound += fresh.length;
+  return fresh
+    .slice(0, 20)
+    .map((t) => ({ source: "new_releases", name: t.name, artist: t.artist, track: t, weight: 0.4, reason: `New from ${primaryArtist(t.artist)} this week` }));
 }
 
 function fromCharts(run: Run, neighbours: ChartNeighbour[]): Candidate[] {
@@ -941,6 +970,8 @@ async function newRun(
     target = null,
     budgetMs = SOURCE_BUDGET_MS,
     personal = null,
+    now = Date.now(),
+    pool,
   }: NextTrackOptions
 ) {
   const seedKey = parseMusicalKeyString(seed.camelot);
@@ -988,6 +1019,8 @@ async function newRun(
     vibe: context.energy ? { seed: null, tracks: new Map() } : null,
     // Verification gets the rest of a generous window after gathering.
     deadline: Date.now() + budgetMs * 2.5,
+    now,
+    pool: Math.max(count, pool ?? count),
   };
   if (target) {
     run.seenIds.add(target.spotify_id);
@@ -1060,8 +1093,9 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
         })
       : Promise.resolve([]);
     // Every source starts at once under the same budget, so a slow one can't starve the rest.
+    const profileP = styleProfile(providers, seed.spotify_id, seedTitle, artists);
     const [profile, sets, beatport, ...gathered] = await Promise.all([
-      styleProfile(providers, seed.spotify_id, seedTitle, artists),
+      profileP,
       ask("sets", async () =>
         (await Promise.all(lookups.map((l) => providers.djSets(l.title, l.artist, { defer }).catch(() => [])))).flat()
       ),
@@ -1076,6 +1110,7 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
         const releases = await providers.beatportReleases([{ title: name, artist }], { defer }).catch(() => new Map<string, BeatportRelease>());
         return fromLabelGraph(run, name, artist, releases.get(trackKey(name, artist)) ?? null);
       }),
+      ask("new_releases", () => fromNewReleases(run, artists, profileP)),
       ask("lastfm_artist", () => fromSimilarArtists(run, artists)),
       ask("cache", () => fromCachePool(run, seed)),
     ]);

@@ -18,8 +18,8 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 | 7. Library + set history | `murmur/recs-7-library-history` | `main` | PR open ([#101](https://github.com/Kdog128/MixInKey/pull/101); contains part 6) |
 | 8. Vibe chips | `murmur/recs-8-vibe` | `main` | PR open ([#106](https://github.com/Kdog128/MixInKey/pull/106); contains part 7); energy from ReccoBeats, not Essentia (see Known issues) |
 | 9. Label & remixer graph | `murmur/recs-9-label-graph` | `main` | PR open ([#111](https://github.com/Kdog128/MixInKey/pull/111); contains part 8) |
-| 10. Variety | `murmur/recs-10-variety` | `main` | PR open (contains part 9) |
-| 11. New this week | — | `main` | Not started |
+| 10. Variety | `murmur/recs-10-variety` | `main` | PR open ([#115](https://github.com/Kdog128/MixInKey/pull/115); contains part 9) |
+| 11. New this week | `murmur/recs-11-new-this-week` | `main` | PR open (contains part 10) |
 
 Every part targets `main`; no stacked bases. A part that needs the previous
 one branches from it but still opens its PR against `main`, so merging any
