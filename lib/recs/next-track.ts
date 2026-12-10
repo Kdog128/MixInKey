@@ -262,8 +262,16 @@ export function blendScore(signals: BlendSignals, source: NextTrackSource): numb
  * (a faster tempo or an energy-boost key to build; the reverse to cool down;
  * the same tempo and key family to hold steady).
  */
-export function bpmFit(seedBpm: number, bpm: number, keyType: KeyCompatibility["type"], energy?: BlendContext["energy"]): number {
+export function bpmFit(
+  seedBpm: number,
+  bpm: number,
+  keyType: KeyCompatibility["type"],
+  energy?: BlendContext["energy"],
+  /** `energyFit` of the two tracks' audio energy, when both are known: the direction, instead of tempo and key. */
+  vibe?: number | null
+): number {
   const closeness = seedBpm > 0 ? getBpmCompatibility(seedBpm, bpm) / 100 : 0.5;
+  if (energy && vibe != null) return 0.5 * closeness + 0.5 * vibe;
   if (!energy || seedBpm <= 0) return closeness;
   const ratio = bpm / seedBpm;
   const delta = (ratio > 1.5 ? bpm / 2 : ratio < 0.75 ? bpm * 2 : bpm) - seedBpm;
@@ -279,6 +287,33 @@ export function bpmFit(seedBpm: number, bpm: number, keyType: KeyCompatibility["
   }
   return 0.5 * closeness + 0.5 * direction;
 }
+/**
+ * How well a change in audio energy (0–1) fits the vibe, 0–1. Same energy:
+ * within ±0.15, best when equal. Build: a lift of 0.03–0.2 is ideal; flat is
+ * 0.6, a bigger jump fades to 0.5, a drop to 0 by −0.1. Cool down mirrors it.
+ */
+export function energyFit(seed: number, track: number, energy: NonNullable<BlendContext["energy"]>): number {
+  const delta = track - seed;
+  if (energy === "steady") return Math.max(0, 1 - Math.abs(delta) / 0.15);
+  const toward = energy === "up" ? delta : -delta;
+  if (toward < 0) return Math.max(0, 0.6 + (toward / 0.1) * 0.6);
+  if (toward < 0.03) return 0.6 + (toward / 0.03) * 0.4;
+  return toward <= 0.2 ? 1 : Math.max(0.5, 1 - (toward - 0.2) / 0.3);
+}
+
+/**
+ * A vibe is an explicit request, so after the bar its fit also moves the
+ * score by up to ± half this: (energyFit − 0.5) × VIBE_WEIGHT.
+ */
+export const VIBE_WEIGHT = 0.3;
+/** A pick's note when it moves the energy the way the DJ asked (`energyFit` ≥ this). */
+const VIBE_NOTE_AT = 0.8;
+const VIBE_NOTE: Record<NonNullable<BlendContext["energy"]>, string> = {
+  steady: "Same energy",
+  up: "Lifts the energy",
+  down: "Brings the energy down",
+};
+
 /** Fewer public playlists than this from song searches → also search by artist + genre. */
 const MIN_SONG_PLAYLISTS = 3;
 
@@ -335,6 +370,8 @@ interface Run {
   /** Bridge mode: the track picks must also mix into. */
   target: { key: CamelotKey; bpm: number } | null;
   personal: PersonalSignals | null;
+  /** With an energy direction: the seed's audio energy and the candidates' as they're looked up. */
+  vibe: { seed: number | null; tracks: Map<string, number> } | null;
   /** Verification stops here (epoch ms), keeping what passed. */
   deadline: number;
 }
@@ -407,6 +444,8 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
     run.target ? getKeyCompatibility(analysis.camelot, run.target.key).score / 100 : 1
   );
 
+  const trackEnergy = run.vibe?.tracks.get(track.id);
+  const vibe = run.context.energy && run.vibe?.seed != null && trackEnergy != null ? energyFit(run.vibe.seed, trackEnergy, run.context.energy) : null;
   const genres = candidate.genres ?? (await run.providers.trackGenres([track.id])).get(track.id) ?? [];
   const tags = genres.length > 0 ? genres : await run.providers.artistGenres(primaryArtist(track.artist)).catch(() => []);
   const match = styleMatch(run.profile, { artist: track.artist, genres: tags });
@@ -417,7 +456,7 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
     {
       style,
       key: keyScore,
-      bpm: bpmFit(run.seedBpm, analysis.bpm, compatibility.type, run.context.energy),
+      bpm: bpmFit(run.seedBpm, analysis.bpm, compatibility.type, run.context.energy, vibe),
       // Chart and multi-source bonuses share one cap, so they can't outweigh the source's own evidence.
       evidence: Math.min(1, (candidate.weight ?? 0) + Math.min(CHART_BOOST, (chart ? CHART_BOOST : 0) + MULTI_SOURCE_BONUS * alsoFrom.length)),
       popularity:
@@ -432,8 +471,15 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
   // Taste reorders what passed the bar; it never lets a weaker pick in.
   const personal = personalLift(run.personal, { id: track.id, name: track.name, artist: track.artist, genres: tags });
   if (personal === "iced") return "you 🧊'd it";
-  const fit = chart ? `${fitReason(source, candidate, match)} · on ${chart}` : fitReason(source, candidate, match);
-  const ranked = quality + (SOURCE_LIFT[source] ?? 0) + personal.lift;
+  // The vibe the DJ asked for comes first, so a long reason can't truncate it away.
+  const fit = [
+    vibe != null && vibe >= VIBE_NOTE_AT && run.context.energy && VIBE_NOTE[run.context.energy],
+    fitReason(source, candidate, match),
+    chart && `on ${chart}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const ranked = quality + (SOURCE_LIFT[source] ?? 0) + personal.lift + (vibe != null ? (vibe - 0.5) * VIBE_WEIGHT : 0);
 
   return {
     spotify_id: track.id,
@@ -491,12 +537,20 @@ async function verify(run: Run, candidates: Candidate[]): Promise<void> {
     for (let k = 0; k < resolved.length && !done(); ) {
       const batch = resolved.slice(k, k + ANALYSIS_BATCH);
       k += batch.length;
-      const analyses = await Promise.all(
-        batch.map((r) => {
-          const known = r.candidate.analysis ?? cached.get(r.track.id);
-          return known?.camelot ? known : run.providers.lookupAnalysis(r.track.id);
-        })
-      );
+      const [analyses] = await Promise.all([
+        Promise.all(
+          batch.map((r) => {
+            const known = r.candidate.analysis ?? cached.get(r.track.id);
+            return known?.camelot ? known : run.providers.lookupAnalysis(r.track.id);
+          })
+        ),
+        // A vibe needs each candidate's energy; one lookup per batch, alongside the analyses.
+        run.vibe?.seed != null &&
+          run.providers
+            .energies(batch.map((r) => r.track.id))
+            .then((energies) => energies.forEach((e, id) => run.vibe!.tracks.set(id, e)))
+            .catch(() => {}),
+      ]);
       await consider(batch.map((r, j) => ({ ...r, analysis: analyses[j] })));
     }
   }
@@ -883,6 +937,7 @@ async function newRun(
     context,
     target: targetKey && target ? { key: targetKey, bpm: target.bpm } : null,
     personal,
+    vibe: context.energy ? { seed: null, tracks: new Map() } : null,
     // Verification gets the rest of a generous window after gathering.
     deadline: Date.now() + budgetMs * 2.5,
   };
@@ -920,6 +975,13 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
   const ask = <T>(source: NextTrackSource, work: () => Promise<T[]>): Promise<T[]> =>
     allowed(source) ? within(source, left(), work) : Promise.resolve([]);
   const { run, name, artist, releaseDate, segment } = await newRun(seed, options);
+  // A vibe compares audio energy: the seed's is read while the sources gather.
+  const seedEnergy = run.vibe
+    ? providers
+        .energies([seed.spotify_id])
+        .then((energies) => (run.vibe!.seed = energies.get(seed.spotify_id) ?? null))
+        .catch(() => null)
+    : null;
   const notes: string[] = [];
   const left = () => Math.max(0, budgetMs - (Date.now() - started));
 
@@ -973,6 +1035,7 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
     lists.push(await ask("cache", () => fromCachePool(run, seed)));
   }
 
+  await seedEnergy;
   await verify(run, interleave(mergeCandidates(lists)));
   run.picks = run.passing
     .sort((a, b) => b.quality - a.quality)

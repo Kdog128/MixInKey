@@ -50,6 +50,7 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { CamelotWheel } from "@/components/camelot-wheel";
 import { TracklistImport } from "@/components/tracklist-import";
 import { NextTrackEvidence } from "@/components/next-track-evidence";
+import { Chip } from "@/components/dig/chip";
 import { ReactionButtons } from "@/components/dig/reaction-buttons";
 import { readSetFeedback, useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
 import type { LibraryFile } from "@/lib/library/scan";
@@ -197,7 +198,16 @@ interface NextTrackRequest {
   widen?: boolean;
   /** Track 1: never suggested, nor any song mashed into it. */
   paired_with?: { spotify_id: string; name?: string; artist?: string };
+  /** The vibe: Same energy, Build or Cool down (`lib/recs/next-track.ts` `energyFit`). */
+  energy?: Vibe;
 }
+
+type Vibe = "steady" | "up" | "down";
+const VIBES: ReadonlyArray<{ id: Vibe; label: string }> = [
+  { id: "steady", label: "Same energy" },
+  { id: "up", label: "Build" },
+  { id: "down", label: "Cool down" },
+];
 
 const nextTrackFetchInflight = new Map<string, Promise<NextTrackResponse>>();
 
@@ -759,8 +769,9 @@ function NextTrackSection({
   const seenRef = useRef(new Set<string>());
   const reactions = useSetFeedback();
   const [reactingId, setReactingId] = useState<string | null>(null);
+  const [vibe, setVibe] = useState<Vibe | null>(null);
 
-  const requestKey = `${trackBId}:${camelotB.label}:${bpmB ?? 0}:${trackBName ?? ""}:${trackBArtist ?? ""}:${pairedWith?.spotify_id ?? ""}`;
+  const requestKey = `${trackBId}:${camelotB.label}:${bpmB ?? 0}:${trackBName ?? ""}:${trackBArtist ?? ""}:${pairedWith?.spotify_id ?? ""}:${vibe ?? ""}`;
   const requestBody: NextTrackRequest = {
     track2: {
       spotify_id: trackBId,
@@ -771,6 +782,7 @@ function NextTrackSection({
       release_date: trackBReleaseDate,
     },
     ...(pairedWith ? { paired_with: pairedWith } : {}),
+    ...(vibe ? { energy: vibe } : {}),
   };
 
   function show(next: NextTrackResponse | null) {
@@ -851,7 +863,7 @@ function NextTrackSection({
     return () => {
       cancelled = true;
     };
-  }, [trackBId, camelotB.label, bpmB, trackBName, trackBArtist, pairedWith?.spotify_id]);
+  }, [trackBId, camelotB.label, bpmB, trackBName, trackBArtist, pairedWith?.spotify_id, vibe]);
 
   const tracks = result?.tracks ?? [];
   const emptyMessage = result
@@ -898,6 +910,13 @@ function NextTrackSection({
       bodyClassName="flex flex-col gap-1"
     >
       <p className="text-[11px] leading-snug text-muted-foreground/80">Tracks that flow well after Track 2</p>
+      <div role="group" aria-label="Vibe" className="flex flex-wrap gap-1.5 pt-1">
+        {VIBES.map(({ id, label }) => (
+          <Chip key={id} pressed={vibe === id} onClick={() => setVibe(vibe === id ? null : id)} className="min-h-7 px-2.5 text-[11px]">
+            {label}
+          </Chip>
+        ))}
+      </div>
       {!loading && result?.seed?.low_confidence && (
         <p className="text-[11px] font-medium leading-snug text-[#fbbf24]">
           DJ-mix segment — matched on{" "}

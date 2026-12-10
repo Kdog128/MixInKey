@@ -7,7 +7,7 @@ import { resetUsage } from "@/lib/recs/ai/usage";
 import { getRecommendations } from "@/lib/recs/engine";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
-import { blendScore, bpmFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, type NextTrackSeed } from "@/lib/recs/next-track";
+import { blendScore, bpmFit, energyFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, type NextTrackSeed } from "@/lib/recs/next-track";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 const seedOf = (id: string): NextTrackSeed => {
@@ -64,6 +64,23 @@ describe("bpmFit", () => {
   });
 });
 
+describe("energyFit (vibe)", () => {
+  it("Same energy wants equal energy, within ±0.15", () => {
+    expect(energyFit(0.78, 0.78, "steady")).toBe(1);
+    expect(energyFit(0.78, 0.7, "steady")).toBeCloseTo(0.47, 2);
+    expect(energyFit(0.78, 0.6, "steady")).toBe(0);
+  });
+
+  it("Build wants a lift of 0.03–0.2 and fades for a drop; Cool down mirrors it", () => {
+    expect(energyFit(0.78, 0.84, "up")).toBe(1);
+    expect(energyFit(0.78, 0.78, "up")).toBeCloseTo(0.6);
+    expect(energyFit(0.78, 0.66, "up")).toBe(0);
+    expect(energyFit(0.5, 0.95, "up")).toBe(0.5); // a big jump is still upward
+    expect(energyFit(0.78, 0.66, "down")).toBe(1);
+    expect(energyFit(0.78, 0.84, "down")).toBeLessThan(0.3);
+  });
+});
+
 describe("getRecommendations", () => {
   it("next: verified, ranked picks for the production pair, best first", async () => {
     const result = await getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR } }, options);
@@ -79,10 +96,25 @@ describe("getRecommendations", () => {
     const run = (energy: "up" | "down") =>
       getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR, energy }, count: 8 }, options);
     const [up, down] = await Promise.all([run("up"), run("down")]);
-    const rank = (r: Awaited<ReturnType<typeof run>>, name: string) => r.tracks.findIndex((t) => t.name.startsWith(name));
+    // Left out of the list counts as last.
+    const rank = (r: Awaited<ReturnType<typeof run>>, name: string) => {
+      const i = r.tracks.findIndex((t) => t.name.startsWith(name));
+      return i < 0 ? Infinity : i;
+    };
     // Hold The Floor is 7A at 124 (an energy drop); Pressure Point is 9B at 128 (a lift).
     expect(rank(down, "Hold The Floor")).toBeLessThan(rank(up, "Hold The Floor"));
     expect(rank(up, "Pressure Point")).toBeLessThan(rank(down, "Pressure Point"));
+  });
+
+  it("vibe: Build leads with tracks that lift the energy, Cool down with ones that bring it down, and says so", async () => {
+    const run = (energy: "up" | "down") =>
+      getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR, energy } }, options);
+    const [up, down] = await Promise.all([run("up"), run("down")]);
+    // Seed energy 0.78: Static Bloom 0.84 and Pressure Point 0.90 lift it; Late Checkout 0.74 and Hold The Floor 0.62 bring it down.
+    expect(up.tracks.slice(0, 2).map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Pressure Point (Extended Mix)"]);
+    expect(up.tracks[1].reason).toMatch(/^Lifts the energy · /);
+    expect(down.tracks.slice(0, 2).map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)"]);
+    expect(down.tracks[0].reason).toMatch(/^Brings the energy down · /);
   });
 
   it("sources: only the listed sources run", async () => {

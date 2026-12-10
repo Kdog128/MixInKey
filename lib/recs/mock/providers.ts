@@ -165,5 +165,8 @@ export const mockProviders: RecsProviders = {
   async cachePool() {
     return FIXTURE_TRACKS.filter((track) => track.cached && track.bpm != null).map(toCacheRow);
   },
+  async energies(spotifyIds) {
+    return new Map(spotifyIds.flatMap((id) => { const e = byId.get(id)?.energy; return e != null ? [[id, e] as const] : []; }));
+  },
   rateLimited: () => false,
 };

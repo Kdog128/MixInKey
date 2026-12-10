@@ -29,6 +29,8 @@ export interface FixtureTrack {
   cached: boolean;
   /** Artwork gradient hue. */
   hue: number;
+  /** Audio-feature energy, 0–1 (the mocked `energies`); unknown when missing. */
+  energy?: number;
 }
 
 export const TRACK_1_ID = "mock-witch-doctor-mixed";
@@ -60,6 +62,7 @@ export const TRACK_2: FixtureTrack = {
   genres: ["tech house", "house"],
   cached: true,
   hue: 268,
+  energy: 0.78,
 };
 
 function track(
@@ -102,16 +105,16 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
   }),
   track("u-wont-c-me", "U Won't C Me", ["Mystic Bill"], 124, "9A", { release_date: "1999-01-01", genres: ["house"] }),
   // Top tracks of artists Last.fm calls similar to John Summit.
-  track("static-bloom", "Static Bloom", ["Kilo Harbor"], 126, "9A", { hue: 200 }),
-  track("late-checkout", "Late Checkout", ["Kilo Harbor"], 127, "8A", { cached: true, hue: 330 }),
+  track("static-bloom", "Static Bloom", ["Kilo Harbor"], 126, "9A", { hue: 200, energy: 0.84 }),
+  track("late-checkout", "Late Checkout", ["Kilo Harbor"], 127, "8A", { cached: true, hue: 330, energy: 0.74 }),
   track("northline", "Northline", ["Kilo Harbor"], null, null),
   track("glass-hours", "Glass Hours", ["Mara Vey"], 125, "3B"),
-  track("fever-logic", "Fever Logic", ["Mara Vey", "Duskline"], 126, "8B", { hue: 150 }),
-  track("hold-the-floor", "Hold The Floor", ["Duskline"], 124, "7A", { hue: 45 }),
+  track("fever-logic", "Fever Logic", ["Mara Vey", "Duskline"], 126, "8B", { hue: 150, energy: 0.8 }),
+  track("hold-the-floor", "Hold The Floor", ["Duskline"], 124, "7A", { hue: 45, energy: 0.62 }),
   track("basement-weather", "Basement Weather", ["Duskline"], 100, "8A"),
   // Spotify only has a radio-stream upload of this one; Beatport has the real release.
-  track("pressure-point", "PRESSURE POINT (Radio 1 Rip)", ["Oto Ferro"], 128, "9B", { hue: 95 }),
-  track("second-wind", "Second Wind", ["Low Tide Club"], 126, "10A", { hue: 5 }),
+  track("pressure-point", "PRESSURE POINT (Radio 1 Rip)", ["Oto Ferro"], 128, "9B", { hue: 95, energy: 0.9 }),
+  track("second-wind", "Second Wind", ["Low Tide Club"], 126, "10A", { hue: 5, energy: 0.75 }),
   // Production regression (2026-12-09): cache rows that mix by key but are wrong picks.
   track("radiohead-right-place", "Everything In Its Right Place", ["Radiohead"], 126, "8A", {
     cached: true,
@@ -126,7 +129,7 @@ export const FIXTURE_TRACKS: FixtureTrack[] = [
   track("untagged-tool", "Untitled Tool", ["Unknown Producer"], 126, "8A", { cached: true, genres: [] }),
   track("sin-retorno", "Sin Retorno", ["Rey De Reyes"], 126, "8A", { genres: ["latin", "reggaeton"] }),
   // Cache-only tracks (the "Your cache" pool).
-  track("concrete-bloom", "Concrete Bloom", ["Mara Vey"], 125, "8A", { cached: true, hue: 280 }),
+  track("concrete-bloom", "Concrete Bloom", ["Mara Vey"], 125, "8A", { cached: true, hue: 280, energy: 0.66 }),
   track("paper-satellites", "Paper Satellites", ["Duskline"], 124, "9B", {
     cached: true,
     genres: ["deep house"],

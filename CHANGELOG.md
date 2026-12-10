@@ -4,6 +4,12 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Vibe chips on What's Next (recs part 8)
+
+#### Added
+
+- **Same energy · Build · Cool down** chips above What's Next. Pick one and the list re-ranks by how each track's energy compares with Track 2's: Build favours a small lift, Cool down a small drop, Same energy the closest match. Matching picks say so at the start of their reason ("Lifts the energy · …"). Tap the chip again for the plain list.
+
 ### Library and set history in What's Next (recs part 7)
 
 #### Added

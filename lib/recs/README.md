@@ -30,13 +30,14 @@ ranked by `blendScore` (`next-track.ts`):
 | --- | --- | --- |
 | Style: shared specific genre, genre family or similar artist (`styleMatch`, floored per source) | 0.45 | 0.25 |
 | Key: Camelot relation (the weaker of both hops in bridge mode) | 0.25 | 0.20 |
-| BPM fit: closeness (half/double time counts); with `context.energy`, half of it is direction (`bpmFit`) | 0.15 | 0.10 |
+| BPM fit: closeness (half/double time counts); with `context.energy`, half of it is direction (`bpmFit`): `energyFit` of the two tracks' audio energy when both are known, else tempo and key | 0.15 | 0.10 |
 | Evidence: co-occurrence strength (sets, playlists), Last.fm match, chart strength, AI confidence; + up to 0.25 for a shared Beatport chart or extra sources | 0.15 | 0.45 |
 | Popularity: closeness to `context.popularity` (0–100), only when set | `POPULARITY_WEIGHT` 0.1 of the total | same |
 
 A pick needs style ≥ `MIN_STYLE` (0.4) and score ≥ `MIN_QUALITY` (0.55). After
 the bar, `SOURCE_LIFT` ranks the DJ's own playlists (+0.1) and DJ sets (+0.05)
-first, then the DJ's 🔥/🧊 (`personal.ts`, below) lift picks they lean towards
+first, a vibe (`context.energy` with known energies) moves picks by
+(`energyFit` − 0.5) × `VIBE_WEIGHT` (0.3), then the DJ's 🔥/🧊 (`personal.ts`, below) lift picks they lean towards
 and drop songs they 🧊'd, and tracks from their last 3 Perform sets sink by 0.25.
 In the browser, owned tracks (the Prep library scan) get +0.1 (`library.ts`).
 Cached AI picks join the blend for free; a fresh agent run only happens
@@ -53,7 +54,7 @@ when `sources` includes `"agent"`. All weights are constants in
 | `library.ts` | "In your library", in the browser: the card asks for `LIBRARY_POOL` (6) picks when a Prep library scan is cached, and `liftOwned` matches them with `matchLibrary` (`lib/library/match.ts`), adds `OWNED_LIFT` (0.1) to owned ones, marks them `in_library` and keeps the best 3. The scan never leaves the browser. |
 | `lab/` | The recs lab (`/recs-lab`, `app/api/recs-lab`). `golden.ts`: `GOLDEN_SEEDS` (the test pair plus 20 house, UK garage and Afro house tracks), `scoreGolden` (per seed, liked − disliked over the top `GOLDEN_K` = 3, averaged over rated seeds, −1…1) and `formatGoldenScore`; fixture seeds and ratings with `MOCK_GOLDEN_BASELINE`. `run.ts`: `runSeed` (find the seed, then What's Next picks with its pair) and `scoreEngine`. `store.ts`: the seeds (`recs_golden_seeds`, else `GOLDEN_SEEDS`), ratings and score history. `pnpm recs:score` prints the fixture score; `golden.test.ts` fails below the baseline. |
 | `mcp-server.ts` | `registerRecsTools(server, providers)`: the agent's tools plus `recommend_next_tracks`, for the MCP route. |
-| `providers.ts` | `RecsProviders`, the engine's data-access interface. `getProviders()` returns the live implementation (Last.fm, Spotify, playlist scans, `tracks_cache`, ReccoBeats → SoundNet) or the mock one when `MOCK_APIS=1`. |
+| `providers.ts` | `RecsProviders`, the engine's data-access interface (`energies` reads audio-feature energy from ReccoBeats, 40 ids per request). `getProviders()` returns the live implementation (Last.fm, Spotify, playlist scans, `tracks_cache`, ReccoBeats → SoundNet) or the mock one when `MOCK_APIS=1`. |
 | `playlists.ts` | `rankCooccurrence` ("people who played X also played Y": closeness, directly-after bonus, own playlists ×2, artist anchors ×0.35). `scanPublicPlaylists` (Spotify if the app may read playlist contents, else Deezer) and `scanOwnPlaylists` (the DJ's Spotify playlists). |
 | `deezer-playlists.ts` | Deezer public playlist search and track lists (no key; 4 in flight, 40 per 5 s). |
 | `scan-cache.ts` | `cachedScan`: memory in front of the `playlist_scan_cache` table (3-day TTL, 1 day for empty results); works without the table. |

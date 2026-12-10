@@ -86,6 +86,8 @@ export interface RecsProviders {
   lookupAnalysis(spotifyId: string): Promise<TrackAnalysis>;
   /** Every cached track with BPM and key (the "Your cache" pool). */
   cachePool(): Promise<TracksCacheRow[]>;
+  /** Energy, 0–1, from audio features (ReccoBeats), by Spotify id; unknown ids are missing. */
+  energies(spotifyIds: string[]): Promise<Map<string, number>>;
   /** True while Spotify is rate-limiting us and searches are being skipped. */
   rateLimited(): boolean;
 }
@@ -173,6 +175,18 @@ export const liveProviders: RecsProviders = {
     }
   },
   cachePool: getCachedTracksWithBpmAndKey,
+  async energies(spotifyIds) {
+    // ReccoBeats takes at most 40 ids per request.
+    const ids = [...new Set(spotifyIds)];
+    const batches = await Promise.all(
+      Array.from({ length: Math.ceil(ids.length / 40) }, (_, i) =>
+        fetchReccoBeatsBySpotifyIds(ids.slice(i * 40, (i + 1) * 40)).catch(() => new Map())
+      )
+    );
+    return new Map(
+      batches.flatMap((batch) => [...batch].flatMap(([id, data]) => (data.energy != null ? [[id, data.energy] as const] : [])))
+    );
+  },
   rateLimited: () => spotifyCoolingDown(),
 };
 

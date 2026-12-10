@@ -15,8 +15,9 @@ Kept current at the end of every part. Log of decisions: `qa/RECS_LOG.md`.
 | 4. Unified engine | `murmur/recs-4-unified-engine` | `main` | PR open ([#65](https://github.com/Kdog128/MixInKey/pull/65); first reviewed as [#32](https://github.com/Kdog128/MixInKey/pull/32)) |
 | 5. Recs lab + golden set | `murmur/recs-5-lab` | `main` | PR open ([#66](https://github.com/Kdog128/MixInKey/pull/66); contains #65, so its diff shrinks to part 5 once #65 merges) |
 | 6. 🔥/🧊 personal ranking | `murmur/recs-6-reactions` | `main` | PR open ([#97](https://github.com/Kdog128/MixInKey/pull/97); contains part 5) |
-| 7. Library + set history | `murmur/recs-7-library-history` | `main` | PR open (contains part 6) |
-| 8+. Vibe, label graph, variety, new this week | — | `main` | Not started (owner's list, in that order) |
+| 7. Library + set history | `murmur/recs-7-library-history` | `main` | PR open ([#101](https://github.com/Kdog128/MixInKey/pull/101); contains part 6) |
+| 8. Vibe chips | `murmur/recs-8-vibe` | `main` | PR open (contains part 7); energy from ReccoBeats, not Essentia (see Known issues) |
+| 9+. Label graph, variety, new this week | — | `main` | Not started (owner's list, in that order) |
 
 Every part targets `main`; no stacked bases. A part that needs the previous
 one branches from it but still opens its PR against `main`, so merging any
@@ -84,6 +85,8 @@ in a no-key browser session stub `/api/tracks/metadata` and
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` | `tracks_cache`, `next_track_cache` | live |
 
 ## Known issues / next steps
+
+- **Vibe energy isn't from Essentia.** The owner asked for vibe matching from Essentia, but Essentia here only extracts BPM and key, in the browser, from 30 s previews (`lib/essentia-client.ts`), and `tracks_cache` has no energy column. The vibe uses ReccoBeats' audio-feature energy (`providers.energies`), the same source as the mashup finder. Essentia energy needs: an energy/danceability descriptor in the analysis worker, a nullable `energy` column on `tracks_cache` (migration), `/api/tracks/essentia` saving it, and `energies` preferring it. Even then it would only cover tracks someone analysed in a browser, so ReccoBeats stays the fallback.
 
 - `getBpmCompatibility` in `lib/camelot.ts` scores any ratio < 2.1 as half-time (see log). The engine uses `bpmGap` instead; the shared function still needs a fix.
 - Live check (production, after #3): DON'T BELIEVE IT (`5TbTOkgK8UAjtjIuIVPAjE`, 128 BPM, 4B) returns 3 cache-pool picks. Last.fm contributes nothing on production, probably because `LASTFM_API_KEY` is missing or invalid on Vercel; check the logs. Reproduce with `curl -X POST https://mixinkey.vercel.app/api/recommendations/next-track -H 'content-type: application/json' -d '{"track2":{"spotify_id":"5TbTOkgK8UAjtjIuIVPAjE","camelot":"4B","bpm":128,"name":"DON'"'"'T BELIEVE IT","artist":"John Summit, Absolutely"}}'`.
