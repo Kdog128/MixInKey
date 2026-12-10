@@ -22,7 +22,7 @@ Measured 2026-12-09 on `phase-8a-bundler` (Phase 8a, from `murmur/phase-7-integr
 - **Dev start:** `next dev [--webpack]`. *Cold* means no `.next/dev`. *Warm* reuses the previous run's `.next/dev` after letting the dev cache persist (both bundlers write it a few seconds after going idle, not on exit). Measured: spawn → `Ready`, then spawn → first `GET /` 200, then the first `GET /gigs`.
 - **HMR:** a Playwright page on `/`, 3 s after load. The script edits the `<h1>` text in `app/page.tsx` and times how long until the server logs a compile and until the page shows the new text. 3 edits per session, 3 sessions per bundler.
 - **Both builds run:** each build was served with `next start` (mock mode, the e2e server's settings). Checked `/`, `/gigs`, `/setlist`, `/perform`, `/festival`, `/api/gigs`, `/api/setlists`, `/api/dig/status`, then ran `qa/e2e/navigation`, `gigs` and `plan` against it.
-- **Stress:** see the matrix below. "Clean" means every page returned 200 afterwards, no panic text in the output, no new `/tmp/next-panic-*.log`, and no syntax errors in `.next/dev/types/*.ts` (the stale-`validator.ts` TS1128 seen in Phase 7a).
+- **Stress:** see the matrix below. "Clean" means every page load returned 200, during the scenario and afterwards, every build exited 0, no server printed panic text, no new `/tmp/next-panic-*.log` appeared, and no `.next/dev/types/*.ts` had syntax errors (the stale-`validator.ts` TS1128 seen in Phase 7a). Two expected failures don't count: the refused second build and the page loads while `next` is missing. `report` applies that definition. On the recorded runs it also flags the seed run of the foreign-cache scenario, the 60 s stall described below.
 
 ## Numbers
 
