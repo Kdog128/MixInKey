@@ -4,7 +4,23 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
-### AI picks and MCP server (recs part 3)
+`main` deploys to production on every merge, so every entry under this heading is live at mixinkey.vercel.app once its PR is merged. Open PRs add their entries at the top.
+
+### UI cleanup: grouped navigation, cleaner headers, a steadier artwork wall — Kdog128/MixInKey#68
+
+#### Changed
+
+- The sidebar is grouped as **Core** (Compatibility, Set Planner, Recommendations, Favorites, History), **Gigs** (Gigs, Prep, Perform), **Create** (Studio, Mashups) and **You** (Taste profile, Venues). It's more compact and has no gray scrollbar. On a phone, the bottom bar holds Compatibility, Set Planner, Gigs and Perform, and the rest are in **More**.
+- **Dig** is called **Gigs** and **Plan** is called **Set Planner**. `/dig` opens `/gigs`.
+- Page headers lost their tagline subtitles. Facts like a gig's date or a venue's city sit inside the title, and sub-pages have a back chip. Venues is in the nav instead of a floating link.
+- Page titles read "<page> | MixInKey".
+
+#### Fixed
+
+- The artwork wall fills the window, no longer flashes empty tiles, skips broken covers, and retries instead of staying empty after a failed load.
+- The venue page shows a skeleton while it loads. Number fields have no native spinners.
+
+### AI picks and MCP server (recs part 3) — Kdog128/MixInKey#50 (rescued from #28)
 
 #### Added
 
