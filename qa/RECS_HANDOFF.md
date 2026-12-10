@@ -36,9 +36,8 @@ in a no-key browser session stub `/api/tracks/metadata` and
 - Engine: `lib/recs/` (see `lib/recs/README.md`).
 - Route: `app/api/recommendations/next-track/route.ts`. Response:
   `{ tracks[], sources_used[], empty: {code, message} | null, seed: {mix_segment, mashup, low_confidence, originals[]}, notes[] }`. Sources: `sets`, `beatport_chart`, `own_playlists`, `playlists`, `lastfm_track`, `lastfm_artist`, `cache`. Each pick has `source`, `reason`, optional `label` and `links: {tracklist?, beatport?}`.
-  Request adds optional `widen: true` and `exclude_spotify_ids` (re-roll).
-  `pool: "tracks_cache"` (Set Planner) still returns `{ tracks }` only.
-- UI: `NextTrackSection` in `components/compatibility-card.tsx` (compact list in the dashboard's right column; `pairedWith` = Track 1, source badge, Tracklist/Beatport links, label) and `components/tracklist-import.tsx` (paste a set).
+  Request adds optional `widen: true` and `exclude_spotify_ids` (re-roll; the Set Planner sends the whole set). Requests with exclusions skip the `next_track_cache` table.
+- UI: `NextTrackSection` in `components/compatibility-card.tsx` (compact list in the dashboard's right column; `pairedWith` = Track 1, label), `components/setlist-recommended-next.tsx` (Set Planner, one pick at a time), `components/next-track-evidence.tsx` (reason, source badge and Tracklist/Beatport links for both) and `components/tracklist-import.tsx` (paste a set).
 - Quality bar: `grade()` in `lib/recs/next-track.ts` (`QUALITY_WEIGHTS`, `MIN_STYLE`, `MIN_QUALITY`) + `lib/recs/style.ts`. Request takes `paired_with` (Track 1) so neither track nor any mashup part comes back.
 - AI picks: `lib/recs/agent/` (tools, run, guardrails, mock Claude), route `app/api/recommendations/agent/route.ts` (`{ seeds[], paired_with?, context?, count, exclude?, cached_only? }` → `{ status, picks[], dropped[], tool_calls, tokens, model, paused_reason?, message?, cached? }`), UI `AiPicks` in `components/compatibility-card.tsx`.
 - MCP: `app/api/mcp/route.ts` + `lib/recs/mcp-server.ts`; setup and clients in `docs/MCP.md`.
