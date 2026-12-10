@@ -5,6 +5,7 @@ import { agentRecommend, runAgent, type AgentRequest } from "@/lib/recs/agent/ru
 import { resetUsage } from "@/lib/recs/ai/usage";
 import { TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
+import { bpmFit } from "@/lib/recs/next-track";
 
 const REQUEST: AgentRequest = {
   seeds: [{ spotify_id: TRACK_2.id, name: TRACK_2.name, artist: TRACK_2.artists.join(", "), camelot: "8A", bpm: 126 }],
@@ -50,6 +51,40 @@ describe("runAgent (scripted Claude, real tools and verification)", () => {
     const outcome = await runAgent({ ...REQUEST, count: 10 }, { providers: mockProviders });
     const names = outcome.picks.map((p) => `${p.name} — ${p.artist}`).join("\n");
     expect(names).not.toMatch(/Radiohead|Armada Stream|Witch Doctor|DON.T BELIEVE IT/i);
+  });
+
+  it("scores picks for the energy direction asked for, like the engine's", async () => {
+    const run = async (energy: "up" | "down") =>
+      new Map((await runAgent({ ...REQUEST, count: 10, context: { energy } }, { providers: mockProviders })).picks.map((p) => [p.spotify_id, p]));
+    const [up, down] = await Promise.all([run("up"), run("down")]);
+    const shared = [...up.values()].filter((p) => down.has(p.spotify_id));
+    expect(shared.length).toBeGreaterThan(0);
+    for (const pick of shared) {
+      const fit = (energy: "up" | "down") => bpmFit(REQUEST.seeds[0].bpm, pick.bpm, pick.compatibility.type, energy);
+      // The score moves by the blend's share of the tempo fit, so a building track ranks higher for "up".
+      const [onUp, onDown] = [up.get(pick.spotify_id)!.score!, down.get(pick.spotify_id)!.score!];
+      if (fit("up") !== fit("down")) expect((onUp - onDown) * Math.sign(fit("up") - fit("down"))).toBeGreaterThan(0);
+      else expect(onUp).toBe(onDown);
+    }
+    expect(shared.some((p) => up.get(p.spotify_id)!.score !== down.get(p.spotify_id)!.score)).toBe(true);
+  });
+
+  it("scores picks for the popularity asked for, by Spotify's popularity from the tools", async () => {
+    const providers = {
+      ...mockProviders,
+      searchTrack: async (title: string, artist: string) => {
+        const track = await mockProviders.searchTrack(title, artist);
+        return track && { ...track, popularity: 90 };
+      },
+    };
+    const run = async (popularity: number) =>
+      new Map((await runAgent({ ...REQUEST, count: 10, context: { popularity } }, { providers })).picks.map((p) => [p.spotify_id, p.score]));
+    const [big, deep] = await Promise.all([run(90), run(10)]);
+    const shared = [...big.keys()].filter((id) => deep.has(id));
+    expect(shared.length).toBeGreaterThan(0);
+    // Picks only the cache pool saw have no popularity, so they score the same either way.
+    for (const id of shared) expect(big.get(id)!).toBeGreaterThanOrEqual(deep.get(id)!);
+    expect(shared.some((id) => big.get(id)! > deep.get(id)!)).toBe(true);
   });
 
   it("stops calling tools at the budget and still submits", async () => {
