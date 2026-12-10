@@ -79,6 +79,7 @@ export interface RankedTrack extends NextTrackPick {
 
 export interface RecsResult {
   tracks: RankedTrack[];
+  /** Every source that found a returned track (not just each one's strongest), in priority order. */
   sourcesUsed: RecsSource[];
   notes: string[];
   /** Why there are no tracks, when there are none. */
@@ -101,10 +102,19 @@ const AI_COUNT = 3;
 const BENCH_MULTI_SEED_BONUS = 0.05;
 const BENCH_SEEDS = 3;
 
+/**
+ * A pick's own source first (its reason is about that one), then the rest strongest first, so
+ * What's Next's two badges are its best evidence.
+ */
+const credit = (source: RecsSource, sources: readonly RecsSource[]): RecsSource[] => [
+  source,
+  ...SOURCE_PRIORITY.filter((s) => s !== source && sources.includes(s)),
+];
+
 const ranked = (pick: NextTrackPick): RankedTrack => ({
   ...pick,
   score: pick.score ?? 0,
-  sources: pick.sources ?? [pick.source],
+  sources: credit(pick.source, pick.sources ?? []),
 });
 
 /**
@@ -120,7 +130,16 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
     const known = merged[at];
     if (known) {
       const best = pick.score > known.score ? pick : known;
-      merged[at] = { ...best, sources: [...new Set([...best.sources, ...known.sources, ...pick.sources])], repeats: known.repeats + 1 };
+      const other = best === pick ? known : pick;
+      // The winner's fields, plus evidence only the other had (its tracklist or Beatport link, its label).
+      const links = { ...other.links, ...best.links };
+      merged[at] = {
+        ...best,
+        ...(Object.keys(links).length > 0 ? { links } : {}),
+        label: best.label ?? other.label,
+        sources: credit(best.source, [...known.sources, ...pick.sources]),
+        repeats: known.repeats + 1,
+      };
     } else {
       merged.push({ ...pick, repeats: 0 });
     }
@@ -132,7 +151,7 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
 }
 
 function sourcesOf(tracks: RankedTrack[]): RecsSource[] {
-  const used = new Set(tracks.flatMap((t) => t.source));
+  const used = new Set(tracks.flatMap((t) => t.sources));
   return SOURCE_PRIORITY.filter((s) => used.has(s));
 }
 
