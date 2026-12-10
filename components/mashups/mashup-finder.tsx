@@ -153,7 +153,7 @@ export function MashupFinder({ targets, onSaved }: { targets: SaveTargets; onSav
       {result && (
         <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="matches-title">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 id="matches-title" className="text-sm font-semibold tracking-wide text-foreground">
+            <h2 id="matches-title" className="text-sm font-semibold text-foreground">
               {result.want === "vocals" ? "Vocals" : "Instrumentals"} for {result.seed.title}
             </h2>
             <p className="text-xs text-muted-foreground">

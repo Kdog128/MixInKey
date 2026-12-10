@@ -41,8 +41,8 @@ export function GigSetCard({ gig, onChange }: { gig: Gig; onChange: (patch: Upda
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="gig-set-title">
       <div className="flex items-center gap-2.5">
-        <ListMusic className="size-5 flex-shrink-0 text-[#a855f7]" />
-        <h2 id="gig-set-title" className="text-sm font-semibold tracking-wide text-foreground">
+        <ListMusic className="size-5 flex-shrink-0 text-muted-foreground" />
+        <h2 id="gig-set-title" className="text-sm font-semibold text-foreground">
           Set
         </h2>
       </div>

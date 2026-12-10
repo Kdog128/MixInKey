@@ -6,7 +6,7 @@ import { Activity, Clock, Flame, Gauge, KeyRound, Minus, Plus, SlidersHorizontal
 import { PHASE_COLORS, TONE_COLORS } from "@/lib/arc-colors";
 import { DEFAULT_THRESHOLDS, THRESHOLD_LIMITS, pacingAlerts, parseThresholds, type GigTiming, type PacingAlert, type PacingKind, type PacingThresholds } from "@/lib/plan/pacing";
 import type { SetlistTrack } from "@/lib/setlist";
-import { COHESIVE_SURFACE_CLASS, EYEBROW_CLASS, SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { EYEBROW_CLASS, SECONDARY_BUTTON_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 /** Per-visitor thresholds (this browser), shared live by every reader. */
@@ -183,8 +183,7 @@ function ThresholdsPopover({ value, onChange }: { value: PacingThresholds; onCha
         className={cn(
           "flex size-7 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors",
           "hover:border-[#a855f7]/30 hover:text-[#c084fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
-          "data-[popup-open]:border-[#a855f7]/40 data-[popup-open]:bg-[#a855f7]/15 data-[popup-open]:text-[#c084fc]",
-          COHESIVE_SURFACE_CLASS
+          "data-[popup-open]:border-[#a855f7]/40 data-[popup-open]:bg-[#a855f7]/15 data-[popup-open]:text-[#c084fc]"
         )}
         style={cohesiveSurfaceStyle()}
       >

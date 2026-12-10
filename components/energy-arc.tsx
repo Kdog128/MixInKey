@@ -9,7 +9,7 @@ import { ArcKey, ArcLegend, LineSwatch } from "@/components/energy-arc/arc-legen
 import { ARC_LINE_MODES, DEFAULT_ARC_LINE_MODE, type ArcLineMode } from "@/lib/arc-colors";
 import type { SetlistTrack } from "@/lib/setlist";
 import { useStoredChoice } from "@/lib/stored-choice";
-import { COHESIVE_CARD_CLASS, COHESIVE_INNER_CARD_CLASS, COHESIVE_SURFACE_CLASS, EYEBROW_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { COHESIVE_CARD_CLASS, EYEBROW_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 interface EnergyArcProps {
@@ -26,8 +26,7 @@ const LINE_MODE_IDS = ARC_LINE_MODES.map((m) => m.id);
 const ICON_BUTTON_CLASS = cn(
   "flex size-7 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors",
   "hover:border-[#a855f7]/30 hover:text-[#c084fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
-  "disabled:pointer-events-none disabled:opacity-40",
-  COHESIVE_SURFACE_CLASS
+  "disabled:pointer-events-none disabled:opacity-40"
 );
 
 /** "Line ▾": cool → warm or the build/peak/comedown colour language, remembered per browser. */
@@ -58,7 +57,7 @@ function LineModeMenu({ mode, onChange }: { mode: ArcLineMode; onChange: (mode: 
                   >
                     <span className="flex size-4 flex-shrink-0 items-center justify-center">
                       <Menu.RadioItemIndicator>
-                        <Check className="size-4 text-[#c084fc]" />
+                        <Check className="size-4 text-muted-foreground" />
                       </Menu.RadioItemIndicator>
                     </span>
                     <span className="min-w-0 flex-1">
@@ -82,8 +81,8 @@ function LineModeMenu({ mode, onChange }: { mode: ArcLineMode; onChange: (mode: 
 function ArcTitle({ count }: { count?: number }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <Activity className="size-5 flex-shrink-0 text-[#a855f7]" />
-      <h3 className="truncate text-sm font-semibold tracking-wide text-foreground">Energy Arc</h3>
+      <Activity className="size-5 flex-shrink-0 text-muted-foreground" />
+      <h3 className="truncate text-sm font-semibold text-foreground">Energy Arc</h3>
       {count != null && <span className="flex-shrink-0 text-xs text-muted-foreground">{count} tracks</span>}
     </div>
   );
@@ -123,10 +122,7 @@ export function EnergyArc({ tracks, onBpmChange }: EnergyArcProps) {
   const drawable = tracks.some((t) => t.bpm != null);
 
   return (
-    <div
-      className={cn(COHESIVE_INNER_CARD_CLASS, "relative w-full min-w-0 max-w-full border-[#a855f7]/20 p-3 sm:p-4")}
-      style={{ ...cohesiveSurfaceStyle(), boxShadow: "0 0 48px rgba(168,85,247,0.08), inset 0 1px 0 rgba(255,255,255,0.04)" }}
-    >
+    <div className="relative w-full min-w-0 max-w-full">
       <div className="mb-3 flex min-w-0 items-center gap-2">
         <ArcTitle />
         <span className="hidden min-w-0 truncate text-xs text-muted-foreground md:inline">Drag a cover up or down to change its BPM</span>

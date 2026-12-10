@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { ListPlus, Loader2 } from "lucide-react";
 import { orderForVenue } from "@/lib/venues/brief";
 import type { VenueProfile } from "@/lib/venues/model";
 import { COHESIVE_INNER_CARD_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -54,9 +54,9 @@ export function VenueFitTracks({ profile }: { profile: VenueProfile }) {
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="venue-fit-title">
       <div className="flex items-start gap-2.5">
-        <Sparkles className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+        <ListPlus className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0">
-          <h2 id="venue-fit-title" className="text-sm font-semibold tracking-wide text-foreground">
+          <h2 id="venue-fit-title" className="text-sm font-semibold text-foreground">
             Tracks that fit this room
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">

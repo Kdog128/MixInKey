@@ -45,7 +45,6 @@ export default function MashupsPage() {
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader
-          icon="blend"
           title="Mashups"
           description="Pick a track and find the other half: a vocal for your instrumental, or a beat for your vocal. Same key or one key shift away, within 3 BPM."
         />

@@ -105,7 +105,7 @@ export function WaveformPeek({ source, shown, progress, className }: { source: W
           )}
         </svg>
       ) : (
-        shown && <div className="h-px w-full animate-pulse bg-gradient-to-r from-[#a855f7]/60 to-[#3b82f6]/60" />
+        shown && <div className="h-px w-full animate-pulse bg-[#a855f7]/60" />
       )}
     </div>
   );

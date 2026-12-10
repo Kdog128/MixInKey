@@ -12,14 +12,14 @@
  */
 import { CYCLE_STAGES } from "@/lib/cycle";
 import { dispatchCompatibilityNavReset } from "@/lib/compatibility-nav-reset";
-import type { GradientFlowIconName } from "@/lib/gradient-flow-masks";
+import type { AppIconName } from "@/lib/app-icons";
 import { normalizePathname } from "@/lib/nav-active";
 
 export interface NavItem {
   href: string;
   label: string;
   mobileLabel: string;
-  icon: GradientFlowIconName;
+  icon: AppIconName;
   /** One line for the phone Tools sheet. */
   description: string;
   match: (path: string) => boolean;
@@ -77,7 +77,7 @@ export const TOOL_NAV_ITEMS: readonly NavItem[] = [
     href: "/recommendations",
     label: "Recommendations",
     mobileLabel: "Recs",
-    icon: "sparkles",
+    icon: "radio",
     description: "Tracks that mix with your favorites",
     match: (path) => path.startsWith("/recommendations"),
   },

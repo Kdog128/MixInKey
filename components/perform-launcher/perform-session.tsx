@@ -126,7 +126,7 @@ export function PerformSession({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-muted-foreground">{set.source}</p>
-            <h2 id="perform-set-title" className="gradient-flow-text truncate text-lg font-bold tracking-tight">
+            <h2 id="perform-set-title" className="truncate text-lg font-semibold tracking-tight">
               {set.title}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -169,7 +169,7 @@ export function PerformSession({
       </section>
 
       <section className={cn(PAGE_SECTION_CARD_CLASS, "p-0 md:p-0")} style={cohesiveCardStyle()} aria-labelledby="running-order-title">
-        <h2 id="running-order-title" className="border-b border-border/50 px-5 pt-5 pb-3 text-sm font-semibold tracking-wide text-foreground md:px-6">
+        <h2 id="running-order-title" className="border-b border-border/50 px-5 pt-5 pb-3 text-sm font-semibold text-foreground md:px-6">
           Running order
         </h2>
         <ol className="flex flex-col gap-1.5 p-3 sm:p-4">
@@ -217,7 +217,7 @@ function RunningOrderRow({ track, position, mark }: { track: PerformTrack; posit
       className={cn(
         COHESIVE_INNER_CARD_CLASS,
         "flex min-w-0 items-center gap-3 px-3 py-2",
-        live && "border-[#a855f7]/60 shadow-[0_0_18px_rgba(168,85,247,0.25)]",
+        live && "border-[#a855f7]/60",
         mark === "Played" && "opacity-60"
       )}
       style={cohesiveSurfaceStyle()}

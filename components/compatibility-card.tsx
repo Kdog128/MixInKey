@@ -9,7 +9,7 @@
  *   Key Shift under them; the Camelot wheel beside them.
  * - Middle row: Track Comparison as a table (Factor | Track 1 | Track 2 | Match) next to
  *   What's Next or Bridge Tracks as a compact list.
- * - Footer: the Live APIs strip.
+ * - Footer: the data sources line.
  *
  * Columns follow the card's own width (container queries), so a tablet gets two columns
  * where they fit. Below the `md` viewport the sections sit behind Overview | Details | Next
@@ -56,7 +56,7 @@ import {
   SectionLayoutProvider,
 } from "@/components/collapsible-section";
 import { KeyShiftSection } from "@/components/key-shift";
-import { LIVE_API_SOURCES, SourceBadgesFooter } from "@/components/source-badges-footer";
+import { DATA_SOURCES, SourcesCredit } from "@/components/sources-credit";
 import { cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 import { visitorFetch } from "@/lib/visitor-id";
@@ -76,6 +76,7 @@ import {
   Loader2,
   Music,
   Radio,
+  SkipForward,
   SlidersHorizontal,
   Sparkles,
   Tag,
@@ -303,13 +304,13 @@ const TRACK_ACCENTS = {
     dot: "#a855f7",
     text: "text-[#c084fc]",
     button:
-      "border-[#a855f7]/30 bg-[#a855f7]/10 text-[#c084fc] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)]",
+      "border-[#a855f7]/30 bg-[#a855f7]/10 text-[#c084fc] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20",
   },
   2: {
     dot: "#3b82f6",
     text: "text-[#93c5fd]",
     button:
-      "border-[#3b82f6]/30 bg-[#3b82f6]/10 text-[#93c5fd] hover:border-[#3b82f6]/50 hover:bg-[#3b82f6]/20 hover:shadow-[0_0_16px_rgba(59,130,246,0.4)]",
+      "border-[#3b82f6]/30 bg-[#3b82f6]/10 text-[#93c5fd] hover:border-[#3b82f6]/50 hover:bg-[#3b82f6]/20",
   },
 } as const;
 
@@ -362,7 +363,7 @@ function CompatBadge({ compat, prefix }: { compat: KeyCompatibility; prefix: str
 function ListLoading({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-      <Loader2 className="size-4 animate-spin text-[#a855f7]" />
+      <Loader2 className="size-4 animate-spin text-muted-foreground" />
       {children}
     </div>
   );
@@ -626,7 +627,7 @@ function AiPicks({
     return (
       <div className="flex flex-col">
         <p className="flex items-center gap-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <Sparkles className="size-3.5 text-[#a855f7]" aria-hidden="true" />
+          <Sparkles className="size-3.5 text-muted-foreground" aria-hidden="true" />
           AI picks
         </p>
         <ul className="@container flex flex-col divide-y divide-border/40">
@@ -765,7 +766,7 @@ function NextTrackSection({
         disabled={loading}
         aria-label="Get different suggestions"
         className={cn(
-          "inline-flex rounded-md p-1.5 text-muted-foreground transition-[color,filter] hover:text-white hover:drop-shadow-[0_0_8px_rgba(168,85,247,0.85)] disabled:pointer-events-none disabled:opacity-40 disabled:grayscale",
+          "inline-flex rounded-md p-1.5 text-muted-foreground transition-[color,filter] hover:text-white disabled:pointer-events-none disabled:opacity-40 disabled:grayscale",
           FOCUS_RING
         )}
       >
@@ -784,7 +785,7 @@ function NextTrackSection({
     <CollapsibleSection
       id="next"
       title="What's Next"
-      icon={Sparkles}
+      icon={SkipForward}
       summary={
         loading
           ? "Finding next tracks…"
@@ -814,7 +815,7 @@ function NextTrackSection({
             type="button"
             onClick={handleReroll}
             className={cn(
-              "inline-flex items-center justify-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-2 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)]",
+              "inline-flex items-center justify-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-2 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20",
               FOCUS_RING
             )}
           >
@@ -1571,11 +1572,11 @@ export function CompatibilityCard({
 
         <CollapsibleSection
           id="apis"
-          title="Live APIs"
+          title="Data sources"
           icon={Radio}
-          summary={`${LIVE_API_SOURCES.length} sources`}
+          summary={`${DATA_SOURCES.flatMap((s) => s.names).length} providers`}
         >
-          <SourceBadgesFooter variant="inline" />
+          <SourcesCredit />
         </CollapsibleSection>
       </div>
     </SectionLayoutProvider>

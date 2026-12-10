@@ -57,9 +57,9 @@ export function LiveSyncPanel({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-start gap-2.5">
-        <Cable className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+        <Cable className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold tracking-wide text-foreground">Live sync</h3>
+          <h3 className="text-sm font-semibold text-foreground">Live sync</h3>
           <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground/80">
             Connect your controller and now playing follows the decks. Back and Next always override it.
           </p>
@@ -79,7 +79,7 @@ export function LiveSyncPanel({
             type="button"
             onClick={() => void controller.connect()}
             disabled={status === "connecting"}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-2 text-sm font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-2 text-sm font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 disabled:opacity-60"
           >
             {status === "connecting" ? <Loader2 className="size-4 animate-spin" /> : <Cable className="size-4" />}
             Connect controller

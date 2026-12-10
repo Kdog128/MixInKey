@@ -47,8 +47,8 @@ export function GigVenueCard({ gig, onChange }: { gig: Gig; onChange: (patch: Up
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-venue-title">
       <div className="flex items-center gap-2.5">
-        <MapPin className="size-5 flex-shrink-0 text-[#a855f7]" />
-        <h2 id="gig-venue-title" className="flex-1 text-sm font-semibold tracking-wide text-foreground">
+        <MapPin className="size-5 flex-shrink-0 text-muted-foreground" />
+        <h2 id="gig-venue-title" className="flex-1 text-sm font-semibold text-foreground">
           Venue
         </h2>
         <Link href="/gigs/venues" className="text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
@@ -59,7 +59,7 @@ export function GigVenueCard({ gig, onChange }: { gig: Gig; onChange: (patch: Up
       {state.kind === "loading" && <Loader2 className="mx-auto my-2 size-5 animate-spin text-muted-foreground" aria-label="Loading venues" />}
       {state.kind === "unavailable" && (
         <p className="flex items-start gap-2 text-sm text-muted-foreground" role="status">
-          <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-[#a855f7]" />
+          <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-muted-foreground" />
           Venues need a database update that hasn&rsquo;t been applied to this site yet.
         </p>
       )}

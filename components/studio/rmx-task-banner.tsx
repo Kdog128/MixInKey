@@ -53,10 +53,10 @@ export function RmxTaskBanner({
   return (
     <section
       aria-label={title}
-      className="flex flex-col gap-3 rounded-xl border border-[#a855f7]/40 bg-[#a855f7]/[0.07] p-4 shadow-[0_0_24px_rgba(168,85,247,0.15)]"
+      className="flex flex-col gap-3 rounded-xl border border-[#a855f7]/40 bg-[#a855f7]/[0.07] p-4"
     >
       <div className="flex items-start gap-2.5">
-        <Wand2 className="mt-0.5 size-5 flex-shrink-0 text-[#c084fc]" />
+        <Wand2 className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold text-foreground">{title}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">{task.note}</p>

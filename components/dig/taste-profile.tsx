@@ -40,7 +40,7 @@ function ProfileView({ taste, onRetake, onReset, resetting }: { taste: TasteResp
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <section aria-labelledby="answers-title" className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()}>
         <div className="flex items-center justify-between gap-3">
-          <h2 id="answers-title" className="text-sm font-semibold tracking-wide text-foreground">
+          <h2 id="answers-title" className="text-sm font-semibold text-foreground">
             Quiz answers
           </h2>
           <button type="button" onClick={onRetake} className={cn(SECONDARY_BUTTON_CLASS, "px-3 py-1.5 text-xs")} style={cohesiveSurfaceStyle()}>
@@ -64,7 +64,7 @@ function ProfileView({ taste, onRetake, onReset, resetting }: { taste: TasteResp
       <section aria-labelledby="learned-title" className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="learned-title" className="text-sm font-semibold tracking-wide text-foreground">
+            <h2 id="learned-title" className="text-sm font-semibold text-foreground">
               Learned from reactions
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">🔥 / 🧊 reactions move these scores. They are injected into every brief.</p>
@@ -139,7 +139,6 @@ export function TasteProfile() {
   return (
     <>
       <PageHeader
-        icon="sliders-horizontal"
         title={quizMode ? "Taste quiz" : "What MixInKey knows about you"}
         description={quizMode ? "Ten calls that shape every dig's research and how the bench is ranked." : "Your quiz answers and what your reactions taught it. Every new dig is tuned to both."}
       />

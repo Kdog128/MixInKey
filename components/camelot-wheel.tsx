@@ -109,7 +109,7 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote, 
             <div className="flex items-center gap-1.5">
               <div
                 className="size-2.5 flex-shrink-0 rounded-full"
-                style={{ background: "#a855f7", boxShadow: "0 0 6px #a855f7" }}
+                style={{ background: "#a855f7" }}
               />
               <span>
                 <span className="font-medium text-[#c084fc]">Track 1:</span>{" "}

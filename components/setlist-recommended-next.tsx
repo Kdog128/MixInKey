@@ -9,7 +9,7 @@
  * Key exports: `SetlistRecommendedNext`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Dices, ListPlus, Loader2, Sparkles } from "lucide-react";
+import { Dices, ListPlus, Loader2, SkipForward } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
 import { NextTrackEvidence } from "@/components/next-track-evidence";
 import { parseMusicalKeyString } from "@/lib/camelot";
@@ -129,10 +129,10 @@ export function SetlistRecommendedNext({
       style={cohesiveSurfaceStyle()}
     >
       <div className="flex items-start gap-2.5">
-        <Sparkles className="size-5 text-[#a855f7] flex-shrink-0 mt-0.5" />
+        <SkipForward className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold tracking-wide text-foreground">
+            <h3 className="text-sm font-semibold text-foreground">
               Recommended Next
             </h3>
             <span className="group/next-reroll relative ml-auto inline-flex">
@@ -141,7 +141,7 @@ export function SetlistRecommendedNext({
                 onClick={handleReroll}
                 disabled={!request || loading || adding}
                 aria-label="Get a different suggestion"
-                className="inline-flex rounded-md p-1.5 text-muted-foreground transition-[color,filter] hover:text-white hover:drop-shadow-[0_0_8px_rgba(168,85,247,0.85)] disabled:pointer-events-none disabled:opacity-40 disabled:grayscale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+                className="inline-flex rounded-md p-1.5 text-muted-foreground transition-[color,filter] hover:text-white disabled:pointer-events-none disabled:opacity-40 disabled:grayscale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
               >
                 <Dices className="size-5" aria-hidden="true" />
               </button>
@@ -165,7 +165,7 @@ export function SetlistRecommendedNext({
         </p>
       ) : loading ? (
         <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-          <Loader2 className="size-4 animate-spin text-[#a855f7]" />
+          <Loader2 className="size-4 animate-spin text-muted-foreground" />
           Finding next tracks…
         </div>
       ) : !suggestion ? (
@@ -180,7 +180,7 @@ export function SetlistRecommendedNext({
               type="button"
               onClick={() => onAdd(suggestion)}
               disabled={adding}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {adding ? (
                 <Loader2 className="size-3.5 animate-spin" />

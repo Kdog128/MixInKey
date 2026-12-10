@@ -103,7 +103,7 @@ export function SeedTrackFlow() {
           </div>
           <div className="h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width] duration-300 motion-reduce:transition-none"
+              className="h-full rounded-full bg-[#a855f7] transition-[width] duration-300 motion-reduce:transition-none"
               style={{ width: `${(Object.keys(answers).length / VIBE_QUESTIONS.length) * 100}%` }}
             />
           </div>
@@ -124,7 +124,7 @@ export function SeedTrackFlow() {
                         "flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border px-3 py-4 text-center transition-[colors,box-shadow]",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
                         picked
-                          ? "border-[#a855f7]/70 bg-[#a855f7]/20 shadow-[0_0_20px_rgba(168,85,247,0.35)]"
+                          ? "border-[#a855f7]/70 bg-[#a855f7]/20"
                           : "border-border bg-zinc-950/60 hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10"
                       )}
                     >

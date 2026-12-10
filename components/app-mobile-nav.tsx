@@ -3,8 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GradientFlowIcon } from "@/components/gradient-flow-icon";
-import type { GradientFlowIconName } from "@/lib/gradient-flow-masks";
+import { APP_ICONS, type AppIconName } from "@/lib/app-icons";
 import {
   getActiveNavHref,
   handleNavClick,
@@ -12,18 +11,13 @@ import {
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
 import { getVisitorClientId } from "@/lib/visitor-id";
-import { COHESIVE_PANEL_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-const NAV_ICON_WRAPPER_CLASS =
-  "flex size-8 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 ease-in-out";
+const NAV_ICON_WRAPPER_CLASS = "flex h-7 w-12 shrink-0 items-center justify-center rounded-full transition-colors";
 
-const NAV_ICON_ACTIVE_CLASS = cn(
-  "border-[#a855f7]/60 nav-icon-active-surface",
-  COHESIVE_PANEL_CLASS
-);
+const NAV_ICON_ACTIVE_CLASS = "bg-white/[0.1] text-foreground";
 
-const NAV_ICON_INACTIVE_CLASS = "border-transparent bg-transparent";
+const NAV_ICON_INACTIVE_CLASS = "text-muted-foreground";
 
 const SLOT_CLASS = "flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 px-1";
 
@@ -72,7 +66,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
 
   return (
     <nav
-      className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar/95 backdrop-blur-md md:hidden"
+      className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar md:hidden"
       aria-label="Main navigation"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
@@ -82,9 +76,9 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
           id={sheetId}
           role="dialog"
           aria-label="Tools"
-          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-2xl border border-border bg-popover p-2 shadow-2xl"
+          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-xl border border-border bg-popover p-2 shadow-2xl"
         >
-          <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">
             Tools
           </p>
           <ul className="flex flex-col">
@@ -100,14 +94,14 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
                       setToolsOpen(false);
                     }}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
-                      "hover:bg-[#a855f7]/10 focus-visible:bg-[#a855f7]/10 focus-visible:outline-none",
-                      active && "bg-[#a855f7]/10"
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors",
+                      "hover:bg-white/[0.05] focus-visible:bg-white/[0.05] focus-visible:outline-none",
+                      active && "bg-white/[0.05]"
                     )}
                   >
                     <NavIcon icon={icon} active={active} />
                     <span className="min-w-0">
-                      <span className={cn("block text-sm font-medium", active ? "text-[#c084fc]" : "text-foreground")}>
+                      <span className="block text-sm font-medium text-foreground">
                         {label}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">{description}</span>
@@ -159,10 +153,11 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
   );
 }
 
-function NavIcon({ icon, active }: { icon: GradientFlowIconName; active: boolean }) {
+function NavIcon({ icon, active }: { icon: AppIconName; active: boolean }) {
+  const Icon = APP_ICONS[icon];
   return (
     <span className={cn(NAV_ICON_WRAPPER_CLASS, active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS)}>
-      <GradientFlowIcon name={icon} className="size-4" />
+      <Icon className="size-[18px]" aria-hidden />
     </span>
   );
 }
@@ -172,7 +167,7 @@ function SlotLabel({ active, children }: { active: boolean; children: React.Reac
     <span
       className={cn(
         "w-full truncate text-center text-[10px] font-medium leading-tight",
-        active ? "text-[#c084fc]" : "text-muted-foreground"
+        active ? "text-foreground" : "text-muted-foreground"
       )}
     >
       {children}

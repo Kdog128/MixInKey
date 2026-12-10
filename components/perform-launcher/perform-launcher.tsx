@@ -117,7 +117,6 @@ export function PerformLauncher({
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader
-          icon="audio-lines"
           title="Perform"
           description="Pick a set and connect your controller: now playing follows your decks."
         />

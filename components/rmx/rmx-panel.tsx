@@ -54,9 +54,9 @@ export function RmxPanel({ tracks }: { tracks: SetlistTrack[] }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start gap-2.5">
-        <Wand2 className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+        <Wand2 className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold tracking-wide text-foreground">RMX this set</h3>
+          <h3 className="text-sm font-semibold text-foreground">RMX this set</h3>
           <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground/80">
             Where a key shift, an edit or a mashup makes the set better. Best first.
           </p>

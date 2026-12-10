@@ -74,7 +74,7 @@ export function CollapsibleSection({
   const Heading = card ? "h3" : "h4";
   const toggle = () => layout.toggle(id);
   // Hovering either toggle (title or caret) lights both.
-  const hoverAccent = "group-has-[[data-section-toggle]:hover]/header:text-[#c084fc]";
+  const hoverAccent = "group-has-[[data-section-toggle]:hover]/header:text-foreground";
 
   return (
     <section
@@ -97,13 +97,13 @@ export function CollapsibleSection({
             className={cn("flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left", FOCUS_RING)}
           >
             <Icon
-              className={cn("shrink-0", card ? "size-4 text-[#a855f7]" : "size-3.5 text-muted-foreground")}
+              className={cn("shrink-0 text-muted-foreground", card ? "size-4" : "size-3.5")}
               aria-hidden
             />
             <span
               className={cn(
                 "shrink-0 transition-colors",
-                card ? "text-sm font-semibold tracking-wide text-foreground" : "text-xs font-semibold text-muted-foreground",
+                card ? "text-sm font-semibold text-foreground" : "text-xs font-semibold text-muted-foreground",
                 hoverAccent
               )}
             >

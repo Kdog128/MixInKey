@@ -14,7 +14,7 @@
  * Key exports: `GIG_STATUSES`, `GigStatus`, `CYCLE_STAGES`, `CycleStage`,
  * `CycleStepState`, `cycleStageFor`, `cycleStepStates`.
  */
-import type { GradientFlowIconName } from "@/lib/gradient-flow-masks";
+import type { AppIconName } from "@/lib/app-icons";
 
 export const GIG_STATUSES = ["digging", "planned", "prepped", "played", "reviewed"] as const;
 export type GigStatus = (typeof GIG_STATUSES)[number];
@@ -25,7 +25,7 @@ export interface CycleStage {
   status: GigStatus;
   /** What happens in this stage, in the DJ's words. */
   summary: string;
-  icon: GradientFlowIconName;
+  icon: AppIconName;
   href: string | null;
   /** Routes that belong to the stage (for nav highlighting). */
   match?: (path: string) => boolean;

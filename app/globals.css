@@ -42,10 +42,6 @@
   --color-background: var(--background);
 
   /* Custom DJ tool tokens */
-  --color-brand-purple: var(--brand-purple);
-  --color-brand-blue: var(--brand-blue);
-  --color-brand-purple-glow: var(--brand-purple-glow);
-  --color-brand-blue-glow: var(--brand-blue-glow);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
   --color-surface-overlay: var(--surface-overlay);
@@ -63,14 +59,14 @@
 
 :root {
   /* DJ Tool: always dark */
-  --background: oklch(0.08 0.01 265);
-  --foreground: oklch(0.95 0.01 265);
+  --background: oklch(0.12 0.004 270);
+  --foreground: oklch(0.94 0.004 270);
 
-  --card: oklch(0.12 0.015 265);
-  --card-foreground: oklch(0.95 0.01 265);
+  --card: oklch(0.165 0.005 270);
+  --card-foreground: oklch(0.94 0.004 270);
 
-  --popover: oklch(0.14 0.02 265);
-  --popover-foreground: oklch(0.95 0.01 265);
+  --popover: oklch(0.19 0.006 270);
+  --popover-foreground: oklch(0.94 0.004 270);
 
   /* Purple as primary */
   --primary: oklch(0.62 0.22 295);
@@ -80,16 +76,16 @@
   --secondary: oklch(0.55 0.18 250);
   --secondary-foreground: oklch(0.98 0 0);
 
-  --muted: oklch(0.16 0.02 265);
-  --muted-foreground: oklch(0.55 0.04 265);
+  --muted: oklch(0.2 0.005 270);
+  --muted-foreground: oklch(0.66 0.01 270);
 
   --accent: oklch(0.62 0.22 295);
   --accent-foreground: oklch(0.98 0 0);
 
   --destructive: oklch(0.62 0.22 25);
 
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 10%);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.62 0.22 295);
 
   --chart-1: oklch(0.62 0.22 295);
@@ -98,26 +94,22 @@
   --chart-4: oklch(0.7 0.15 140);
   --chart-5: oklch(0.7 0.2 30);
 
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 
-  /* Custom brand tokens */
-  --brand-purple: oklch(0.62 0.22 295);
-  --brand-blue: oklch(0.55 0.18 250);
-  --brand-purple-glow: oklch(0.62 0.22 295 / 30%);
-  --brand-blue-glow: oklch(0.55 0.18 250 / 30%);
-  --surface: oklch(0.12 0.015 265);
-  --surface-raised: oklch(0.15 0.02 265);
-  --surface-overlay: oklch(0.18 0.025 265);
+  /* Custom surface tokens */
+  --surface: oklch(0.165 0.005 270);
+  --surface-raised: oklch(0.19 0.006 270);
+  --surface-overlay: oklch(0.22 0.007 270);
   --compatible: oklch(0.7 0.18 145);
   --incompatible: oklch(0.65 0.22 25);
 
-  --sidebar: oklch(0.10 0.012 265);
-  --sidebar-foreground: oklch(0.95 0.01 265);
+  --sidebar: oklch(0.14 0.004 270);
+  --sidebar-foreground: oklch(0.94 0.004 270);
   --sidebar-primary: oklch(0.62 0.22 295);
   --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.16 0.02 265);
-  --sidebar-accent-foreground: oklch(0.95 0.01 265);
-  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-accent: oklch(0.2 0.005 270);
+  --sidebar-accent-foreground: oklch(0.94 0.004 270);
+  --sidebar-border: oklch(1 0 0 / 9%);
   --sidebar-ring: oklch(0.62 0.22 295);
 }
 
@@ -171,131 +163,22 @@
 @keyframes save-success-enter {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(-0.5rem) scale(0.96);
+    transform: translateX(-50%) translateY(-0.25rem);
   }
   to {
     opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
-}
-
-@keyframes save-success-glow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 8px rgba(52, 211, 153, 0.2),
-      0 0 16px rgba(52, 211, 153, 0.08),
-      0 4px 12px rgba(0, 0, 0, 0.35);
-  }
-  50% {
-    box-shadow:
-      0 0 12px rgba(52, 211, 153, 0.3),
-      0 0 24px rgba(52, 211, 153, 0.12),
-      0 4px 12px rgba(0, 0, 0, 0.35);
-  }
-}
-
-@keyframes save-success-check-pop {
-  0% {
-    transform: scale(0);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.15);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
+    transform: translateX(-50%) translateY(0);
   }
 }
 
 .save-success-toast {
-  animation:
-    save-success-enter 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
-    save-success-glow 2s ease-in-out 0.45s infinite;
-}
-
-.save-success-check {
-  animation: save-success-check-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
+  animation: save-success-enter 0.2s ease-out forwards;
 }
 
 .save-success-toast-fade-out {
-  animation: none !important;
+  animation: none;
   opacity: 0;
-  transform: translateX(-50%) translateY(-0.5rem);
-  transition:
-    opacity 0.5s ease,
-    transform 0.5s ease;
-}
-
-:root {
-  --gradient-flow-duration: 5s;
-  --gradient-flow-delay: 0s;
-  --gradient-flow-easing: linear;
-  --gradient-flow-stops: linear-gradient(
-    90deg,
-    #c084fc 0%,
-    #60a5fa 25%,
-    #a78bfa 50%,
-    #60a5fa 75%,
-    #c084fc 100%
-  );
-}
-
-@keyframes gradient-text-flow {
-  0% {
-    background-position: 200% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-.empty-state-gradient-text,
-.gradient-flow-text,
-.gradient-flow-icon {
-  background-image: var(--gradient-flow-stops);
-  background-size: 200% auto;
-  background-position: 200% 50%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  animation-name: gradient-text-flow;
-  animation-duration: var(--gradient-flow-duration);
-  animation-timing-function: var(--gradient-flow-easing);
-  animation-delay: var(--gradient-flow-delay);
-  animation-iteration-count: infinite;
-}
-
-.gradient-flow-icon {
-  -webkit-background-clip: border-box;
-  background-clip: border-box;
-  -webkit-text-fill-color: initial;
-  color: initial;
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-}
-
-.cohesive-surface {
-  background-color: rgba(9, 9, 11, 0.8);
-}
-
-/** Active sidebar nav icon bubble — matches COHESIVE_SURFACE_STYLE + COHESIVE_TITLE_SHADOW. */
-.nav-icon-active-surface {
-  background-color: rgba(0, 0, 0, 0.7);
-  background-image: linear-gradient(
-    135deg,
-    rgba(168, 85, 247, 0.18) 0%,
-    rgba(59, 130, 246, 0.08) 50%,
-    rgba(168, 85, 247, 0.12) 100%
-  );
-  box-shadow: 0 0 28px rgba(168, 85, 247, 0.35);
+  transition: opacity 0.3s ease;
 }
 
 @media (max-width: 767px) {
@@ -345,7 +228,7 @@
   background: var(--artwork) center / cover no-repeat;
   opacity: var(--artwork-opacity, 0.22);
   filter: blur(var(--artwork-blur, 22px)) saturate(1.2) brightness(0.8);
-  clip-path: inset(0 round var(--artwork-radius, 1.05rem));
+  clip-path: inset(0 round calc(var(--radius) * 1.4));
   pointer-events: none;
 }
 
@@ -358,26 +241,4 @@
   border-radius: inherit;
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.45) 55%, rgba(0, 0, 0, 0.2) 100%);
   pointer-events: none;
-}
-
-/**
- * The app's dark ground instead of flat black (components/app-shell.tsx):
- * `.app-texture` under the artwork mosaic — a deep violet-to-ink gradient with
- * low purple/blue sheens — and `.app-grain` over it — a fine static grain
- * (SVG turbulence, one 180 px tile the browser draws once) and a vignette.
- * Static layers, no blend modes: they cost nothing per frame while the
- * mosaic crossfades.
- */
-.app-texture {
-  background:
-    radial-gradient(120% 70% at 50% 115%, rgba(76, 29, 149, 0.28) 0%, transparent 60%),
-    radial-gradient(80% 55% at 100% 0%, rgba(30, 58, 138, 0.2) 0%, transparent 60%),
-    radial-gradient(70% 50% at 0% 30%, rgba(88, 28, 135, 0.14) 0%, transparent 60%),
-    linear-gradient(180deg, #08070f 0%, #0a0815 55%, #0d0a1a 100%);
-}
-
-.app-grain {
-  background:
-    radial-gradient(140% 110% at 50% 35%, transparent 50%, rgba(0, 0, 0, 0.5) 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.82 0 0 0 0 0.78 0 0 0 0 1 0 0 0 0.055 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 180px 180px;
 }

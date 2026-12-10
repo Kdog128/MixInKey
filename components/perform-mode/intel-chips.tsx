@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { CalendarClock, Mountain, Sparkles } from "lucide-react";
+import { CalendarClock, Mountain, Shuffle } from "lucide-react";
 import { PACING_KINDS, pacingColor, usePacingThresholds } from "@/components/plan/pacing-alerts";
 import { PHASE_COLORS, TONE_COLORS } from "@/lib/arc-colors";
 import { liveFatigue, setPeak } from "@/lib/perform/intel";
@@ -127,7 +127,7 @@ function FatigueChip({ alert, onFindContrast }: { alert: PacingAlert; onFindCont
                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
                 style={{ borderColor: `${color}77`, color }}
               >
-                <Sparkles className="size-4" />
+                <Shuffle className="size-4" />
                 Find {contrast} off-plan
               </Popover.Close>
             )}

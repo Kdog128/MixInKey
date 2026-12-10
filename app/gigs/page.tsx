@@ -7,7 +7,6 @@ import { WaysIn } from "@/components/dig/ways-in";
 import { GigFeedCard } from "@/components/gig-feed/gig-feed-card";
 import { GigCard } from "@/components/gigs/gig-card";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
-import { GradientFlowIcon } from "@/components/gradient-flow-icon";
 import { PageHeader } from "@/components/page-header";
 import { fetchGigs, GigsApiError, isGigsUnavailable } from "@/lib/gigs/client";
 import { localIsoDate, splitGigsByDate, type Gig } from "@/lib/gigs/model";
@@ -46,7 +45,6 @@ export default function GigsPage() {
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader
-          icon="shovel"
           title="Gigs"
           description="Every set starts with a gig. Brief the night, dig its pool of 50, and link the set you'll play."
         />
@@ -61,7 +59,7 @@ export default function GigsPage() {
           <>
             <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="new-gig-title">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 id="new-gig-title" className="text-sm font-semibold tracking-wide text-foreground">
+                <h2 id="new-gig-title" className="text-sm font-semibold text-foreground">
                   Dig a new gig
                 </h2>
                 <Link href="/taste" className="text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
@@ -80,7 +78,6 @@ export default function GigsPage() {
                 <p className="py-6 text-center text-sm text-red-400">{loadError}</p>
               ) : gigs.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 py-10 text-center">
-                  <GradientFlowIcon name="shovel" className="size-8 opacity-50" />
                   <p className="text-sm text-muted-foreground">No gigs yet. Brief your first one above, or seed it with one track.</p>
                 </div>
               ) : (

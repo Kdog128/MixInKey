@@ -93,7 +93,7 @@ export function PartySection({ gigId, onPoolChanged }: { gigId: string; onPoolCh
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="party-title" className="flex items-center gap-2 text-base font-semibold text-foreground">
-            <PartyPopper className="size-4 text-[#c084fc]" />
+            <PartyPopper className="size-4 text-muted-foreground" />
             Party playlist
             {pending.length > 0 && <span className="rounded-full bg-[#a855f7]/20 px-2 py-0.5 text-xs font-semibold text-[#d8b4fe]">{pending.length} to review</span>}
           </h2>

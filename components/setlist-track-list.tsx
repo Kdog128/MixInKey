@@ -84,9 +84,7 @@ function displayCamelotLabel(track: SetlistTrack): string | null {
 
 function TrackRowsBox({ children }: { children: React.ReactNode }) {
   return (
-    <div className={cn(COHESIVE_INNER_CARD_CLASS, "mt-1.5")} style={cohesiveSurfaceStyle()}>
-      {children}
-    </div>
+    <div className="mt-1.5">{children}</div>
   );
 }
 
@@ -148,7 +146,7 @@ function SetlistTrackRow({
           SETLIST_TRACK_GRID_CLASS,
           backdrop.className,
           isDraggingVisual && "shadow-lg ring-1 ring-white/10",
-          highlighted && "ring-2 ring-[#c084fc]/70 shadow-[0_0_24px_rgba(168,85,247,0.35)]"
+          highlighted && "ring-2 ring-[#c084fc]/70"
         )}
         style={{ ...cohesiveSurfaceStyle(), ...backdrop.style }}
         {...waveform.bind}
@@ -200,7 +198,7 @@ function SetlistTrackRow({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2 mt-1 sm:hidden">
-            <span className="text-xs font-mono text-muted-foreground">
+            <span className="text-xs font-mono text-foreground/85">
               <TapTempo bpm={track.bpm} title={track.name}>
                 {track.bpm != null ? track.bpm : "—"}
               </TapTempo>{" "}
@@ -213,7 +211,7 @@ function SetlistTrackRow({
           </div>
         </div>
 
-        <span className="hidden sm:block text-right text-sm font-mono text-muted-foreground tabular-nums">
+        <span className="hidden sm:block text-right text-sm font-mono text-foreground/85 tabular-nums">
           <TapTempo bpm={track.bpm} title={track.name}>
             {track.bpm != null ? track.bpm : "—"}
           </TapTempo>

@@ -84,12 +84,12 @@ export function VenueDetail({ id }: { id: string }) {
 
         {load.kind === "ready" && detail && (
           <>
-            <PageHeader icon="shovel" title={detail.venue.name} description={venueLine(detail.venue) || "Venue"} />
+            <PageHeader title={detail.venue.name} description={venueLine(detail.venue) || "Venue"} />
             {detail.venue.archived && <p className="text-xs text-amber-300">Archived: hidden from venue lists. Its gigs keep it.</p>}
             <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="venue-profile-title">
               <div className="flex items-center gap-2.5">
-                <Gauge className="size-5 flex-shrink-0 text-[#a855f7]" />
-                <h2 id="venue-profile-title" className="text-sm font-semibold tracking-wide text-foreground">
+                <Gauge className="size-5 flex-shrink-0 text-muted-foreground" />
+                <h2 id="venue-profile-title" className="text-sm font-semibold text-foreground">
                   The room
                 </h2>
               </div>
@@ -184,7 +184,7 @@ function ReadOfTheRoom({ detail, onSave }: { detail: Detail; onSave: (patch: Upd
       }}
     >
       <div>
-        <h2 id="venue-read-title" className="text-sm font-semibold tracking-wide text-foreground">
+        <h2 id="venue-read-title" className="text-sm font-semibold text-foreground">
           Your read of the room
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">Anything you set here wins over what reviewed gigs taught. Briefs and recommendations use it.</p>
@@ -219,8 +219,8 @@ function GigsHere({ gigs }: { gigs: Detail["gigs"] }) {
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="venue-gigs-title">
       <div className="flex items-center gap-2.5">
-        <CalendarDays className="size-5 flex-shrink-0 text-[#a855f7]" />
-        <h2 id="venue-gigs-title" className="text-sm font-semibold tracking-wide text-foreground">
+        <CalendarDays className="size-5 flex-shrink-0 text-muted-foreground" />
+        <h2 id="venue-gigs-title" className="text-sm font-semibold text-foreground">
           Gigs here
         </h2>
       </div>
@@ -282,7 +282,7 @@ function VenueDetailsForm({ venue, onSave }: { venue: Venue; onSave: (patch: Upd
         });
       }}
     >
-      <h2 id="venue-details-title" className="text-sm font-semibold tracking-wide text-foreground">
+      <h2 id="venue-details-title" className="text-sm font-semibold text-foreground">
         Details
       </h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">

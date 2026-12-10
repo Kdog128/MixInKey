@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MixInKeyLogo } from "@/components/mixinkey-logo";
-import { GradientFlowIcon } from "@/components/gradient-flow-icon";
 import {
   CYCLE_NAV_ITEMS,
   getActiveNavHref,
@@ -14,20 +13,15 @@ import {
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
 import { getVisitorClientId } from "@/lib/visitor-id";
-import { COHESIVE_PANEL_CLASS } from "@/lib/ui-surfaces";
+import { APP_ICONS } from "@/lib/app-icons";
 import { cn } from "@/lib/utils";
 
-/** Shared icon bubble — active nav items use the same purple ring + glow as page headers. */
-const NAV_ICON_WRAPPER_CLASS =
-  "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 ease-in-out";
+/** Icon slot: the active item's is filled, the rest go bright on hover. */
+const NAV_ICON_WRAPPER_CLASS = "flex size-9 shrink-0 items-center justify-center rounded-md transition-colors";
 
-const NAV_ICON_ACTIVE_CLASS = cn(
-  "border-[#a855f7]/60 nav-icon-active-surface",
-  COHESIVE_PANEL_CLASS
-);
+const NAV_ICON_ACTIVE_CLASS = "bg-white/[0.08] text-foreground";
 
-const NAV_ICON_INACTIVE_CLASS =
-  "border-transparent bg-transparent group-hover/sidebar:group-hover/nav:border-[#a855f7]/20 group-hover/sidebar:group-hover/nav:bg-[#a855f7]/10";
+const NAV_ICON_INACTIVE_CLASS = "text-muted-foreground group-hover/nav:text-foreground";
 
 const labelRevealClass =
   "max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-300 ease-in-out group-hover/sidebar:max-w-full group-hover/sidebar:flex-1 group-hover/sidebar:overflow-visible group-hover/sidebar:opacity-100";
@@ -52,34 +46,24 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
     <aside
       className={cn(
         "app-sidebar group/sidebar fixed left-0 top-0 z-30 hidden h-screen w-16 flex-col overflow-hidden md:flex",
-        "border-r border-transparent bg-transparent",
-        "transition-[width,background-color,border-color,box-shadow] duration-300 ease-in-out",
-        "hover:w-60 hover:border-sidebar-border hover:bg-sidebar hover:shadow-[4px_0_24px_rgba(0,0,0,0.35)]"
+        "border-r border-sidebar-border bg-sidebar",
+        "transition-[width,box-shadow] duration-200 ease-out",
+        "hover:w-60 hover:shadow-[4px_0_24px_rgba(0,0,0,0.35)]"
       )}
       aria-label="Main navigation"
     >
-      <div
-        className="pointer-events-none absolute left-full top-0 z-40 h-full w-10 bg-gradient-to-r from-black/40 to-transparent"
-        aria-hidden="true"
-      />
       <div className="flex h-full flex-col items-center gap-1 p-3 group-hover/sidebar:items-stretch group-hover/sidebar:p-4">
         <Link
           href="/"
           aria-label="MixInKey home"
           className={cn(
-            "flex w-full items-center justify-center gap-2 rounded-xl border border-transparent p-2.5 transition-all duration-300 ease-in-out",
-            "group-hover/sidebar:justify-start group-hover/sidebar:px-3",
-            "group-hover/sidebar:hover:border-[rgba(168,85,247,0.3)] group-hover/sidebar:hover:bg-[rgba(168,85,247,0.1)]",
-            "group-hover/sidebar:hover:shadow-[0_0_24px_rgba(168,85,247,0.15)]"
+            "flex w-full items-center justify-center gap-2 rounded-md p-2.5 text-foreground transition-colors",
+            "group-hover/sidebar:justify-start group-hover/sidebar:px-3 group-hover/sidebar:hover:bg-white/[0.04]"
           )}
         >
           <MixInKeyLogo
-            showIcon
             className="shrink-0"
-            wordmarkClassName={cn(
-              "text-[#c084fc] group-hover/sidebar:overflow-visible",
-              logoWordmarkRevealClass
-            )}
+            wordmarkClassName={cn("group-hover/sidebar:overflow-visible", logoWordmarkRevealClass)}
           />
         </Link>
 
@@ -125,6 +109,7 @@ function NavGroup({
       </div>
       {items.map(({ href, label: itemLabel, icon }) => {
         const active = activeHref === href;
+        const Icon = APP_ICONS[icon];
 
         return (
           <Link
@@ -134,19 +119,19 @@ function NavGroup({
             title={itemLabel}
             onClick={() => handleNavClick(href, pathname)}
             className={cn(
-              "group/nav flex w-full items-center rounded-lg border border-transparent bg-transparent px-2.5 py-2.5 transition-colors duration-300 ease-in-out",
-              "justify-center gap-0 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3",
-              !active && "group-hover/sidebar:group-hover/nav:bg-[#a855f7]/10"
+              "group/nav flex w-full items-center rounded-md px-2.5 py-1 transition-colors",
+              "justify-center gap-0 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-1.5",
+              !active && "group-hover/sidebar:hover:bg-white/[0.04]"
             )}
           >
             <span className={cn(NAV_ICON_WRAPPER_CLASS, active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS)}>
-              <GradientFlowIcon name={icon} />
+              <Icon className="size-[18px]" aria-hidden />
             </span>
             <span
               className={cn(
                 "min-w-0 text-sm font-medium leading-none",
                 labelRevealClass,
-                active ? "text-[#c084fc]" : "text-muted-foreground"
+                active ? "text-foreground" : "text-muted-foreground group-hover/nav:text-foreground"
               )}
             >
               {itemLabel}

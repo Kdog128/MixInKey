@@ -67,8 +67,8 @@ export function GigPlanCard({ gig, pool, onImported }: { gig: Gig; pool: readonl
     <section aria-labelledby="gig-plan-title" className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-5")} style={cohesiveCardStyle()}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="gig-plan-title" className="flex items-center gap-2 text-sm font-semibold tracking-wide text-foreground">
-            <Wand2 className="size-4 text-[#a855f7]" />
+          <h2 id="gig-plan-title" className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Wand2 className="size-4 text-muted-foreground" />
             {title}
           </h2>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">

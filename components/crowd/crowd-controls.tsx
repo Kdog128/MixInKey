@@ -59,7 +59,7 @@ export function CrowdControls({
         onClick={() => onShowTrack(!showTrack)}
         className="flex items-start gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
       >
-        {showTrack ? <Eye className="mt-0.5 size-4 flex-shrink-0 text-[#c084fc]" /> : <EyeOff className="mt-0.5 size-4 flex-shrink-0 text-muted-foreground" />}
+        {showTrack ? <Eye className="mt-0.5 size-4 flex-shrink-0 text-muted-foreground" /> : <EyeOff className="mt-0.5 size-4 flex-shrink-0 text-muted-foreground" />}
         <span>
           <span className="block text-sm font-medium text-foreground">{showTrack ? "Showing now playing" : "Now playing hidden"}</span>
           <span className="block text-[11px] leading-snug text-muted-foreground">

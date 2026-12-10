@@ -19,7 +19,7 @@ interface ArtworkMosaicWallProps {
 }
 
 const TILE_COUNT = 72;
-const IMAGE_OPACITY = 0.19;
+const IMAGE_OPACITY = 0.07;
 const CROSSFADE_MS = 1000;
 const ARTWORK_FETCH_LIMIT = 500;
 

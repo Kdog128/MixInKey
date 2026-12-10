@@ -159,7 +159,7 @@ function PreviewBar() {
       className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-40 border-t border-[#a855f7]/30 bg-zinc-950/95 backdrop-blur-md md:bottom-0 md:left-16"
     >
       <div className="h-0.5 bg-white/5" aria-hidden="true">
-        <div className="h-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6]" style={{ width: `${Math.round(progress * 100)}%` }} />
+        <div className="h-full bg-[#a855f7]" style={{ width: `${Math.round(progress * 100)}%` }} />
       </div>
       <div className="mx-auto flex h-[4.375rem] max-w-6xl items-center gap-3 px-4">
         <button

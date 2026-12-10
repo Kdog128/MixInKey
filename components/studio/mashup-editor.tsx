@@ -35,7 +35,7 @@ export const STUDIO_BUTTON_CLASS = cn(
 );
 
 const PRIMARY_BUTTON_CLASS =
-  "inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-1.5 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50";
+  "inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-1.5 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50";
 
 const db = (decibels: number) => 10 ** (decibels / 20);
 const sectionOption = (s: Section) => `${s.label[0].toUpperCase()}${s.label.slice(1)} · bars ${s.start + 1}–${s.start + s.bars}`;
@@ -153,9 +153,9 @@ export function MashupEditor({
       style={cohesiveSurfaceStyle()}
     >
       <div className="flex items-start gap-2.5">
-        <Layers className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+        <Layers className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold tracking-wide text-foreground">Mashup</h3>
+          <h3 className="text-sm font-semibold text-foreground">Mashup</h3>
           <p className="mt-0.5 text-[11px] text-muted-foreground/80">A&apos;s vocal over B&apos;s instrumental, matched to B.</p>
         </div>
       </div>

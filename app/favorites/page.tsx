@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Heart, Loader2, Music } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { SourceBadgesFooter } from "@/components/source-badges-footer";
+import { SourcesCredit } from "@/components/sources-credit";
 import { TapTempo } from "@/components/tap-tempo";
 import {
   enrichFavoritesWithAnalysis,
@@ -113,7 +113,7 @@ export default function FavoritesPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader icon="heart" title="Favorites" />
+        <PageHeader title="Favorites" />
 
         <section
           className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col overflow-hidden p-0")}
@@ -145,7 +145,7 @@ export default function FavoritesPage() {
           )}
 
           <div className="border-t border-border/50 px-4 py-3">
-            <SourceBadgesFooter />
+            <SourcesCredit />
           </div>
         </section>
       </div>

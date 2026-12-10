@@ -106,7 +106,7 @@ export function TrackSlot({
           )}
         >
           {deck.loading ? (
-            <Loader2 className="size-5 animate-spin text-[#a855f7]" />
+            <Loader2 className="size-5 animate-spin text-muted-foreground" />
           ) : (
             <Upload className="size-5 text-muted-foreground" />
           )}
@@ -201,7 +201,7 @@ function TrackDetails({
           <button
             type="button"
             onClick={() => void deck.separate()}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-1.5 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-1.5 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
           >
             <Scissors className="size-3.5" />
             Split stems
@@ -274,7 +274,7 @@ function SeparationProgressBar({ state }: { state: Extract<StudioTrack["separati
     <div className="flex flex-col gap-1.5" role="status" aria-live="polite">
       <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width] duration-300"
+          className="h-full rounded-full bg-[#a855f7] transition-[width] duration-300"
           style={{ width: `${Math.max(4, fraction * 100)}%` }}
         />
       </div>

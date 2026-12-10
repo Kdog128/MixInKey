@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Loader2, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ListPlus, Loader2 } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
 import { AddToSetButton } from "@/components/plan/add-to-set-button";
 import { PopularitySlider } from "@/components/popularity-slider";
@@ -76,8 +76,8 @@ export function FitRecommendations({
     <section aria-labelledby="fits-title" className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 id="fits-title" className="flex items-center gap-2 text-sm font-semibold tracking-wide text-foreground">
-            <Sparkles className="size-4 text-[#a855f7]" />
+          <h3 id="fits-title" className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <ListPlus className="size-4 text-muted-foreground" />
             Tracks that would fit your set
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">

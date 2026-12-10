@@ -1,7 +1,8 @@
 /**
- * The app's surface language: the purple-tinted dark card and field surfaces,
- * page/section layout classes, shadows, buttons, fields, and the album-artwork
- * card background (`artworkBackdrop`).
+ * The app's surface language: flat, neutral dark cards and fields, page and
+ * section layout classes, buttons, fields, and the album-artwork card
+ * background (`artworkBackdrop`). Colour is kept for meaning (the accent,
+ * mix verdicts, key badges); surfaces stay grey.
  *
  * Used by every page and card. Key exports: `COHESIVE_SURFACE_STYLE`,
  * `cohesiveSurfaceStyle`, `cohesiveCardStyle`, `COHESIVE_CARD_CLASS`,
@@ -12,100 +13,63 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
-/** Purple-tinted dark surface — app-wide panels, cards, and fields. */
+/** The card surface — app-wide panels, cards, and fields. */
 export const COHESIVE_SURFACE_STYLE = {
-  backgroundColor: "rgba(0, 0, 0, 0.7)",
-  backgroundImage:
-    "linear-gradient(135deg, rgba(168,85,247,0.18) 0%, rgba(59,130,246,0.08) 50%, rgba(168,85,247,0.12) 100%)",
+  backgroundColor: "var(--card)",
 } as const;
 
-/** @deprecated Use COHESIVE_SURFACE_STYLE — kept for Compatibility page imports. */
-export const MAIN_PAGE_SURFACE_STYLE = COHESIVE_SURFACE_STYLE;
-
-export const MAIN_PAGE_FIELD_SURFACE_STYLE = COHESIVE_SURFACE_STYLE;
-
-export const COHESIVE_FIELD_SURFACE_STYLE = COHESIVE_SURFACE_STYLE;
-
-/** Neutral grey/black surface for nested fields and labels (no purple tint). */
+/** Recessed surface for nested fields and labels. */
 export const NEUTRAL_SURFACE_STYLE = {
-  backgroundColor: "rgba(9, 9, 11, 0.8)",
+  backgroundColor: "var(--background)",
 } as const;
 
-export const NEUTRAL_FIELD_SURFACE_CLASS = "bg-zinc-950/80";
-
-/** Backdrop only — pair with COHESIVE_SURFACE_STYLE inline. */
-export const COHESIVE_SURFACE_CLASS = "backdrop-blur-sm";
-
-export const COHESIVE_FIELD_SURFACE_CLASS = "bg-transparent";
-
-/** Panels over animated backgrounds (mosaic, etc.). */
-export const COHESIVE_PANEL_CLASS = COHESIVE_SURFACE_CLASS;
+export const NEUTRAL_FIELD_SURFACE_CLASS = "bg-background";
 
 /** Standard page card / section container. */
-export const COHESIVE_CARD_CLASS = cn(
-  "min-w-0 max-w-full rounded-2xl border border-border backdrop-blur-sm"
-);
+export const COHESIVE_CARD_CLASS = "min-w-0 max-w-full rounded-xl border border-border";
 
 /** App page layout — content column below sidebar. */
 export const PAGE_CONTENT_CLASS =
-  "relative z-10 mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-8 overflow-x-clip px-4 py-12";
+  "relative z-10 mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 overflow-x-clip px-4 py-10";
 
 /** Primary section card padding (Set Planner, Favorites, etc.). */
 export const PAGE_SECTION_CARD_CLASS = cn(COHESIVE_CARD_CLASS, "p-5 md:p-6");
 
 /** Nested card, stat box, or list row container. */
-export const COHESIVE_INNER_CARD_CLASS = cn(
-  "rounded-xl border border-border"
-);
+export const COHESIVE_INNER_CARD_CLASS = "rounded-lg border border-border";
 
 /** Small control / input surface (buttons, fields). */
-export const COHESIVE_CONTROL_SURFACE_CLASS = cn(
-  "rounded-lg border border-border"
-);
+export const COHESIVE_CONTROL_SURFACE_CLASS = "rounded-md border border-border";
 
-export const COHESIVE_CARD_SHADOW = {
-  boxShadow: "0 0 40px rgba(0,0,0,0.5)",
-} as const;
-
-export const COHESIVE_TITLE_SHADOW = {
-  boxShadow: "0 0 28px rgba(168,85,247,0.35)",
-} as const;
-
-export const COHESIVE_ENERGY_SHADOW = {
-  boxShadow: "0 0 60px rgba(168,85,247,0.1)",
-} as const;
-
-/** Purple-tinted background fill without shadow. */
+/** The card surface fill. */
 export function cohesiveSurfaceStyle(): typeof COHESIVE_SURFACE_STYLE {
   return COHESIVE_SURFACE_STYLE;
 }
 
-/** Background fill + shadow for card containers. */
-export function cohesiveCardStyle(
-  shadow: Record<string, string> = COHESIVE_CARD_SHADOW
-): typeof COHESIVE_SURFACE_STYLE & Record<string, string> {
-  return { ...COHESIVE_SURFACE_STYLE, ...shadow };
+/** Fill for card containers. */
+export function cohesiveCardStyle(): typeof COHESIVE_SURFACE_STYLE {
+  return COHESIVE_SURFACE_STYLE;
 }
 
-/** Purple call-to-action button (Load, Save name, Perform this set). */
+/** Accent call-to-action button (Load, Save name, Perform this set). */
 export const ACCENT_BUTTON_CLASS = cn(
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-[#a855f7]/40 bg-[#a855f7]/15 px-3 py-2 text-sm font-semibold text-[#c084fc] transition-colors",
+  "inline-flex items-center justify-center gap-2 rounded-md border border-[#a855f7]/40 bg-[#a855f7]/15 px-3 py-2 text-sm font-medium text-[#d8b4fe] transition-colors",
   "hover:border-[#a855f7]/60 hover:bg-[#a855f7]/25",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
   "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#a855f7]/15"
 );
 
-/** Quiet bordered button on the cohesive surface; pair with `cohesiveSurfaceStyle()`. */
+/** Quiet bordered button on the card surface; pair with `cohesiveSurfaceStyle()`. */
 export const SECONDARY_BUTTON_CLASS = cn(
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors",
-  "hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10 hover:text-[#c084fc]",
+  "inline-flex items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium transition-colors",
+  "hover:border-white/20 hover:bg-white/[0.04]",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
-  "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-inherit"
+  "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-transparent"
 );
 
 /** Text input, select or textarea on a neutral field surface. */
 export const FIELD_CLASS = cn(
-  "w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none transition-colors",
+  "w-full min-w-0 rounded-md border border-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none transition-colors",
   NEUTRAL_FIELD_SURFACE_CLASS,
   "focus:border-[#a855f7]/60 focus:ring-2 focus:ring-[#a855f7]/20 disabled:opacity-60"
 );
@@ -122,7 +86,7 @@ export const EYEBROW_CLASS = "text-[10px] font-semibold uppercase tracking-wides
  */
 export function artworkBackdrop(
   url: string | null | undefined,
-  { blur = 22, opacity = 0.22, radius = "1.05rem", scrim = false }: { blur?: number; opacity?: number; radius?: string; scrim?: boolean } = {}
+  { blur = 22, opacity = 0.14, scrim = false }: { blur?: number; opacity?: number; scrim?: boolean } = {}
 ): { className: string; style: CSSProperties } {
   if (!url) return { className: "", style: {} };
   return {
@@ -131,7 +95,6 @@ export function artworkBackdrop(
       "--artwork": `url(${JSON.stringify(url)})`,
       "--artwork-blur": `${blur}px`,
       "--artwork-opacity": String(opacity),
-      "--artwork-radius": radius,
     } as CSSProperties,
   };
 }

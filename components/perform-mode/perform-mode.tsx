@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeftRight, AudioWaveform, Cable, ChevronLeft, ChevronRight, Inbox, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
+import { ArrowLeftRight, AudioWaveform, Cable, ChevronLeft, ChevronRight, Inbox, ListMusic, LogOut, Maximize2, Minimize2, Play, Shuffle, Square } from "lucide-react";
 import { DeckStrip } from "@/components/perform/deck-strip";
 import { IntelChips, CONTRAST_LABEL } from "@/components/perform-mode/intel-chips";
 import { OffPlanDialog, type OffPlanContrast } from "@/components/perform-mode/off-plan-dialog";
@@ -204,7 +204,7 @@ export function PerformMode({
           initialFocus={popupRef}
           aria-label={`Perform mode: ${title}`}
           onKeyDown={onKeyDown}
-          className="app-texture fixed inset-0 z-[100] flex flex-col overflow-y-auto outline-none"
+          className="fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-background outline-none"
           data-perform-mode
         >
           {choice.placement === "background" && visualizer && (
@@ -212,12 +212,11 @@ export function PerformMode({
               {visualizer}
             </div>
           )}
-          <div className="app-grain pointer-events-none fixed inset-0" aria-hidden="true" />
           <div className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 pt-3 md:px-8 md:pt-4">
             <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-foreground/60 md:text-xs">Perform · {source}</p>
-                <h1 className="gradient-flow-text truncate text-lg font-bold tracking-tight md:text-2xl">{title}</h1>
+                <h1 className="truncate text-lg font-semibold tracking-tight md:text-2xl">{title}</h1>
               </div>
               <div className="order-last w-full md:order-none md:w-auto">
                 <StatusChips
@@ -329,7 +328,7 @@ export function PerformMode({
                       ))}
                     </p>
                     <button type="button" onClick={() => openOffPlan()} disabled={playing == null} className={cn(SECONDARY_BUTTON_CLASS, TRANSPORT, SIDE, "md:order-last md:w-44")} style={cohesiveSurfaceStyle()}>
-                      <Sparkles className="size-5 text-[#c084fc]" />
+                      <Shuffle className="size-5 text-muted-foreground" />
                       Off-plan
                     </button>
                     <button type="button" onClick={() => step({ type: "next" })} disabled={next == null} className={cn(ACCENT_BUTTON_CLASS, TRANSPORT, "gap-1 text-lg md:order-3 md:w-72")}>
@@ -399,7 +398,7 @@ function HeaderButton({ label, onClick, count = 0, className, children }: { labe
     <button type="button" onClick={onClick} aria-label={label} title={label} className={cn(SECONDARY_BUTTON_CLASS, "relative size-9 p-0 md:size-10", className)} style={cohesiveSurfaceStyle()}>
       {children}
       {count > 0 && (
-        <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-[#a855f7] px-1 text-center font-mono text-[11px] font-bold leading-5 text-white shadow-[0_0_12px_rgba(168,85,247,0.6)]" aria-hidden="true">
+        <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-[#a855f7] px-1 text-center font-mono text-[11px] font-bold leading-5 text-white" aria-hidden="true">
           {count}
         </span>
       )}
@@ -410,7 +409,7 @@ function HeaderButton({ label, onClick, count = 0, className, children }: { labe
 function SetDone({ elapsedMs, played, offPlan, requests, skipped, onExit, onRestart }: { elapsedMs: number; played: number; offPlan: number; requests: number; skipped: number; onExit: () => void; onRestart: () => void }) {
   return (
     <section aria-label="Set done" className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center">
-      <p className="gradient-flow-text text-4xl font-bold tracking-tight md:text-6xl">Set done</p>
+      <p className="text-4xl font-semibold tracking-tight md:text-6xl">Set done</p>
       <p className="text-lg text-foreground/80 md:text-2xl">
         {formatDuration(elapsedMs)} · {played} {played === 1 ? "track" : "tracks"} played
         {offPlan > 0 && ` · ${offPlan} off-plan`}

@@ -45,9 +45,9 @@ export function AssistPanel({
   return (
     <section aria-label="Ideas" className={cn(COHESIVE_INNER_CARD_CLASS, "flex min-w-0 flex-col gap-3 p-4")} style={cohesiveSurfaceStyle()}>
       <div className="flex flex-wrap items-start gap-2.5">
-        <Sparkles className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+        <Sparkles className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold tracking-wide text-foreground">Ideas</h3>
+          <h3 className="text-sm font-semibold text-foreground">Ideas</h3>
           <p className="mt-0.5 text-[11px] text-muted-foreground/80">
             Where the vocal should land and which edits help. Sends bars, sections, BPM and key only, never audio.
           </p>
@@ -56,7 +56,7 @@ export function AssistPanel({
           type="button"
           onClick={() => void ask()}
           disabled={state.loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-1.5 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+          className="inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-1.5 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
         >
           {state.loading ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
           {response ? "Ask again" : "Suggest ideas"}

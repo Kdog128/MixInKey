@@ -24,7 +24,6 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
           All gigs
         </Link>
         <PageHeader
-          icon="shovel"
           title="New gig"
           description="MixInKey digs the 50: fresh web research every time, with every BPM and key cross-checked by MixInKey's own providers. You curate, you play."
         />
