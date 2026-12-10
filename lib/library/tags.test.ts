@@ -248,3 +248,22 @@ describe("garbage and truncated input", () => {
     await expect(readTags(gone)).rejects.toThrow("NotReadableError");
   });
 });
+
+describe("large tags", () => {
+  it("reads the text frames after cover art larger than 1 MiB in a whole-tag-unsynchronised v2.3 tag", async () => {
+    // Cover art full of 0xFF bytes, so unsynchronisation adds a 0x00 after each.
+    const art = new Uint8Array(1_200_000).fill(0xff);
+    const frames = bytes(id3Frame(3, "APIC", art), id3Frame(3, "TIT2", id3Text(0, "After the art")), id3Frame(3, "TPE1", id3Text(3, "Late Frames")), id3Frame(3, "TBPM", id3Text(0, "126")));
+    const body = unsynchronise(frames);
+    const tag = bytes("ID3", [3, 0, 0x80], syncsafe(body.length), body);
+    expect(await read(bytes(tag, mpegAudio()))).toMatchObject({ title: "After the art", artist: "Late Frames", bpm: 126 });
+  });
+
+  it("reads a FLAC comment block of many repeated names in linear time", async () => {
+    // About 40,000 repeats of one name (under the 1 MiB block cap): copying the list per comment took seconds.
+    const comments = ["TITLE=Repeats", "ARTIST=One", "ARTIST=Two", ...Array.from({ length: 40_000 }, (_, i) => `PERFORMER=${i}`)];
+    const started = performance.now();
+    expect(await read(flac(comments))).toMatchObject({ title: "Repeats", artist: "One, Two" });
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});
