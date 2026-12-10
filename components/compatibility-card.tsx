@@ -52,7 +52,7 @@ import { TracklistImport } from "@/components/tracklist-import";
 import { NextTrackEvidence } from "@/components/next-track-evidence";
 import { Chip } from "@/components/dig/chip";
 import { ReactionButtons } from "@/components/dig/reaction-buttons";
-import { readSetFeedback, useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
+import { readSetFeedback, readSetFeedbackTimes, useSetFeedback, writeSetFeedback, type SetReaction } from "@/lib/set-feedback";
 import type { LibraryFile } from "@/lib/library/scan";
 import { lastLibrary } from "@/lib/library/store";
 import { LIBRARY_POOL, liftOwned } from "@/lib/recs/library";
@@ -245,7 +245,7 @@ async function fetchNextTracksOnce(
     const res = await visitorFetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, reactions: readSetFeedback() }),
+      body: JSON.stringify({ ...body, reactions: readSetFeedback(), reacted_at: readSetFeedbackTimes() }),
     });
 
     if (!res.ok) throw new Error("Next track request failed");
