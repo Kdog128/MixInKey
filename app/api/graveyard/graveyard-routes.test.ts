@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getArchive, POST as bringBack } from "@/app/api/graveyard/archive/route";
 import { GET as getLists, PUT as putMark } from "@/app/api/graveyard/route";
-import { resetMockDb } from "@/lib/mock/db/store";
+import { DELETE as deleteGig } from "@/app/api/gigs/[id]/route";
+import { mockDb, resetMockDb } from "@/lib/mock/db/store";
 import type { GraveyardArchive } from "@/lib/graveyard/archive";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -73,6 +74,17 @@ describe("/api/graveyard/archive", () => {
     expect(body.added + body.benched).toBe(1);
     const risen = body.archive.graves.find((g: { track: { spotify_id: string } }) => g.track.spotify_id === skipped.track.spotify_id);
     expect(risen.back_in).toContain(target.id);
+  });
+
+  it("a deleted gig's Dig ices stay in the graveyard (they still steer research) and can be thawed", async () => {
+    const iced = (await archive()).graves.find((g) => g.reason === "iced")!;
+    const gig = mockDb().tables.track_reactions.find((r) => r.client_id === A && r.reaction === "ice" && r.spotify_id === iced.track.spotify_id)!.gig_id as string;
+    expect((await deleteGig(request(`/api/gigs/${gig}`, { clientId: A, method: "DELETE" }), { params: Promise.resolve({ id: gig }) })).status).toBe(200);
+    const after = (await archive()).graves.find((g) => g.reason === "iced" && g.track.spotify_id === iced.track.spotify_id);
+    expect(after?.gigs).toContain("A deleted gig");
+    const thaw = await bringBack(request("/api/graveyard/archive", { clientId: A, method: "POST", body: { action: "thaw", spotify_id: iced.track.spotify_id } }));
+    expect(thaw.status).toBe(200);
+    expect((await archive()).graves.some((g) => g.reason === "iced" && g.track.spotify_id === iced.track.spotify_id)).toBe(false);
   });
 
   it("scopes to the visitor and validates", async () => {

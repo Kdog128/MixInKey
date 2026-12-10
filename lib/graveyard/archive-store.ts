@@ -6,7 +6,8 @@
  * service key).
  *
  * - `loadArchive`: played sets (`playedSets`), their pools, standing Dig
- *   🧊s across every gig, the never/always lists, and the upcoming gigs
+ *   🧊s across every gig (a deleted gig's too: its 🧊s still steer research,
+ *   so they stay findable and thawable), the never/always lists, and the upcoming gigs
  *   (digging, planned, prepped) with what's back in their pools and
  *   benches. Before the Dig tables exist it answers what it can (no ices,
  *   pools or lists) rather than failing.
@@ -50,10 +51,11 @@ export function graveTrack(row: Row): GraveTrack {
   };
 }
 
-/** Rows of a Dig table for these gigs (oldest first), or none when the table isn't there yet. */
-async function rowsFor(db: Db, table: string, columns: string, clientId: string, gigIds: string[], context?: string): Promise<Row[]> {
+/** Rows of a Dig table for these gigs, or all the visitor's (oldest first); none when the table isn't there yet. */
+async function rowsFor(db: Db, table: string, columns: string, clientId: string, gigIds: string[] | "all", context?: string): Promise<Row[]> {
   if (gigIds.length === 0) return [];
-  const query = db.from(table).select(columns).eq("client_id", clientId).in("gig_id", gigIds);
+  const mine = db.from(table).select(columns).eq("client_id", clientId);
+  const query = gigIds === "all" ? mine : mine.in("gig_id", gigIds);
   const { data, error } = await (context ? query.eq("context", context) : query).order("created_at", { ascending: true });
   if (error) {
     if (isMissingSchemaError(error)) {
@@ -72,7 +74,8 @@ export async function loadArchive(db: ArchiveDb, clientId: string): Promise<Grav
   const upcomingIds = upcoming.map((gig) => gig.id);
   const [poolRows, reactionRows, revivedPool, revivedBench] = await Promise.all([
     rowsFor(db, "gig_pool_tracks", `gig_id, ${TRACK_COLUMNS}`, clientId, sets.map((set) => set.gig_id)),
-    rowsFor(db, "track_reactions", "gig_id, spotify_id, reaction, title, artist, track, created_at", clientId, [...names.keys()], "dig"),
+    // Every Dig reaction, a deleted gig's included (its gig_id is null, the 🧊 still counts).
+    rowsFor(db, "track_reactions", "gig_id, spotify_id, reaction, title, artist, track, created_at", clientId, "all", "dig"),
     rowsFor(db, "gig_pool_tracks", "gig_id, spotify_id", clientId, upcomingIds),
     rowsFor(db, "gig_bench_tracks", "gig_id, spotify_id", clientId, upcomingIds),
   ]);
@@ -85,7 +88,7 @@ export async function loadArchive(db: ArchiveDb, clientId: string): Promise<Grav
   const iced = [...latest.values()]
     .filter((row) => row.reaction === "ice")
     .map((row) => ({
-      gig: names.get(String(row.gig_id)) ?? "A gig",
+      gig: (row.gig_id != null && names.get(String(row.gig_id))) || "A deleted gig",
       at: String(row.created_at),
       track: graveTrack({ ...(row.track as Row | null), spotify_id: row.spotify_id, title: row.title, artist: row.artist }),
     }));
