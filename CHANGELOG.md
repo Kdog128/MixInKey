@@ -4,6 +4,146 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Phase 5 — Perform
+
+Kdog128/MixInKey#23 (stacked on Kdog128/MixInKey#22). Built in three passes: Perform mode (5a), the live visualizer and crowd screen (5b), guest requests, crowd reactions, the party playlist and Chill mode (5c).
+
+#### Added
+
+- **Perform mode:** from `/perform`, **Start Perform mode** opens your set full screen for a dark booth — now playing (cover, title, artist, BPM with tap tempo, key) and up next with its mix badge and key-shift advice, big **Back / Swap / Next** and **Off-plan** buttons with keyboard shortcuts (Space or →, ←, S, O, F; shown on screen), **Skip** and **Play next** from the running order, and **End set**. It keeps the screen awake (or tells you to turn off auto-lock), survives a reload, and Exit leaves the set running.
+- **Mix cue:** a bar for the playing track with the moment to start blending into up next — earlier for an easy blend, later for a hard one — counting down, then "Mix now", then how far past the planned end you are.
+- **Set time and progress:** elapsed and remaining for the set, and the set across the top in the planner's colour language (blue building, red peak, purple comedown) with "You are here".
+- **Live set intelligence:** quiet chips for the peak-hour countdown on the venue's clock (a rehearsal clock on any other day), when your own peak arrives against it, and set / BPM / key fatigue from what you've actually played. A fatigue chip can look for a breather, a tempo change or a key change off-plan.
+- **Off-plan pick:** the best-compatible tracks for right now from the gig's bench and pool and the recommendation engine, each with its way back into your plan; one tap puts it in as up next.
+- **Your controller in Perform mode:** connect it on the launcher or in Perform mode; the deck strip shows under up next and the decks move now playing on.
+- **Perform log:** every track start, skip, swap, off-plan pick and controller event is saved with its time for the post-set review. If the site's database isn't updated yet, the log is kept in your browser and uploaded later.
+- **Live visualizer** in Perform mode (a panel under up next, or behind the whole dashboard; `V`): four presets — a Camelot ring that glows on the playing key, a particle field in the cover's colours, a bass-driven tunnel, and a minimal strobe-safe one — whose colours and intensity follow your set's energy curve (cool in the warm-up, hot at the peak). It listens to your **microphone or line-in** (pick the input), else the track's preview, else keeps the beat on a **BPM clock** you can tap to resync.
+- **Photosensitivity-safe mode, on by default:** nothing on screen flashes more than three times a second, whatever the music does.
+- **Crowd screen:** **Open crowd screen** puts the visuals on a second window for the projector or TV, synced to Perform mode, with now playing only when you choose to show it and the set's colour arc along the bottom. **Share a crowd link** (a QR) shows it on any other device — a TV's browser or a phone — read-only; New link turns the old one off. Both sides show when they're connected and reconnect by themselves.
+- **Guest requests by QR:** open requests in Perform mode (the Requests tab, `R`) and guests scan the QR — on the crowd screen, in Chill mode, or on your laptop — to search and request a track, no login. Each request is **scored against what's playing and the rest of your set**, with its mix badge and the best place for it; **Accept** slots it in there (marked "Request · their name"), **Dismiss** drops it. Guests see what happened to their requests ("In the set", "Played", "Not this time"). Requests are rate-limited and strong language is turned away.
+- **Crowd reactions:** guests tap 🔥 ❄️ 🙌 on the request page during the track; you see a live meter under up next ("The room is on fire"), and every tap is saved with the track for the post-set review.
+- **Party playlist:** on a gig's page, **Share a party link** (with a QR) lets friends suggest tracks ahead of the night; you review them there — **Add** puts one in the pool (the pool stays at 50; the rest goes on the bench), ✕ turns it down.
+- **Chill mode** for house parties and pre-games, where nobody's mixing: **Start Chill mode** on `/perform` plays the set's previews full screen with the visualizer, moves on by itself, keeps three harmonically compatible tracks queued from your pool and the recommendation engine (rolling on), shows the fits for what's playing with Play next, and takes guest requests from a QR on screen. Spotify playback is behind a flag (`NEXT_PUBLIC_SPOTIFY_PLAYBACK`) and needs a Spotify login that comes in Phase 7; until then the previews play.
+
+#### For developers
+
+- No migrations: Phase 1's `perform_sessions`, `perform_events`, `guest_requests` and `share_tokens` (scopes `crowd`, `requests`, `collab`) carry everything. New perform-log events `request_accepted`, `crowd_reaction`, `queued`; sessions with `mode: "chill"`.
+- New dependency `uqr` 0.1.3 (QR codes; MIT, no dependencies).
+- New env vars, all optional: `GUEST_FINGERPRINT_SALT` (salts the hashed guest ids rate limits use), `NEXT_PUBLIC_SPOTIFY_PLAYBACK=1` (the Spotify Web Playback SDK seam in Chill mode); the crowd screen uses Supabase Realtime when `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set (polling otherwise).
+- Modules: `lib/perform/`, `lib/visualizer/`, `lib/crowd/`, `lib/requests/`, `lib/chill/`, `lib/share-tokens.ts` (each with a README or module doc); e2e `qa/e2e/perform-mode`, `crowd-screen`, `visualizer`, `guest-requests`, `party-playlist`, `chill-mode`.
+
+### Phase 4 — Prep
+
+Kdog128/MixInKey#22 (stacked on Kdog128/MixInKey#21).
+
+#### Added
+
+- **Prep**, the third stage of the cycle, in the sidebar and the phone bar (Compatibility moves into the phone's Tools sheet, first in its list). `/prep` lists every upcoming gig with its checklist at a glance.
+- **Prep checklist on every gig page:** every track owned, no missing BPM or key, no red transitions left (or each one acknowledged), an export downloaded. Each item opens its fix; when all four are ticked the gig moves to **prepped**, with "Perform this set". It checks the gig's linked set, or its pool when no set is linked.
+- **Exports** from the gig's Prep and the Set Planner, built in your browser: **Rekordbox XML** (a playlist in a folder named after you, with BPM, key and file paths; set your library folder, a filename pattern and your DJ name — saved for you), an **M3U8** playlist, a **CSV with every field**, and a **Beatport buy list** of what you don't own, as a page of search links or a CSV. The dialog explains how the XML gets onto a USB stick for the XDJ-XZ through Rekordbox.
+- **Match your music folder:** pick it (or choose its files on browsers without folder access) and MixInKey reads the tags of every audio file **in your browser** — MP3, M4A/MP4, FLAC, WAV and AIFF tags, with the filename as a fallback (and for Ogg/Opus) — then tells you "You own 4 of 6; 2 to buy", for the set or the set and pool. Nothing is uploaded; a rescan only rereads changed files. Tracks you own keep their real file path in the exports.
+- **BPM and key from your own file:** drop your copy of a track into Prep and Essentia reads its tempo and key in the browser, with progress; you choose whether it replaces a missing or low-confidence reading.
+- **Tap tempo on every BPM** (pool and bench rows, set rows, track cards, Favorites, the Perform launcher, Prep): tap or press T along to the track; it compares with the listed BPM, half and double time included.
+- **Waveform on hover** for any track with a preview (pool and set rows, track cards): drawn from the 30-second preview in your browser and cached, so it shows instantly next time. Keyboard focus and a tap show it too.
+
+#### Fixed
+
+- Text after an icon or a bold label no longer loses its space ("Adding the recs engine's picks").
+
+#### For developers
+
+- `lib/export/` (every format behind `exportList`, each parsed back in its tests; see `lib/export/README.md`), `lib/rekordbox/serialize.ts` (the writer Phase 12 can reuse), `lib/library/` (tag readers, filename parsing, folder scan, matcher), `lib/prep/` (the checklist and `gigs.prep`), `lib/tap-tempo.ts`, `lib/waveform.ts`, `lib/idb-store.ts`. New routes: `GET/PUT /api/export-settings`, `POST /api/gigs/[id]/pool/[trackId]/reading`; `PATCH /api/gigs/[id]` takes `prep`. No migration: Phase 1's `gigs.prep` and `taste_profiles.export_settings` columns hold it. e2e: `qa/e2e/prep.test.mjs`.
+
+### Phase 3 — Plan
+
+Kdog128/MixInKey#21 (stacked on Kdog128/MixInKey#15).
+
+#### Added
+
+- **Build a set from a gig's pool.** On the gig page, pick a length (minutes or tracks) and an arc shape: **Slow burn**, **Bangers from minute one**, **Peak in the middle**, **Around the Camelot wheel**, or **Custom** (drag five points to draw your own). MixInKey orders the pool to fit the arc with smooth mixes, keeps your locked and 🔥 tracks, avoids the same artist back to back and hits the length; you see the result against the arc, can ask for **Another take**, then **Open in the Set Planner**, where everything stays draggable and the set is linked to the gig.
+- **Build a starting set** for gigs started from one seed track, with the arc picked from your vibe answers.
+- **Pacing alerts** under the Energy Arc, as quiet chips: **set fatigue** (more than 15 minutes at peak energy), **BPM fatigue** (too long within ±2 BPM), **key fatigue** (too long in one area of the wheel) and, for a set linked to a gig with times, **where the peak lands** against the planned peak hour and whether the set runs past the end. Each chip has **Show me** and a suggested fix (move a calmer track in, reorder for the peak hour, or find the right track in the pool), with Undo. Thresholds are yours to change.
+- **Fill the gaps.** Every rough mix in the set (Hard Transition or clashing keys) gets tracks that would bridge it, from the gig's pool and bench first, then from the recommendation engine, each with the two mix badges it makes. One click inserts it.
+- **Tracks that would fit your set**, after the last track: from the gig's bench and pool and the recommendation engine, mix badge shown, Perfect Match first, whether it builds or winds down the tempo, the popularity slider, one click to add.
+- **Import from Rekordbox** (Set Planner and gig page): pick your `rekordbox.xml` (it never leaves the browser), choose a playlist, and bring it into your set or a gig's pool. Every track is matched for BPM, key and artwork, with progress shown; Rekordbox's own BPM and key are kept.
+- **Energy Arc, rebuilt:** a sensible BPM axis (122–127 now reads 118–136), 160 px per track with smooth horizontal scrolling and nothing cut off, **maximize** to full screen, covers ringed in the colour of the next mix, the line cool → warm or in the **colour language** (blue building, red peak, purple comedown), a visible drag handle, auto-scroll to a new track, a card with a glowing mini Camelot wheel on hover, focus or tap, and the arc following live while you drag rows.
+- **Multi-factor mix badges everywhere** (Smooth Mix, Subtle Shift, Building Energy, Energy Push, Wind Down, Energy Drop, Hard Transition) from tempo change and key relation.
+- 🔥/🧊 on Set Planner rows; for a set linked to a gig they also reach the gig's pool.
+- Album artwork across Set Planner rows, blurred artwork behind cards, and a richer dark background.
+- The Add Track search's example now mixes recently analysed tracks with the built-in examples.
+
+#### For developers
+
+- `lib/plan/` (auto-build's documented objective and search, pacing, gap filling, set fits; see `lib/plan/README.md`) and `lib/rekordbox/` (a streaming XML parser Phases 4 and 12 reuse). New routes: `POST /api/plan/candidates` (through `lib/recs-client.ts`), `POST /api/gigs/[id]/pool/import`, `GET /api/placeholders`. `AddToSetButton` / `addTrackToSet` are ready for bridge cards. No migrations, no new env vars.
+
+### Phase 2 — Dig
+
+Kdog128/MixInKey#15 (stacked on Kdog128/MixInKey#12).
+
+#### Added
+
+- **Brief a gig and dig its pool of 50** (`/gigs/new`). Describe the night in plain English, or start from an example (Halloween, Fourth of July, rooftop day party). Add the tracks you already want, set the **popularity slider** (underground ←→ mainstream), and optionally a theme, crowd ages and type, decades, energy range and genre chips. **Build the 50** starts live web research; every track it finds is checked against MixInKey's own BPM/key providers before it lands in the pool.
+- **Seed one track** instead of writing a brief: pick a track, tap through six vibe questions (room, slot, crowd, energy, vocals, era) with big emoji buttons, check the brief they wrote, and dig.
+- **Research you can watch.** Tracks stream into the gig page as they're verified, with the stage, counters and progress, a research log and research notes. Close the tab and come back: research keeps running on the server and the page picks up where it left off. Failures say exactly what happened and offer **Re-dig (keeps 🔒 + 🔥)**.
+- **The pool and its bench.** Each track shows artwork (tap to play a 30-second preview), BPM and Camelot key, **energy and danceability**, and its BPM/key confidence with every source behind it. React with 🔥 (keep + more like this), 👍 (keep), 👎 (skip) or 🧊 (remove + less like this); removed tracks are replaced from the bench, which refills itself, so the pool stays at 50. Lock tracks, drag to reorder, sort four ways (current order, BPM, energy, around the Camelot wheel) and turn on **Transitions** to see a mix badge between every pair. Wildcards are marked. On phones the reactions sit in a bottom bar within thumb reach and the bench opens as a sheet.
+- **Taste profile** (`/taste`, under Tools): ten quick either/or questions, retake any time, and a **What MixInKey knows about you** page with your answers and what your 🔥/🧊 taught it, with a reset button. Every new dig is tuned to it.
+- **Popularity slider on search results and Recommendations**: filter toward underground or mainstream.
+- Toasts that stack, in Krate's voice ("Fire. Finding more like this for the bench.").
+
+#### Changed
+
+- **Gigs** (`/gigs`): "Dig a new gig" with both ways in replaces the name + date form, and each gig shows its pool size or that research is running.
+- Long page titles wrap to two lines instead of being cut off.
+
+#### For developers
+
+- Research runs as a durable job (a `research_runs` row, a worker route that continues itself, polling that resumes a stalled run) — see `lib/dig/README.md`. One add-only migration (`20261209030500_dig_research_state.sql`) on top of Phase 1's four. New env vars: `PERPLEXITY_API_KEY`, `PERPLEXITY_MODEL`, `PERPLEXITY_TIMEOUT_MS`, `DIG_DAILY_CAP_PER_VISITOR`, `DIG_DAILY_CAP_GLOBAL`, `DIG_CACHE_TTL_HOURS`, `VERCEL_AUTOMATION_BYPASS_SECRET`. Research is paused (with a clear notice) until the key is set or when a daily cap is hit.
+- Mock mode digs a 50-track pool in about 20 seconds; the API contract for the Dig UI is `docs/DIG_API.md`.
+
+### Phase 13 — Venue memory
+
+- **Venues** (Gigs → Venues): every room you play, with its city, room size, typical crowd, usual set times and whether it's a residency. The Blue Light and Question Mark Tavern are already there. Archive a venue to hide it; its past gigs keep it.
+- **What the room has taught you:** each venue learns from the gigs you've reviewed there. It shows when the night peaks, the tempo at the peak, the genres that work, the tracks that landed with the crowd, and what got iced. It updates as soon as a gig is reviewed.
+- **Your read of the room** wins: set the peak BPM range, genres, what works and what to avoid yourself, and they replace what was learned.
+- **Gig page → Venue:** pick where you're playing and see the venue's profile. **Start the brief from this venue** writes it at the top of the gig's brief for you to edit.
+- **Tracks that fit this room:** recommendations that mix out of the track that landed best there, with tracks iced at the venue left out and the room's peak tempo first.
+- Needs the `20261209060000_venues.sql` database update. Until it's applied, the Venue card says so and gigs work as before.
+
+### Phase 14 — Public gigs feed for your DJ site
+
+- **Public gigs feed** (Gigs page): turn it on under the name you play as, and get two links. One is JSON for your DJ site; the other is a calendar (iCal) fans can subscribe to in Google, Apple or Outlook calendars. Only gigs you make public are in it.
+- **Per gig** (gig page → Public feed): tick "Show this gig on my public feed" and choose what the public sees. That's the venue (your venue notes stay private), a flyer link, whether to show set times or the date only, and after the show a tracklist link. When MixInKey's shareable tracklist page arrives (Phase 6), a shared tracklist is attached automatically. A preview line shows exactly what your site will show.
+- **Copy Lovable prompt** fills your feed links into a ready-to-paste prompt that adds a Gigs section to a Lovable site (kyn-gigs.lovable.app): upcoming gigs, past sets with tracklists, and a subscribe link. Also in `docs/DJ_SITE_SYNC.md`.
+- **New links** replaces both URLs if one leaks; **Turn off** stops them. The feed is cached for 5 minutes, open to any site (CORS), and kept out of search engines.
+- Needs the `20261209050000_gig_feed.sql` database update. Until it's applied, the feed cards say so and gigs work as before.
+
+### Phase 1 — Foundations
+
+Kdog128/MixInKey#12.
+
+#### Added
+
+- **Navigation around the DJ set cycle.** The sidebar now leads with the cycle (**Dig**, **Plan**, **Perform**), then the tools (Compatibility, Favorites, Recommendations, History). On phones the bar holds Dig · Plan · Perform · Mix plus a **Tools** sheet with the rest. Prep and Review join the nav when they're built.
+- **Gigs** (`/gigs`). Name a gig, give it a date, start/peak/end times, venue and vibe notes and a brief, and link one of your saved sets as its set. Each gig shows where it is in **Dig → Plan → Prep → Perform → Review**; linking a set moves it from Dig to Plan, and you can set the stage by hand. Gigs need a database update (see Migrations in the PR); until it's applied the page says so and everything else keeps working.
+- **Perform** (`/perform`). Pick your working set, a gig or a saved set, connect your controller, and **Live sync** follows the set, with the running order showing what's playing and what's next. Full-screen Perform mode will open from here later.
+- **A real 404 page** in the app's style, with links back into the app. The old one was black text on the dark background.
+
+#### Changed
+
+- **Live sync moved from the Set Planner to Perform.** The Set Planner has a **Perform this set →** button instead, which opens Perform with the set you're working on.
+
+#### For developers
+
+- Database migrations for gigs and the tables later phases need (pool, bench, reactions, taste profile, research runs, perform sessions and events, guest requests, share tokens), with row-level security per visitor; `pnpm test:db` checks them on a throwaway local Postgres.
+- One shared track type and normalizer (`lib/track.ts`) behind favorites, the Set Planner and search; saved favorites and sets load exactly as before.
+- `pnpm test:e2e` starts the app in mock mode by itself; `pnpm typecheck` and `pnpm test:coverage` are new.
+
+### Live APIs centered on Compatibility — Kdog128/MixInKey#29
+
+#### Changed
+
+- On the Compatibility results, the Live APIs badges and stack line are centered, like the Live APIs strip on every other page.
+
 ### What's Next: quality bar, DJ sets and Beatport — Kdog128/MixInKey#9
 
 #### Added

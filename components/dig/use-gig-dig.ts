@@ -1,0 +1,153 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "@/components/ui/toast";
+import { TOASTS, type Toast } from "@/lib/dig/copy";
+import {
+  DigApiError,
+  fetchGigDig,
+  lockTrack,
+  promoteTrack,
+  reactToTrack,
+  reorderPool,
+  sortPool as sortPoolOnServer,
+  startResearch,
+} from "@/lib/dig/client";
+import { POLL_MS, type DigView, type Reaction } from "@/lib/dig/model";
+import { sortPool, type PoolSort } from "@/lib/dig/sort";
+import { moveItem, poolIds } from "@/lib/dig/view";
+import { GigsApiError } from "@/lib/gigs/client";
+import type { Gig } from "@/lib/gigs/model";
+
+/** How long a replacement or promoted row stays highlighted (Krate). */
+const HIGHLIGHT_MS = 2200;
+
+export type GigLoad =
+  | { kind: "loading" }
+  | { kind: "ready" }
+  | { kind: "missing" }
+  | { kind: "unavailable"; error: GigsApiError }
+  | { kind: "error"; message: string };
+
+const failureToast = (err: unknown, fallback: (message: string) => Toast): Toast =>
+  err instanceof DigApiError && err.toast ? err.toast : fallback(err instanceof Error ? err.message : "Something went wrong");
+
+/**
+ * The gig page's state: the gig and its Dig view from `GET /api/gigs/[id]`,
+ * polled every `POLL_MS` while `dig.poll` (hidden tabs too: a poll also
+ * resumes a run whose worker died). Polls that fail keep the last data, set
+ * `stale` ("Your gig is safe…") and keep retrying.
+ * Mutations swap in the `DigView` they return, show the API's toast, and
+ * highlight a replacement for 2.2 s; polls already in flight when a
+ * mutation starts are dropped so they can't undo it.
+ */
+export function useGigDig(id: string) {
+  const [gig, setGig] = useState<Gig | null>(null);
+  const [dig, setDig] = useState<DigView | null>(null);
+  const [digError, setDigError] = useState<{ code: string; error: string } | null>(null);
+  const [load, setLoad] = useState<GigLoad>({ kind: "loading" });
+  const [stale, setStale] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const seq = useRef(0);
+  const loaded = useRef(false);
+  const watchedRefills = useRef(new Set<string>());
+
+  const refresh = useCallback(async () => {
+    const mine = seq.current;
+    try {
+      const res = await fetchGigDig(id);
+      if (mine !== seq.current) return;
+      loaded.current = true;
+      setGig(res.gig);
+      setDig(res.dig);
+      setDigError(res.dig ? null : res.dig_error);
+      setLoad({ kind: "ready" });
+      setStale(false);
+    } catch (err) {
+      if (loaded.current) setStale(true);
+      else if (err instanceof DigApiError && err.status === 404) setLoad({ kind: "missing" });
+      else if (err instanceof DigApiError && err.status === 503) setLoad({ kind: "unavailable", error: new GigsApiError(err.message, 503, err.code) });
+      else setLoad({ kind: "error", message: err instanceof Error ? err.message : "Couldn't load the gig" });
+    } finally {
+      setTick((t) => t + 1);
+    }
+  }, [id]);
+
+  // First load at once, then every POLL_MS while there's something to watch.
+  const polling = Boolean(dig?.poll) || stale;
+  useEffect(() => {
+    if (tick > 0 && !polling) return;
+    const timer = window.setTimeout(() => void refresh(), tick === 0 ? 0 : POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [polling, tick, refresh]);
+
+  // A refill that this page saw running and that ended with nothing found gets Krate's "Bench couldn't refill" toast.
+  useEffect(() => {
+    const refill = dig?.refill;
+    if (!refill) return;
+    if (refill.active) watchedRefills.current.add(refill.id);
+    else if (watchedRefills.current.delete(refill.id) && refill.error_code === "bench_stuck") toast(TOASTS.benchStuck());
+  }, [dig?.refill]);
+
+  useEffect(() => {
+    if (!highlight) return;
+    const timer = window.setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [highlight]);
+
+  /** Runs a mutation for `key` (a row id, or "pool"/"research"), applies its DigView and toast. */
+  const mutate = useCallback(
+    async <T extends { dig: DigView; toast?: Toast | null }>(key: string, run: () => Promise<T>, onError: (message: string) => Toast) => {
+      seq.current++;
+      setBusy(key);
+      try {
+        const res = await run();
+        setDig(res.dig);
+        if (res.dig.refill?.active) watchedRefills.current.add(res.dig.refill.id);
+        if (res.toast) toast(res.toast);
+        return res;
+      } catch (err) {
+        toast(failureToast(err, onError));
+        void refresh();
+        return null;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [refresh]
+  );
+
+  const react = async (trackId: string, reaction: Reaction | null) => {
+    const res = await mutate(trackId, () => reactToTrack(id, trackId, reaction), TOASTS.reactionFailed);
+    if (res?.replacement) setHighlight(res.replacement.id);
+  };
+
+  const lock = (trackId: string, locked: boolean) =>
+    mutate(trackId, () => lockTrack(id, trackId, locked), (message) => ({ title: "Could not lock", description: message, variant: "destructive" }));
+
+  const promote = async (trackId: string, index?: number) => {
+    const res = await mutate(trackId, () => promoteTrack(id, trackId, index), TOASTS.addFailed);
+    if (res) setHighlight(trackId);
+  };
+
+  /** A drag within the pool: reorder at once, then save every id in the new order. */
+  const move = (from: number, to: number) => {
+    if (!dig || from === to) return;
+    const pool = moveItem(dig.pool, from, to);
+    setDig({ ...dig, pool, pool_ordered: true });
+    void mutate("pool", () => reorderPool(id, poolIds(pool)), (message) => ({ title: "Could not save the order", description: message, variant: "destructive" }));
+  };
+
+  const sort = (by: PoolSort) => {
+    if (!dig) return;
+    setDig({ ...dig, pool: sortPool(dig.pool, by), pool_ordered: by !== "current" || dig.pool_ordered });
+    void mutate("pool", () => sortPoolOnServer(id, by), (message) => ({ title: "Could not sort", description: message, variant: "destructive" }));
+  };
+
+  const research = () =>
+    mutate("research", () => startResearch(id), (message) => ({ title: "Research didn't start", description: message, variant: "destructive" }));
+
+  return { gig, setGig, dig, digError, load, stale, busy, highlight, react, lock, promote, move, sort, research, refresh };
+}

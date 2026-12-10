@@ -1,0 +1,289 @@
+/**
+ * Durable research runs: start a dig, re-dig or bench refill, and advance it
+ * one bounded step at a time. Server only.
+ *
+ * A run is a `research_runs` row. Each step claims it with
+ * `claim_research_run` (a 90 s lease, heartbeats during web searches), does
+ * at most ~40 s of work, saves everything it learned on the row (stage, log,
+ * counts, candidates, cursor) and writes pool/bench rows as each track
+ * verifies, then releases the lease. Whoever calls next — the step's own
+ * self-fetch, or the gig page's polling noticing an expired lease — resumes
+ * from the cursor. A worker that loses its lease (expired, claimed by
+ * another) stops at its next write.
+ *
+ * Dig / re-dig: (1) three Perplexity searches in parallel (or the brief
+ * cache's candidates), dedupe, wanted tracks first, ordered by Dig's
+ * preferences; (2) verify candidates in chunks of 8 (`verify.ts`): the pool
+ * fills to 50 (at most 5 wildcards), the overflow goes to the bench (up to
+ * 15); stop early when both are full; (3) rank the bench, finish. A re-dig
+ * keeps locked and 🔥 tracks and replaces the rest when its search is done.
+ * Zero verified → failed, `nothing_verified`.
+ *
+ * Refill: the recommendation engine (`lib/recs-client.ts`) seeded by the
+ * gig's 🔥/locked tracks, Dig's filters (no 🧊 artists, nothing already in
+ * the gig) and ranking; then unverified leftovers from the last dig; then,
+ * only if still short, one small Perplexity search (counts against the
+ * caps). Tops the pool back up to 50 from the bench. Nothing found →
+ * `bench_stuck`.
+ *
+ * Mock mode paces pool inserts (`MOCK_LATENCY`-aware) so a mock dig streams
+ * into the pool over about 20 s. The shared machinery (claimed-run state,
+ * verification into pool/bench, searches with heartbeats) is in `job.ts`;
+ * refills are in `refill.ts`.
+ *
+ * Key exports: `startResearch`, `stepRun`, `isStalled`, `STEP_BUDGET_MS`
+ * (and, re-exported, `queueRefill`, `LEASE_SECONDS`, `MOCK_POOL_FILL_MS`).
+ */
+import { rankBench } from "@/lib/dig/bench";
+import { readBriefSettings, type BriefSettings } from "@/lib/dig/brief";
+import { briefHash, checkCaps, findCachedRun } from "@/lib/dig/caps";
+import { candidateKey, dedupeCandidates, type Candidate } from "@/lib/dig/candidates";
+import type { DigErrorCode } from "@/lib/dig/copy";
+import { activeRun, cancelRun, Job, LeaseLost, LEASE_SECONDS, line, runSearches, verifyFromCursor, type RunInput } from "@/lib/dig/job";
+import { BENCH_MIN, BENCH_TARGET, POOL_SIZE, toRunView, trackLine, type ResearchRunView } from "@/lib/dig/model";
+import { hasPerplexityKey, type PerplexityError } from "@/lib/dig/perplexity";
+import { buildSearches } from "@/lib/dig/prompts";
+import { orderCandidates } from "@/lib/dig/rank";
+import { queueRefill, stepRefill } from "@/lib/dig/refill";
+import { claimRun, DigError, getRun, getTaste, gigReactions, insertRun, loadGig, poolRows, type Db } from "@/lib/dig/store";
+import { tasteFingerprint, tasteFragments } from "@/lib/dig/taste";
+
+export { queueRefill } from "@/lib/dig/refill";
+export { LEASE_SECONDS, MOCK_POOL_FILL_MS } from "@/lib/dig/job";
+
+export const STEP_BUDGET_MS = 40_000;
+/** A run whose worker keeps dying is failed after this many claims. */
+const MAX_ATTEMPTS = 6;
+
+type Row = Record<string, unknown>;
+
+// ─── Starting runs ───────────────────────────────────────────────────────────
+
+export interface StartResult {
+  run: ResearchRunView;
+  /** False when a run was already active and is returned instead. */
+  created: boolean;
+  /** Reused an identical brief's research (no Perplexity calls). */
+  cached: boolean;
+}
+
+/**
+ * Starts research for a gig: a dig when the pool is empty, else a re-dig
+ * that keeps locked and 🔥 tracks. Returns the active run instead when one
+ * is already going. Throws `DigError` (`no_brief`, `no_key`, `cap_visitor`,
+ * `cap_global`, `not_found`, `needs_migration`).
+ */
+export async function startResearch(db: Db, clientId: string, gigId: string, at = Date.now()): Promise<StartResult> {
+  const gig = await loadGig(db, clientId, gigId);
+  const active = await activeRun(db, clientId, gigId);
+  if (active && active.kind !== "refill") return { run: toRunView(active), created: false, cached: false };
+
+  const settings = readBriefSettings(gig.brief_settings);
+  const brief = String(gig.brief ?? "").trim();
+  if (brief.length < 5 && !settings.wanted?.length) throw new DigError("no_brief");
+
+  const [taste, pool, reactions] = await Promise.all([
+    getTaste(db, clientId),
+    poolRows(db, clientId, gigId),
+    gigReactions(db, clientId, gigId),
+  ]);
+  const kind = pool.length > 0 ? "redig" : "dig";
+  const kept = pool.filter((row) => row.locked === true || reactions.standing.get(String(row.spotify_id)) === "fire");
+  const keptNames = kept.map((row) => trackLine(row as { artist: string; title: string }));
+  const input: RunInput = {
+    brief,
+    settings,
+    taste: tasteFragments(taste.answers, taste.learned),
+    answers: taste.answers,
+    learned: taste.learned,
+    avoid: [...keptNames, ...reactions.removedNames],
+    avoid_keys: kept.map((row) => candidateKey({ artist: String(row.artist), title: String(row.title), mix: (row.mix as string | null) ?? null })),
+    avoid_ids: [...kept.map((row) => String(row.spotify_id)), ...reactions.removed],
+    ...(kind === "redig" && { keep_ids: kept.map((row) => String(row.id)) }),
+  };
+  const hash = briefHash(brief, settings, tasteFingerprint(taste.answers, taste.learned));
+  const base = { client_id: clientId, gig_id: gigId, kind, status: "queued", input, brief_hash: hash };
+
+  if (kind === "dig") {
+    const cached = await findCachedRun(db, hash, at);
+    if (cached) {
+      const candidates = (cached.candidates as Candidate[]).filter((c) => !input.avoid_keys.includes(candidateKey(c)));
+      const row = await insertRun(db, {
+        ...base,
+        candidates,
+        cached_from: cached.id,
+        notes: cached.notes ?? null,
+        stage: "Reusing research from an identical brief",
+        counts: { candidates: candidates.length },
+        log: [line("info", `Same brief, settings and taste as a dig from ${String(cached.created_at).slice(0, 16).replace("T", " ")} UTC: reusing its ${candidates.length} candidates. No web searches spent.`)],
+      });
+      if (active) await cancelRun(db, active);
+      return { run: toRunView(row), created: true, cached: true };
+    }
+  }
+
+  if (!hasPerplexityKey()) throw new DigError("no_key");
+  const cap = await checkCaps(db, clientId, at);
+  if (cap) throw new DigError(cap);
+
+  const row = await insertRun(db, {
+    ...base,
+    stage: "Queued",
+    log: [line("info", kind === "redig" ? `Re-dig queued. Keeping ${kept.length} locked/🔥 track${kept.length === 1 ? "" : "s"}.` : "Research queued.")],
+  });
+  // A refill in flight would race the new research for the bench; the dig fills it anyway.
+  if (active) await cancelRun(db, active);
+  return { run: toRunView(row), created: true, cached: false };
+}
+
+/** Queued, or running with an expired lease: nobody is working on it. */
+export function isStalled(run: { status: string; lease_expires_at?: unknown } | ResearchRunView | Row, at = Date.now()): boolean {
+  const row = run as Row;
+  if (row.status === "queued") return true;
+  if (row.status !== "running") return false;
+  const expires = Date.parse(String(row.lease_expires_at ?? ""));
+  return !Number.isFinite(expires) || expires < at;
+}
+
+// ─── Dig steps ───────────────────────────────────────────────────────────────
+
+const ERROR_FOR: Record<PerplexityError["code"], DigErrorCode> = {
+  no_key: "no_key",
+  timeout: "provider_timeout",
+  rate_limited: "rate_limited",
+  bad_response: "bad_response",
+};
+
+const wantedCandidates = (settings: BriefSettings): Candidate[] =>
+  (settings.wanted ?? []).map((track) => ({
+    artist: track.artist,
+    title: track.title,
+    mix: track.mix ?? null,
+    label: null,
+    year: null,
+    genre: null,
+    energy: null,
+    why: "On your list for this gig.",
+    wildcard: false,
+    sources: [],
+    readings: [],
+    angles: [],
+    wanted: true,
+    spotify_id: track.spotify_id ?? null,
+  }));
+
+/** The dig's three searches. Returns false when the run failed. */
+async function searchStep(job: Job): Promise<boolean> {
+  const { input } = job;
+  const searches = buildSearches({ brief: input.brief, settings: input.settings, taste: input.taste ?? [], avoid: input.avoid ?? [] });
+  job.stage = "Searching the web from 3 angles";
+  job.note("info", `Searching the web from 3 angles: ${searches.map((s) => s.label.toLowerCase()).join("; ")}.`);
+  const results = await runSearches(job, searches);
+  for (const { search, error } of results) {
+    if (error) job.note("warn", `${search.label}: ${error.message}. Carrying on with the other searches.`);
+  }
+  const lists = results.flatMap((r) => (r.candidates ? [r.candidates] : []));
+  if (lists.length === 0) {
+    const codes = results.map((r) => r.error!.code);
+    const code = codes.includes("no_key") ? "no_key" : codes.includes("rate_limited") ? "rate_limited" : codes.includes("timeout") ? "timeout" : "bad_response";
+    await job.fail(ERROR_FOR[code]);
+    return false;
+  }
+  const found = lists.reduce((n, list) => n + list.length, 0);
+  const avoidKeys = new Set(input.avoid_keys ?? []);
+  const merged = dedupeCandidates([wantedCandidates(input.settings), ...lists]).filter((c) => c.wanted || !avoidKeys.has(candidateKey(c)));
+  job.candidates = orderCandidates(merged, job.rankContext());
+  job.counts.candidates = job.candidates.length;
+  job.note("info", `${job.candidates.length} unique candidates from ${found} found. Checking each against Spotify and MixInKey's BPM/key providers.`);
+  job.stage = `Checking BPM and key · 0/${POOL_SIZE} in the pool`;
+  const notes = results.flatMap((r) => (r.notes ? [r.notes] : [])).join("\n") || null;
+  await job.save({ candidates: job.candidates, notes });
+  return true;
+}
+
+/** Re-dig: drop the pool rows that aren't kept, and the bench, once the new research is in. */
+async function clearForRedig(job: Job): Promise<void> {
+  const keep = new Set(job.input.keep_ids ?? []);
+  const pool = await poolRows(job.db, job.clientId, job.gigId);
+  const drop = pool.filter((row) => !keep.has(String(row.id))).map((row) => String(row.id));
+  if (drop.length > 0) {
+    const { error } = await job.db.from("gig_pool_tracks").delete().in("id", drop).eq("client_id", job.clientId);
+    if (error) throw new Error(`clear pool: ${error.message}`);
+  }
+  const { error } = await job.db.from("gig_bench_tracks").delete().eq("gig_id", job.gigId).eq("client_id", job.clientId);
+  if (error) throw new Error(`clear bench: ${error.message}`);
+  job.note("info", `Replacing ${drop.length} pool track${drop.length === 1 ? "" : "s"} and the bench; ${keep.size} kept.`);
+  await job.save({ input: { ...job.input, cleared: true } });
+  job.input.cleared = true;
+}
+
+async function finishDig(job: Job): Promise<void> {
+  if (job.counts.verified === 0) {
+    await job.fail("nothing_verified");
+    return;
+  }
+  const bench = await rankBench(job.db, job.clientId, job.gigId, job.rankContext());
+  const pool = await poolRows(job.db, job.clientId, job.gigId);
+  job.stage = "Pool ready";
+  job.note("info", `Done: ${pool.length}/${POOL_SIZE} in the pool, ${bench} on the bench, ${job.counts.rejected} rejected.`);
+  await job.finish("succeeded");
+  if (bench < BENCH_MIN && pool.length > 0) {
+    await queueRefill(job.db, job.clientId, job.gigId, [], "the research left the bench short");
+  }
+}
+
+async function stepDig(job: Job, deadline: number): Promise<boolean> {
+  if (job.candidates.length === 0 && job.row.cached_from == null) {
+    if (!(await searchStep(job))) return true;
+    if (Date.now() >= deadline - 5_000) return false;
+  }
+  if (job.kind === "redig" && !job.input.cleared) await clearForRedig(job);
+  if (!(await verifyFromCursor(job, deadline, BENCH_TARGET))) return false;
+  await finishDig(job);
+  return true;
+}
+
+/**
+ * One worker step on a run: claim it, work until done or `budgetMs` runs
+ * out, save, release. "done" = finished (or nothing to do), "continue" =
+ * call again, "busy" = another worker holds it.
+ */
+export async function stepRun(
+  db: Db,
+  clientId: string,
+  runId: string,
+  worker: string,
+  { budgetMs = STEP_BUDGET_MS }: { budgetMs?: number } = {}
+): Promise<"done" | "continue" | "busy"> {
+  const current = await getRun(db, clientId, runId);
+  if (current.status !== "queued" && current.status !== "running") return "done";
+  const row = await claimRun(db, runId, worker, LEASE_SECONDS);
+  if (!row) return "busy";
+  const job = new Job(db, row, worker);
+  const deadline = Date.now() + budgetMs;
+  try {
+    if (Number(row.attempts) > MAX_ATTEMPTS) {
+      await job.fail("internal", "Research kept stopping before it could finish. Re-dig to try again.");
+      return "done";
+    }
+    if (Number(row.attempts) === 1) job.note("info", job.kind === "refill" ? "Refill started." : "Research started.");
+    const done = job.kind === "refill" ? await stepRefill(job, deadline) : await stepDig(job, deadline);
+    if (!done) await job.release();
+    return done ? "done" : "continue";
+  } catch (err) {
+    if (err instanceof LeaseLost) return "busy";
+    console.error("[dig] Step failed:", { runId, error: err instanceof Error ? err.message : String(err) });
+    job.note("error", `Step failed: ${err instanceof Error ? err.message : String(err)}. Retrying.`);
+    await job.save().catch(() => undefined);
+    await job.release().catch(() => undefined);
+    return "continue";
+  } finally {
+    // A refill that ended (any way) clears the gig's refilling flag.
+    if (job.kind === "refill") {
+      const latest = await getRun(db, clientId, runId).catch(() => null);
+      if (latest && latest.status !== "queued" && latest.status !== "running") {
+        await db.from("gigs").update({ refilling: false }).eq("id", job.gigId).eq("client_id", clientId);
+      }
+    }
+  }
+}

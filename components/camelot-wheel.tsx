@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { CamelotKey } from "@/lib/camelot";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +10,19 @@ interface CamelotWheelProps {
   className?: string;
   disabled?: boolean;
   comingSoonNote?: string;
+  /**
+   * The glowing variant: a soft purple→blue halo behind the wheel and a
+   * stronger bloom on the highlighted keys. Static (no animation), so it
+   * costs nothing per frame. Used by the Energy Arc's mini wheel; ready for
+   * the Compatibility card.
+   */
+  glow?: boolean;
+  /**
+   * The mini wheel (Energy Arc node cards): no legend, no labels — just where
+   * the keys sit; the caller prints them. Size it with `className` (it fills
+   * its width).
+   */
+  compact?: boolean;
 }
 
 interface WheelSegment {
@@ -70,7 +84,10 @@ function describeSegment(
   return `M ${s1.x} ${s1.y} A ${outerR} ${outerR} 0 ${large} 1 ${e1.x} ${e1.y} L ${s2.x} ${s2.y} A ${innerR} ${innerR} 0 ${large} 0 ${e2.x} ${e2.y} Z`;
 }
 
-export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }: CamelotWheelProps) {
+export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote, glow, compact }: CamelotWheelProps) {
+  const uid = useId();
+  const glowId = `cw-glow-${uid}`;
+  const centerId = `cw-center-${uid}`;
   const cx = 200;
   const cy = 200;
   // Outer B ring (major)
@@ -86,7 +103,7 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }
   return (
     <div className={cn("flex w-full max-w-full flex-col items-center gap-3", className)}>
       {/* Legend */}
-      {!disabled && (keyA || keyB) && (
+      {!disabled && !compact && (keyA || keyB) && (
         <div className="flex flex-wrap justify-center gap-4 text-xs">
           {keyA && (
             <div className="flex items-center gap-1.5">
@@ -115,11 +132,11 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }
         </div>
       )}
 
-      <div className="relative w-full max-w-full md:max-w-[17.5rem]">
+      <div className={cn("relative w-full max-w-full", !compact && "md:max-w-[17.5rem]", glow && "camelot-wheel-glow")}>
       <svg
         viewBox="0 0 400 400"
         className={cn(
-          "camelot-wheel-svg h-auto w-full",
+          "camelot-wheel-svg relative h-auto w-full",
           disabled && "opacity-30 grayscale pointer-events-none select-none"
         )}
         aria-label={disabled ? "Camelot wheel — BPM and key coming soon" : "Camelot wheel showing harmonic key relationships"}
@@ -127,14 +144,14 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }
         aria-hidden={disabled ? true : undefined}
       >
         <defs>
-          <filter id="cw-glow">
-            <feGaussianBlur stdDeviation="4" result="blur" />
+          <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation={glow ? 9 : 4} result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <radialGradient id="cw-center" cx="50%" cy="50%" r="50%">
+          <radialGradient id={centerId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#1e1b4b" />
             <stop offset="100%" stopColor="#0a0a14" />
           </radialGradient>
@@ -143,12 +160,20 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }
         {/* Center */}
         <circle
           cx={cx} cy={cy} r={innerA - 2}
-          fill="url(#cw-center)"
+          fill={`url(#${centerId})`}
           stroke="rgba(255,255,255,0.05)"
           strokeWidth="1"
         />
-        <text x={cx} y={cy - 7} textAnchor="middle" fontSize="10" fill="rgba(255,255,255,0.35)" fontFamily="sans-serif" fontWeight="600">CAMELOT</text>
-        <text x={cx} y={cy + 7} textAnchor="middle" fontSize="10" fill="rgba(255,255,255,0.35)" fontFamily="sans-serif" fontWeight="600">WHEEL</text>
+        {!compact && (
+          <>
+            <text x={cx} y={cy - 7} textAnchor="middle" fontSize="10" fill="rgba(255,255,255,0.35)" fontFamily="sans-serif" fontWeight="600">CAMELOT</text>
+            <text x={cx} y={cy + 7} textAnchor="middle" fontSize="10" fill="rgba(255,255,255,0.35)" fontFamily="sans-serif" fontWeight="600">WHEEL</text>
+          </>
+        )}
+
+        {glow && (
+          <circle cx={cx} cy={cy} r={outerB + 3} fill="none" stroke="rgba(168,85,247,0.35)" strokeWidth="2" filter={`url(#${glowId})`} />
+        )}
 
         {/* Divider ring between A and B */}
         <circle cx={cx} cy={cy} r={innerB + 2} fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
@@ -176,6 +201,9 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }
 
           const highlightColorA = "#a855f7";
           const highlightColorB = "#3b82f6";
+          // The glowing wheel fills highlighted keys almost solid so they read at mini size.
+          const hiB = glow ? "d9" : "55";
+          const hiA = glow ? "cc" : "45";
 
           return (
             <g key={seg.number}>
@@ -183,17 +211,17 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }
               <path
                 d={bPath}
                 fill={
-                  highlightB === "A" ? `${highlightColorA}55` :
-                  highlightB === "B" ? `${highlightColorB}55` :
-                  `${base}28`
+                  highlightB === "A" ? `${highlightColorA}${hiB}` :
+                  highlightB === "B" ? `${highlightColorB}${hiB}` :
+                  `${base}${compact ? "40" : "28"}`
                 }
                 stroke={
                   highlightB === "A" ? highlightColorA :
                   highlightB === "B" ? highlightColorB :
                   "rgba(255,255,255,0.07)"
                 }
-                strokeWidth={highlightB ? 1.5 : 0.5}
-                filter={highlightB ? "url(#cw-glow)" : undefined}
+                strokeWidth={highlightB ? (glow ? 2.5 : 1.5) : 0.5}
+                filter={highlightB ? `url(#${glowId})` : undefined}
                 style={{ transition: "fill 0.35s, stroke 0.35s" }}
               />
 
@@ -201,20 +229,22 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }
               <path
                 d={aPath}
                 fill={
-                  highlightA === "A" ? `${highlightColorA}45` :
-                  highlightA === "B" ? `${highlightColorB}45` :
-                  `${base}1a`
+                  highlightA === "A" ? `${highlightColorA}${hiA}` :
+                  highlightA === "B" ? `${highlightColorB}${hiA}` :
+                  `${base}${compact ? "2c" : "1a"}`
                 }
                 stroke={
                   highlightA === "A" ? highlightColorA :
                   highlightA === "B" ? highlightColorB :
                   "rgba(255,255,255,0.05)"
                 }
-                strokeWidth={highlightA ? 1.5 : 0.5}
-                filter={highlightA ? "url(#cw-glow)" : undefined}
+                strokeWidth={highlightA ? (glow ? 2.5 : 1.5) : 0.5}
+                filter={highlightA ? `url(#${glowId})` : undefined}
                 style={{ transition: "fill 0.35s, stroke 0.35s" }}
               />
 
+              {!compact && (
+              <>
               {/* B label (number + key name) */}
               <text
                 x={bMid.x}
@@ -268,6 +298,8 @@ export function CamelotWheel({ keyA, keyB, className, disabled, comingSoonNote }
               >
                 {seg.musicalA}
               </text>
+              </>
+              )}
             </g>
           );
         })}

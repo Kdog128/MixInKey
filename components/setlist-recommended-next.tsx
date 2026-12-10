@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dices, ListPlus, Loader2, Sparkles } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
 import { NextTrackEvidence } from "@/components/next-track-evidence";
-import { getTransitionAnalysis, parseMusicalKeyString } from "@/lib/camelot";
+import { parseMusicalKeyString } from "@/lib/camelot";
 import type { NextTrackOutcome, NextTrackPick, NextTrackSeed } from "@/lib/recs/next-track";
 import type { SetlistTrack } from "@/lib/setlist";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -99,9 +99,6 @@ export function SetlistRecommendedNext({
 
   const picks = result?.tracks ?? [];
   const suggestion = picks[index] ?? null;
-  const transition = suggestion
-    ? getTransitionAnalysis(lastTrack, { bpm: suggestion.bpm, camelot_label: suggestion.camelot })
-    : null;
   const emptyMessage = result
     ? (result.empty?.message ?? "No compatible tracks found yet.")
     : "Couldn’t load suggestions. Check your connection and try again.";
@@ -176,7 +173,7 @@ export function SetlistRecommendedNext({
       ) : (
         <CompatibleTrackRow
           track={suggestion}
-          transition={transition}
+          from={lastTrack}
           detail={<NextTrackEvidence reason={suggestion.reason} source={suggestion.source} links={suggestion.links} />}
           actions={
             <button

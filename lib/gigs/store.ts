@@ -1,0 +1,152 @@
+/**
+ * Server-side gig data access, always scoped to one visitor's client_id
+ * (the routes use the service key, which bypasses RLS, so every query here
+ * filters by client_id itself).
+ *
+ * A gig's sets are saved setlists whose `gig_id` points at it. Linking a set
+ * to a gig that is still digging moves it to planned.
+ *
+ * Errors are `GigStoreError`s: `needs_migration` when the gig tables aren't
+ * in the database yet (logged once), `not_found`, or `db`.
+ *
+ * Used by `app/api/gigs/**` through `lib/gigs/http.ts`. Key exports:
+ * `listGigs`, `getGig`, `createGig`, `updateGig`, `deleteGig`,
+ * `GigStoreError`, `NEEDS_MIGRATION_MESSAGE`.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
+import { mergePrep } from "@/lib/prep/model";
+import {
+  GIG_COLUMNS,
+  toGig,
+  type CreateGigInput,
+  type Gig,
+  type GigSet,
+  type UpdateGigInput,
+} from "@/lib/gigs/model";
+
+type Db = Pick<SupabaseClient, "from">;
+type DbError = { code?: string; message: string };
+
+export const NEEDS_MIGRATION_MESSAGE =
+  "Gigs need a database update that hasn't been applied to this site yet. Everything else keeps working.";
+
+export class GigStoreError extends Error {
+  constructor(
+    readonly code: "needs_migration" | "not_found" | "db",
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+function fail(error: DbError, context: string): never {
+  if (isMissingSchemaError(error)) {
+    warnMissingSchemaOnce("gigs", error);
+    throw new GigStoreError("needs_migration", NEEDS_MIGRATION_MESSAGE);
+  }
+  console.error(`[gigs] ${context} failed:`, error.message);
+  throw new GigStoreError("db", error.message);
+}
+
+const notFound = (what = "Gig") => new GigStoreError("not_found", `${what} not found`);
+
+async function setsByGig(db: Db, clientId: string, gigIds: string[]): Promise<Map<string, GigSet[]>> {
+  const byGig = new Map<string, GigSet[]>();
+  if (gigIds.length === 0) return byGig;
+  const { data, error } = await db
+    .from("setlists")
+    .select("id, name, created_at, gig_id, setlist_tracks(count)")
+    .eq("client_id", clientId)
+    .in("gig_id", gigIds)
+    .order("created_at", { ascending: false });
+  if (error) fail(error, "load sets");
+  for (const row of (data ?? []) as Record<string, unknown>[]) {
+    const count = (row.setlist_tracks as { count: number }[] | null)?.[0]?.count ?? 0;
+    const gigId = String(row.gig_id);
+    byGig.set(gigId, [
+      ...(byGig.get(gigId) ?? []),
+      { id: String(row.id), name: String(row.name), created_at: String(row.created_at), track_count: count },
+    ]);
+  }
+  return byGig;
+}
+
+async function gigRow(db: Db, clientId: string, id: string): Promise<Record<string, unknown>> {
+  const { data, error } = await db
+    .from("gigs")
+    .select(GIG_COLUMNS)
+    .eq("id", id)
+    .eq("client_id", clientId)
+    .maybeSingle();
+  if (error) fail(error, "load");
+  if (!data) throw notFound();
+  return data as Record<string, unknown>;
+}
+
+export async function listGigs(db: Db, clientId: string): Promise<Gig[]> {
+  const { data, error } = await db
+    .from("gigs")
+    .select(GIG_COLUMNS)
+    .eq("client_id", clientId)
+    .order("created_at", { ascending: false });
+  if (error) fail(error, "list");
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const sets = await setsByGig(db, clientId, rows.map((row) => String(row.id)));
+  return rows.map((row) => toGig(row, sets.get(String(row.id))));
+}
+
+export async function getGig(db: Db, clientId: string, id: string): Promise<Gig> {
+  const row = await gigRow(db, clientId, id);
+  const sets = await setsByGig(db, clientId, [id]);
+  return toGig(row, sets.get(id));
+}
+
+export async function createGig(db: Db, clientId: string, input: CreateGigInput): Promise<Gig> {
+  const { data, error } = await db
+    .from("gigs")
+    .insert({ ...input, client_id: clientId })
+    .select(GIG_COLUMNS)
+    .single();
+  if (error) fail(error, "create");
+  return toGig(data as Record<string, unknown>);
+}
+
+async function setGigOfSet(db: Db, clientId: string, setId: string, gigId: string | null, onlyFromGig?: string) {
+  let query = db.from("setlists").update({ gig_id: gigId }).eq("id", setId).eq("client_id", clientId);
+  if (onlyFromGig) query = query.eq("gig_id", onlyFromGig);
+  const { data, error } = await query.select("id");
+  if (error) fail(error, "link set");
+  if (!data?.length) throw notFound("Saved set");
+}
+
+export async function updateGig(db: Db, clientId: string, id: string, patch: UpdateGigInput): Promise<Gig> {
+  const { link_set_id, unlink_set_id, prep, ...rest } = patch;
+  const current = await gigRow(db, clientId, id);
+  const fields: Record<string, unknown> = { ...rest, ...(prep && { prep: mergePrep(current.prep, prep) }) };
+
+  if (link_set_id) {
+    await setGigOfSet(db, clientId, link_set_id, id);
+    if (!fields.status && current.status === "digging") fields.status = "planned";
+  }
+  if (unlink_set_id) await setGigOfSet(db, clientId, unlink_set_id, null, id);
+
+  if (Object.keys(fields).length > 0) {
+    const { error } = await db.from("gigs").update(fields).eq("id", id).eq("client_id", clientId);
+    if (error) fail(error, "update");
+  }
+  return getGig(db, clientId, id);
+}
+
+export async function deleteGig(db: Db, clientId: string, id: string): Promise<{ id: string; name: string }> {
+  const { data, error } = await db
+    .from("gigs")
+    .delete()
+    .eq("id", id)
+    .eq("client_id", clientId)
+    .select("id, name");
+  if (error) fail(error, "delete");
+  const row = (data as { id: string; name: string }[] | null)?.[0];
+  if (!row) throw notFound();
+  return row;
+}

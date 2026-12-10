@@ -1,0 +1,125 @@
+# pairs phase-5 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 perform-mode [Launcher: Start Perform mode (full screen, wake lock) on the picked set; the gig’s times; the running order marks played / playing / next] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-1-before.png
+
+== 01 perform-mode [Launcher: Start Perform mode (full screen, wake lock) on the picked set; the gig’s times; the running order marks played / playing / next] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-1-after.png
+
+== 01 perform-mode [Warm-up, 2½ minutes into the set: start the mix in 2:22 (a 32-bar blend into a Smooth Mix), peak hour in 2 h 28 min on the rehearsal clock (the gig is Friday), your own peak in 18 min — 2 h 10 min early for it] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-2-after.png
+
+== 01 perform-mode [Peak, driven by a DDJ-400 (fake MIDI): the controller moved now playing through five blends; deck strip live; inside the blend window the cue says Mix now; an off-plan pick from the gig’s pool is up next] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-3-after.png
+
+== 01 perform-mode [A long warm-up (each track left to run 8 minutes): past the planned end, and a live BPM-fatigue chip from what actually played (32 min at 128–132 BPM), opened: find a tempo change off-plan] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-4-after.png
+
+== 01 perform-mode [Off-plan from that chip: tracks that break the tempo run and mix from Overtime, Perfect Match first, each with its way back into the plan; Play next puts one in as up next] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-5-after.png
+
+== 01 perform-mode [The side panel: the running order (played, playing, up next, Play next for the rest; skipped below) and the Controller tab with the phases 10–18 Live sync panel] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-6-after.png
+
+== 02 perform-mode-phone — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id e420c61d-fab5-4128-badb-b5ec2ec95f65
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/02-perform-mode-phone-before.png
+
+== 02 perform-mode-phone — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id e420c61d-fab5-4128-badb-b5ec2ec95f65 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1} (×2)
+  steps: ok
+  shot: qa/screenshots/phase-5/02-perform-mode-phone-after.png
+
+== Summary ==
+pairs: 2
+console errors: 0, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 0
+
+# pairs phase-5 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 perform-mode [Launcher: Start Perform mode (full screen, wake lock) on the picked set; the gig’s times; the running order marks played / playing / next] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-1-before.png
+
+== 01 perform-mode [Launcher: Start Perform mode (full screen, wake lock) on the picked set; the gig’s times; the running order marks played / playing / next] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-1-after.png
+
+== 01 perform-mode [Warm-up, 2½ minutes into the set: start the mix in 2:22 (a 32-bar blend into a Smooth Mix), peak hour in 2 h 28 min on the rehearsal clock (the gig is Friday), your own peak in 17 min — 2 h 11 min early for it] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-2-after.png
+
+== 01 perform-mode [Peak, driven by a DDJ-400 (fake MIDI): the controller moved now playing through five blends; deck strip live; inside the blend window the cue says Mix now; an off-plan pick from the gig’s pool is up next] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-3-after.png
+
+== 01 perform-mode [A long warm-up (each track left to run 8 minutes): past the planned end, and a live BPM-fatigue chip from what actually played (32 min at 128–132 BPM), opened: find a tempo change off-plan] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-4-after.png
+
+== 01 perform-mode [Off-plan from that chip: tracks that break the tempo run and mix from Overtime, Perfect Match first, each with its way back into the plan; Play next puts one in as up next] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-5-after.png
+
+== 01 perform-mode [The side panel: the running order (played, playing, up next, Play next for the rest; skipped below) and the Controller tab with the phases 10–18 Live sync panel] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f6521830-84e5-44f5-8753-bf82a3753d3e
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5/01-perform-mode-6-after.png
+
+== Summary ==
+pairs (--only=perform-mode): 1
+console errors: 0, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 0
