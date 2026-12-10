@@ -32,6 +32,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - A 🧊 on one release of a song (say the Extended Mix) is no longer outranked by an older 🔥 on another release of it.
 - If a 🔥/🧊 can't be fully saved, none of it is, so trying again saves it properly instead of leaving your taste out of step with your reactions.
 - A song you 🧊'd long ago stays out, however many reactions you've made since. Only your latest 500 used to count.
+- A 🧊 you've just made in this browser always counts in What's Next, however many reactions it remembers. Past 300, the newest used to be the ones left out.
 - Taking back 🔥/🧊 leaves your taste where it was, in any order, even for an artist you'd already pushed past the maximum. Six 🔥 and six take-backs used to leave the artist marked down, and one 🔥 and six 🧊 taken back 🔥 first left the artist marked up.
 - 🔥 (or 🧊) again on a release whose other release you reacted to differently since now counts as your latest word on the song. It used to keep the newer reaction on the other release.
 - A 🔥 sent twice at once (a double tap, two tabs) counts once, so taking it back leaves nothing behind. A reaction and what it teaches your taste are now saved together or not at all, so a dropped connection can't leave them out of step. Needs the new `recs_record_reaction` migration; without it, reactions save as before.
