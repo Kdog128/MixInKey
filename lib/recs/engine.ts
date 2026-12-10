@@ -229,8 +229,10 @@ async function nextFor(
           providers: options.providers,
           pairedWith,
           count,
-          // Twice as many to choose from, so one per artist doesn't leave gaps.
+          // Twice as many to choose from, already one per artist when this list keeps one per artist, so
+          // a run of tracks by one artist can't leave it short.
           pool: count * 2,
+          onePerArtist: vary,
           exclude,
           excludeSongs,
           widen: context.widen,

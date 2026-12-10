@@ -354,6 +354,28 @@ describe("getRecommendations", () => {
     expect(result.tracks.map((t) => t.name).join("\n")).not.toMatch(/Static Bloom/);
   });
 
+  it("next: one per artist still fills the list when one artist dominates the best picks", async () => {
+    const seed = seedOf(TRACK_2.id);
+    const real = await mockProviders.cachePool();
+    const like = real.find((r) => r.title?.startsWith("Late Checkout")) ?? real[0];
+    // Eight close matches by one artist come first in the cache's own order.
+    const prolific = Array.from({ length: 8 }, (_, i) => ({
+      ...like,
+      spotify_id: `prolific-${i}`,
+      title: `Prolific Cut ${i + 1}`,
+      artist: "Prolific DJ",
+      bpm: seed.bpm,
+      camelot_label: seed.camelot,
+    }));
+    const providers = { ...mockProviders, cachePool: async () => [...prolific, ...real] };
+    const result = await getRecommendations(
+      { mode: "next", seeds: [seed], context: { pairedWith: PAIR }, count: 3, sources: ["cache"] },
+      { ...options, providers }
+    );
+    expect(result.tracks).toHaveLength(3);
+    expect(new Set(result.tracks.map((t) => t.artist)).size).toBe(3);
+  });
+
   it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {
     vi.stubEnv("RECS_AGENT_ENABLED", "0");
     const result = await getRecommendations(
