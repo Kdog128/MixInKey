@@ -15,7 +15,7 @@ The release agent (`mixinkey/release-cleanup`), 2026-12-10, 00:07–01:30 UTC so
 | Kdog128/MixInKey#50 | Rescue AI picks + MCP server (stranded #28) | **Merged** 00:38 |
 | Kdog128/MixInKey#108 | The Macroscope findings on #50 that #102 and #65 (via #120) didn't cover: invalid `submit_picks`, the MCP tool's BPM/key merge, the paired-track cache key, `cache_pool` tempo | Ready to merge (re-narrowed after #120) |
 | Kdog128/MixInKey#98 | Venue e2e checks the room's recommendations again | **Merged** 23:00 (deploy green) (my documented review; Macroscope skipped it as test-only) |
-| Kdog128/MixInKey#100 | Every migration re-runnable; `test:db` applies twice; read-only `qa/db/check-schema.sql`; `docs/MIGRATIONS.md` | **Merged** 23:2x |
+| Kdog128/MixInKey#100 | Every migration re-runnable; `test:db` applies twice; read-only `qa/db/check-schema.sql`; `docs/MIGRATIONS.md` | **Merged** 23:20 |
 | Kdog128/MixInKey#104 | Dead guest links stop polling; no hidden app nav or artwork wall under full-screen guest/crowd pages | **Merged** 23:00 (deploy green) |
 | Kdog128/MixInKey#105 | `qa/UI_AUDIT.md` + `docs/DESIGN_SYSTEM.md` (docs only) | **Merged**. #109's plain look is still open; if it merges, `docs/DESIGN_SYSTEM.md` §2.5 needs to follow it |
 | Kdog128/MixInKey#118 | Layout pass: phone rows that fit, no text on the artwork wall (UI-09, UI-10) | Ready to merge |
