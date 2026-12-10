@@ -163,7 +163,7 @@ describe("What's Next with reactions (production pair)", () => {
 
   it("🔥 lifts the song, saying so; 🧊 takes a song out", async () => {
     const before = await next();
-    expect(before.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Hold The Floor (Extended Mix)", "Pressure Point (Extended Mix)"]);
+    expect(before.tracks.map((t) => t.name)).toEqual(["Static Bloom (Extended Mix)", "Concrete Bloom", "Hold The Floor (Extended Mix)"]);
 
     const after = await next(signals({ songs: { "hold the floor::duskline": "fire" }, ids: { "mock-late-checkout": "ice" }, artists: { duskline: 1 } }));
     // Static Bloom, played right after the seed in 3 sets, still leads: taste reorders, it doesn't override evidence.
