@@ -19,6 +19,7 @@ Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/M
 - A track whose ReccoBeats data has only its BPM or only its key gets the other half from SoundNet, instead of being dropped.
 - Own-playlist picks no longer lose playlists for half an hour after one failed to load.
 - A 1001Tracklists row with an apostrophe in a double-quoted title ("Don't Stop") is no longer cut short.
+- **Bridge Tracks** through the cache keeps to the pair's style: among equally short paths it takes the one whose tracks share the two tracks' genres or artists, then the smoothest key moves. An amapiano pair no longer bridges through whichever house tracks were cached first, so the same few tracks stop turning up in most bridges.
 
 ### AI picks and MCP server (recs part 3)
 
