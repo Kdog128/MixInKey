@@ -177,6 +177,28 @@ describe("fallback chain", () => {
     expect(outcome.sources_used).toContain("cache");
   });
 
+  it("doesn't let a slow search for a mashup's originals use up the budget", async () => {
+    const slow = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const searchTrack = vi.fn(async (title: string, artist: string) => {
+      if (/witch doctor|won.?t c me/i.test(title)) await slow(2000);
+      return mockProviders.searchTrack(title, artist);
+    });
+    const started = Date.now();
+    const outcome = await run(seedOf(TRACK_1, { album: TRACK_1.album }), providers({ ...noPlaylists, searchTrack }), { budgetMs: 200 });
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(outcome.tracks.length).toBeGreaterThan(0);
+    // Each original was searched once, then no more after its share of the budget.
+    expect(searchTrack.mock.calls.filter(([title]) => /witch doctor|won.?t c me/i.test(title))).toHaveLength(2);
+  });
+
+  it("doesn't wait past the budget for a slow style profile", async () => {
+    const similarArtists = vi.fn(() => new Promise<never>(() => {}));
+    const started = Date.now();
+    const outcome = await run(seedOf(TRACK_2), withResearch({ similarArtists }), { pairedWith: PAIR, budgetMs: 200 });
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(outcome.tracks.length).toBeGreaterThan(0);
+  });
+
   it("never pairs one release's Spotify id with another release's BPM and key", async () => {
     const remix = { id: "mock-late-checkout-dub", name: "Late Checkout (Dub Remix)", artist: "Kilo Harbor", image: null, album: "Remixes" };
     const p = providers({
