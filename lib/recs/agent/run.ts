@@ -7,7 +7,8 @@
  * what the tools returned in this run (the track exists on Spotify and has a
  * BPM and key) and holds it to the engine's bar with `gradeTracks` (a real
  * release, not part of the pair, mixing from the last seed, matching its
- * style). Claude can suggest; only tool-verified data reaches the UI.
+ * style), scored with the request's energy direction and popularity like the
+ * engine's picks. Claude can suggest; only tool-verified data reaches the UI.
  *
  * `agentRecommend` wraps a run with the cost guardrails (`guardrails.ts`):
  * a cached result per seed + context, then per-visitor and global daily caps.
@@ -127,7 +128,8 @@ export function createAgentClient(config: Pick<AgentConfig, "provider">): Anthro
 
 /**
  * Keep only picks the tools backed up (found on Spotify, with a BPM and key),
- * then hold them to the engine's bar for the last seed.
+ * then hold them to the engine's bar for the last seed, scored with the
+ * request's energy direction and popularity as the engine scores its own.
  */
 export async function verifyPicks(
   submitted: SubmittedPick[],
@@ -147,7 +149,7 @@ export async function verifyPicks(
     confidence.set(pick.spotify_id, pick.confidence);
     return [
       {
-        track: { id: track.spotify_id, name: track.name, artist: track.artist, image: track.image, album: track.album },
+        track: { id: track.spotify_id, name: track.name, artist: track.artist, image: track.image, album: track.album, popularity: track.popularity },
         analysis,
         reason: pick.reason.trim().slice(0, 140),
         weight: pick.confidence,
@@ -160,6 +162,8 @@ export async function verifyPicks(
     pairedWith: request.paired_with,
     exclude: [...request.seeds.slice(0, -1).map((s) => s.spotify_id), ...(request.exclude ?? [])],
     count: request.count,
+    // Scored for the energy direction and popularity asked for, like the engine's picks it merges with.
+    context: { energy: request.context?.energy, popularity: request.context?.popularity },
     source: "agent",
   });
   return {
