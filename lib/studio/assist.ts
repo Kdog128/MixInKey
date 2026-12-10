@@ -20,9 +20,8 @@ const SectionInput = z.object({
   drums: z.boolean(),
 });
 
+/** Structure only. Unknown keys (a file's title or artist from an older page) are stripped, so they never reach Claude. */
 const TrackInput = z.object({
-  title: z.string().max(200),
-  artist: z.string().max(200),
   bpm: z.number().min(40).max(250),
   camelot: z.string().max(4),
   bars: z.number().int().min(1).max(2000),
@@ -201,3 +200,14 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
   }
   return out.slice(0, 5);
 }
+
+/** Which structure suggestions were made for: they only apply to that exact input (bars, sections, tempo, key). */
+export const assistInputKey = (input: AssistInput): string => JSON.stringify(input);
+
+/**
+ * The suggestions to show and apply now: the response made for the current
+ * input, or none once either track's structure changed (their bar ranges
+ * belong to the old grid).
+ */
+export const currentSuggestions = (made: { key: string | null; response: AssistResponse | null }, key: string): AssistResponse | null =>
+  made.key === key ? made.response : null;

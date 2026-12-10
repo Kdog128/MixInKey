@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
+import { isFullScreenPath } from "@/lib/full-screen-routes";
 import { cn } from "@/lib/utils";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { useVisualizerRunning } from "@/lib/visualizer/use-running";
@@ -451,7 +453,10 @@ function CyclingTile({
   );
 }
 
-export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWallProps) {
+export function ArtworkMosaicWall({ active: wanted = true, className }: ArtworkMosaicWallProps) {
+  // Full-screen guest and crowd pages cover the wall: don't download covers nobody sees.
+  const fullScreen = isFullScreenPath(usePathname() ?? "");
+  const active = wanted && !fullScreen;
   const [artworkUrls, setArtworkUrls] = useState<string[]>(() => cachedArtworkUrls ?? []);
   const { cols, tileCount } = useMosaicGridDims();
   const documentVisible = useDocumentVisible();

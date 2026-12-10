@@ -48,27 +48,51 @@ function fail(error: DbError, context: string): never {
 
 const notFound = (what: string) => new GigStoreError("not_found", `${what} not found`);
 
-async function owns(db: Db, clientId: string, table: "gigs" | "setlists", id: string): Promise<boolean> {
+async function owns(db: Db, clientId: string, table: "gigs", id: string): Promise<boolean> {
   const { data, error } = await db.from(table).select("id").eq("id", id).eq("client_id", clientId).maybeSingle();
   if (error) fail(error, `check ${table}`);
   return data != null;
 }
 
-async function sessionRow(db: Db, clientId: string, id: string): Promise<PerformSession> {
+async function findSession(db: Db, clientId: string, id: string): Promise<PerformSession | null> {
   const { data, error } = await db.from("perform_sessions").select(SESSION_COLUMNS).eq("id", id).eq("client_id", clientId).maybeSingle();
   if (error) fail(error, "load session");
-  if (!data) throw notFound("Session");
-  return data as unknown as PerformSession;
+  return data as unknown as PerformSession | null;
 }
 
+async function sessionRow(db: Db, clientId: string, id: string): Promise<PerformSession> {
+  const session = await findSession(db, clientId, id);
+  if (!session) throw notFound("Session");
+  return session;
+}
+
+/** A saved set's id as a new session may keep it: the caller's set, null once it's deleted, `not_found` for someone else's. */
+async function sessionSet(db: Db, clientId: string, setlistId: string | null | undefined): Promise<string | null> {
+  if (!setlistId) return null;
+  const { data, error } = await db.from("setlists").select("client_id").eq("id", setlistId).maybeSingle();
+  if (error) fail(error, "check setlists");
+  if (!data) return null;
+  if ((data as { client_id: string | null }).client_id !== clientId) throw notFound("Set");
+  return setlistId;
+}
+
+/**
+ * Creates the caller's session, idempotently: the outbox resends a create it
+ * never heard back about, and the retry gets the session as it is, whatever
+ * happened to its set since. A set deleted before the session got here is
+ * left off (as the database does when a set is deleted later); another
+ * visitor's gig or set is `not_found`.
+ */
 export async function createSession(db: Db, clientId: string, input: CreateSessionInput): Promise<PerformSession> {
+  const existing = await findSession(db, clientId, input.id);
+  if (existing) return existing;
   if (input.gig_id && !(await owns(db, clientId, "gigs", input.gig_id))) throw notFound("Gig");
-  if (input.setlist_id && !(await owns(db, clientId, "setlists", input.setlist_id))) throw notFound("Set");
+  const setlist_id = await sessionSet(db, clientId, input.setlist_id);
   const { error } = await db
     .from("perform_sessions")
-    .upsert({ ...input, client_id: clientId, status: "live" }, { onConflict: "id", ignoreDuplicates: true });
+    .upsert({ ...input, setlist_id, client_id: clientId, status: "live" }, { onConflict: "id", ignoreDuplicates: true });
   if (error) fail(error, "create session");
-  // A retried create finds its own row; an id taken by another visitor isn't found.
+  // An id taken by another visitor isn't found.
   return sessionRow(db, clientId, input.id);
 }
 
