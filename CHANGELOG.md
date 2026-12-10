@@ -30,6 +30,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 #### Fixed
 
 - With a vibe picked, a slow ReccoBeats no longer holds What's Next: the energy lookup gives up within the time budget and the picks fall back to tempo and key.
+- AI picks follow the vibe too. They're scored by how their energy compares with Track 2's, and say "Lifts the energy" or "Brings the energy down" like the rest of What's Next.
 
 ### Library and set history in What's Next (recs part 7)
 
