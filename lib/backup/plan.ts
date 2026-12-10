@@ -68,17 +68,19 @@ export const uniqueKey = (row: BackupRow, columns: readonly string[]): string | 
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-/** True when no learned signal holds anything (every key, so listening and any later signal count too; `reset_at` is bookkeeping, not a signal). */
+/** True when no learned signal holds anything (every key, so listening and any later signal count too). */
 function isEmptyLearned(value: unknown): boolean {
   if (!isRecord(value)) return true;
   const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : isRecord(v) ? Object.keys(v).length > 0 : v != null);
-  return !Object.entries(value).some(([key, v]) => key !== "reset_at" && filled(v));
+  return !Object.values(value).some(filled);
 }
 
 /**
  * The visitor's taste profile after merging in a backup's: their own quiz
  * answers and export settings win key by key, learned signals come from the
- * backup only when theirs are empty, and the earlier quiz date stays.
+ * backup only when theirs are empty (with what the ±5 cap holds back and the
+ * reset they were learned under, so undoing a restored reaction stays exact),
+ * and the earlier quiz date stays.
  */
 export function mergeTaste(existing: BackupRow | null, incoming: BackupRow): BackupRow {
   if (!existing) return incoming;
@@ -86,13 +88,18 @@ export function mergeTaste(existing: BackupRow | null, incoming: BackupRow): Bac
   return {
     ...existing,
     answers: { ...object(incoming.answers), ...object(existing.answers) },
-    learned: isEmptyLearned(existing.learned) ? (incoming.learned ?? existing.learned) : existing.learned,
+    ...(isEmptyLearned(existing.learned) &&
+      incoming.learned != null && {
+        learned: incoming.learned,
+        learned_overflow: incoming.learned_overflow ?? { artists: {}, styles: {} },
+        learned_reset_at: incoming.learned_reset_at ?? null,
+      }),
     export_settings: { ...object(incoming.export_settings), ...object(existing.export_settings) },
     quiz_completed_at: existing.quiz_completed_at ?? incoming.quiz_completed_at ?? null,
   };
 }
 
-const TASTE_FIELDS = ["answers", "learned", "export_settings", "quiz_completed_at"] as const;
+const TASTE_FIELDS = ["answers", "learned", "learned_overflow", "learned_reset_at", "export_settings", "quiz_completed_at"] as const;
 const sameTaste = (a: BackupRow, b: BackupRow) => TASTE_FIELDS.every((field) => JSON.stringify(a[field] ?? null) === JSON.stringify(b[field] ?? null));
 
 export function planRestore({

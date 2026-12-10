@@ -25,16 +25,19 @@
  *   (Supabase's safeupdate).
  * - Foreign keys `on delete cascade | restrict | set null`, and a schema
  *   `touch` column (`updated_at`) set to now() on every update, like the
- *   migrations' trigger.
+ *   migrations' trigger, always later than it was (Postgres stamps to the
+ *   microsecond, so a compare-and-swap on it sees every write; the mock's
+ *   milliseconds alone wouldn't).
  *
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
  *   `start_research_run` (one dig at a time per gig), `claim_research_run` (returns the claimed row in an array, like a
  *   `setof` function), `heartbeat_research_run` (boolean), `dig_renumber`
- *   (rows updated), and the share
+ *   (rows updated), `recs_record_reaction` (boolean; one synchronous step,
+ *   so as atomic as the transaction it emulates), the share
  *   reads `shared_gig` / `shared_tracklist` (JSON or null), the accounts
  *   claim functions from `claim.ts`, the backup's all-or-nothing
  *   `restore_backup_replace` / `restore_backup_merge` from `restore.ts` (each run in one go), and the taste
- *   profile's partial `update_taste_learned` and the Dig reactions' `change_dig_reactions` from `taste.ts`. Unknown
+ *   profile's partial `patch_taste_learned` from `taste.ts`. Unknown
  *   functions answer PGRST202, like PostgREST before a migration is applied.
  * - Upserts check NOT NULL on the proposed row (values + defaults) before
  *   ON CONFLICT, like Postgres: leaving out a required column fails even
@@ -53,6 +56,7 @@ import {
   MOCK_TABLES,
   materializeRow,
   tableSchema,
+  touchedAt,
   type MockTables,
   type Row,
   type TableName,
@@ -60,7 +64,7 @@ import {
 } from "@/lib/mock/db/schema";
 import { CLAIM_RPC, RpcError } from "@/lib/mock/db/claim";
 import { restoreBackupMerge, restoreBackupReplace } from "@/lib/mock/db/restore";
-import { changeDigReactionsRpc, updateTasteLearned } from "@/lib/mock/db/taste";
+import { patchTasteLearned } from "@/lib/mock/db/taste";
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
 
 export interface MockResult {
@@ -716,7 +720,7 @@ export class MockQuery implements PromiseLike<MockResult> {
   /** An updated row with the schema's `touch` column set to now (the updated_at trigger). */
   private touched(row: Row): Row {
     const column = this.schema?.touch;
-    return column ? { ...row, [column]: new Date().toISOString() } : row;
+    return column ? { ...row, [column]: touchedAt(row[column]) } : row;
   }
 
   private requireFilter(): void {
@@ -944,8 +948,57 @@ const RPC: Record<string, RpcFunction> = {
   ...CLAIM_RPC,
   restore_backup_replace: (args: Row) => restoreBackupReplace((table) => new MockQuery(table), args),
   restore_backup_merge: (args: Row) => restoreBackupMerge((table) => new MockQuery(table), args),
-  update_taste_learned: updateTasteLearned,
-  change_dig_reactions: (args: Row) => changeDigReactionsRpc((table) => new MockQuery(table), args),
+  patch_taste_learned: patchTasteLearned,
+  /**
+   * One reaction change (What's Next's or Dig's), all or nothing (20261210020000_recs_record_reaction.sql): false,
+   * changing nothing, unless the track's standing rows (`p_kinds` in `p_context`, and `p_gig_id`) are exactly
+   * `p_standing` and (with `p_learned`) the taste is still at `p_taste_updated_at`.
+   */
+  recs_record_reaction({ p_client_id, p_context, p_gig_id, p_spotify_id, p_kinds, p_standing, p_row, p_learned, p_overflow, p_taste_updated_at }) {
+    const db = mockDb();
+    const kinds = new Set((p_kinds as unknown[] | null) ?? []);
+    const standing = (row: Row) =>
+      row.client_id === p_client_id &&
+      row.context === p_context &&
+      row.spotify_id === p_spotify_id &&
+      (row.gig_id ?? null) === (p_gig_id ?? null) &&
+      kinds.has(row.reaction);
+    const ids = (list: unknown[]) => list.map(String).sort().join();
+    if (ids(db.tables.track_reactions.filter(standing).map((row) => row.id)) !== ids((p_standing as unknown[] | null) ?? [])) return false;
+    const profile = db.tables.taste_profiles.find((row) => row.client_id === p_client_id);
+    if (p_learned != null && (profile?.updated_at ?? null) !== (p_taste_updated_at ?? null)) return false;
+
+    const gone = new Set(((p_standing as unknown[] | null) ?? []).map(String));
+    const reactions = db.tables.track_reactions.filter((row) => !gone.has(String(row.id)));
+    if (p_row) {
+      const row = p_row as Row;
+      const { reaction, track_key, title, artist, track } = row;
+      reactions.push(
+        materializeRow(MOCK_TABLES.track_reactions, {
+          client_id: p_client_id,
+          gig_id: p_gig_id ?? null,
+          context: p_context,
+          spotify_id: p_spotify_id,
+          reaction,
+          track_key,
+          title,
+          artist,
+          track: track ?? {},
+        })
+      );
+    }
+    let profiles = db.tables.taste_profiles;
+    if (p_learned != null) {
+      profiles = profile
+        ? profiles.map((row) =>
+            row === profile ? { ...row, learned: p_learned, learned_overflow: p_overflow ?? row.learned_overflow, updated_at: touchedAt(row.updated_at) } : row
+          )
+        : [...profiles, materializeRow(MOCK_TABLES.taste_profiles, { client_id: p_client_id, learned: p_learned, learned_overflow: p_overflow ?? undefined })];
+    }
+    db.tables = { ...db.tables, track_reactions: reactions, taste_profiles: profiles };
+    markDirty();
+    return true;
+  },
 };
 
 function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {

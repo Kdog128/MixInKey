@@ -15,9 +15,10 @@
  * - 🧊 `ice`: removes it the same way; learned signals −1; the bench is
  *   re-ranked. "Iced. Replaced and steering away from that lane."
  * - `null`: un-react a 🔥/👍 (its effect on learned signals is undone).
- * The reaction rows and the learned scores change together, in one
- * transaction (`changeDigReactions`, `lib/dig/reaction-change.ts`).
- * Locked tracks can't be skipped or iced. With an empty bench, a removal
+ * A reaction and its learning are saved in one transaction with What's
+ * Next's (`saveReactionAtomically`), so a double tap or two tabs learn once;
+ * without that migration, in steps as before, one at a time per visitor on
+ * a server (`inTurn`). Locked tracks can't be skipped or iced. With an empty bench, a removal
  * leaves the pool one short and says "Removed. Bench is empty, refilling
  * now."; the refill tops the pool back up to 50. Whenever the bench drops
  * below 8 a refill is queued.
@@ -29,7 +30,8 @@
  * id. `setReading` (Phase 4) saves a BPM/key the DJ confirmed from their own
  * file. Key exports: `reactToTrack`, `setLocked`, `setReading`,
  * `promoteFromBench`, `reorderPool`, `importToPool`, `ImportTrack`,
- * `ConfirmedReading`, `ActionResult`.
+ * `ConfirmedReading`, `ActionResult`, `learnedUnder` (also read by the
+ * graveyard's thaw).
  */
 import { candidateKey } from "@/lib/dig/candidates";
 import { TOASTS, type Toast } from "@/lib/dig/copy";
@@ -38,8 +40,22 @@ import type { Track } from "@/lib/track";
 import { check, moveToBench, moveToPool, rankBench, renumber } from "@/lib/dig/bench";
 import { queueRefill } from "@/lib/dig/refill";
 import { sortPool, type PoolSort } from "@/lib/dig/sort";
-import { changeDigReactions } from "@/lib/dig/reaction-change";
-import { benchRows, DigError, gigReactions, loadDigView, loadGig, poolRows, type Db } from "@/lib/dig/store";
+import {
+  benchRows,
+  DigError,
+  fail,
+  gigReactions,
+  inTurn,
+  loadDigView,
+  loadGig,
+  poolRows,
+  readLearnedProfile,
+  saveReactionAtomically,
+  updateLearned,
+  type Db,
+  type GigReactions,
+} from "@/lib/dig/store";
+import { forgotten, relearn, type Learning } from "@/lib/dig/taste";
 
 type Row = Record<string, unknown>;
 
@@ -65,40 +81,120 @@ async function withRefill(db: Db, clientId: string, gigId: string, seeds: string
   return run?.id;
 }
 
+/** The reactions that stand in a gig: 🔥 and 👍. */
+const STANDING: readonly string[] = ["fire", "keep"];
+/** Tries at a reaction change before giving up on a visitor whose reactions or taste keep changing underneath. */
+const SAVE_ATTEMPTS = 5;
+
+/** The `learned_reset_at` a reaction row was learned under (`track.taste_reset_at`). */
+export const learnedUnder = (row: Row | undefined) => {
+  const at = (row?.track as { taste_reset_at?: unknown } | null | undefined)?.taste_reset_at;
+  return typeof at === "string" ? at : null;
+};
+
+/**
+ * Saves 🔥/👍/👎/🧊 (or `null`) on a pool track and its learning: undo a
+ * standing 🔥 (unless a reset has cleared it since), then apply 🔥/🧊, into
+ * the taste What's Next learns into too. Worked out from one read of the
+ * track's reactions in the gig and the taste, saved in one transaction, and
+ * worked out again if either changed meanwhile; without the migration, saved
+ * in steps as before. Returns the gig's reactions before the change and what
+ * stood, or null when `reaction` already stands.
+ */
+async function saveReaction(
+  db: Db,
+  clientId: string,
+  gigId: string,
+  pool: Row,
+  reaction: Reaction | null
+): Promise<{ reactions: GigReactions; current: Reaction | null } | null> {
+  const spotifyId = String(pool.spotify_id);
+  const track = { artist: String(pool.artist), title: String(pool.title), genres: (pool.genres as string[]) ?? [] };
+  for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
+    const [reactions, rows, taste] = await Promise.all([
+      gigReactions(db, clientId, gigId),
+      // This track's reactions in one read: the latest is what stands, and the standing ones are what the change replaces.
+      db
+        .from("track_reactions")
+        .select("id, reaction, track")
+        .eq("client_id", clientId)
+        .eq("gig_id", gigId)
+        .eq("context", "dig")
+        .eq("spotify_id", spotifyId)
+        .order("created_at", { ascending: true }),
+      db.from("taste_profiles").select("*").eq("client_id", clientId).maybeSingle(),
+    ]);
+    if (rows.error) fail(rows.error, "load reaction");
+    if (taste.error) fail(taste.error, "load taste");
+    const mine = (rows.data ?? []) as Row[];
+    const latest = mine.at(-1);
+    const current = latest && STANDING.includes(String(latest.reaction)) ? (latest.reaction as Reaction) : null;
+    if (reaction === current) return null;
+
+    const curated = current === "fire" || reaction === "fire" || reaction === "ice";
+    const learn = (profile: ReturnType<typeof readLearnedProfile>): Learning =>
+      relearn(profile, {
+        undo: current === "fire" && !forgotten(learnedUnder(latest), profile.resetAt) ? { track, reaction: "fire" } : null,
+        apply: reaction === "fire" || reaction === "ice" ? { track, reaction } : null,
+      });
+    const newRow = (resetAt: string | null) => ({
+      reaction,
+      track_key: candidateKey({ artist: track.artist, title: track.title, mix: (pool.mix as string | null) ?? null }),
+      title: track.title,
+      artist: track.artist,
+      track: { ...toPoolTrack(pool), taste_reset_at: resetAt },
+    });
+    const profile = readLearnedProfile(taste.data as Row | null);
+    const saved = await saveReactionAtomically(db, clientId, {
+      context: "dig",
+      gigId,
+      spotifyId,
+      kinds: STANDING,
+      standing: mine.filter((r) => STANDING.includes(String(r.reaction))).map((r) => r.id),
+      row: reaction ? newRow(profile.resetAt) : null,
+      learning: curated ? learn(profile) : null,
+      tasteUpdatedAt: profile.updatedAt,
+    });
+    if (saved) return { reactions, current };
+    if (saved === false) continue;
+
+    // No migration: the learning, then the rows, as before.
+    let resetAt = profile.resetAt;
+    if (curated) {
+      await updateLearned(db, clientId, (latestProfile) => {
+        resetAt = latestProfile.resetAt;
+        return learn(latestProfile);
+      });
+    }
+    if (current) {
+      await check(
+        db.from("track_reactions").delete().eq("client_id", clientId).eq("gig_id", gigId).eq("spotify_id", spotifyId).in("reaction", ["fire", "keep"]).select("id"),
+        "undo reaction"
+      );
+    }
+    if (reaction) {
+      await check(
+        db.from("track_reactions").insert({ client_id: clientId, gig_id: gigId, context: "dig", spotify_id: spotifyId, ...newRow(resetAt) }),
+        "save reaction"
+      );
+    }
+    return { reactions, current };
+  }
+  throw new Error("save reaction: it kept changing; try again");
+}
+
 /** 🔥 / 👍 / 👎 / 🧊 on a pool track, or `null` to take back a 🔥/👍. */
 export async function reactToTrack(db: Db, clientId: string, gigId: string, trackId: string, reaction: Reaction | null): Promise<ActionResult> {
   await loadGig(db, clientId, gigId);
   const row = await poolRow(db, clientId, gigId, trackId);
   const spotifyId = String(row.spotify_id);
-  const reactions = await gigReactions(db, clientId, gigId);
-  const current = reactions.standing.get(spotifyId) ?? null;
   const track = { artist: String(row.artist), title: String(row.title), genres: (row.genres as string[]) ?? [] };
 
   if ((reaction === "skip" || reaction === "ice") && row.locked === true) throw new DigError("locked");
-  if (reaction === current) return { dig: await loadDigView(db, clientId, gigId), toast: null };
-
+  const saved = await inTurn(db, clientId, () => saveReaction(db, clientId, gigId, row, reaction));
+  if (!saved) return { dig: await loadDigView(db, clientId, gigId), toast: null };
+  const { reactions, current } = saved;
   const curated = current === "fire" || reaction === "fire" || reaction === "ice";
-  // The standing 🔥/👍 goes, the new reaction comes, and the learned scores follow — in one transaction
-  // (`changeDigReactions`), so a concurrent thaw, reaction or Reset can't overwrite them.
-  const add = reaction && {
-    client_id: clientId,
-    gig_id: gigId,
-    context: "dig",
-    reaction,
-    spotify_id: spotifyId,
-    track_key: candidateKey({ artist: track.artist, title: track.title, mix: (row.mix as string | null) ?? null }),
-    title: track.title,
-    artist: track.artist,
-    track: toPoolTrack(row),
-  };
-  await changeDigReactions(db, clientId, async () => {
-    // Read on every attempt, whatever `current` said: a concurrent reaction to the same track may have landed since.
-    const standing = await check(
-      db.from("track_reactions").select("id, reaction, title, artist, track").eq("client_id", clientId).eq("gig_id", gigId).eq("context", "dig").eq("spotify_id", spotifyId).in("reaction", ["fire", "keep"]),
-      "load reaction"
-    );
-    return { remove: standing as Row[], add, scope: { spotify_id: spotifyId, gig_id: gigId, reactions: ["fire", "keep"] } };
-  });
 
   const result: Omit<ActionResult, "dig"> = { toast: null };
   if (reaction === "fire") {

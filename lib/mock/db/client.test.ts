@@ -480,6 +480,11 @@ describe("DJ set cycle tables", () => {
       );
       expect(retaken).toMatchObject({ answers: { q1: "b" }, created_at: "2026-12-09T12:00:00.000Z", updated_at: "2026-12-09T13:00:00.000Z" });
 
+      // Two updates in the same millisecond still move it on, so a compare-and-swap on it sees both.
+      const again = ok(await db.from("taste_profiles").update({ answers: { q1: "a" } }).eq("client_id", A).select("updated_at").single());
+      const thrice = ok(await db.from("taste_profiles").update({ answers: { q1: "b" } }).eq("client_id", A).select("updated_at").single());
+      expect([again.updated_at, thrice.updated_at]).toEqual(["2026-12-09T13:00:00.001Z", "2026-12-09T13:00:00.002Z"]);
+
       const event = ok(await db.from("favorites").insert({ client_id: A, spotify_id: "f" }).select("*").single());
       const touched = ok(await db.from("favorites").update({ name: "n" }).eq("id", event.id).select("*").single());
       expect(touched).not.toHaveProperty("updated_at");
@@ -763,6 +768,65 @@ describe("rpc (research run claims)", () => {
 
     ok(await db.from("research_runs").update({ status: "succeeded" }).eq("id", queued.id).select("id"));
     expect(ok(await claim("w3"))).toEqual([]);
+  });
+
+  it("recs_record_reaction: saves a reaction and the taste together, only from a current read, like the migration", async () => {
+    const save = (args: Record<string, unknown>) =>
+      db.rpc("recs_record_reaction", {
+        p_client_id: A,
+        p_context: "recs",
+        p_gig_id: null,
+        p_spotify_id: "sp1",
+        p_kinds: ["fire", "ice"],
+        p_standing: [],
+        p_row: null,
+        p_learned: null,
+        p_overflow: null,
+        p_taste_updated_at: null,
+        ...args,
+      });
+    const fire = { reaction: "fire", track_key: "t::a", title: "T", artist: "A", track: { genres: ["house"] } };
+    const learned = { artists: { a: 1 }, styles: {}, notes: [] };
+    const standing = async () => ok(await db.from("track_reactions").select("id, reaction, context, track").eq("client_id", A).eq("spotify_id", "sp1"));
+    const taste = async () =>
+      (await db.from("taste_profiles").select("learned, learned_overflow, updated_at").eq("client_id", A).maybeSingle()).data as Record<string, unknown> | null;
+
+    expect(ok(await save({ p_row: fire, p_learned: learned, p_overflow: { artists: { a: 2 }, styles: {} } }))).toBe(true);
+    const [first] = await standing();
+    expect(first).toMatchObject({ reaction: "fire", context: "recs", track: fire.track });
+    const profile = (await taste())!;
+    expect(profile).toMatchObject({ learned, learned_overflow: { artists: { a: 2 }, styles: {} } });
+
+    // Worked out from a stale read: the rows or the taste moved on. Nothing changes.
+    expect(await save({ p_row: fire, p_learned: learned })).toMatchObject({ data: false });
+    expect(await save({ p_standing: [first.id], p_learned: {}, p_taste_updated_at: "2000-01-01T00:00:00.000Z" })).toMatchObject({ data: false });
+    expect(await standing()).toHaveLength(1);
+
+    // Two saves from one read, in the same millisecond: the first moves the taste on, so the second is refused.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(String(profile.updated_at)) });
+    try {
+      expect(ok(await save({ p_standing: [first.id], p_learned: { artists: {}, styles: {}, notes: [] }, p_taste_updated_at: profile.updated_at }))).toBe(true);
+      // Another track's 🔥, worked out from the same taste: its rows are current, the taste isn't.
+      expect(await save({ p_learned: { artists: { a: 2 }, styles: {}, notes: [] }, p_taste_updated_at: profile.updated_at })).toMatchObject({ data: false });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await standing()).toEqual([]);
+    expect((await taste())!.learned).toEqual({ artists: {}, styles: {}, notes: [] });
+
+    // Dig's: its own context and gig, where 🔥 and 👍 stand. A recs row for the same track isn't one of them.
+    const gig = ok(await db.from("gigs").insert({ client_id: A, name: "Friday" }).select("id").single());
+    expect(ok(await save({ p_row: fire }))).toBe(true);
+    const dig = { p_context: "dig", p_gig_id: gig.id, p_kinds: ["fire", "keep"] };
+    expect(ok(await save({ ...dig, p_row: { ...fire, reaction: "keep" } }))).toBe(true);
+    const kept = ok(await db.from("track_reactions").select("id, context, gig_id, reaction").eq("client_id", A).eq("context", "dig"));
+    expect(kept).toEqual([{ id: expect.any(String), context: "dig", gig_id: gig.id, reaction: "keep" }]);
+    expect(await save({ ...dig, p_row: fire })).toMatchObject({ data: false });
+    expect(ok(await save({ ...dig, p_standing: [kept[0].id], p_row: fire }))).toBe(true);
+    expect(ok(await db.from("track_reactions").select("context, reaction").eq("client_id", A).order("context"))).toEqual([
+      { context: "dig", reaction: "fire" },
+      { context: "recs", reaction: "fire" },
+    ]);
   });
 
   it("unknown functions fail like PostgREST before a migration", async () => {

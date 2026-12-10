@@ -5,9 +5,10 @@ import { POST as lockRoute } from "@/app/api/gigs/[id]/pool/[trackId]/lock/route
 import { POST as readingRoute } from "@/app/api/gigs/[id]/pool/[trackId]/reading/route";
 import { POST as promoteRoute } from "@/app/api/gigs/[id]/bench/[trackId]/promote/route";
 import { POST as orderRoute } from "@/app/api/gigs/[id]/order/route";
+import { reactToTrack } from "@/lib/dig/pool";
 import { seedDugGig } from "@/lib/dig/pool.fixture";
 import { stepRun } from "@/lib/dig/research";
-import { getTaste, loadDigView, type Db } from "@/lib/dig/store";
+import { getTaste, loadDigView, resetLearned, saveTaste, type Db } from "@/lib/dig/store";
 import type { DigView } from "@/lib/dig/model";
 import { emptyLearned } from "@/lib/dig/taste";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
@@ -16,6 +17,7 @@ import { installMockMode } from "@/lib/mock/install";
 import { runInBackground } from "@/lib/dig/schedule";
 import { getRecommendations } from "@/lib/recs-client";
 import { MOCK_TRACKS } from "@/lib/mock/catalog";
+import { recordReaction } from "@/lib/recs/personal";
 
 vi.mock("@/lib/dig/schedule", () => ({ runInBackground: vi.fn(), requestNextStep: vi.fn(), digRunScope: (id: string) => `dig-run:${id}` }));
 // The recommendation engine is another agent's (lib/recs/); since Kdog128/MixInKey#9 its
@@ -129,6 +131,143 @@ describe("reactions (KRATE_SPEC §6)", () => {
 
     const undone = await react(gigId, track.id, null);
     expect(undone.body.dig.pool[0].reaction).toBeNull();
+  });
+
+  it("🔥 learns on top of a What's Next 🔥 saved while it was working, not over it", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    const elsewhere = { spotify_id: "whats-next-only", name: "Elsewhere", artist: "Only In Whats Next", genres: [] };
+    // What's Next saves its 🔥 (in one transaction) just after Dig has read the taste.
+    let raced = false;
+    const racing = new Proxy(db, {
+      get(target, key) {
+        if (key !== "from") return Reflect.get(target, key);
+        return (name: string) => {
+          const query = target.from(name);
+          if (name !== "taste_profiles" || raced) return query;
+          const loose = query as unknown as { maybeSingle: () => PromiseLike<unknown> };
+          const single = loose.maybeSingle.bind(loose);
+          return Object.assign(query, {
+            maybeSingle: () => {
+              raced = true;
+              const read = single();
+              return { then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) => read.then(async (r: unknown) => (await recordReaction(target, A, elsewhere, "fire"), r)).then(resolve, reject) };
+            },
+          });
+        };
+      },
+    }) as Db;
+    await reactToTrack(racing, A, gigId, track.id, "fire");
+    expect(raced).toBe(true);
+    const { artists } = (await getTaste(db, A)).learned;
+    expect(artists["only in whats next"]).toBe(1);
+    expect(Object.values(artists)).toEqual([1, 1]);
+  });
+
+  it("What's Next and Dig keep one uncapped total: taking back What's Next's 🔥s leaves Dig's", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    const artist = track.artist.split(",")[0].trim();
+    const key = artist.toLowerCase();
+    const picks = Array.from({ length: 5 }, (_, i) => ({ spotify_id: `wn-${i}`, name: `What's Next ${i}`, artist, genres: [] }));
+    for (const pick of picks) await recordReaction(db, A, pick, "fire");
+    await react(gigId, track.id, "fire"); // the 6th: held back by the cap
+    expect((await getTaste(db, A)).learned.artists[key]).toBe(5);
+    for (const pick of picks) await recordReaction(db, A, pick, null);
+    expect((await getTaste(db, A)).learned.artists[key]).toBe(1);
+    await react(gigId, track.id, null);
+    expect((await getTaste(db, A)).learned.artists[key]).toBeUndefined();
+  });
+
+  it("un-🔥 of a 🔥 from before a taste reset takes nothing back", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    await react(gigId, track.id, "fire");
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await resetLearned(db, A);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await react(gigId, track.id, null);
+    const { artists, styles } = (await getTaste(db, A)).learned;
+    expect({ artists, styles }).toEqual({ artists: {}, styles: {} });
+  });
+
+  it("a 🔥 sent twice at once is learned once, and un-🔥 then leaves nothing", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    await Promise.all([reactToTrack(db, A, gigId, track.id, "fire"), reactToTrack(db, A, gigId, track.id, "fire")]);
+    expect(Object.values((await getTaste(db, A)).learned.artists)).toEqual([1]);
+    await react(gigId, track.id, null);
+    const { artists, styles } = (await getTaste(db, A)).learned;
+    expect({ artists, styles }).toEqual({ artists: {}, styles: {} });
+  });
+
+  it("a 🔥 that lands from another server mid-change isn't learned again", async () => {
+    const gigId = await seedDugGig(db, A);
+    const track = (await loadDigView(db, A, gigId)).pool[0];
+    const key = track.artist.split(",")[0].trim().toLowerCase();
+    // Another server saves the same 🔥 (its row and its learning) just after this request reads the taste.
+    let raced = false;
+    const racing = new Proxy(db, {
+      get(target, key2) {
+        if (key2 !== "from") return Reflect.get(target, key2);
+        return (name: string) => {
+          const query = target.from(name);
+          if (name !== "taste_profiles" || raced) return query;
+          const loose = query as unknown as { maybeSingle: () => PromiseLike<unknown> };
+          const single = loose.maybeSingle.bind(loose);
+          return Object.assign(query, {
+            maybeSingle: () => {
+              raced = true;
+              const read = single();
+              return {
+                then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
+                  read
+                    .then(async (r: unknown) => {
+                      await target.from("track_reactions").insert({ client_id: A, gig_id: gigId, context: "dig", reaction: "fire", spotify_id: track.spotify_id, title: track.title, artist: track.artist });
+                      const { learned } = await getTaste(target, A);
+                      await saveTaste(target, A, { learned: { ...learned, artists: { ...learned.artists, [key]: 1 } } });
+                      return r;
+                    })
+                    .then(resolve, reject),
+              };
+            },
+          });
+        };
+      },
+    }) as Db;
+    await reactToTrack(racing, A, gigId, track.id, "fire");
+    expect(raced).toBe(true);
+    expect((await getTaste(db, A)).learned.artists[key]).toBe(1);
+    const fires = await db.from("track_reactions").select("id").eq("client_id", A).eq("gig_id", gigId).eq("reaction", "fire");
+    expect(fires.data).toHaveLength(1);
+  });
+
+  it("un-🔥 of a 🔥 learned before a reset takes nothing back, even one saved mid-reset", async () => {
+    const gigId = await seedDugGig(db, A);
+    const [first, second] = (await loadDigView(db, A, gigId)).pool;
+    await react(gigId, first.id, "fire");
+    // The second 🔥 is saved while the reset is under way: after it starts, before it clears the taste.
+    const resetting = new Proxy(db, {
+      get(target, key) {
+        if (key !== "from") return Reflect.get(target, key);
+        return (name: string) => {
+          const query = target.from(name);
+          if (name !== "taste_profiles") return query;
+          const upsert = query.upsert.bind(query);
+          return Object.assign(query, {
+            upsert: (...args: Parameters<typeof upsert>) => {
+              const pending = react(gigId, second.id, "fire").then(() => upsert(...args));
+              return { then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) => pending.then(resolve, reject) };
+            },
+          });
+        };
+      },
+    }) as Db;
+    await resetLearned(resetting, A);
+    await react(gigId, first.id, null);
+    await react(gigId, second.id, null);
+    const { artists, styles } = (await getTaste(db, A)).learned;
+    expect({ artists, styles }).toEqual({ artists: {}, styles: {} });
   });
 
   it("un-🔥 undoes its learned signal", async () => {

@@ -42,23 +42,31 @@ create index if not exists share_tokens_session_id_idx on public.share_tokens (s
 
 alter table public.share_tokens enable row level security;
 
-create policy share_tokens_visitor on public.share_tokens
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and (
-      gig_id is null
-      or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
-    )
-    and (
-      session_id is null
-      or exists (
-        select 1 from public.perform_sessions s
-         where s.id = session_id and s.client_id = public.mixinkey_client_id()
-      )
-    )
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'share_tokens' and policyname = 'share_tokens_visitor'
+  ) then
+    create policy share_tokens_visitor on public.share_tokens
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and (
+          gig_id is null
+          or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
+        )
+        and (
+          session_id is null
+          or exists (
+            select 1 from public.perform_sessions s
+             where s.id = session_id and s.client_id = public.mixinkey_client_id()
+          )
+        )
+      );
+  end if;
+end $$;
 
 -- A gig's public view for a live pool or tracklist token, else null:
 --   { "scope", "gig": { name, brief, brief_settings, gig_date, start_time,

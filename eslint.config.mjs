@@ -29,5 +29,7 @@ export default defineConfig([
     "public/studio/**",
     "qa/screenshots/**",
     "qa/console/**",
+    // Coding agents' git worktrees (Claude Code puts them inside the repo).
+    ".claude/**",
   ]),
 ]);

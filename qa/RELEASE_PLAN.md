@@ -1,6 +1,6 @@
 # Release plan: open PRs, merge order, migrations and env vars
 
-Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `180000`, and `main`'s `20261210000000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
+Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `180000`, `main`'s `20261210000000` – `20261210020000`, and the reconciliation of #31's taste writes with the recs engine's (#120) at 23:40 UTC. `docs/MIGRATIONS.md` (from `main`'s #100) has production's status per file; `qa/db/check-schema.sql` shows what any database is missing. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
 
 ## Where things stand
 
@@ -13,6 +13,8 @@ On `main` now:
 | #7, #13/#14 (phases 10–18) | Web MIDI live sync, Studio, RMX | none |
 | #10, #29 | Compatibility dashboard | none |
 | #12 (carrying #15, #21, #22, #23, #18, #19) | Phases 1–5 (gigs, Dig, Plan, Prep, Perform) + public gigs feed + venue memory | `…020000` → `…020300`, `…030500`, `…050000`, `…060000` |
+| #91, #100 (release agent) | Atomic pool/bench reorder; every migration safe to re-run, `check-schema.sql`, `docs/MIGRATIONS.md` | `20261210000000_dig_renumber` |
+| #120 (recs agent, recs parts 4–11) | One recommendation engine, 🔥/🧊 on What's Next learning into the taste profile Dig shares, recs lab | `20261210010000_recs_golden`, `20261210020000_recs_record_reaction` |
 
 Still open, or stranded:
 
@@ -53,6 +55,8 @@ Never touch `sf7x7_*` tables; none of these files do.
 8. `20261209050000_gig_feed.sql` (phases 10–18, #18)
 9. `20261209060000_venues.sql` (phases 10–18, #19)
 9a. `20261210000000_dig_renumber.sql` (Kdog128/MixInKey#91, on `main` since 2026-12-10). Adds `dig_renumber()`, so a pool or bench reorder is one statement. Until it's applied, reorders fall back to one update per row.
+9b. `20261210010000_recs_golden.sql` (recs agent, #120). The recs lab's golden set tables.
+9c. `20261210020000_recs_record_reaction.sql` (recs agent, #120). Adds `taste_profiles.learned_overflow`, `learned_reset_at` and `recs_record_reaction()`: a 🔥/🧊 (What's Next's or Dig's) and what it teaches are saved in one transaction. #31's graveyard thaw goes through it too, and #31's backups carry the two columns, so apply it before merging #31 (a database without the columns backs up no taste profile).
 
 **B. Before merging Kdog128/MixInKey#31:**
 
@@ -62,15 +66,15 @@ Never touch `sf7x7_*` tables; none of these files do.
 13. `20261209047000_share_scope_set_owner.sql`. Replaces `shared_gig()` so a tracklist token can't read the pool, and adds two restrictive RLS policies.
 14. `20261209080000_accounts_claim_all_tables.sql`. Replaces the two claim functions so the claim covers every table with a `client_id`.
 15. `20261209090000_backup_restore_replace.sql`. Adds `restore_backup_replace()`: a backup "replace" restore runs in one transaction and keeps feed publications, share links and venue links of gigs that come back. Until it's applied, Settings' replace restore answers "needs the database update" (merge still works).
-16. `20261209100000_taste_learned_patch.sql`. Adds `update_taste_learned()`: post-set reviews and thawing a track update learned taste signals in one statement, so a Reset at the same moment is kept. Until it's applied, they fall back to the previous read-and-save.
+16. `20261209100000_taste_learned_patch.sql`. Adds `update_taste_learned()`: a post-set review updates the played-sets feed in one statement, so a Reset at the same moment is kept. 24 replaces it with `patch_taste_learned()`. Until either is applied, it falls back to the previous read-and-save.
 17. `20261209110000_claimed_ids_need_account.sql`. Replaces `mixinkey_client_id()` (the helper every per-visitor RLS policy uses) so a claimed visitor id opens nothing through the public anon key unless the request is signed in as the claiming account. The app itself uses the service key, so nothing changes for it.
 18. `20261209120000_tracklist_played_plan_only.sql`. Replaces `shared_tracklist()` so a tracklist link no longer returns the Spotify ids of planned tracks that were never played. The page reads the same.
 19. `20261209130000_backup_restore_venues.sql`. Replaces `restore_backup_replace()` so a backup "replace" restore takes venues and each gig's venue (backups now carry them), and so a column a row leaves out gets its default. Until it's applied, a replace of a file with venues answers "needs the database update" (merge still works).
 20. `20261209140000_backup_restore_merge.sql`. Adds `restore_backup_merge()`: a backup "merge" restore adds its rows in one transaction, so a refused row can't leave a set without its tracks. Until it's applied, merge works request by request as before.
 21. `20261209150000_claim_merge_revokes_backup_link.sql`. Replaces `claim_client_data()` so a merge turns the device's visitor-wide backup link off instead of moving it onto the account.
-22. `20261209160000_change_dig_reactions.sql`. Adds `change_dig_reactions()`: reacting to a pool track in Dig and thawing a track in the graveyard change the reactions and the learned taste scores together, in one transaction that a Reset, another reaction or a thaw can't race. Until it's applied, both work as before. **Rewritten on 2026-12-10 06:20 UTC** (it was `…160000_thaw_track.sql`). If you applied any earlier version, apply this one: it drops the old `thaw_track()`.
+22. `20261209160000_change_dig_reactions.sql`. **Retired 2026-12-10 23:40 UTC**: it now only drops `change_dig_reactions()` and `thaw_track()` if an earlier version created them. Dig reactions and the graveyard thaw are saved through `main`'s `recs_record_reaction()` (9c) instead, so What's Next and Dig learn into one taste profile without overwriting each other. Applying it on a database that never had the drafts changes nothing. If you applied an earlier version, apply this one.
 23. `20261209170000_start_research_run.sql`. Adds `start_research_run()`: two simultaneous Dig starts on one gig start one dig. Until it's applied, starts work as before.
-24. `20261209180000_learned_merge_and_notes.sql`. Replaces `update_taste_learned()` and `change_dig_reactions()`: a Spotify and a Last.fm sync at the same moment no longer erase each other, and a reaction's "what MixInKey learned" note is added inside the transaction. It also makes a reaction refuse to stand next to one added meanwhile on the same track. Apply after 22. Until it's applied, syncs and notes work as with 17 and 22. **Changed on 2026-12-10 07:10 UTC**: if you applied it before then, apply it again. It replaces its first version.
+24. `20261209180000_taste_learned_merge.sql` (**renamed 2026-12-10 23:40 UTC** from `…180000_learned_merge_and_notes.sql`). Adds `patch_taste_learned()`: a Spotify and a Last.fm sync at the same moment no longer erase each other's listening signals, and a review's feed lands in place. It drops `update_taste_learned()` (16) and any `change_dig_reactions()`. Until it's applied, it falls back to 16. If you applied the old file, apply this one: it removes what the old one added.
 
 **C. Mashups (Kdog128/MixInKey#37, merged to `main` 2026-12-10) — apply now:**
 
@@ -102,9 +106,8 @@ Results:
 
 | Run | Result |
 | --- | --- |
-| Version order (empty DB + inferred production schema) | **417 / 417 passed** (26 files, incl. `main`'s `dig_renumber`) |
-| The real apply order: A, then C (already on `main`), then B | **417 / 417 passed** |
-| Re-run: the same, then all 15 of #31's files and `dig_renumber` a second time (owner rule: every migration must be safe to run again) | **417 / 417 passed**; the release agent's #100 guards the files already on `main` |
+| Version order (empty DB + inferred production schema), every file applied twice (#100's harness: each must be safe to run again) | **446 / 446 passed** (28 files, incl. `main`'s `dig_renumber`, `recs_golden`, `recs_record_reaction`); `check-schema.sql`: all 69 objects present, RLS on |
+| The real apply order: A, then C (already on `main`), then B | **446 / 446 passed** |
 | On a completely empty database (no production tables) | Fails at `020000_cycle_gigs` (`setlists` doesn't exist), as expected: these migrations extend production's existing tables. |
 
 **Not verified against the real production schema.** The VM has no Supabase credentials, and the live site doesn't ship the anon key, so I couldn't introspect production. To run the same check against the real schema (read-only, nothing applied to production):
@@ -136,7 +139,7 @@ Set before or with the merge that uses them. Values are never in the repo; `docs
 | Variable | Needed for |
 | --- | --- |
 | `SPOTIFY_OAUTH=1`, `SPOTIFY_TOKEN_SECRET` (32+ chars), optional `SPOTIFY_REDIRECT_URI` | Spotify sign-in, recently played, export to playlist. Also add the redirect URIs and allow-list users in the Spotify dashboard (`docs/SPOTIFY_SETUP.md`). |
-| `ACCOUNTS=1`, `ACCOUNT_SESSION_SECRET`, optional `ACCOUNT_OAUTH_PROVIDERS` | Optional accounts. Also configure Supabase Auth (`docs/ACCOUNTS_SETUP.md`). **Leave `ACCOUNTS` unset until the claim-key follow-up lands** (code review `pr31-3`): today any signed-in account that learns a visitor id can claim it, which locks the real owner out of their data. |
+| `ACCOUNTS=1`, `ACCOUNT_SESSION_SECRET`, optional `ACCOUNT_OAUTH_PROVIDERS` | Optional accounts. Also configure Supabase Auth (`docs/ACCOUNTS_SETUP.md`). **Leave `ACCOUNTS` unset until the claim-key follow-up lands** (code review `pr31-3`): today any signed-in account that learns a visitor id can claim it, which locks the real owner out of their data. Also first: What's Next's `/api/recommendations/react` and `next-track` (recs agent, #120) read the visitor's taste and reactions by the raw visitor id, not through `readVisitor`, so they'd ignore the account binding. |
 
 **Remove:** `ACOUSTICBRAINZ_API_URL` (dead provider, code removed in #31).
 

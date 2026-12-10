@@ -159,6 +159,8 @@ describe("planRestore", () => {
     expect(merged.taste).toEqual({
       answers: { q1: "b", q2: "b" },
       learned: { artists: { x: 2 }, styles: {}, notes: [] },
+      // A file from before the recs migration: what the cap held back starts empty, rather than the visitor's.
+      learned_overflow: { artists: {}, styles: {} },
       export_settings: { dj_name: "KYN", library: "/Music" },
       quiz_completed_at: "2026-01-01T00:00:00Z",
     });
@@ -215,8 +217,15 @@ describe("mergeTaste", () => {
     const file = { answers: {}, learned: { artists: { "dex carrow": 2 }, styles: {}, notes: [], sets: null, listening: {} } };
     expect(mergeTaste(mine, file).learned).toEqual(mine.learned);
     expect(mergeTaste({ answers: {}, learned: { artists: {}, styles: {}, notes: [], sets: null, listening: {} } }, file).learned).toEqual(file.learned);
-    // A Reset's timestamp isn't a signal: a just-reset profile takes the backup's.
-    expect(mergeTaste({ answers: {}, learned: { artists: {}, styles: {}, notes: [], sets: null, listening: {}, reset_at: "2026-12-10T00:00:00Z" } }, file).learned).toEqual(file.learned);
+  });
+
+  it("takes what the cap holds back and the reset generation along with the learned signals, or neither", () => {
+    const learning = { learned_overflow: { artists: { "dex carrow": 3 }, styles: {} }, learned_reset_at: "2026-12-01T00:00:00Z" };
+    const file = { answers: {}, learned: { artists: { "dex carrow": 5 }, styles: {}, notes: [], sets: null, listening: {} }, ...learning };
+    const empty = { artists: {}, styles: {}, notes: [], sets: null, listening: {} };
+    expect(mergeTaste({ answers: {}, learned: empty, learned_reset_at: "2026-12-09T00:00:00Z" }, file)).toMatchObject({ learned: file.learned, ...learning });
+    const mine = { answers: {}, learned: { ...empty, artists: { kept: 1 } }, learned_overflow: { artists: {}, styles: {} }, learned_reset_at: null };
+    expect(mergeTaste(mine, file)).toMatchObject({ learned: mine.learned, learned_overflow: mine.learned_overflow, learned_reset_at: null });
   });
 });
 

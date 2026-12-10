@@ -53,7 +53,8 @@ function PlayArtwork({ track }: { track: DigTrack }) {
   );
 }
 
-function WildcardBadge() {
+/** "✨ wildcard": Dig's pool and bench, and What's Next's wildcard pick. */
+export function WildcardBadge() {
   return (
     <span
       title={WILDCARD_LABEL}

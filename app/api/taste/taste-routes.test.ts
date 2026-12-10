@@ -37,8 +37,11 @@ describe("the taste profile's set feed through /api/taste", () => {
     expect(shown.view.sets).toEqual({ set_count: 3, lines: sets.lines, artists: [{ name: "dex carrow", score: 2 }], updated_at: sets.updated_at });
 
     const cleared = await (await reset(request("POST", "/api/taste/reset"))).json();
-    expect(cleared.learned).toEqual({ ...emptyLearned(), reset_at: expect.any(String) });
+    expect(cleared.learned).toEqual(emptyLearned());
     expect(cleared.view.sets).toBeNull();
     expect((await getTaste(db, A)).learned.sets).toBeNull();
+    // A new reset generation: reactions from before no longer count when taken back.
+    const { data } = await db.from("taste_profiles").select("learned_reset_at").eq("client_id", A).single();
+    expect((data as { learned_reset_at: string | null }).learned_reset_at).toEqual(expect.any(String));
   });
 });

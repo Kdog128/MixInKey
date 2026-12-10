@@ -12,8 +12,10 @@
  *   benches. Before the Dig tables exist it answers what it can (no ices,
  *   pools or lists) rather than failing.
  * - `thawTrack`: deletes the track's standing Dig 🧊s (every gig) and takes
- *   them back out of the learned taste, so research stops steering away, in
- *   one transaction that a concurrent Reset or reaction can't race.
+ *   what they taught back out of the learned taste, so research stops
+ *   steering away: a gig's 🧊s and their learning go together, in one
+ *   transaction with Dig's and What's Next's reactions
+ *   (`saveReactionAtomically`), so a concurrent Reset or reaction can't race.
  * - `reviveToPool`: `importToPool` with "Brought back from the graveyard"
  *   (into the pool, or onto the bench when the pool is full).
  *
@@ -21,9 +23,9 @@
  * `thawTrack`, `reviveToPool`.
  */
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
-import { importToPool } from "@/lib/dig/pool";
-import { changeDigReactions } from "@/lib/dig/reaction-change";
-import { DigError, fail, type Db } from "@/lib/dig/store";
+import { importToPool, learnedUnder } from "@/lib/dig/pool";
+import { DigError, fail, inTurn, readLearnedProfile, saveReactionAtomically, updateLearned, type Db, type LearnedProfile } from "@/lib/dig/store";
+import { forgotten, relearn, type Learning } from "@/lib/dig/taste";
 import { REKORDBOX_ID_PREFIX } from "@/lib/rekordbox/enrich";
 import { buildArchive, type GraveTrack, type GraveyardArchive } from "@/lib/graveyard/archive";
 import { loadGraveyard } from "@/lib/graveyard/store";
@@ -112,27 +114,68 @@ export async function loadArchive(db: ArchiveDb, clientId: string): Promise<Grav
   });
 }
 
+/** Tries at a gig's thaw before giving up on a visitor whose reactions or taste keep changing underneath. */
+const THAW_ATTEMPTS = 5;
+
+/** `profile` with what `ices` taught taken back (each once, unless a Reset has cleared it since), or null when there's nothing to take. */
+function unlearn(profile: LearnedProfile, ices: Row[]): Learning | null {
+  const standing = ices.filter((row) => !forgotten(learnedUnder(row), profile.resetAt));
+  if (standing.length === 0) return null;
+  return standing.reduce<Learning>((state, row) => {
+    const genres = (row.track as { genres?: unknown } | null)?.genres;
+    const track = { artist: String(row.artist), title: String(row.title), genres: Array.isArray(genres) ? genres.map(String) : [] };
+    return relearn(state, { undo: { track, reaction: "ice" } });
+  }, profile);
+}
+
 /**
- * Deletes the track's Dig 🧊s and undoes what they taught the taste profile;
- * answers how many it thawed. Through `changeDigReactions`: the scores they
- * touched are replayed from the 🔥/🧊 left since the last Reset (they're
- * capped at ±5, so ten 🧊s can't be undone one by one), all in one
- * transaction that a concurrent Reset, reaction or thaw can't race.
+ * Deletes the track's Dig 🧊s and takes back what they taught (`relearn`, so
+ * the ±5 cap loses nothing); answers how many it thawed. A gig at a time
+ * (a deleted gig's 🧊s together): its 🧊s and their learning are saved in one
+ * transaction, worked out again if the reactions or taste changed meanwhile;
+ * without that migration, the learning and then the rows, one change at a
+ * time per visitor on a server (`inTurn`), as `reactToTrack` does.
  */
 export async function thawTrack(db: Db, clientId: string, spotifyId: string): Promise<number> {
-  const done = await changeDigReactions(db, clientId, async () => {
-    const { data, error } = await db
-      .from("track_reactions")
-      .select("id, reaction, title, artist, track")
-      .eq("client_id", clientId)
-      .eq("context", "dig")
-      .eq("reaction", "ice")
-      .eq("spotify_id", spotifyId);
-    if (error) fail(error, "thaw the track");
-    const ices = (data ?? []) as Row[];
-    return ices.length ? { remove: ices, add: null, scope: { spotify_id: spotifyId, reactions: ["ice"] } } : null;
+  return inTurn(db, clientId, async () => {
+    let thawed = 0;
+    for (let stale = 0; stale < THAW_ATTEMPTS; ) {
+      const [reactions, taste] = await Promise.all([
+        db.from("track_reactions").select("id, gig_id, title, artist, track").eq("client_id", clientId).eq("context", "dig").eq("reaction", "ice").eq("spotify_id", spotifyId),
+        db.from("taste_profiles").select("*").eq("client_id", clientId).maybeSingle(),
+      ]);
+      if (reactions.error) fail(reactions.error, "thaw the track");
+      if (taste.error) fail(taste.error, "load taste");
+      const ices = (reactions.data ?? []) as Row[];
+      if (ices.length === 0) return thawed;
+      const gigId = (ices[0].gig_id as string | null) ?? null;
+      const gig = ices.filter((row) => ((row.gig_id as string | null) ?? null) === gigId);
+      const profile = readLearnedProfile(taste.data as Row | null);
+      const learning = unlearn(profile, gig);
+      const saved = await saveReactionAtomically(db, clientId, {
+        context: "dig",
+        gigId,
+        spotifyId,
+        kinds: ["ice"],
+        standing: gig.map((row) => row.id),
+        row: null,
+        learning,
+        tasteUpdatedAt: profile.updatedAt,
+      });
+      if (saved === false) {
+        stale++;
+        continue;
+      }
+      if (saved === null) {
+        // No migration: the learning, then the rows.
+        if (learning) await updateLearned(db, clientId, (latest) => unlearn(latest, gig) ?? latest);
+        const { error } = await db.from("track_reactions").delete().eq("client_id", clientId).in("id", gig.map((row) => row.id));
+        if (error) fail(error, "thaw the track");
+      }
+      thawed += gig.length;
+    }
+    throw new Error("thaw the track: it kept changing; try again");
   });
-  return done?.removed ?? 0;
 }
 
 /** Adds the track to an upcoming gig's pool (or bench when the pool is full). A track with no Spotify match (`rekordbox:…`) can't join a pool. */

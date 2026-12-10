@@ -62,7 +62,7 @@ describe("/api/taste/listening", () => {
     const rpc = client.rpc.bind(client);
     let landed = false;
     vi.spyOn(client, "rpc").mockImplementation(((fn: string, args: object) => {
-      if (fn === "update_taste_learned" && !landed) {
+      if (fn === "patch_taste_learned" && !landed) {
         landed = true;
         return remove("spotify").then(() => rpc(fn, args));
       }

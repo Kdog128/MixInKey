@@ -10,7 +10,8 @@
  * `20261209046000_accounts_claim.sql`, and the phases 10–18 track's public
  * gigs feed (`20261209050000_gig_feed.sql`), venues
  * (`20261209060000_venues.sql`) and mashup ideas
- * (`20261209070000_mashup_ideas.sql`) (same columns, defaults,
+ * (`20261209070000_mashup_ideas.sql`), plus the recs engine's
+ * `taste_profiles.learned_overflow` and `learned_reset_at` (`20261210020000_recs_record_reaction.sql`) (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -19,7 +20,7 @@
  * `MOCK_TABLES` (mirroring its migration) and a test in `client.test.ts`.
  *
  * Key exports: `MOCK_TABLES`, `TableName`, `TableSchema`, `Row`, `MockTables`,
- * `tableSchema`, `materializeRow`.
+ * `tableSchema`, `materializeRow`, `touchedAt`.
  */
 
 export type Row = Record<string, unknown>;
@@ -194,13 +195,18 @@ export const MOCK_TABLES = {
     clientScoped: true,
   },
   taste_profiles: {
-    columns: ["client_id", "answers", "learned", "export_settings", "quiz_completed_at", "created_at", "updated_at"],
+    // learned_overflow, learned_reset_at: 20261210020000_recs_record_reaction.sql.
+    columns: [
+      "client_id", "answers", "learned", "export_settings", "quiz_completed_at", "created_at", "updated_at", "learned_overflow",
+      "learned_reset_at",
+    ],
     primaryKey: ["client_id"],
-    notNull: ["answers", "learned", "export_settings", "created_at", "updated_at"],
+    notNull: ["answers", "learned", "export_settings", "created_at", "updated_at", "learned_overflow"],
     defaults: {
       answers: emptyObject,
       learned: () => ({ artists: {}, styles: {}, notes: [] }),
       export_settings: emptyObject,
+      learned_overflow: () => ({ artists: {}, styles: {} }),
       created_at: now,
       updated_at: now,
     },
@@ -380,6 +386,12 @@ export function tableSchema(name: string): TableSchema | undefined {
 }
 
 /** A full row: the given values, then column defaults, then null (an explicit `null` stays null). */
+/** Now, or a millisecond after `previous` if that isn't earlier: an update always moves a `touch` column (`updated_at`) on. */
+export function touchedAt(previous: unknown): string {
+  const before = Date.parse(String(previous ?? ""));
+  return new Date(Number.isNaN(before) ? Date.now() : Math.max(Date.now(), before + 1)).toISOString();
+}
+
 export function materializeRow(schema: TableSchema, values: Row): Row {
   const row: Row = {};
   for (const column of schema.columns) {

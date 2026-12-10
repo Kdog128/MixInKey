@@ -140,7 +140,12 @@ export const TABLE_SPECS: Record<BackupTable, TableSpec> = {
     refs: [gigRef(false)],
     order: "created_at",
   },
-  taste_profiles: { columns: ["answers", "learned", "export_settings", "quiz_completed_at", "created_at", "updated_at"], id: false, refs: [], order: "created_at" },
+  taste_profiles: {
+    columns: ["answers", "learned", "learned_overflow", "learned_reset_at", "export_settings", "quiz_completed_at", "created_at", "updated_at"],
+    id: false,
+    refs: [],
+    order: "created_at",
+  },
   perform_sessions: {
     columns: ["id", "gig_id", "setlist_id", "mode", "status", "plan", "settings", "started_at", "ended_at", "created_at", "updated_at"],
     id: true,
@@ -222,12 +227,12 @@ const COLUMN_TYPES: Record<string, z.ZodType> = {
     nullable(z.string())
   ),
   // jsonb: the shape the app reads (its default's type), so a stored value never breaks a reader.
-  ...columns(["brief_settings", "prep", "provider_data", "track", "answers", "learned", "export_settings", "settings", "payload", "profile"], jsonObject.optional()),
+  ...columns(["brief_settings", "prep", "provider_data", "track", "answers", "learned", "learned_overflow", "export_settings", "settings", "payload", "profile"], jsonObject.optional()),
   sources: jsonArray.optional(),
   // A Perform session's plan: track snapshots (`readSnapshot` reads them).
   plan: z.array(jsonObject).optional(),
   score_detail: nullable(jsonObject),
-  ...columns(["created_at", "updated_at", "reviewed_at", "saved_at", "compared_at", "quiz_completed_at", "started_at", "ended_at", "at", "decided_at", "archived_at"], timestamp),
+  ...columns(["created_at", "updated_at", "reviewed_at", "saved_at", "compared_at", "quiz_completed_at", "learned_reset_at", "started_at", "ended_at", "at", "decided_at", "archived_at"], timestamp),
   gig_date: nullable(z.iso.date()),
   ...columns(["start_time", "end_time", "peak_time", "usual_start", "usual_end"], nullable(z.iso.time())),
   ...columns(["pool_ordered", "is_wildcard", "locked", "residency"], nullable(z.boolean())),
@@ -307,7 +312,7 @@ export const NOT_NULL: Record<BackupTable, readonly string[]> = {
   gig_pool_tracks: ["gig_id", "position", "title", "artist", "genres", "sources", "provider_data", "is_wildcard", "created_at", "updated_at", "locked"],
   gig_bench_tracks: ["gig_id", "position", "title", "artist", "genres", "sources", "provider_data", "is_wildcard", "created_at", "updated_at", "origin"],
   track_reactions: ["context", "reaction", "title", "artist", "track", "created_at"],
-  taste_profiles: ["answers", "learned", "export_settings", "created_at", "updated_at"],
+  taste_profiles: ["answers", "learned", "learned_overflow", "export_settings", "created_at", "updated_at"],
   perform_sessions: ["mode", "status", "plan", "settings", "started_at", "created_at", "updated_at"],
   perform_events: ["session_id", "type", "at", "source", "payload", "created_at"],
   guest_requests: ["kind", "status", "title", "artist", "created_at"],
