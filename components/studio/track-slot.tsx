@@ -6,7 +6,7 @@ import { Waveform } from "@/components/studio/waveform";
 import { getCamelotKey, parseMusicalKeyString } from "@/lib/camelot";
 import type { StemName } from "@/lib/studio/separation";
 import { STEM_MODEL } from "@/lib/studio/separator";
-import type { Preview } from "@/lib/studio/use-preview";
+import { playsDeck, type Preview } from "@/lib/studio/use-preview";
 import type { StudioDeck, StudioTrack } from "@/lib/studio/use-studio-track";
 import type { TrackAnalysis } from "@/lib/studio/use-track-analysis";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -66,7 +66,11 @@ export function TrackSlot({
         {track && (
           <button
             type="button"
-            onClick={deck.clear}
+            onClick={() => {
+              // The preview voice plays its own copy: stop this deck's track or stem before the deck forgets it.
+              if (playsDeck(preview.playing, label)) preview.stop();
+              deck.clear();
+            }}
             aria-label={`Remove ${label}`}
             className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
           >
