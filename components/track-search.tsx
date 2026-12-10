@@ -7,23 +7,12 @@ import {
   NEUTRAL_FIELD_SURFACE_CLASS,
   NEUTRAL_SURFACE_STYLE,
 } from "@/lib/ui-surfaces";
+import { PopularitySlider } from "@/components/popularity-slider";
 import { isFavorite, toggleFavorite, enrichFavoritesWithImages, hydrateFavoritesFromServer } from "@/lib/favorites";
+import { filterByPopularity } from "@/lib/popularity";
+import { emptyTrack, normalizeTrack, toTrackResult, type TrackResult } from "@/lib/track";
 
-export interface TrackResult {
-  id: string;
-  spotify_id?: string | null;
-  name: string;
-  artist: string;
-  artist_id: string | null;
-  album: string;
-  image: string | null;
-  preview_url: string | null;
-  duration_ms: number;
-  popularity: number;
-  explicit: boolean;
-  release_date: string | null;
-  isrc?: string | null;
-}
+export type { TrackResult };
 
 interface TrackSearchProps {
   label: string;
@@ -80,6 +69,8 @@ export function TrackSearch({
   );
   const [placeholderFaded, setPlaceholderFaded] = useState(false);
   const [results, setResults] = useState<TrackResult[]>([]);
+  /** Popularity filter on the results (underground 0 … 100 mainstream); null = any. */
+  const [popularity, setPopularity] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [isRecent, setIsRecent] = useState(false);
@@ -203,20 +194,7 @@ export function TrackSearch({
     setLoading(true);
     try {
       const favorites = await enrichFavoritesWithImages(await hydrateFavoritesFromServer());
-      const tracks: TrackResult[] = favorites.map((f) => ({
-        id: f.spotify_id,
-        name: f.name,
-        artist: f.artist,
-        artist_id: null,
-        album: "",
-        image: f.image ?? null,
-        preview_url: null,
-        duration_ms: 0,
-        popularity: 0,
-        explicit: false,
-        release_date: null,
-        isrc: null,
-      }));
+      const tracks = favorites.map((f) => toTrackResult(normalizeTrack(f) ?? emptyTrack()));
       setResults(tracks);
       setOpen(true);
       setFocusedIndex(-1);
@@ -309,17 +287,20 @@ export function TrackSearch({
     setIsFavorites(false);
   }
 
+  const filtered = filterByPopularity(results, popularity);
+  const visibleResults = filtered.tracks;
+
   function handleKeyDown(e: React.KeyboardEvent) {
-    if (!open || results.length === 0) return;
+    if (!open || visibleResults.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setFocusedIndex((i) => Math.min(i + 1, results.length - 1));
+      setFocusedIndex((i) => Math.min(i + 1, visibleResults.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setFocusedIndex((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter" && focusedIndex >= 0) {
       e.preventDefault();
-      handleSelect(results[focusedIndex]);
+      handleSelect(visibleResults[focusedIndex]);
     } else if (e.key === "Escape") {
       setOpen(false);
     }
@@ -578,8 +559,24 @@ export function TrackSearch({
                   Recently Played
                 </div>
               )}
+              {filtered.available && (
+                <div className="border-b border-border/50 px-3 pt-2 pb-1.5">
+                  <PopularitySlider value={popularity} onChange={(next) => {
+                    setPopularity(next);
+                    setFocusedIndex(-1);
+                  }} clearable />
+                  {filtered.hidden > 0 && (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground" role="status">
+                      {filtered.hidden} hidden by popularity
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="scrollbar-hide max-h-72 overflow-y-auto">
-                {results.map((track, idx) => (
+                {visibleResults.length === 0 && (
+                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nothing at this popularity. Move the slider or clear it.</p>
+                )}
+                {visibleResults.map((track, idx) => (
                   <button
                     key={track.id}
                     role="option"
@@ -588,7 +585,7 @@ export function TrackSearch({
                     className={cn(
                       "w-full min-w-0 flex items-center gap-3 px-3 py-2.5 text-left transition-colors overflow-hidden",
                       idx === focusedIndex ? "bg-[#a855f7]/15" : accentStyles.hover,
-                      idx < results.length - 1 && "border-b border-border/50"
+                      idx < visibleResults.length - 1 && "border-b border-border/50"
                     )}
                   >
                     {track.image ? (

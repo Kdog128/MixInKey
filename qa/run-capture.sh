@@ -2,7 +2,7 @@
 # Build, start, capture, stop — all in the foreground.
 #
 #   qa/run-capture.sh --phase=phase-0 [--pairs] [--no-build] [--skip-capture]
-#                     [--base-dir=/home/murmur/wt-phase0-before] [--base-ref=main]
+#                     [--base-dir=/home/murmur/wt-phase0-before] [--base-ref=main] [--base-mock]
 #                     [--strict] [--viewport=desktop|mobile|both] [--no-screenshots] [--only=scene-id,…]
 #
 # 1. Head = this checkout: `pnpm build`, then `next start` on :3100 (HEAD_PORT) with
@@ -11,6 +11,8 @@
 # 2. With --pairs, base = the git worktree at --base-dir (created from --base-ref
 #    if missing; deps installed if missing), built and started on :3200
 #    (BASE_PORT) with no API keys and no mock mode — today's keyless experience.
+#    --base-mock runs the base in mock mode too (same env as head), for phases
+#    whose change isn't mock mode itself.
 # 3. Runs qa/capture.mjs against head, then (with --pairs) qa/pairs.mjs base vs head.
 # 4. Always stops both servers (whole process group) and restores
 #    next-env.d.ts / tsconfig.tsbuildinfo churn in both trees.
@@ -18,7 +20,8 @@
 # Both servers run with every provider/Supabase key unset, and the script
 # refuses to run if a tree has a .env* file (Next.js would load it). Server and
 # build output go to qa/console/<phase>-server-head.log / -server-base.log
-# (committed; secret values from the caller's environment are redacted).
+# (committed; secret values from the caller's environment are redacted, and logs over
+# 400 lines are trimmed to the build/startup, error and warning lines, and the end).
 # A `next dev` on the same tree is fine; another build/start there is refused.
 # Exit status: the capture's, else the pairs'.
 set -euo pipefail
@@ -30,6 +33,7 @@ BUILD=1
 CAPTURE=1
 BASE_DIR=/home/murmur/wt-phase0-before
 BASE_REF=main
+BASE_MOCK=0
 HEAD_PORT="${HEAD_PORT:-3100}"
 BASE_PORT="${BASE_PORT:-3200}"
 CAPTURE_ARGS=()
@@ -43,9 +47,10 @@ for arg in "$@"; do
     --skip-capture) CAPTURE=0 ;;
     --base-dir=*) BASE_DIR="${arg#*=}" ;;
     --base-ref=*) BASE_REF="${arg#*=}" ;;
+    --base-mock) BASE_MOCK=1 ;;
     --strict | --viewport=* | --no-screenshots) CAPTURE_ARGS+=("$arg") ;;
     --only=*) PAIRS_ARGS+=("$arg") ;;
-    -h | --help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "run-capture: unknown argument $arg" >&2; exit 2 ;;
   esac
 done
@@ -123,6 +128,17 @@ cleanup() {
       let text = fs.readFileSync(file, "utf8");
       for (const s of secrets) text = text.split(s).join("[redacted]");
       fs.writeFileSync(file, text);' "$log"
+    # The app logs every cache row in mock mode (~5000 lines a run): keep the build and
+    # startup, every error/warning line and the end, so the committed log stays small.
+    [ -f "$log" ] && node -e '
+      const fs = require("fs");
+      const file = process.argv[1];
+      const lines = fs.readFileSync(file, "utf8").split("\n");
+      if (lines.length <= 400) process.exit(0);
+      const head = lines.slice(0, 120), tail = lines.slice(-60), middle = lines.slice(120, -60);
+      const flagged = middle.filter((l) => /error|warn|fail|⨯|unhandled|exception/i.test(l)).slice(0, 150);
+      const note = `… ${middle.length - flagged.length} routine lines trimmed by qa/run-capture.sh; ${flagged.length} error/warning lines kept …`;
+      fs.writeFileSync(file, [...head, note, ...flagged, "…", ...tail].join("\n"));' "$log"
   done
   [ "${#PIDS[@]}" -gt 0 ] && say "servers stopped"
   exit "$status"
@@ -161,8 +177,10 @@ start "$REPO" "$HEAD_PORT" "$HEAD_LOG" "${HEAD_ENV[@]}"
 if [ "$PAIRS" = 1 ]; then
   : >"$BASE_LOG"
   [ -d "$BASE_DIR/node_modules" ] || (cd "$BASE_DIR" && pnpm install --frozen-lockfile) >>"$BASE_LOG" 2>&1
-  build "$BASE_DIR" "$BASE_LOG"
-  start "$BASE_DIR" "$BASE_PORT" "$BASE_LOG"
+  BASE_ENV=()
+  [ "$BASE_MOCK" = 1 ] && BASE_ENV=("${HEAD_ENV[@]}")
+  build "$BASE_DIR" "$BASE_LOG" "${BASE_ENV[@]}"
+  start "$BASE_DIR" "$BASE_PORT" "$BASE_LOG" "${BASE_ENV[@]}"
 fi
 
 # ── Capture ──────────────────────────────────────────────────────────────────

@@ -53,8 +53,14 @@ function loadEssentia() {
   return essentiaPromise;
 }
 
+/* Progress messages carry `type: "progress"` so callers can tell them from the result. */
+function progress(requestId, stage) {
+  self.postMessage({ requestId, type: "progress", stage });
+}
+
 async function analyzeJob(data) {
   const requestId = data.requestId ?? null;
+  progress(requestId, "loading");
   const essentia = await loadEssentia();
   const samples = downsample(data.samples, data.sampleRate);
   const fingerprint = sampleFingerprint(samples);
@@ -67,7 +73,9 @@ async function analyzeJob(data) {
 
   const vector = essentia.arrayToVector(samples);
   try {
+    progress(requestId, "tempo");
     const rhythm = essentia.RhythmExtractor2013(vector, MAX_BPM, "degara", MIN_BPM);
+    progress(requestId, "key");
     const keyResult = essentia.KeyExtractor(
       vector,
       true,

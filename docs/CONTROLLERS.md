@@ -1,6 +1,6 @@
 # Controllers and Live sync
 
-Live sync reads your controller over Web MIDI while you play, and moves MixInKey's now-playing and up-next to match. Today it lives in the Set Planner (**Live sync** button); Perform mode will host the same panel once it ships. Back and Next always override it.
+Live sync reads your controller over Web MIDI while you play, and moves MixInKey's now-playing and up-next to match. It lives on the **Perform** page (`/perform`): pick a set there, or press **Perform this set →** in the Set Planner. Full-screen Perform mode will host the same panel once it ships. Back and Next always override it.
 
 ## What you need
 

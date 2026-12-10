@@ -1,0 +1,222 @@
+/**
+ * Server-side venue data access (Phase 13), always scoped to one visitor's
+ * client_id (the routes use the service key, which bypasses RLS).
+ *
+ * - The two residencies in `SEED_VENUES` are seeded the first time a visitor
+ *   lists venues (`venues.seed_key`, once each; archiving one keeps it gone).
+ * - A venue's learned profile is computed on read from its reviewed gigs'
+ *   perform logs and review reactions (`lib/venues/learn.ts`).
+ * - Venues are archived, not deleted, so past gigs keep theirs.
+ *
+ * Errors are `GigStoreError`s (`lib/gigs/store.ts`): `needs_migration` when
+ * the venue table or `gigs.venue_id` isn't in the database yet (logged once;
+ * gigs keep working), `not_found`, or `db`.
+ *
+ * Used by `app/api/venues/**` and `app/api/gigs/[id]/venue`. Key exports:
+ * `listVenues`, `createVenue`, `updateVenue`, `getVenueDetail`,
+ * `getGigVenue`, `setGigVenue`, `VENUES_NEEDS_MIGRATION_MESSAGE`.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
+import { GIG_STATUSES, type GigStatus } from "@/lib/cycle";
+import { GigStoreError } from "@/lib/gigs/store";
+import { learnVenueProfile, type CrowdReaction, type GigLog } from "@/lib/venues/learn";
+import {
+  effectiveProfile,
+  SEED_VENUES,
+  toVenue,
+  VENUE_COLUMNS,
+  type CreateVenueInput,
+  type GigVenue,
+  type UpdateVenueInput,
+  type Venue,
+  type VenueDetail,
+} from "@/lib/venues/model";
+
+type Db = Pick<SupabaseClient, "from">;
+type DbError = { code?: string; message: string };
+type Row = Record<string, unknown>;
+
+export const VENUES_NEEDS_MIGRATION_MESSAGE =
+  "Venues need a database update that hasn't been applied to this site yet. Your gigs keep working.";
+
+function fail(error: DbError, context: string): never {
+  if (isMissingSchemaError(error)) {
+    warnMissingSchemaOnce("venues", error);
+    throw new GigStoreError("needs_migration", VENUES_NEEDS_MIGRATION_MESSAGE);
+  }
+  console.error(`[venues] ${context} failed:`, error.message);
+  throw new GigStoreError("db", error.message);
+}
+
+const notFound = (what = "Venue") => new GigStoreError("not_found", `${what} not found`);
+
+async function seed(db: Db, clientId: string): Promise<void> {
+  const { error } = await db
+    .from("venues")
+    .upsert(SEED_VENUES.map((v) => ({ ...v, client_id: clientId })), { onConflict: "client_id,seed_key", ignoreDuplicates: true });
+  if (error) fail(error, "seed");
+}
+
+/** The visitor's venues, residencies first, then by name. Seeds the residencies once. */
+export async function listVenues(db: Db, clientId: string, { archived = false } = {}): Promise<Venue[]> {
+  await seed(db, clientId);
+  let query = db.from("venues").select(VENUE_COLUMNS).eq("client_id", clientId);
+  if (!archived) query = query.is("archived_at", null);
+  const { data, error } = await query;
+  if (error) fail(error, "list");
+  return ((data ?? []) as Row[])
+    .map(toVenue)
+    .sort((a, b) => Number(b.residency) - Number(a.residency) || a.name.localeCompare(b.name));
+}
+
+async function venueRow(db: Db, clientId: string, id: string): Promise<Row> {
+  const { data, error } = await db.from("venues").select(VENUE_COLUMNS).eq("id", id).eq("client_id", clientId).maybeSingle();
+  if (error) fail(error, "load");
+  if (!data) throw notFound();
+  return data as Row;
+}
+
+export async function createVenue(db: Db, clientId: string, input: CreateVenueInput): Promise<Venue> {
+  const { data, error } = await db.from("venues").insert({ ...input, client_id: clientId }).select(VENUE_COLUMNS).single();
+  if (error) fail(error, "create");
+  return toVenue(data as Row);
+}
+
+export async function updateVenue(db: Db, clientId: string, id: string, patch: UpdateVenueInput): Promise<Venue> {
+  const { archived, ...fields } = patch;
+  const values = { ...fields, ...(archived !== undefined && { archived_at: archived ? new Date().toISOString() : null }) };
+  const { data, error } = await db.from("venues").update(values).eq("id", id).eq("client_id", clientId).select(VENUE_COLUMNS);
+  if (error) fail(error, "update");
+  const row = (data as Row[] | null)?.[0];
+  if (!row) throw notFound();
+  return toVenue(row);
+}
+
+type GigRow = { id: string; name: string; gig_date: string | null; status: GigStatus; timezone: string | null; peak_time: string | null };
+
+async function gigsAt(db: Db, clientId: string, venueId: string): Promise<GigRow[]> {
+  const { data, error } = await db
+    .from("gigs")
+    .select("id, name, gig_date, status, timezone, peak_time")
+    .eq("client_id", clientId)
+    .eq("venue_id", venueId)
+    .order("gig_date", { ascending: false });
+  if (error) fail(error, "load the venue's gigs");
+  return ((data ?? []) as Row[]).map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    gig_date: typeof row.gig_date === "string" ? row.gig_date.slice(0, 10) : null,
+    status: GIG_STATUSES.includes(row.status as GigStatus) ? (row.status as GigStatus) : "digging",
+    timezone: (row.timezone as string | null) || null,
+    peak_time: typeof row.peak_time === "string" ? row.peak_time.slice(0, 5) : null,
+  }));
+}
+
+const CROWD: Record<string, CrowdReaction> = { fire: "fire", "🔥": "fire", hands: "hands", "🙌": "hands", ice: "ice", "❄️": "ice", "❄": "ice" };
+
+/** Perform logs and review reactions of these gigs, for `learnVenueProfile`. */
+async function gigLogs(db: Db, clientId: string, gigs: GigRow[]): Promise<GigLog[]> {
+  if (gigs.length === 0) return [];
+  const ids = gigs.map((g) => g.id);
+  const { data: sessions, error: sessionError } = await db.from("perform_sessions").select("id, gig_id").eq("client_id", clientId).in("gig_id", ids);
+  if (sessionError) fail(sessionError, "load perform sessions");
+  const gigOfSession = new Map(((sessions ?? []) as Row[]).map((s) => [String(s.id), String(s.gig_id)]));
+
+  const events: Row[] = [];
+  if (gigOfSession.size > 0) {
+    const { data, error } = await db
+      .from("perform_events")
+      .select("session_id, type, at, track, payload")
+      .eq("client_id", clientId)
+      .in("session_id", [...gigOfSession.keys()])
+      .in("type", ["track_started", "crowd_reaction"]);
+    if (error) fail(error, "load perform events");
+    events.push(...((data ?? []) as Row[]));
+  }
+
+  const { data: reviews, error: reviewError } = await db
+    .from("track_reactions")
+    .select("gig_id, title, artist, reaction")
+    .eq("client_id", clientId)
+    .in("gig_id", ids)
+    .in("context", ["review", "perform"]);
+  if (reviewError) fail(reviewError, "load review reactions");
+
+  return gigs.map((gig) => {
+    const mine = events.filter((e) => gigOfSession.get(String(e.session_id)) === gig.id);
+    return {
+      gig: { id: gig.id, timezone: gig.timezone, peak_time: gig.peak_time },
+      plays: mine
+        .filter((e) => e.type === "track_started" && e.track && typeof e.track === "object")
+        .map((e) => {
+          const t = e.track as Row;
+          return {
+            at: String(e.at),
+            title: String(t.title ?? ""),
+            artist: String(t.artist ?? ""),
+            spotify_id: (t.spotify_id as string | null) ?? null,
+            bpm: typeof t.bpm === "number" ? t.bpm : null,
+            camelot: (t.camelot as string | null) ?? null,
+            genres: Array.isArray(t.genres) ? t.genres.filter((g): g is string => typeof g === "string") : [],
+          };
+        }),
+      crowd: mine
+        .filter((e) => e.type === "crowd_reaction")
+        .flatMap((e) => {
+          const reaction = CROWD[String((e.payload as Row | null)?.reaction ?? "")];
+          return reaction ? [{ at: String(e.at), reaction }] : [];
+        }),
+      reviews: ((reviews ?? []) as Row[])
+        .filter((r) => String(r.gig_id) === gig.id)
+        .map((r) => ({ title: String(r.title), artist: String(r.artist), reaction: String(r.reaction) })),
+    };
+  });
+}
+
+async function learned(db: Db, clientId: string, gigs: GigRow[]) {
+  return learnVenueProfile(await gigLogs(db, clientId, gigs.filter((g) => g.status === "reviewed")));
+}
+
+/** A venue, its gigs, what its reviewed gigs taught, and the profile briefs and recommendations use. */
+export async function getVenueDetail(db: Db, clientId: string, id: string): Promise<VenueDetail> {
+  const venue = toVenue(await venueRow(db, clientId, id));
+  const gigs = await gigsAt(db, clientId, id);
+  const profile = await learned(db, clientId, gigs);
+  return {
+    venue,
+    learned: profile,
+    profile: effectiveProfile(venue.profile, profile),
+    gigs: gigs.map(({ id, name, gig_date, status }) => ({ id, name, gig_date, status })),
+  };
+}
+
+async function gigVenueId(db: Db, clientId: string, gigId: string): Promise<string | null> {
+  const { data, error } = await db.from("gigs").select("id, venue_id").eq("id", gigId).eq("client_id", clientId).maybeSingle();
+  if (error) fail(error, "load gig");
+  if (!data) throw notFound("Gig");
+  return ((data as Row).venue_id as string | null) ?? null;
+}
+
+/** The gig's venue with its profile, and the venues to pick from. */
+export async function getGigVenue(db: Db, clientId: string, gigId: string): Promise<GigVenue> {
+  const venueId = await gigVenueId(db, clientId, gigId);
+  const venues = await listVenues(db, clientId);
+  if (!venueId) return { venue: null, profile: null, learned_from: 0, venues };
+  const detail = await getVenueDetail(db, clientId, venueId);
+  return {
+    venue: detail.venue,
+    profile: detail.profile,
+    learned_from: detail.learned.gigs,
+    venues: venues.some((v) => v.id === venueId) ? venues : [...venues, detail.venue],
+  };
+}
+
+/** Sets (or clears) the gig's venue. */
+export async function setGigVenue(db: Db, clientId: string, gigId: string, venueId: string | null): Promise<GigVenue> {
+  await gigVenueId(db, clientId, gigId);
+  if (venueId) await venueRow(db, clientId, venueId);
+  const { error } = await db.from("gigs").update({ venue_id: venueId }).eq("id", gigId).eq("client_id", clientId);
+  if (error) fail(error, "set venue");
+  return getGigVenue(db, clientId, gigId);
+}

@@ -14,6 +14,8 @@ Live at [mixinkey.vercel.app](https://mixinkey.vercel.app)
 - **Bridge paths** — when keys do not mix directly, search `tracks_cache` for intermediate tracks within a BPM window.
 - **What's Next** — tracks that mix out of Track 2: neighbours in your own Spotify playlists and in public playlists, then Last.fm similar tracks, then similar artists' top tracks, then the cache. Every pick is checked on Spotify for BPM and key, and an empty result says why. See `lib/recs/`.
 - **Set planner** — ordered setlist with mix labels between adjacent tracks, plus a recommended next track from the cache (Camelot, BPM, genre overlap, release-year proximity).
+- **Public gigs feed** — tick which gigs are public and your DJ site reads them as JSON, with a calendar (iCal) fans can subscribe to; past gigs carry their tracklist link. Ships with a ready-to-paste Lovable prompt. See `docs/DJ_SITE_SYNC.md`.
+- **Venue memory** — every room you play, with what its reviewed gigs taught: when it peaks, at what tempo, what landed and what got iced. Your own read of the room wins; gig briefs and recommendations start from it. The Blue Light and Question Mark Tavern come seeded.
 - **RMX this set** — on the Set Planner: the moments where a key shift, an edit or a mashup would make the set better (clash rescues, energy lifts, radio edits to extend, long tracks to trim, mashup drops), ranked, with a prep checklist and one click into the Studio. See `docs/RMX_PROPOSAL.md`.
 
 ## Architecture
@@ -32,8 +34,10 @@ Spotify deprecated third-party access to `/v1/audio-features`, so MixInKey canno
 pnpm install
 pnpm dev        # live APIs (needs keys)
 pnpm dev:mock   # MOCK_APIS=1: whole app on fixtures, no keys, no network, no Supabase
-pnpm test       # Vitest
-pnpm test:e2e   # browser tests against a running `pnpm dev:mock` (BASE_URL, default :3000)
+pnpm test       # Vitest (pnpm test:coverage for lib/ coverage)
+pnpm test:e2e   # browser tests; starts the app in mock mode itself (or set BASE_URL to use yours)
+pnpm test:db    # migrations + RLS assertions on a throwaway local Postgres 15 (qa/db/)
+pnpm typecheck  # tsc --noEmit
 pnpm lint       # ESLint
 ```
 

@@ -1,10 +1,11 @@
-import type { TrackResult } from "@/components/track-search";
+import { emptyTrack, normalizeTrack, toTrackResult, type TrackResult } from "@/lib/track";
 
 export function compatibilityPairHref(trackAId: string, trackBId: string): string {
   const params = new URLSearchParams({ a: trackAId, b: trackBId });
   return `/?${params.toString()}`;
 }
 
+/** A Compatibility slot from `/api/tracks/metadata` (only the fields named here are read). */
 export function metadataToTrackResult(
   id: string,
   meta: {
@@ -15,17 +16,14 @@ export function metadataToTrackResult(
     duration_ms?: number;
   }
 ): TrackResult {
+  const { name, artist, album, image, duration_ms } = meta;
+  const result = toTrackResult(
+    normalizeTrack({ spotify_id: id, name, artist, album, image, duration_ms }) ?? emptyTrack()
+  );
   return {
+    ...result,
     id,
-    name: meta.name?.trim() || "Unknown Track",
-    artist: meta.artist?.trim() || "Unknown Artist",
-    artist_id: null,
-    album: meta.album?.trim() || "",
-    image: meta.image?.trim() || null,
-    preview_url: null,
-    duration_ms: meta.duration_ms ?? 0,
-    popularity: 0,
-    explicit: false,
-    release_date: null,
+    name: result.name || "Unknown Track",
+    artist: result.artist || "Unknown Artist",
   };
 }

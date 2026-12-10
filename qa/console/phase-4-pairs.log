@@ -1,0 +1,945 @@
+# pairs phase-4 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 prep-page — before (http://127.0.0.1:3200) ==
+  [http 404] GET http://127.0.0.1:3200/prep
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.info] [mixinkey] visitor client_id db27370b-48ae-4faa-9484-2f55a753c71a
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: FAILED — locator.waitFor: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-4/01-prep-page-before.png
+
+== 01 prep-page — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id db27370b-48ae-4faa-9484-2f55a753c71a
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  steps: ok
+  shot: qa/screenshots/phase-4/01-prep-page-after.png
+
+== 02 phone-nav — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 31181e95-a9be-43c1-93b8-3c807838b44b
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+
+== Summary ==
+pairs: 1
+console errors: 1, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 1
+
+Distinct errors and failed requests:
+  1× [http 404] GET http://127.0.0.1:3200/prep
+  1× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+
+# pairs phase-4 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 02 phone-nav — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 31181e95-a9be-43c1-93b8-3c807838b44b
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/02-phone-nav-before.png
+
+== 02 phone-nav — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 31181e95-a9be-43c1-93b8-3c807838b44b
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/02-phone-nav-after.png
+
+== 03 gig-prep [At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3200/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-1-before.png
+
+== 03 gig-prep [At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/gigs/14829a85-b5fb-441c-8f60-f9f98deffc11?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-1-after.png
+
+== 03 gig-prep [Library scanned (two files by their tags, two by filename): You own 4 of 6 in the set; 2 to buy, each a Beatport search] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/gigs/71d41cc7-d52f-4db5-8ae3-a195c5cf3c48?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/14829a85-b5fb-441c-8f60-f9f98deffc11?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-2-after.png
+
+== 03 gig-prep [Your own file: Essentia reads it in a worker (123.9 BPM · 11A from a 124 BPM F♯ minor clip) and replaces the listed 122 · 8A only if you say so] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/71d41cc7-d52f-4db5-8ae3-a195c5cf3c48?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/14829a85-b5fb-441c-8f60-f9f98deffc11?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.8029250632971525, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [console.log] [essentia.worker] Analyze start: {requestId: 1, sampleRate: 44100, inputSamples: 1323000, fingerprint: 1323000:0.0875:4.2341}
+  [console.log] Heap resize call from 16777216 to 20185088 took 0 msecs. Success: true
+  [console.log] Heap resize call from 20185088 to 24248320 took 0 msecs. Success: true
+  [console.log] Heap resize call from 24248320 to 29097984 took 0 msecs. Success: true
+  [console.log] Heap resize call from 29097984 to 34930688 took 0.20000000298023224 msecs. Success: true
+  [console.log] [essentia.worker] Raw output: {requestId: 1, fingerprint: 1323000:0.0875:4.2341, bpm: 123.87480163574219, key: F#, scale: minor}
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-3-after.png
+
+== 03 gig-prep [Red transitions: acknowledge each (“I'll handle it live”) or fix it in the planner; RMX's key-shift fix shows where it has one] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/gigs/71d41cc7-d52f-4db5-8ae3-a195c5cf3c48?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/14829a85-b5fb-441c-8f60-f9f98deffc11?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-4-after.png
+
+== 03 gig-prep [Every box ticked (all six owned, both transitions acknowledged, Rekordbox XML downloaded): the gig moves to prepped] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.8029250632971525, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-4/03-gig-prep-5-after.png
+
+== 04 planner-export — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 9b05350f-cc54-40f7-8545-ce4103b2b3d0 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-4/04-planner-export-before.png
+
+== 04 planner-export — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 9b05350f-cc54-40f7-8545-ce4103b2b3d0 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/7ae18e68-2da3-423d-98a8-4b8d6e9eda3e?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/b0632957-9f87-4e95-9d91-e7c2d6277f86?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/04-planner-export-after.png
+
+== 05 tap-tempo — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 8a66e88c-58ae-443e-a7bd-11d6ee9f5919
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: FAILED — locator.click: Timeout 3000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-4/05-tap-tempo-before.png
+
+== 05 tap-tempo — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 8a66e88c-58ae-443e-a7bd-11d6ee9f5919
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/05-tap-tempo-after.png
+
+== 06 waveform-hover — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 6b634888-5806-474e-b92a-6de66964f793 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/06-waveform-hover-before.png
+
+== 06 waveform-hover — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 6b634888-5806-474e-b92a-6de66964f793 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/06-waveform-hover-after.png
+
+== Summary ==
+pairs (--only=phone-nav,gig-prep,planner-export,tap-tempo,waveform-hover): 5
+console errors: 0, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 105
+
+Distinct errors and failed requests:
+  3× [requestfailed] GET http://127.0.0.1:3100/gigs/71d41cc7-d52f-4db5-8ae3-a195c5cf3c48?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/gigs/14829a85-b5fb-441c-8f60-f9f98deffc11?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/14829a85-b5fb-441c-8f60-f9f98deffc11?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/7ae18e68-2da3-423d-98a8-4b8d6e9eda3e?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/b0632957-9f87-4e95-9d91-e7c2d6277f86?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+
+# pairs phase-4 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 02 phone-nav — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 31181e95-a9be-43c1-93b8-3c807838b44b
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/02-phone-nav-before.png
+
+== 02 phone-nav — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 31181e95-a9be-43c1-93b8-3c807838b44b
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/02-phone-nav-after.png
+
+== 03 gig-prep [At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3200/gigs/73c3b030-6378-42ce-af59-2b61aeaa34d3?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/af776293-55d9-4c06-ad8f-798fb8fbbceb?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-1-before.png
+
+== 03 gig-prep [At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-1-after.png
+
+== 03 gig-prep [Library scanned (two files by their tags, two by filename): You own 4 of 6 in the set; 2 to buy, each a Beatport search] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-2-after.png
+
+== 03 gig-prep [Your own file: Essentia reads it in a worker (123.9 BPM · 11A from a 124 BPM F♯ minor clip) and replaces the listed 122 · 8A only if you say so] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/98587263-83cc-4e43-81e9-f5a9f94aa002?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/f1756e77-93ba-43ff-9477-e0f0ca1090b9?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.8029250632971525, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [console.log] [essentia.worker] Analyze start: {requestId: 1, sampleRate: 44100, inputSamples: 1323000, fingerprint: 1323000:0.0875:4.2341}
+  [console.log] Heap resize call from 16777216 to 20185088 took 0.10000000149011612 msecs. Success: true
+  [console.log] Heap resize call from 20185088 to 24248320 took 0 msecs. Success: true
+  [console.log] Heap resize call from 24248320 to 29097984 took 0 msecs. Success: true
+  [console.log] Heap resize call from 29097984 to 34930688 took 0.20000000298023224 msecs. Success: true
+  [console.log] [essentia.worker] Raw output: {requestId: 1, fingerprint: 1323000:0.0875:4.2341, bpm: 123.87480163574219, key: F#, scale: minor}
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-3-after.png
+
+== 03 gig-prep [Red transitions: acknowledge each (“I'll handle it live”) or fix it in the planner; RMX's key-shift fix shows where it has one] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/gigs/98587263-83cc-4e43-81e9-f5a9f94aa002?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/f1756e77-93ba-43ff-9477-e0f0ca1090b9?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-4-after.png
+
+== 03 gig-prep [Every box ticked (all six owned, both transitions acknowledged, Rekordbox XML downloaded): the gig moves to prepped] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/gigs/98587263-83cc-4e43-81e9-f5a9f94aa002?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/f1756e77-93ba-43ff-9477-e0f0ca1090b9?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.8029250632971525, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-4/03-gig-prep-5-after.png
+
+== 04 planner-export — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 9b05350f-cc54-40f7-8545-ce4103b2b3d0 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-4/04-planner-export-before.png
+
+== 04 planner-export — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 9b05350f-cc54-40f7-8545-ce4103b2b3d0 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/04-planner-export-after.png
+
+== Summary ==
+pairs (--only=phone-nav,gig-prep,planner-export): 3
+console errors: 0, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 61
+
+Distinct errors and failed requests:
+  3× [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/gigs/98587263-83cc-4e43-81e9-f5a9f94aa002?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/gigs/f1756e77-93ba-43ff-9477-e0f0ca1090b9?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/73c3b030-6378-42ce-af59-2b61aeaa34d3?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/af776293-55d9-4c06-ad8f-798fb8fbbceb?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+
+# pairs phase-4 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 03 gig-prep [At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3200/gigs/5079f394-9b8f-4606-98de-e9ef8415bf7f?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/1f159d7d-c027-47cf-9d09-53319c0c12f4?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-1-before.png
+
+== 03 gig-prep [At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/56f7090a-d791-4525-8a00-a29213cb8458?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/4f8c9013-f7b8-4781-9c96-7742ae6d4510?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.8029250632971525, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-1-after.png
+
+== 03 gig-prep [Library scanned (two files by their tags, two by filename): You own 4 of 6 in the set; 2 to buy, each a Beatport search] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/56f7090a-d791-4525-8a00-a29213cb8458?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/4f8c9013-f7b8-4781-9c96-7742ae6d4510?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-2-after.png
+
+== 03 gig-prep [Your own file: Essentia reads it in a worker (123.9 BPM · 11A from a 124 BPM F♯ minor clip) and replaces the listed 122 · 8A only if you say so] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [essentia.worker] Analyze start: {requestId: 1, sampleRate: 44100, inputSamples: 1323000, fingerprint: 1323000:0.0875:4.2341}
+  [console.log] Heap resize call from 16777216 to 20185088 took 0 msecs. Success: true
+  [console.log] Heap resize call from 20185088 to 24248320 took 0 msecs. Success: true
+  [console.log] Heap resize call from 24248320 to 29097984 took 0 msecs. Success: true
+  [console.log] Heap resize call from 29097984 to 34930688 took 0.10000000149011612 msecs. Success: true
+  [console.log] [essentia.worker] Raw output: {requestId: 1, fingerprint: 1323000:0.0875:4.2341, bpm: 123.87480163574219, key: F#, scale: minor}
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-3-after.png
+
+== 03 gig-prep [Red transitions: acknowledge each (“I'll handle it live”) or fix it in the planner; RMX's key-shift fix shows where it has one] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/56f7090a-d791-4525-8a00-a29213cb8458?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/4f8c9013-f7b8-4781-9c96-7742ae6d4510?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-4-after.png
+
+== 03 gig-prep [Every box ticked (all six owned, both transitions acknowledged, Rekordbox XML downloaded): the gig moves to prepped] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-4/03-gig-prep-5-after.png
+
+== 04 planner-export — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 9b05350f-cc54-40f7-8545-ce4103b2b3d0 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: FAILED — locator.click: Timeout 8000ms exceeded. (shot taken at the resulting state)
+  shot: qa/screenshots/phase-4/04-planner-export-before.png
+
+== 04 planner-export — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 9b05350f-cc54-40f7-8545-ce4103b2b3d0 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-4/04-planner-export-after.png
+
+== Summary ==
+pairs (--only=gig-prep,planner-export): 2
+console errors: 0, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 122
+
+Distinct errors and failed requests:
+  4× [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/56f7090a-d791-4525-8a00-a29213cb8458?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/4f8c9013-f7b8-4781-9c96-7742ae6d4510?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/recommendations?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/favorites?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/5079f394-9b8f-4606-98de-e9ef8415bf7f?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/1f159d7d-c027-47cf-9d09-53319c0c12f4?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/56f7090a-d791-4525-8a00-a29213cb8458?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/4f8c9013-f7b8-4781-9c96-7742ae6d4510?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/1MAhBw2fxOddMmfh2ulJ1Y.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mktjQabLE6aZb4KH7i8jeq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/dOWbROaBb8XD6EDTyURvxM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/deUVZ0Ezbw5HkmvZa6LPRS.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/new?from=track&_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/new?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/taste?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/history?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uUxFmMPFAiML5qix1QONKu.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/403TSiBfyuGnjw4lvaklGy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/lcQddACHJOPTQmFfQGNXPK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nEI59a2nxMvbowVd6UtJnE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/deExxCwN9wRT80D5U0TN1Q.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/90Ixf2IFzkVjS4zVku9HFq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/sUXzys1v28olRomvRqapEM.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8Sz9gYxJgmAnFsQrlicHOa.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RCczDCytxWdJOoJfkCBjTA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/RQ8f1AKfz0nbmMHlSyjJ58.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/mQDdiiTvQ6qPpI019CWz2i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2axZI2VL4YMD3wQxNkYRIq.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/SIdD8u9bs8SXfmCbNKmv8m.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/6APhi6N3QSkrHCGtBg0bkG.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IQXf8YvhSAA3HsgR9UgpQ0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Qs9HAGddCeADHakxNggDaw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Mkt1smRDkkknrou5v2E3qA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VIu3bqWDV0H1qa7tGkvzN6.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/pSwnFuKjZE9xCqzjgY5T7k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/ruUz1sir7oJHkmxpKKlpRA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/OgZFaCrnGQa9d62RzqsJGc.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DqIPvsiZlaHViE75Y8Hxbs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/XO631EUrBMXJiW1XAMVvfK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nOsfluStnYL7ewFVQApTlQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IGD7WalzQUkNlCihnuelWQ.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/8gXZmM9ta6oJPsETj0M3wW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQZTQyjlUyCNVgcNxawlmK.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/uGHjiw5xe82N5G4HdC2j8g.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/T0m7HGEvjCDZs09PI49z5k.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NgQJjGOnJmrZSoLzmGXLV6.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/bw0Bhk2FbOD3SabFWeHPTW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/G89RWQ7VK64Vz0kxtEg5Sw.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/L2mLp04rVYdVyEPHWcfXpi.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/NEQFT2QnjwhJCuZzKyRlXo.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aIJVMKhX0Uetrk6BRkCTCW.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/kUPrAmplQ2UldIoTpWs1o0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/aCRDSSDRiS2HlkubR80B0i.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/3eazt2u5TOFr0gTXYwpTpk.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/YQxZAwLLCOA1zKcV7EMp0U.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/iaj1qmnZUkIHxwQpjWqn2G.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/N2M7nI8XH6pNQyPVwuvZXy.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0etzSEJNAga5DqgFH6cVOY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/HQCnlQi9TgDneu33wO9rLE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/5qyR94E1hIt3m4DhAK1NTg.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/MQ3NiKR5A2mVpemhFAQzO4.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/DCQXLw69XwvXIQtJWg7x10.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/nuCf5yk7pGVRSQD5AcxBbA.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/Wa732OPdIukNXOWvHE69Y0.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/0E9bA6TlcIodViUZX2y3aU.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/2epB6C5RWAWBRGWNxKWNuE.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/IKpVk2BJwkQT5C6P7gOTQs.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/H8UnbAYtD4hVAiL9mUtz7W.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/GUPBS4TvGiohJ4Kz1aUxiY.svg?size=300 — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/api/mock/artwork/VYwNNoWJlSzX8O7Vyy3x1U.svg?size=300 — net::ERR_ABORTED
+
+# pairs phase-4 — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 03 gig-prep [At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3200/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3200/gigs/69e3bc13-a495-4fb9-b772-9f06fd7a7067?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-1-before.png
+
+== 03 gig-prep [At rest: 0 of 4, the first item to do open — pick your music folder; only tags are read, in the browser] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/gigs/49a9645e-3276-4e32-9e23-bdf62c244bf3?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/9202aa9c-55e2-4256-9438-3a37962c60ae?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-1-after.png
+
+== 03 gig-prep [Library scanned (two files by their tags, two by filename): You own 4 of 6 in the set; 2 to buy, each a Beatport search] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/gigs/9202aa9c-55e2-4256-9438-3a37962c60ae?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-2-after.png
+
+== 03 gig-prep [Your own file: Essentia reads it in a worker (123.9 BPM · 11A from a 124 BPM F♯ minor clip) and replaces the listed 122 · 8A only if you say so] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/gigs/9202aa9c-55e2-4256-9438-3a37962c60ae?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [console.log] [essentia.worker] Analyze start: {requestId: 1, sampleRate: 44100, inputSamples: 1323000, fingerprint: 1323000:0.0875:4.2341}
+  [console.log] Heap resize call from 16777216 to 20185088 took 0.09999999776482582 msecs. Success: true
+  [console.log] Heap resize call from 20185088 to 24248320 took 0 msecs. Success: true
+  [console.log] Heap resize call from 24248320 to 29097984 took 0 msecs. Success: true
+  [console.log] Heap resize call from 29097984 to 34930688 took 0.09999999776482582 msecs. Success: true
+  [console.log] [essentia.worker] Raw output: {requestId: 1, fingerprint: 1323000:0.0875:4.2341, bpm: 123.87480163574219, key: F#, scale: minor}
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-3-after.png
+
+== 03 gig-prep [Red transitions: acknowledge each (“I'll handle it live”) or fix it in the planner; RMX's key-shift fix shows where it has one] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-4-after.png
+
+== 03 gig-prep [Every box ticked (all six owned, both transitions acknowledged, Rekordbox XML downloaded): the gig moves to prepped] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 4e67ce84-3ce7-4849-a0f2-c88d463c696d (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2} (×2)
+  [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/49a9645e-3276-4e32-9e23-bdf62c244bf3?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/9202aa9c-55e2-4256-9438-3a37962c60ae?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  steps: ok
+  shot: qa/screenshots/phase-4/03-gig-prep-5-after.png
+
+== Summary ==
+pairs (--only=gig-prep): 1
+console errors: 0, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 24
+
+Distinct errors and failed requests:
+  3× [requestfailed] GET http://127.0.0.1:3100/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  3× [requestfailed] GET http://127.0.0.1:3100/prep?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/49a9645e-3276-4e32-9e23-bdf62c244bf3?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/9202aa9c-55e2-4256-9438-3a37962c60ae?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/new?from=track&_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/gigs/9202aa9c-55e2-4256-9438-3a37962c60ae?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  2× [requestfailed] GET http://127.0.0.1:3100/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/perform?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/setlist?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3200/gigs/69e3bc13-a495-4fb9-b772-9f06fd7a7067?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/gigs/new?_rsc=8m7BF1StC4Pnlz-P — net::ERR_ABORTED
+  1× [requestfailed] GET http://127.0.0.1:3100/studio?_rsc=evM_uSHOqZSltHBp — net::ERR_ABORTED

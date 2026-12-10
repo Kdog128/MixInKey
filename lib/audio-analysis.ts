@@ -267,8 +267,9 @@ async function resolveUncachedTrackAnalysis(
   track: TrackAudioInput,
   reccoPromise: Promise<Map<string, ReccoBeatsTrackData>>
 ): Promise<UncachedResolution> {
-  const reccoP = track.spotify_id
-    ? reccoPromise.then((map) => map.get(track.spotify_id))
+  const spotifyId = track.spotify_id;
+  const reccoP = spotifyId
+    ? reccoPromise.then((map) => map.get(spotifyId))
     : Promise.resolve(undefined);
   const getsongCombinedP = fetchGetSongBpmData(track, { lookup: "combined" });
   const soundnetP = track.spotify_id

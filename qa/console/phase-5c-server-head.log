@@ -1,0 +1,389 @@
+=== pnpm build (e050300 Perform mode marks accepted requests (pill, running order, Set done); answered requests don't flicker back; 5c scenes (guest pages, party section vs Phase 4; Requests tab + meter, Chill on a phone vs 5b)) ===
+
+> my-project@0.1.0 build /home/murmur/workspace/MixInKey
+> next build
+
+▲ Next.js 16.2.6 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 4.2s
+  Skipping validation of types
+  Finished TypeScript config validation in 15ms ...
+  Collecting page data using 17 workers ...
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+  Generating static pages using 17 workers (0/39) ...
+[getsongbpm] process.env.GETSONGBPM_API_KEY: undefined
+  Generating static pages using 17 workers (9/39) 
+  Generating static pages using 17 workers (19/39) 
+  Generating static pages using 17 workers (29/39) 
+✓ Generating static pages using 17 workers (39/39) in 243ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /api/auth/callback/spotify
+├ ƒ /api/auth/spotify
+├ ƒ /api/deezer/preview
+├ ƒ /api/dig/runs/[id]
+├ ƒ /api/dig/runs/[id]/tick
+├ ƒ /api/dig/status
+├ ƒ /api/export-settings
+├ ƒ /api/favorites
+├ ƒ /api/gigs
+├ ƒ /api/gigs/[id]
+├ ƒ /api/gigs/[id]/bench/[trackId]/promote
+├ ƒ /api/gigs/[id]/order
+├ ƒ /api/gigs/[id]/party
+├ ƒ /api/gigs/[id]/party/[requestId]
+├ ƒ /api/gigs/[id]/pool/[trackId]/lock
+├ ƒ /api/gigs/[id]/pool/[trackId]/react
+├ ƒ /api/gigs/[id]/pool/[trackId]/reading
+├ ƒ /api/gigs/[id]/pool/import
+├ ƒ /api/gigs/[id]/research
+├ ƒ /api/guest/[token]
+├ ƒ /api/guest/[token]/react
+├ ƒ /api/history
+├ ƒ /api/mock/artwork/[id]
+├ ƒ /api/mock/audio/[clip]
+├ ƒ /api/perform/crowd/[token]
+├ ƒ /api/perform/sessions
+├ ƒ /api/perform/sessions/[id]
+├ ƒ /api/perform/sessions/[id]/crowd
+├ ƒ /api/perform/sessions/[id]/crowd-token
+├ ƒ /api/perform/sessions/[id]/events
+├ ƒ /api/perform/sessions/[id]/requests
+├ ƒ /api/perform/sessions/[id]/requests/[requestId]
+├ ƒ /api/placeholders
+├ ƒ /api/plan/candidates
+├ ƒ /api/recommendations/bridge
+├ ƒ /api/recommendations/from-favorites
+├ ƒ /api/recommendations/next-track
+├ ƒ /api/setlists
+├ ƒ /api/setlists/[id]
+├ ƒ /api/spotify/features
+├ ƒ /api/spotify/recently-played
+├ ƒ /api/spotify/search
+├ ƒ /api/studio/suggest
+├ ƒ /api/taste
+├ ƒ /api/taste/reset
+├ ƒ /api/tracks/analysis
+├ ƒ /api/tracks/artwork-wall
+├ ƒ /api/tracks/essentia
+├ ƒ /api/tracks/metadata
+├ ƒ /crowd/[token]
+├ ƒ /favorites
+├ ƒ /gigs
+├ ƒ /gigs/[id]
+├ ƒ /gigs/new
+├ ƒ /history
+├ ƒ /party/[token]
+├ ƒ /perform
+├ ƒ /perform/crowd
+├ ƒ /prep
+├ ƒ /recommendations
+├ ƒ /request/[token]
+├ ƒ /setlist
+├ ƒ /studio
+└ ƒ /taste
+
+
+ƒ Proxy (Middleware)
+
+ƒ  (Dynamic)  server-rendered on demand
+
+=== next start :3100 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 72ms
+[mock] MOCK_APIS=1: 11 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer, perplexity), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Requesting new access token...
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify/search] Incoming query: Midnight Savanna
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Midnight%20Savanna&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[tracks-cache] Hit: { spotifyId: 'Q6BFycvp2ky3PI6J1UqVQY', bpm: 122, key: 'Cm' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'Q6BFycvp2ky3PI6J1UqVQY',
+  bpm: 122,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[spotify/search] Incoming query: Satellite Kiss
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Satellite%20Kiss&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[reccobeats] Match: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  camelot: '7B',
+  popularity: 45,
+  genres: []
+}
+[tracks-cache] Saved: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  genres: 0,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[tracks-cache] Hit: { spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK', bpm: 117, key: 'F' }
+[getsongbpm] Raw API response: {
+  status: 200,
+  type: 'both',
+  lookup: 'song:Satellite Kiss artist:Velvet Arcade',
+  body: '{"search":[{"id":"17np0wcf","title":"Satellite Kiss","uri":"https://getsongbpm.com/song/satellite-kiss/17np0wcf","artist":{"id":"1rarusex","name":"Velvet Arcade","uri":"https://getsongbpm.com/artist/velvet-arcade/1rarusex","img":null,"genres":["nu disco","indie dance"],"from":"GB","mbid":"de83fd27-d0a9-4fca-a31c-e942037ae22d"},"album":{"title":"Satellite Kiss","uri":null,"year":"2021"},"tempo":"117","time_sig":"4/4","key_of":"F","open_key":"12d","danceability":71,"acousticness":3}]}'
+}
+[tracks-cache] Saved: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  genres: 2,
+  lookupAttemptedAt: null,
+  essentiaAttemptedAt: null
+}
+[soundnet] Match: {
+  spotifyId: 'CuDbeKJ5gUsnFYI1dm0BeK',
+  bpm: 117,
+  key: 'F',
+  camelot: '7B'
+}
+[spotify/search] Incoming query: Okada Ride
+[spotify-auth] Using cached token
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=Okada%20Ride&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 1, tracksObject: { total: 1, limit: 8 } }
+[tracks-cache] Hit: { spotifyId: 'vGc3roIffUvtu4fPSWTdvc', bpm: 124, key: 'Am' }
+[audio-analysis] Cache gate: {
+  spotify_id: 'vGc3roIffUvtu4fPSWTdvc',
+  bpm: 124,
+  musical_key: 'Am',
+  lookup_attempted_at: null,
+  essentia_attempted_at: null,
+  branch: 'positive'
+}
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 65,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 64,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 64 }
+[spotify-auth] Using cached token
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'KOj50yzxIMAZzu8nDgiRS0',
+  bpm: 128,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: '0OnVyMvnIoKpxQcBLm0FQs',
+  bpm: 133,
+  musical_key: 'Fm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'eKxtGgFPUSabpy2LvAS3uG',
+  bpm: 135,
+  musical_key: 'G#m',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'iGR10GlXkIWHlaezFQurQ4',
+  bpm: 136,
+  musical_key: 'Bbm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'gmZnAE13KC6fpQybxcWzMM',
+  bpm: 132,
+  musical_key: 'Bb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'kAzx6m5rumqDfSijvsy5I0',
+  bpm: 129,
+  musical_key: 'Eb',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'GIvVmm1teYqj5AqRBGANuG',
+  bpm: 130,
+  musical_key: 'Cm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}
+[tracks-cache] Batch row mapped: {
+  spotify_id: 'qeZXGuNrwumzpiEfp6sXAc',
+  bpm: 134,
+  musical_key: 'Gm',
+  lookup_attempted_at: null,
+  raw_lookup_attempted_at: null
+}

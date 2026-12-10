@@ -3,7 +3,7 @@
  * routes each outgoing request by hostname to one of these; any other
  * non-loopback host fails like an unreachable network.
  *
- * Adding a provider (e.g. Perplexity research in Phase 2):
+ * Adding a provider (as Phase 2 did for Perplexity research):
  *   1. Create `lib/mock/providers/<name>.ts` exporting a `MockProvider`
  *      (`lib/mock/http.ts`): its hosts, typical latency, default forced
  *      failure, a `handle(req)` that returns the real API's documented JSON
@@ -25,6 +25,7 @@ import { getsongbpm } from "@/lib/mock/providers/getsongbpm";
 import { itunes } from "@/lib/mock/providers/itunes";
 import { lastfm } from "@/lib/mock/providers/lastfm";
 import { acousticbrainz, musicbrainz } from "@/lib/mock/providers/musicbrainz";
+import { perplexity } from "@/lib/mock/providers/perplexity";
 import { reccobeats } from "@/lib/mock/providers/reccobeats";
 import { soundnet } from "@/lib/mock/providers/soundnet";
 import { spotify, spotifyAccounts } from "@/lib/mock/providers/spotify";
@@ -40,6 +41,7 @@ export const MOCK_PROVIDERS: readonly MockProvider[] = [
   acousticbrainz,
   lastfm,
   deezer,
+  perplexity,
 ];
 
 const byHost = new Map(MOCK_PROVIDERS.flatMap((p) => p.hosts.map((host) => [host, p] as const)));
