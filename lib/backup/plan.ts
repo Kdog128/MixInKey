@@ -61,10 +61,11 @@ export const uniqueKey = (row: BackupRow, columns: readonly string[]) => JSON.st
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
+/** True when no learned signal holds anything (every key, so listening and any later signal count too). */
 function isEmptyLearned(value: unknown): boolean {
   if (!isRecord(value)) return true;
   const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : isRecord(v) ? Object.keys(v).length > 0 : v != null);
-  return !filled(value.artists) && !filled(value.styles) && !filled(value.notes) && !filled(value.sets);
+  return !Object.values(value).some(filled);
 }
 
 /**
