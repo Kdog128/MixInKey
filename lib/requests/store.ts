@@ -225,19 +225,19 @@ export async function decideRequest(
   scope: { session_id: string } | { gig_id: string }
 ): Promise<GuestRequest> {
   const [column, id] = "session_id" in scope ? ["session_id", scope.session_id] : ["gig_id", scope.gig_id];
-  const data = await rows(
-    db
-      .from("guest_requests")
-      .update({ status, ...(score != null && { score }), ...(score_detail && { score_detail }), decided_at: new Date().toISOString() })
-      .eq("id", requestId)
-      .eq("client_id", clientId)
-      .eq(column, id)
-      .select(REQUEST_COLUMNS)
-      .maybeSingle(),
-    "decide request"
-  );
-  if (!data) throw new GigStoreError("not_found", "Request not found.");
-  return toGuestRequest(data as Record<string, unknown>);
+  let update = db
+    .from("guest_requests")
+    .update({ status, ...(score != null && { score }), ...(score_detail && { score_detail }), decided_at: new Date().toISOString() })
+    .eq("id", requestId)
+    .eq("client_id", clientId)
+    .eq(column, id);
+  // Played is final: an accept or dismiss sent before the track started, landing after, doesn't move it back.
+  if (status !== "played") update = update.neq("status", "played");
+  const data = await rows(update.select(REQUEST_COLUMNS).maybeSingle(), "decide request");
+  if (data) return toGuestRequest(data as Record<string, unknown>);
+  const current = status !== "played" ? await rows(db.from("guest_requests").select(REQUEST_COLUMNS).eq("id", requestId).eq("client_id", clientId).eq(column, id).maybeSingle(), "load request") : null;
+  if (!current) throw new GigStoreError("not_found", "Request not found.");
+  return toGuestRequest(current as Record<string, unknown>);
 }
 
 // ─── Owner: a gig's party playlist ──────────────────────────────────────────

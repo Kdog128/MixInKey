@@ -49,6 +49,12 @@ export interface TrackAudioInput {
   artwork_url?: string | null;
   isrc?: string | null;
   release_date?: string | null;
+  /**
+   * The title, artist, artwork and release date came from Spotify, asked by
+   * the server itself. They may then correct the shared `tracks_cache` row;
+   * otherwise (a request's claim) they only fill what's missing.
+   */
+  verified?: boolean;
 }
 
 interface GenreFollowUp {
