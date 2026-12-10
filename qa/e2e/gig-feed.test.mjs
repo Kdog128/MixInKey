@@ -117,3 +117,33 @@ test("turn the feed on, publish gigs, read them as JSON and iCal, replace the li
     await context.close();
   }
 });
+
+test("the public-feed switch can't be flipped while a save is in flight (it would be undone when the save returns)", async () => {
+  const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport: "desktop", clientId: clientIdFor(`e2e-gig-feed-saving-${Date.now()}`) }); // a fresh visitor: nothing published yet
+  try {
+    await page.goto("/gigs");
+    await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+    const card = page.getByRole("form", { name: "Public feed" });
+    const toggle = card.getByLabel("Show this gig on my public feed");
+    await toggle.check();
+
+    // Hold the save open, as on a slow connection.
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/gigs/*/publication", async (route) => {
+      if (route.request().method() !== "PUT") return route.continue();
+      await held;
+      await route.continue();
+    });
+    await card.getByRole("button", { name: "Save feed settings" }).click();
+    await card.getByRole("button", { name: "Save feed settings" }).and(page.locator(":disabled")).waitFor();
+    assert.equal(await toggle.isDisabled(), true, "the switch can be flipped mid-save, and the save's reply would flip it back");
+
+    release();
+    await card.getByText("On your feed").waitFor();
+    assert.equal(await toggle.isDisabled(), false);
+    assert.equal(await toggle.isChecked(), true);
+  } finally {
+    await context.close();
+  }
+});

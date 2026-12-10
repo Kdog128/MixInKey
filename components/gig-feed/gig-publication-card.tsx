@@ -134,7 +134,7 @@ export function GigPublicationCard({ gig }: { gig: Gig }) {
       {ready && (
         <>
           <label className="flex min-h-6 items-center gap-2.5 text-sm text-foreground">
-            <input type="checkbox" checked={form.on} onChange={(e) => update("on", e.target.checked)} className="size-4 accent-[#a855f7] [color-scheme:dark]" />
+            <input type="checkbox" checked={form.on} onChange={(e) => update("on", e.target.checked)} disabled={saving} className="size-4 accent-[#a855f7] [color-scheme:dark]" />
             Show this gig on my public feed
           </label>
 

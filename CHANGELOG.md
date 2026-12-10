@@ -15,6 +15,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - **Bigger tap targets on phones.** The BPM in every track row (tap tempo) was a 21×16 px target. It is now 24 px, and on a touch screen you can tap anywhere in a 44 px square around it. Also bigger: slider thumbs, the Perform mode header buttons, the dismiss button on prep tips, the set's reorder handles and a few small links. Nothing on the page moves.
 - **Reduced motion.** With reduced motion turned on, gradient titles stop shimmering, the save toast's glow runs once instead of pulsing, and loading placeholders stop pulsing.
 - Native date pickers, select menus and scrollbars use their dark versions.
+- On a gig's Public feed card, **Show this gig on my public feed** is locked while a save is in flight. Unchecking it mid-save used to be undone when the save came back (from the review agent's `venues-3`).
 
 ### AI picks and MCP server (recs part 3)
 
