@@ -72,6 +72,17 @@ export function initialSync(): SyncState {
   };
 }
 
+/** The set starting again: no deck holds a set position and nothing is playing. The mixer keeps its faders, since the hardware hasn't moved. */
+export function restartSync(sync: SyncState): SyncState {
+  return { ...sync, now: null, deckTrack: { 1: null, 2: null }, started: { 1: false, 2: false } };
+}
+
+/** The running order changed (Play next, Swap, Skip, an off-plan pick): `at` gives each old set position's new one, or null once its track left the set. */
+export function remapSync(sync: SyncState, at: (position: number) => number | null): SyncState {
+  const move = (position: number | null) => (position == null ? null : at(position));
+  return { ...sync, now: move(sync.now), deckTrack: { 1: move(sync.deckTrack[1]), 2: move(sync.deckTrack[2]) } };
+}
+
 /** The set position after everything already playing or loaded, or null past the end. */
 function nextPosition(sync: SyncState, deck: DeckId, set: SetInfo): number | null {
   const base = Math.max(sync.now ?? -1, sync.deckTrack[otherDeck(deck)] ?? -1);
@@ -135,8 +146,11 @@ export function applyEvent(
       confidence: next.reading.confidence,
     });
   // A deck heard before any LOAD was seen (loaded before connecting) follows the plan.
+  // After "Start set" (now-playing picked, no deck holding it yet) the first deck to come up plays that track.
   const assume = (deck: DeckId) => {
-    next.deckTrack[deck] ??= nextPosition(next, deck, set);
+    if (next.deckTrack[deck] != null) return;
+    const picked = next.now != null && next.deckTrack[otherDeck(deck)] == null ? next.now : null;
+    next.deckTrack[deck] = picked ?? nextPosition(next, deck, set);
   };
 
   for (const deck of loaded) emit("track_loaded", deck);

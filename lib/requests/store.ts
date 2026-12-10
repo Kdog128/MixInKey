@@ -16,7 +16,7 @@
  * Guest paths (a live `requests` or `collab` token, nothing else):
  * `guestView` (what the page shows, including the guest's own requests and
  * their status), `submitGuest` (profanity filter, rate limits, dedupe, the
- * track's BPM/key through MixInKey's pipeline, then a `guest_requests` row
+ * track's BPM/key from the cache or, within daily caps, MixInKey's pipeline, then a `guest_requests` row
  * under the DJ's client_id), `reactGuest` (a batch of 🔥/❄️/🙌 taps logged as
  * one `crowd_reaction` event at now playing's position).
  *
@@ -35,6 +35,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchTrackAudioAnalysis } from "@/lib/audio-analysis";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { importToPool } from "@/lib/dig/pool";
+import { int } from "@/lib/recs/ai/config";
+import { hashKey, takeDailyRun } from "@/lib/recs/ai/usage";
 import type { Db as DigDb } from "@/lib/dig/store";
 import { GigStoreError } from "@/lib/gigs/store";
 import { snapshotTrack } from "@/lib/perform/model";
@@ -54,6 +56,7 @@ import { checkText, PROFANITY_MESSAGE } from "@/lib/requests/profanity";
 import { RateLimiter, type RateDecision } from "@/lib/requests/rate-limit";
 import { addCounts, countsFromPayload } from "@/lib/requests/reactions";
 import { currentShareToken, liveShareToken, resolveShareToken, revokeShareTokens, type ResolvedShareToken } from "@/lib/share-tokens";
+import { getCachedTrackAnalysis, isFreshNegativeCache } from "@/lib/tracks-cache";
 
 type Db = Pick<SupabaseClient, "from">;
 type DbError = { code?: string; message: string };
@@ -374,6 +377,26 @@ export async function guestView(db: Db, token: string, guest: GuestIdentity): Pr
 export type Enrich = (track: GuestSubmit["track"]) => Promise<{ bpm: number | null; musical_key: string | null; camelot_label: string | null }>;
 
 const ENRICH_TIMEOUT_MS = 6000;
+const NO_READING = { bpm: null, musical_key: null, camelot_label: null };
+
+/**
+ * A guest's track reading. A cached one is free. A lookup can call paid
+ * providers (SoundNet on RapidAPI), and anyone holding the link can ask, so
+ * lookups count on the shared daily counter per link
+ * (`GUEST_LOOKUPS_PER_LINK_DAILY`, default 40) and for the site
+ * (`GUEST_LOOKUPS_SITE_DAILY`, default 400); over either, or on Vercel
+ * without the counter, the request goes in without BPM/key.
+ */
+async function guestReading(token: string, track: GuestSubmit["track"], enrich: Enrich): ReturnType<Enrich> {
+  const cached = await getCachedTrackAnalysis(track.id).catch(() => null);
+  if (cached && ((cached.bpm != null && cached.musicalKey != null) || isFreshNegativeCache(cached))) {
+    return { bpm: cached.bpm, musical_key: cached.musicalKey, camelot_label: cached.camelot?.label ?? null };
+  }
+  const allowed =
+    (await takeDailyRun(`guest-lookup:${hashKey(token)}`, int(process.env.GUEST_LOOKUPS_PER_LINK_DAILY, 40), { paid: true })) &&
+    (await takeDailyRun("guest-lookup", int(process.env.GUEST_LOOKUPS_SITE_DAILY, 400), { paid: true }));
+  return allowed ? enrich(track) : NO_READING;
+}
 
 export const enrichWithPipeline: Enrich = async (track) => {
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), ENRICH_TIMEOUT_MS));
@@ -434,7 +457,7 @@ export async function submitGuest(
     throw new GuestError(429, tooFast(what, retryAfterMs), retryAfterMs);
   }
 
-  const reading = await enrich(input.track);
+  const reading = await guestReading(token, input.track, enrich);
   const track: GuestTrack = {
     spotify_id: input.track.id,
     name: input.track.name,

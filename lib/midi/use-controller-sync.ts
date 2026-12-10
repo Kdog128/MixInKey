@@ -3,30 +3,30 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   DDJ_400_POSITION_QUERY,
-  LEARN_CONTROLS,
-  bindingFromMessage,
   builtInMapping,
   describeBinding,
   emptyLearnedMapping,
   isCompleteMapping,
+  learnFrom,
   loadLearnedMapping,
   parseMidi,
   readControl,
   saveLearnedMapping,
-  withBinding,
   type ControllerMapping,
 } from "@/lib/midi/mapping";
 import {
   applyEvent,
   initialSync,
   refresh,
+  remapSync,
+  restartSync,
   setNowPlaying,
   upNext,
   type PerformEvent,
   type SetInfo,
   type SyncState,
 } from "@/lib/midi/sync";
-import { listInputs, messageTime, sendSysex, webMidiSupported, type MidiPort } from "@/lib/midi/web-midi";
+import { listenToInput, listInputs, messageTime, sendSysex, watchPorts, webMidiSupported, type MidiPort } from "@/lib/midi/web-midi";
 
 export type MidiStatus = "unsupported" | "idle" | "connecting" | "denied" | "ready";
 
@@ -54,6 +54,8 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
   const [events, setEvents] = useState<PerformEvent[]>([]);
 
   const accessRef = useRef<MIDIAccess | null>(null);
+  const mountedRef = useRef(true);
+  const stopWatchRef = useRef<(() => void) | null>(null);
   const syncRef = useRef(sync);
   const setRef = useRef(set);
   const onEventRef = useRef(onEvent);
@@ -91,6 +93,8 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
     setConnection("connecting");
     try {
       const access = await navigator.requestMIDIAccess();
+      // Unmounted while the browser asked: don't attach anything that would outlive the panel.
+      if (!mountedRef.current) return;
       accessRef.current = access;
       const refreshPorts = () => {
         const ports = listInputs(access);
@@ -101,7 +105,8 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
             : (ports.find((p) => builtInMapping(p.name)) ?? ports[0])?.id ?? null
         );
       };
-      access.onstatechange = refreshPorts;
+      stopWatchRef.current?.();
+      stopWatchRef.current = watchPorts(access, refreshPorts);
       refreshPorts();
       setConnection("ready");
     } catch {
@@ -120,17 +125,12 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
       setLastMessage(`${describeBinding(message)} = ${message.value}`);
       const learningIndex = learningRef.current;
       if (learningIndex != null) {
-        const target = LEARN_CONTROLS[learningIndex];
-        const binding = bindingFromMessage(target.control, target.deck, message);
-        if (!binding) return;
-        const next = withBinding(learnedRef.current ?? emptyLearnedMapping(portName), binding);
-        learnedRef.current = next;
-        saveLearnedMapping(next);
-        setLearned(next);
-        const remaining = LEARN_CONTROLS.findIndex(
-          (c, i) => i > learningIndex && !next.bindings.some((b) => b.control === c.control && b.deck === c.deck)
-        );
-        setLearning(remaining === -1 ? null : remaining);
+        const step = learnFrom(learnedRef.current ?? emptyLearnedMapping(portName), learningIndex, message);
+        if (!step) return;
+        learnedRef.current = step.mapping;
+        saveLearnedMapping(step.mapping);
+        setLearned(step.mapping);
+        setLearning(step.next);
         return;
       }
       const builtInForPort = builtInMapping(portName);
@@ -140,9 +140,17 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
       const result = applyEvent(syncRef.current, control, messageTime(event), setRef.current);
       commit(result.sync, result.events);
     };
-    port.addEventListener("midimessage", handle);
-    return () => port.removeEventListener("midimessage", handle);
+    return listenToInput(port, handle);
   }, [inputId, commit, setLearning]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stopWatchRef.current?.();
+      stopWatchRef.current = null;
+    };
+  }, []);
 
   // Re-read once a second so a deck that overran its track loses confidence.
   useEffect(() => {
@@ -172,6 +180,20 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
     }
   }, [input, builtIn]);
 
+  /** Starts the set again from track 1 (`restartSync`); the connection, mapping and faders stay. */
+  const reset = useCallback(() => {
+    const restarted = restartSync(syncRef.current);
+    syncRef.current = restarted;
+    setSync(restarted);
+  }, []);
+
+  /** Moves the decks' set positions with their tracks after the running order changed (`remapSync`). */
+  const remap = useCallback((at: (position: number) => number | null) => {
+    const moved = remapSync(syncRef.current, at);
+    syncRef.current = moved;
+    setSync(moved);
+  }, []);
+
   return {
     status,
     connect,
@@ -191,6 +213,8 @@ export function useControllerSync(set: SetInfo, onEvent?: (event: PerformEvent) 
     lastMessage,
     readPositions: builtIn ? readPositions : null,
     sync,
+    reset,
+    remap,
     now: sync.now,
     next: upNext(sync, set),
     setNow,

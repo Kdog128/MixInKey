@@ -61,7 +61,7 @@ when `sources` includes `"agent"`. All weights are constants in
 | `deezer-playlists.ts` | Deezer public playlist search and track lists (no key; 4 in flight, 40 per 5 s). |
 | `scan-cache.ts` | `cachedScan`: memory in front of the `playlist_scan_cache` table (3-day TTL, 1 day for empty results); works without the table. |
 | `sets.ts` | `rankSetCooccurrence` (right after ×3, right before ×1.5, same set; weighted by recency and notability), `setReason`, tracklist parsing for pasted text and 1001Tracklists / YouTube / SoundCloud / MixesDB pages, `songKeys`. |
-| `set-store.ts` | DJ sets stored once (`dj_sets`) and found by any track in them. |
+| `set-store.ts` | DJ sets stored once (`dj_sets`) and found by any track in them. Each researched window has its own row, so research never replaces another window or a pasted tracklist; reads return one set per page. |
 | `beatport.ts` | `rankChartNeighbours`, `chartLabel`/`chartReason` ("Mara Vey's April chart"), `beatportKey`, `releaseFor`. |
 | `web-research.ts` | Low-volume Claude web research behind the DJ-set and Beatport sources (allow-listed sites, 2 searches and 3 page reads per lookup, daily cap, cached 7–30 days), run in the background with `after()`. |
 | `ai/` | `config.ts` (provider, model, limits from env; Anthropic API or Vercel AI Gateway), `usage.ts` (daily caps; paid runs stay off on Vercel without the shared counter), `research.ts` (search → fetch → strict `report` tool). |
