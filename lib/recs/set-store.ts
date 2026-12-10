@@ -5,7 +5,14 @@
  * "which sets contain this song" is one indexed query. Researched sets expire
  * after 30 days; pasted ones are kept. Without the table, or in mock mode,
  * sets live in memory for the instance.
+ *
+ * Research reads a window of a page (the song and a few tracks either side),
+ * so each window gets its own row (`<url>#mixinkey-window=<digest>`): a window
+ * never replaces another window of the same set, nor a tracklist someone
+ * pasted from that page. Reads return one set per page, the pasted one when
+ * there is one, under the page's own URL.
  */
+import { createHash } from "node:crypto";
 import { isMockMode } from "@/lib/recs/mock/providers";
 import { songKeys, type DjSet } from "@/lib/recs/sets";
 import { createSupabaseServerClient } from "@/lib/supabase";
@@ -22,6 +29,23 @@ export function resetSetStore(): void {
 }
 
 const keysOf = (set: DjSet) => [...new Set(set.tracks.flatMap((t) => songKeys(t.title, t.artist)))];
+
+const WINDOW = "#mixinkey-window=";
+
+/** Where a set is stored: its URL, or for a researched window, the URL plus the window's digest. */
+const storageKey = (set: DjSet) =>
+  set.origin === "research" ? `${set.url}${WINDOW}${createHash("sha256").update(keysOf(set).join("\n")).digest("hex").slice(0, 12)}` : set.url;
+
+/** One set per page (the pasted one over research windows), under the page's own URL. */
+function onePerPage(sets: DjSet[]): DjSet[] {
+  const pages = new Map<string, DjSet>();
+  for (const set of sets) {
+    const url = set.url.split(WINDOW)[0];
+    const seen = pages.get(url);
+    if (!seen || (seen.origin === "research" && set.origin === "pasted")) pages.set(url, { ...set, url });
+  }
+  return [...pages.values()];
+}
 
 function table() {
   if (tableMissing || isMockMode()) return null;
@@ -49,13 +73,13 @@ interface SetRow {
 
 export async function saveSets(sets: DjSet[]): Promise<void> {
   if (sets.length === 0) return;
-  for (const set of sets) memory.set(set.url, { ...set, keys: keysOf(set) });
+  for (const set of sets) memory.set(storageKey(set), { ...set, url: storageKey(set), keys: keysOf(set) });
   const rows = table();
   if (!rows) return;
   const now = Date.now();
   const { error } = await rows.upsert(
     sets.map((set) => ({
-      url: set.url,
+      url: storageKey(set),
       title: set.title,
       dj: set.dj,
       played_on: set.date,
@@ -75,9 +99,9 @@ export async function saveSets(sets: DjSet[]): Promise<void> {
 export async function findSetsWithSong(title: string, artist: string): Promise<DjSet[]> {
   const keys = songKeys(title, artist);
   if (keys.length === 0) return [];
-  const local = [...memory.values()].filter((set) => set.keys.some((k) => keys.includes(k)));
+  const local = [...memory.values()].filter((set) => set.keys.some((k) => keys.includes(k))).map(({ keys: _keys, ...set }) => set);
   const rows = table();
-  if (!rows) return local.map(({ keys: _keys, ...set }) => set);
+  if (!rows) return onePerPage(local);
 
   const { data, error } = await rows
     .select("url, title, dj, played_on, notability, origin, tracks")
@@ -86,7 +110,7 @@ export async function findSetsWithSong(title: string, artist: string): Promise<D
     .limit(50);
   if (error) {
     noteError(error.message);
-    return local.map(({ keys: _keys, ...set }) => set);
+    return onePerPage(local);
   }
   const stored = ((data ?? []) as SetRow[]).map((row) => ({
     url: row.url,
@@ -97,5 +121,5 @@ export async function findSetsWithSong(title: string, artist: string): Promise<D
     origin: row.origin,
     tracks: row.tracks,
   }));
-  return [...new Map([...local.map(({ keys: _keys, ...set }) => set), ...stored].map((s) => [s.url, s])).values()];
+  return onePerPage([...stored, ...local]);
 }

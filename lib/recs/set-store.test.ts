@@ -1,0 +1,32 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findSetsWithSong, resetSetStore, saveSets } from "@/lib/recs/set-store";
+import type { DjSet, SetTrack } from "@/lib/recs/sets";
+
+const URL = "https://www.1001tracklists.com/tracklist/abc";
+const tracks = (n: number, from = 0): SetTrack[] => Array.from({ length: n }, (_, i) => ({ title: `Track ${from + i}`, artist: `Artist ${from + i}` }));
+const set = (origin: DjSet["origin"], list: SetTrack[]): DjSet => ({ url: URL, title: "Defected Ibiza 2026", dj: "Marta Spins", date: null, notability: 1, origin, tracks: list });
+
+beforeEach(() => {
+  resetSetStore();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("set store", () => {
+  it("a research window never replaces a pasted tracklist of the same page", async () => {
+    await saveSets([set("pasted", tracks(30))]);
+    await saveSets([set("research", tracks(13, 0))]);
+    // Track 25 is only in the pasted set, outside the researched window.
+    expect(await findSetsWithSong("Track 25", "Artist 25")).toMatchObject([{ url: URL, origin: "pasted", tracks: tracks(30) }]);
+    // A song in both comes back once, as the full pasted set.
+    expect(await findSetsWithSong("Track 3", "Artist 3")).toMatchObject([{ url: URL, origin: "pasted" }]);
+  });
+
+  it("windows from the same page around different songs are all kept", async () => {
+    await saveSets([set("research", tracks(13, 0))]);
+    await saveSets([set("research", tracks(13, 40))]);
+    expect(await findSetsWithSong("Track 2", "Artist 2")).toMatchObject([{ url: URL, origin: "research", tracks: tracks(13, 0) }]);
+    expect(await findSetsWithSong("Track 45", "Artist 45")).toMatchObject([{ url: URL, origin: "research", tracks: tracks(13, 40) }]);
+  });
+});
