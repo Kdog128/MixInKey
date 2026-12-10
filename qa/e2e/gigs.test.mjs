@@ -136,3 +136,32 @@ test("an unknown gig id shows 'Gig not found'", async () => {
     await context.close();
   }
 });
+
+test("saved sets that fail to load say so, with Try again, instead of 'No saved sets yet'", async () => {
+  const key = `set-load:${Date.now()}`;
+  const { context, page } = await open("desktop", key);
+  try {
+    const created = await fetch(`${BASE_URL}/api/gigs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-client-id": clientIdFor(`e2e-gigs:${key}`) },
+      body: JSON.stringify({ name: "Set Load", gig_date: "2026-12-21" }),
+    });
+    assert.equal(created.status, 201);
+    const { gig } = await created.json();
+
+    const setlists = (url) => new URL(url).pathname === "/api/setlists";
+    await page.route(setlists, (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Database unavailable." }) }));
+    await page.goto(`/gigs/${gig.id}`);
+    const setCard = page.getByRole("region", { name: "Set", exact: true });
+    await setCard.getByRole("alert").getByText("Couldn't load your saved sets.").waitFor();
+    assert.equal(await setCard.getByText("No saved sets yet").count(), 0);
+
+    await page.unroute(setlists);
+    await setCard.getByRole("button", { name: "Try again" }).click();
+    await setCard.getByRole("combobox").selectOption({ label: "Friday Warm-up — Deep & Afro · 6 tracks" });
+    await setCard.getByRole("button", { name: "Link set" }).click();
+    await setCard.getByText("Friday Warm-up — Deep & Afro", { exact: true }).waitFor();
+  } finally {
+    await context.close();
+  }
+});

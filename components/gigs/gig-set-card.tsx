@@ -94,21 +94,49 @@ interface SavedSet {
 }
 
 function LinkSetForm({ busy, onLink }: { busy: boolean; onLink: (id: string) => void }) {
-  const [sets, setSets] = useState<SavedSet[] | null>(null);
+  /** null while loading; "failed" when the list couldn't be read, which isn't the same as having none. */
+  const [sets, setSets] = useState<SavedSet[] | "failed" | null>(null);
   const [selected, setSelected] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let live = true;
     visitorFetch("/api/setlists")
-      .then((res) => (res.ok ? res.json() : { setlists: [] }))
-      .then((data: { setlists?: SavedSet[] }) => {
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<{ setlists?: SavedSet[] }>;
+      })
+      .then((data) => {
+        if (!live) return;
         setSets(data.setlists ?? []);
         setSelected(data.setlists?.[0]?.id ?? "");
       })
-      .catch(() => setSets([]));
-  }, []);
+      .catch(() => live && setSets("failed"));
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
 
   if (sets == null) {
     return <Loader2 className="mx-auto my-3 size-5 animate-spin text-muted-foreground" aria-label="Loading saved sets" />;
+  }
+
+  if (sets === "failed") {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
+        <span className="text-red-400">Couldn&apos;t load your saved sets.</span>
+        <button
+          type="button"
+          onClick={() => {
+            setSets(null);
+            setAttempt((n) => n + 1);
+          }}
+          className="font-medium text-[#c084fc] hover:underline"
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
 
   if (sets.length === 0) {
