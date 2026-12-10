@@ -150,6 +150,39 @@ test("plays the set's previews through the visualizer, moves on by itself, plays
   }
 });
 
+test("Chill mode waits when the queue runs out, then plays the next track queued by itself", async () => {
+  const { context, page, errors } = await open("queue-end");
+  try {
+    const mode = await startChill(page);
+    await playing(page);
+    // No rolling picks: skip to the set's last track and let it finish.
+    await mode.getByRole("switch", { name: "Rolling recommendations", checked: true }).click();
+    await mode.getByRole("switch", { name: "Rolling recommendations", checked: false }).waitFor();
+    for (let i = 0; i < 7; i++) {
+      const before = await nowTitle(page);
+      await mode.getByRole("button", { name: "Skip" }).click();
+      await page.waitForFunction((t) => document.querySelector("[data-testid=chill-now-title]")?.textContent !== t, before);
+    }
+    assert.equal(await nowTitle(page), "Speed Trap");
+    await playing(page);
+    await nearEnd(page);
+
+    // Nothing queued: it says so, with no Pause, and stays on the last track.
+    await page.locator("[data-testid=chill-now-playing][data-status=ended]").waitFor({ timeout: 20_000 });
+    await mode.getByText("Queue empty · the next track queued plays").waitFor();
+    assert.equal(await mode.getByRole("button", { name: "Play", exact: true }).isDisabled(), true);
+    assert.equal(await nowTitle(page), "Speed Trap");
+
+    // Rolling back on queues compatible tracks, and the first one starts by itself.
+    await mode.getByRole("switch", { name: "Rolling recommendations", checked: false }).click();
+    await page.waitForFunction(() => document.querySelector("[data-testid=chill-now-title]")?.textContent !== "Speed Trap", null, { timeout: 20_000 });
+    await playing(page);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test("Chill mode on a phone: now playing and Skip on the first screen, the queue below, no sideways scroll", async () => {
   const { context, page, errors } = await open("phone", "mobile");
   try {
