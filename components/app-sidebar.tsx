@@ -6,9 +6,11 @@ import { usePathname } from "next/navigation";
 import { MixInKeyLogo } from "@/components/mixinkey-logo";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
 import {
+  CYCLE_NAV_ITEMS,
   getActiveNavHref,
   handleNavClick,
-  NAV_ITEMS,
+  TOOL_NAV_ITEMS,
+  type NavItem,
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
 import { getVisitorClientId } from "@/lib/visitor-id";
@@ -81,46 +83,77 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
           />
         </Link>
 
-        <nav className="mt-6 flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-clip group-hover/sidebar:overflow-x-visible">
-          {NAV_ITEMS.map(({ href, label, icon }) => {
-            const active = activeHref === href;
-
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                title={label}
-                onClick={() => handleNavClick(href, pathname)}
-                className={cn(
-                  "group/nav flex w-full items-center rounded-lg border border-transparent bg-transparent px-2.5 py-2.5 transition-colors duration-300 ease-in-out",
-                  "justify-center gap-0 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3",
-                  !active &&
-                    "group-hover/sidebar:group-hover/nav:bg-[#a855f7]/10"
-                )}
-              >
-                <span
-                  className={cn(
-                    NAV_ICON_WRAPPER_CLASS,
-                    active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS
-                  )}
-                >
-                  <GradientFlowIcon name={icon} />
-                </span>
-                <span
-                  className={cn(
-                    "min-w-0 text-sm font-medium leading-none",
-                    labelRevealClass,
-                    active ? "text-[#c084fc]" : "text-muted-foreground"
-                  )}
-                >
-                  {label}
-                </span>
-              </Link>
-            );
-          })}
+        <nav className="mt-3 flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-clip group-hover/sidebar:overflow-x-visible">
+          <NavGroup label="Cycle" items={CYCLE_NAV_ITEMS} activeHref={activeHref} pathname={pathname} />
+          <NavGroup label="Tools" items={TOOL_NAV_ITEMS} activeHref={activeHref} pathname={pathname} divider />
         </nav>
       </div>
     </aside>
+  );
+}
+
+/** A labelled group. The label slot keeps its height when collapsed (a short divider shows instead), so nothing shifts on hover. */
+function NavGroup({
+  label,
+  items,
+  activeHref,
+  pathname,
+  divider = false,
+}: {
+  label: string;
+  items: readonly NavItem[];
+  activeHref: string | null;
+  pathname: string;
+  divider?: boolean;
+}) {
+  const labelId = `nav-group-${label.toLowerCase()}`;
+  return (
+    <div role="group" aria-labelledby={labelId} className="flex w-full flex-col gap-1">
+      <div className="relative flex h-7 w-full items-end px-3 pb-1">
+        {divider && (
+          <span
+            className="absolute left-1/2 top-1/2 h-px w-6 -translate-x-1/2 bg-border transition-opacity duration-300 group-hover/sidebar:opacity-0"
+            aria-hidden="true"
+          />
+        )}
+        <span
+          id={labelId}
+          className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70 opacity-0 transition-opacity duration-300 group-hover/sidebar:opacity-100"
+        >
+          {label}
+        </span>
+      </div>
+      {items.map(({ href, label: itemLabel, icon }) => {
+        const active = activeHref === href;
+
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            title={itemLabel}
+            onClick={() => handleNavClick(href, pathname)}
+            className={cn(
+              "group/nav flex w-full items-center rounded-lg border border-transparent bg-transparent px-2.5 py-2.5 transition-colors duration-300 ease-in-out",
+              "justify-center gap-0 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3",
+              !active && "group-hover/sidebar:group-hover/nav:bg-[#a855f7]/10"
+            )}
+          >
+            <span className={cn(NAV_ICON_WRAPPER_CLASS, active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS)}>
+              <GradientFlowIcon name={icon} />
+            </span>
+            <span
+              className={cn(
+                "min-w-0 text-sm font-medium leading-none",
+                labelRevealClass,
+                active ? "text-[#c084fc]" : "text-muted-foreground"
+              )}
+            >
+              {itemLabel}
+            </span>
+          </Link>
+        );
+      })}
+    </div>
   );
 }

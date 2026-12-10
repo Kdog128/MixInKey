@@ -1,0 +1,160 @@
+/**
+ * The perform log's outbox: Perform mode writes every session start, event
+ * and end here first (this browser's localStorage), and `flushOutbox`
+ * uploads them to the perform API in order — create the session, log its
+ * events in batches, then record its end. Nothing is lost when the network
+ * drops or the database can't take the log yet: entries stay until the
+ * server has them, and the next flush (on a timer, when the browser comes
+ * back online, or on the next visit) carries on. Ids are made in the browser
+ * and the server ignores repeats, so retries never double an entry.
+ *
+ * Flush outcomes (`LogStatus`): `saved` (the outbox is empty), `saving`
+ * (more to send), `offline` (the network or server failed; retry later) and
+ * `local` (503 `needs_migration`/`unconfigured`: the database can't take the
+ * log, so it stays in this browser). A refused request (400/404: the gig
+ * was deleted, a malformed batch) drops what it carried with a warning — a
+ * refused session create drops its whole entry — so one bad entry can't
+ * block the rest.
+ *
+ * Pure apart from the injected `store` and `send`. Used by
+ * `lib/perform/use-perform-log.ts`. Key exports: `flushOutbox`, `enqueue`,
+ * `pendingCount`, `readOutbox`, `writeOutbox`, `OUTBOX_KEY`, `Outbox`,
+ * `OutboxEntry`, `LogStatus`, `SendResult`.
+ */
+import { MAX_EVENTS_PER_REQUEST, type CreateSessionInput, type PerformLogEvent } from "@/lib/perform/model";
+
+export const OUTBOX_KEY = "mixinkey:perform-outbox";
+
+export interface OutboxEntry {
+  /** The session to create, until the server has it. */
+  create: CreateSessionInput | null;
+  events: PerformLogEvent[];
+  /** The end to record once the events are in. */
+  end: { ended_at: string } | null;
+}
+
+/** Entries by session id, oldest first. */
+export type Outbox = Record<string, OutboxEntry>;
+
+export type LogStatus = "saved" | "saving" | "offline" | "local";
+
+export interface SendResult {
+  status: number;
+  code?: string | null;
+}
+
+export type Send = (method: "POST" | "PATCH", path: string, body: unknown) => Promise<SendResult>;
+
+export interface OutboxStore {
+  read(): Outbox;
+  write(outbox: Outbox): void;
+}
+
+export function readOutbox(storage: Pick<Storage, "getItem">): Outbox {
+  try {
+    const parsed: unknown = JSON.parse(storage.getItem(OUTBOX_KEY) ?? "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Outbox) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeOutbox(storage: Pick<Storage, "setItem" | "removeItem">, outbox: Outbox): void {
+  try {
+    if (Object.keys(outbox).length === 0) storage.removeItem(OUTBOX_KEY);
+    else storage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
+  } catch {
+    // Storage full or blocked: the log for this page view is best effort.
+  }
+}
+
+export function enqueue(outbox: Outbox, sessionId: string, add: Partial<OutboxEntry>): Outbox {
+  const entry = outbox[sessionId] ?? { create: null, events: [], end: null };
+  return {
+    ...outbox,
+    [sessionId]: {
+      create: add.create ?? entry.create,
+      events: add.events ? [...entry.events, ...add.events] : entry.events,
+      end: add.end ?? entry.end,
+    },
+  };
+}
+
+/** Uploads still waiting: a session create, an end and each event count one. */
+export function pendingCount(outbox: Outbox): number {
+  return Object.values(outbox).reduce((n, e) => n + (e.create ? 1 : 0) + (e.end ? 1 : 0) + e.events.length, 0);
+}
+
+const ok = (result: SendResult) => result.status >= 200 && result.status < 300;
+const keptLocal = (result: SendResult) => result.status === 503 && (result.code === "needs_migration" || result.code === "unconfigured");
+
+/** Re-reads the outbox, applies `change` to one entry (dropping it once empty) and writes it back. */
+function update(store: OutboxStore, sessionId: string, change: (entry: OutboxEntry) => OutboxEntry | null) {
+  const outbox = store.read();
+  const entry = outbox[sessionId];
+  if (!entry) return;
+  const next = change(entry);
+  const rest = Object.fromEntries(Object.entries(outbox).filter(([id]) => id !== sessionId));
+  store.write(next && (next.create || next.end || next.events.length > 0) ? { ...outbox, [sessionId]: next } : rest);
+}
+
+type Outcome = "next" | "dropped" | Exclude<LogStatus, "saved" | "saving">;
+
+/** Sends one request; on success applies `done` to the entry, on a 400/404 applies `drop` (null drops the whole entry). */
+async function step(
+  store: OutboxStore,
+  sessionId: string,
+  request: () => Promise<SendResult>,
+  done: (entry: OutboxEntry) => OutboxEntry,
+  drop: (entry: OutboxEntry) => OutboxEntry | null
+): Promise<Outcome> {
+  let result: SendResult;
+  try {
+    result = await request();
+  } catch {
+    return "offline";
+  }
+  if (ok(result)) {
+    update(store, sessionId, done);
+    return "next";
+  }
+  if (keptLocal(result)) return "local";
+  if (result.status === 400 || result.status === 404) {
+    console.warn(`[perform] the server refused part of the log for session ${sessionId} (${result.status}); dropping it`);
+    update(store, sessionId, drop);
+    return "dropped";
+  }
+  return "offline";
+}
+
+export async function flushOutbox(store: OutboxStore, send: Send): Promise<LogStatus> {
+  const entryOf = (sessionId: string) => store.read()[sessionId];
+  sessions: for (const sessionId of Object.keys(store.read())) {
+    const path = `/api/perform/sessions/${sessionId}`;
+
+    const create = entryOf(sessionId)?.create;
+    if (create) {
+      // Without its session nothing else in the entry can land: a refused create drops it all.
+      const outcome = await step(store, sessionId, () => send("POST", "/api/perform/sessions", create), (e) => ({ ...e, create: null }), () => null);
+      if (outcome === "dropped") continue;
+      if (outcome !== "next") return outcome;
+    }
+
+    // Each batch re-reads the entry: Perform mode may add events while a request is in flight.
+    for (let batch = entryOf(sessionId)?.events.slice(0, MAX_EVENTS_PER_REQUEST) ?? []; batch.length > 0; batch = entryOf(sessionId)?.events.slice(0, MAX_EVENTS_PER_REQUEST) ?? []) {
+      const sent = new Set(batch.map((e) => e.id));
+      const events = batch.map((e) => ({ ...e, at: new Date(e.at).toISOString() }));
+      const without = (e: OutboxEntry) => ({ ...e, events: e.events.filter((x) => !sent.has(x.id)) });
+      const outcome = await step(store, sessionId, () => send("POST", `${path}/events`, { events }), without, without);
+      if (outcome === "dropped" && !entryOf(sessionId)) continue sessions;
+      if (outcome !== "next" && outcome !== "dropped") return outcome;
+    }
+
+    const end = entryOf(sessionId)?.end;
+    if (end) {
+      const outcome = await step(store, sessionId, () => send("PATCH", path, { status: "ended", ended_at: end.ended_at }), (e) => ({ ...e, end: null }), (e) => ({ ...e, end: null }));
+      if (outcome !== "next" && outcome !== "dropped") return outcome;
+    }
+  }
+  return pendingCount(store.read()) === 0 ? "saved" : "saving";
+}

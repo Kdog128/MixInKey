@@ -1,7 +1,8 @@
 /**
  * Shared setup for the Live sync e2e test and evidence captures: a Set
- * Planner set built from the mock catalog, a fake DDJ-400 and the panel open
- * and connected. Needs the app in mock mode (`pnpm dev:mock`).
+ * Planner working set built from the mock catalog, opened in the `/perform`
+ * launcher (where the panel lives since Phase 1) with a fake DDJ-400
+ * connected. Needs the app in mock mode (see `qa/e2e/server.mjs`).
  */
 import { openPage } from "../harness.mjs";
 import { installFakeMidi } from "./fake-midi.mjs";
@@ -38,13 +39,12 @@ export async function mockSetlist(baseURL = BASE_URL, queries = SET_QUERIES) {
   }));
 }
 
-/** Set Planner with a seeded set, a fake DDJ-400 and Live sync open and connected. */
+/** The Perform launcher on the Set Planner's working set (seeded), with a fake DDJ-400 connected. */
 export async function openLiveSync(browser, { viewport = "desktop", setlist, contextOptions } = {}) {
   const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport, ...contextOptions });
   await installFakeMidi(context);
   await context.addInitScript((tracks) => localStorage.setItem("dj-companion-setlist", JSON.stringify(tracks)), setlist);
-  await page.goto("/setlist");
-  await page.getByRole("button", { name: "Live sync" }).click();
+  await page.goto("/perform?set=local");
   await page.getByRole("button", { name: "Connect controller" }).click();
   await page.getByText("DDJ-400 mapping").waitFor();
   return { context, page };

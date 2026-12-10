@@ -1,0 +1,305 @@
+# capture phase-2 — http://127.0.0.1:3100 — viewports: desktop, mobile
+# browser clock frozen at 2026-12-09T21:30:00-08:00; client_id per viewport: desktop=12f86781-8896-472a-8fcf-53aad25e2128, mobile=94d75bee-ba26-41db-80a7-65bf1864b7c7
+
+== [desktop] 01 compat-empty — Compatibility — empty state ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  step: ok
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/01-compat-empty-desktop.png
+
+== [desktop] 02 compat-one-track — Compatibility — one track selected ==
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-2/capture/02-compat-one-track-desktop.png
+
+== [desktop] 03 compat-results — Compatibility — two-track report ==
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-2/capture/03-compat-results-desktop.png
+
+== [desktop] 04 gigs — Dig — gig list ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 64, clientUniqueAfterDedupe: 64, rawFromApi: 64}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 64, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  step: ok
+  shot: qa/screenshots/phase-2/capture/04-gigs-desktop.png
+
+== [desktop] 05 gig — Dig — gig page with the cycle indicator ==
+  step: ok
+  shot: qa/screenshots/phase-2/capture/05-gig-desktop.png
+
+== [desktop] 06 brief — Dig — brief composer with the rooftop example ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 64, clientUniqueAfterDedupe: 64, rawFromApi: 64}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 64, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  step: ok
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/06-brief-desktop.png
+
+== [desktop] 07 research — Dig — research streaming into the pool ==
+  step: ok
+  shot: qa/screenshots/phase-2/capture/07-research-desktop.png
+
+== [desktop] 08 pool — Dig — finished pool of 50 and the bench ==
+  step: ok
+  shot: qa/screenshots/phase-2/capture/08-pool-desktop.png
+
+== [desktop] 09 reactions — Dig — 🔥 and 🧊 with their toasts; the bench refills and the pool stays at 50 ==
+  step: ok
+  shot: qa/screenshots/phase-2/capture/09-reactions-desktop.png
+
+== [desktop] 10 taste — Dig — taste quiz, then what MixInKey knows about you ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  step: ok
+  shot: qa/screenshots/phase-2/capture/10-taste-desktop.png
+
+== [desktop] 11 seed — Dig — seed one track and answer the vibe questions ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-2/capture/11-seed-desktop.png
+
+== [desktop] 12 set — Plan — Set Planner with the largest saved set ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  step: ok
+  shot: qa/screenshots/phase-2/capture/12-set-desktop.png
+
+== [desktop] 13 exports — Prep — exports ==
+  skip: /prep is 404 — not built yet (arrives in Phase 4 (Prep))
+
+== [desktop] 14 perform — Perform — launcher with the working set and Live sync ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  step: ok
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/14-perform-desktop.png
+
+== [desktop] 15 review — Review — post-set review ==
+  skip: /review is 404 — not built yet (arrives in Phase 6 (Review))
+
+== [desktop] 16 favorites — Favorites ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/16-favorites-desktop.png
+
+== [desktop] 17 recommendations — Recommendations ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  step: ok
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/17-recommendations-desktop.png
+
+== [desktop] 18 history — History ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/18-history-desktop.png
+
+== [mobile] 01 compat-empty — Compatibility — empty state ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  step: ok
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/01-compat-empty-mobile.png
+
+== [mobile] 02 compat-one-track — Compatibility — one track selected ==
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-2/capture/02-compat-one-track-mobile.png
+
+== [mobile] 03 compat-results — Compatibility — two-track report ==
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-2/capture/03-compat-results-mobile.png
+
+== [mobile] 04 gigs — Dig — gig list ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/04-gigs-mobile.png
+
+== [mobile] 05 gig — Dig — gig page with the cycle indicator ==
+  step: ok
+  shot: qa/screenshots/phase-2/capture/05-gig-mobile.png
+
+== [mobile] 06 brief — Dig — brief composer with the rooftop example ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  step: ok
+  shot: qa/screenshots/phase-2/capture/06-brief-mobile.png
+
+== [mobile] 07 research — Dig — research streaming into the pool ==
+  step: ok
+  shot: qa/screenshots/phase-2/capture/07-research-mobile.png
+
+== [mobile] 08 pool — Dig — finished pool of 50 and the bench ==
+  step: ok
+  shot: qa/screenshots/phase-2/capture/08-pool-mobile.png
+
+== [mobile] 09 reactions — Dig — 🔥 and 🧊 with their toasts; the bench refills and the pool stays at 50 ==
+  step: ok
+  shot: qa/screenshots/phase-2/capture/09-reactions-mobile.png
+
+== [mobile] 10 taste — Dig — taste quiz, then what MixInKey knows about you ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  step: ok
+  shot: qa/screenshots/phase-2/capture/10-taste-mobile.png
+
+== [mobile] 11 seed — Dig — seed one track and answer the vibe questions ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-2/capture/11-seed-mobile.png
+
+== [mobile] 12 set — Plan — Set Planner with the largest saved set ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.8029250632971525, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  step: ok
+  shot: qa/screenshots/phase-2/capture/12-set-mobile.png
+
+== [mobile] 13 exports — Prep — exports ==
+  skip: /prep is 404 — not built yet (arrives in Phase 4 (Prep))
+
+== [mobile] 14 perform — Perform — launcher with the working set and Live sync ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  step: ok
+  shot: qa/screenshots/phase-2/capture/14-perform-mobile.png
+
+== [mobile] 15 review — Review — post-set review ==
+  skip: /review is 404 — not built yet (arrives in Phase 6 (Review))
+
+== [mobile] 16 favorites — Favorites ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/16-favorites-mobile.png
+
+== [mobile] 17 recommendations — Recommendations ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  step: ok
+  shot: qa/screenshots/phase-2/capture/17-recommendations-mobile.png
+
+== [mobile] 18 history — History ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  [console.log] [Vercel Web Analytics] Failed to load script from /_vercel/insights/script.js. Be sure to enable Web Analytics for your project and deploy again. See https://vercel.com/docs/analytics/quickstart for more information.
+  shot: qa/screenshots/phase-2/capture/18-history-mobile.png
+
+== Summary ==
+steps: 32 ok, 0 failed, 4 skipped
+console errors: 26, warnings: 0, page errors: 0, failed requests (network or HTTP >= 400): 46
+
+Distinct errors and failed requests:
+  20× [http 404] GET http://127.0.0.1:3100/_vercel/insights/script.js
+  20× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  20× [requestfailed] GET http://127.0.0.1:3100/_vercel/insights/script.js — net::ERR_ABORTED
+  6× [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  6× [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)

@@ -5,6 +5,7 @@ import { headers } from 'next/headers'
 import { AppMobileNav } from '@/components/app-mobile-nav'
 import { AppShell } from '@/components/app-shell'
 import { AppSidebar } from '@/components/app-sidebar'
+import { Toaster } from '@/components/ui/toast'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -56,7 +57,9 @@ export default async function RootLayout({
         <AppSidebar initialPathname={initialPathname} />
         <AppMobileNav initialPathname={initialPathname} />
         <AppShell>{children}</AppShell>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <Toaster />
+        {/* The analytics script only exists on Vercel; elsewhere (next start, mock-mode QA) it 404s. */}
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   )

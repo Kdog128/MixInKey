@@ -1,11 +1,11 @@
 /**
  * Live sync end to end, with a simulated DDJ-400 (Phase 10).
  *
- * Needs the app running in mock mode: `pnpm dev:mock`, then
- * `pnpm test:e2e` (BASE_URL defaults to http://localhost:3000).
+ * `pnpm test:e2e` starts the app in mock mode (or uses BASE_URL).
  * Plays the DDJ-400's real MIDI bytes into a fake Web MIDI port and checks
- * that the Set Planner's Live sync panel follows a two-deck blend, takes a
- * manual override, learns a control and asks the DDJ-400 for its positions.
+ * that the Live sync panel (on the `/perform` launcher since Phase 1) follows
+ * a two-deck blend, takes a manual override, learns a control and asks the
+ * DDJ-400 for its positions.
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";

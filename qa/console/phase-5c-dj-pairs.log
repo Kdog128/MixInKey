@@ -1,0 +1,53 @@
+# pairs phase-5c-dj — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 perform-requests [The Requests tab, three guests waiting: scored best first (fits now / fits later / tricky), each with its mix badge out of Overtime and its best slot] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 7dd49a6f-5a82-4011-96bb-5b24a6bf8e50
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  steps: ok
+  shot: qa/screenshots/phase-5c-dj/01-perform-requests-1-before.png
+
+== 01 perform-requests [The Requests tab, three guests waiting: scored best first (fits now / fits later / tricky), each with its mix badge out of Overtime and its best slot] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7dd49a6f-5a82-4011-96bb-5b24a6bf8e50
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  steps: ok
+  shot: qa/screenshots/phase-5c-dj/01-perform-requests-1-after.png
+
+== 01 perform-requests [After Accept on the best fit: it’s up next with its Request pill (Ana), the header’s count went down, and the room’s taps on Overtime fill the meter] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 7dd49a6f-5a82-4011-96bb-5b24a6bf8e50
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 66, clientUniqueAfterDedupe: 66, rawFromApi: 66}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 66, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  steps: ok
+  shot: qa/screenshots/phase-5c-dj/01-perform-requests-2-after.png
+
+== 02 chill-phone [The first screen: the Camelot ring on the playing preview (Tension Wire, 4A), now playing with its progress, Play/Pause and Skip] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id f23e5ed9-978a-439a-9136-953ecf972406
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5c-dj/02-chill-phone-1-before.png
+
+== 02 chill-phone [The first screen: the Camelot ring on the playing preview (Tension Wire, 4A), now playing with its progress, Play/Pause and Skip] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f23e5ed9-978a-439a-9136-953ecf972406
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 66, clientUniqueAfterDedupe: 66, rawFromApi: 66}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 66, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  steps: ok
+  shot: qa/screenshots/phase-5c-dj/02-chill-phone-1-after.png
+
+== 02 chill-phone [Scrolled down, requests open: the QR, Ana’s accepted request queued at its best slot (Request · Ana), the fits for what’s playing with rolling on] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id f23e5ed9-978a-439a-9136-953ecf972406
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 66, clientUniqueAfterDedupe: 66, rawFromApi: 66}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 66, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  steps: ok
+  shot: qa/screenshots/phase-5c-dj/02-chill-phone-2-after.png
+
+== Summary ==
+pairs: 2
+console errors: 0, warnings: 5, page errors: 0, failed requests (network or HTTP >= 400): 0

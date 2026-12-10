@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { candidateKey, dedupeCandidates, parseCandidates, type Candidate } from "@/lib/dig/candidates";
+
+const item = (extra: Record<string, unknown> = {}) => ({
+  artist: "Amani Sol",
+  title: "Umoya",
+  why_it_fits: "Warm afro house for golden hour",
+  wildcard: false,
+  ...extra,
+});
+
+describe("parseCandidates", () => {
+  it("reads the structured answer into candidates with a web reading", () => {
+    const { candidates, notes } = parseCandidates(
+      {
+        tracks: [
+          item({
+            mix: "Extended Mix",
+            label: "Sol Records",
+            year: 2022,
+            bpm: 122,
+            key: "A minor",
+            genre: "Afro House",
+            energy: 6.4,
+            sources: [{ label: "Beatport", url: "https://www.beatport.com/track/umoya/1" }],
+          }),
+        ],
+        notes: "Afro house is deep this year.",
+      },
+      "underground"
+    );
+    expect(notes).toBe("Afro house is deep this year.");
+    expect(candidates).toEqual([
+      {
+        artist: "Amani Sol",
+        title: "Umoya",
+        mix: "Extended Mix",
+        label: "Sol Records",
+        year: 2022,
+        genre: "Afro House",
+        energy: 6,
+        why: "Warm afro house for golden hour",
+        wildcard: false,
+        sources: [{ label: "Beatport", url: "https://www.beatport.com/track/umoya/1" }],
+        readings: [{ angle: "underground", label: "Beatport", bpm: 122, camelot: "8A" }],
+        angles: ["underground"],
+      },
+    ]);
+  });
+
+  it("splits versions out of titles, drops bad items and bad fields, tolerates nulls", () => {
+    const { candidates } = parseCandidates(
+      {
+        tracks: [
+          item({ title: "Heads Will Roll (A-Trak Remix)", artist: "Yeah Yeah Yeahs", bpm: 999, key: "H minor", sources: [{ label: "x", url: "javascript:alert(1)" }] }),
+          item({ title: "Body Language - Club Mix", mix: null, year: null }),
+          { artist: "", title: "No artist" },
+          "not an object",
+          item({ wildcard: true, bpm: 62, key: "8A" }),
+        ],
+      },
+      "edits"
+    );
+    expect(candidates.map((c) => [c.title, c.mix])).toEqual([
+      ["Heads Will Roll", "A-Trak Remix"],
+      ["Body Language", "Club Mix"],
+      ["Umoya", null],
+    ]);
+    expect(candidates[0]).toMatchObject({ readings: [], sources: [] });
+    expect(candidates[2]).toMatchObject({ wildcard: true, readings: [{ label: "Web research", bpm: 62, camelot: "8A" }] });
+  });
+
+  it("throws when the answer isn't a track list", () => {
+    expect(() => parseCandidates({ songs: [] }, "era")).toThrow();
+    expect(() => parseCandidates("nope", "era")).toThrow();
+  });
+});
+
+describe("dedupe", () => {
+  const c = (artist: string, title: string, mix: string | null, extra: Partial<Candidate> = {}): Candidate => ({
+    artist,
+    title,
+    mix,
+    label: null,
+    year: null,
+    genre: null,
+    energy: null,
+    why: "",
+    wildcard: false,
+    sources: [],
+    readings: [],
+    angles: ["edits"],
+    ...extra,
+  });
+
+  it("folds accents, case, feat. credits and generic versions", () => {
+    expect(candidateKey(c("Beyoncé", "Halo (feat. X)", "Extended Mix"))).toBe(candidateKey(c("BEYONCE", "Halo", null)));
+    expect(candidateKey(c("Odessa Kline, Guest", "Hold the Light", "Radio Edit"))).toBe(candidateKey(c("Odessa Kline", "Hold the Light", "Original Mix")));
+    expect(candidateKey(c("Yeah Yeah Yeahs", "Heads Will Roll", "A-Trak Remix"))).not.toBe(candidateKey(c("Yeah Yeah Yeahs", "Heads Will Roll", null)));
+  });
+
+  it("takes the lists round-robin and merges duplicates into the first", () => {
+    const edits = [
+      c("A", "One", null, { sources: [{ label: "Beatport", url: "https://b/1" }], readings: [{ angle: "edits", label: "Beatport", bpm: 124, camelot: "8A" }] }),
+      c("B", "Two", null),
+    ];
+    const underground = [
+      c("C", "Three", null, { angles: ["underground"] }),
+      c("a", "one", "Extended Mix", {
+        angles: ["underground"],
+        wildcard: true,
+        year: 2020,
+        sources: [{ label: "Beatport", url: "https://b/1" }, { label: "Juno", url: "https://j/1" }],
+        readings: [{ angle: "underground", label: "Juno", bpm: 124, camelot: "8A" }],
+      }),
+    ];
+    const merged = dedupeCandidates([edits, underground]);
+    expect(merged.map((m) => m.title)).toEqual(["One", "Three", "Two"]);
+    expect(merged[0]).toMatchObject({
+      angles: ["edits", "underground"],
+      wildcard: true,
+      year: 2020,
+      mix: "Extended Mix",
+      sources: [{ label: "Beatport", url: "https://b/1" }, { label: "Juno", url: "https://j/1" }],
+    });
+    expect(merged[0].readings).toHaveLength(2);
+    expect(dedupeCandidates([])).toEqual([]);
+  });
+});

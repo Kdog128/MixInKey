@@ -3,11 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Dices, ListPlus, Loader2, Sparkles } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
-import {
-  getTransitionAnalysis,
-  parseMusicalKeyString,
-  type KeyCompatibility,
-} from "@/lib/camelot";
+import { parseMusicalKeyString, type KeyCompatibility } from "@/lib/camelot";
 import type { SetlistTrack } from "@/lib/setlist";
 import { COHESIVE_INNER_CARD_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -112,12 +108,6 @@ export function SetlistRecommendedNext({
   ]);
 
   const suggestion = candidates[index] ?? null;
-  const transition = suggestion
-    ? getTransitionAnalysis(lastTrack, {
-        bpm: suggestion.bpm,
-        camelot_label: suggestion.camelot,
-      })
-    : null;
 
   function handleReshuffle() {
     if (candidates.length < 2) return;
@@ -176,7 +166,7 @@ export function SetlistRecommendedNext({
       ) : (
         <CompatibleTrackRow
           track={suggestion}
-          transition={transition}
+          from={lastTrack}
           actions={
             <button
               type="button"

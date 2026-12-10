@@ -26,6 +26,9 @@ async function openPlanner() {
   await context.addInitScript((t) => localStorage.setItem("dj-companion-setlist", JSON.stringify(t)), setlist);
   const page = await context.newPage();
   await page.goto("/setlist");
+  // Headless Chromium parks the mouse at (0, 0), over the sidebar, which expands on hover and
+  // covers the left of the wider (lg:max-w-5xl) Set Planner column at 1280 px. Move it off.
+  await page.mouse.move(640, 10);
   const panel = page.getByRole("region", { name: "RMX this set" });
   await panel.getByText("RMX this set").waitFor();
   return { context, page, panel };

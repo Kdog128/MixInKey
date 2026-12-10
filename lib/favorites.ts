@@ -1,3 +1,16 @@
+/**
+ * Favorite tracks: localStorage (`dj-companion-favorites`) synced to the
+ * per-visitor `favorites` table through `/api/favorites`. Stored rows of any
+ * age are read through the shared track model (`lib/track.ts`).
+ *
+ * Used by the search box (heart + favorites filter), the Favorites and
+ * Recommendations pages and the Set Planner track list. Key exports:
+ * `FavoriteTrack`, `FavoriteTrackInput`, `hydrateFavoritesFromServer`,
+ * `getFavorites`, `setFavorites`, `isFavorite`, `saveFavorite`,
+ * `removeFavorite`, `toggleFavorite`, `enrichFavoritesWithImages`,
+ * `enrichFavoritesWithAnalysis`.
+ */
+import { emptyTrack, normalizeTrack } from "@/lib/track";
 import { visitorFetch, visitorRequestHeaders } from "@/lib/visitor-id";
 
 export interface FavoriteTrack {
@@ -23,16 +36,17 @@ type StoredFavorite = Partial<FavoriteTrack> & {
   artwork_url?: string | null;
 };
 
+/** Legacy rows may carry `artwork_url` instead of `image`, or no `saved_at`. */
 function normalizeFavorite(raw: StoredFavorite): FavoriteTrack {
-  const legacyImage = raw.image?.trim() || raw.artwork_url?.trim() || null;
+  const track = normalizeTrack(raw) ?? emptyTrack();
   return {
-    name: raw.name ?? "",
-    artist: raw.artist ?? "",
-    spotify_id: raw.spotify_id,
-    bpm: raw.bpm ?? null,
-    key: raw.key ?? null,
-    camelot: raw.camelot ?? null,
-    image: legacyImage,
+    name: track.title,
+    artist: track.artist,
+    spotify_id: track.spotify_id ?? raw.spotify_id,
+    bpm: track.bpm,
+    key: track.musical_key,
+    camelot: track.camelot,
+    image: track.artwork_url,
     saved_at: raw.saved_at ?? new Date().toISOString(),
   };
 }
