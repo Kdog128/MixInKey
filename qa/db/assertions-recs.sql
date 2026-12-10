@@ -35,6 +35,16 @@ select qa.ok(
 );
 
 select qa.ok(
+  'recs structure: taste_profiles keeps what the cap holds back and when learned taste was reset',
+  count(*) = 2,
+  string_agg(column_name || ' ' || data_type, '; ')
+)
+  from information_schema.columns
+ where table_schema = 'public' and table_name = 'taste_profiles'
+   and ((column_name = 'learned_overflow' and data_type = 'jsonb' and is_nullable = 'NO')
+     or (column_name = 'learned_reset_at' and data_type = 'timestamp with time zone'));
+
+select qa.ok(
   'recs structure: recs_record_reaction runs for the server only',
   has_function_privilege('service_role', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
   and not has_function_privilege('anon', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
@@ -86,7 +96,7 @@ select qa.scalar_is(
 );
 select qa.scalar_is(
   'recs server: keeps what the cap holds back with the learned taste',
-  $$select recs_overflow->'artists'->>'a' from public.taste_profiles where client_id = 'qa-client'$$,
+  $$select learned_overflow->'artists'->>'a' from public.taste_profiles where client_id = 'qa-client'$$,
   '2'
 );
 select qa.scalar_is(

@@ -9,7 +9,7 @@
  * public gigs feed (`20261209050000_gig_feed.sql`), venues
  * (`20261209060000_venues.sql`) and mashup ideas
  * (`20261209070000_mashup_ideas.sql`), plus the recs engine's
- * `taste_profiles.recs_overflow` (`20261210020000_recs_record_reaction.sql`) (same columns, defaults,
+ * `taste_profiles.learned_overflow` and `learned_reset_at` (`20261210020000_recs_record_reaction.sql`) (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -193,15 +193,18 @@ export const MOCK_TABLES = {
     clientScoped: true,
   },
   taste_profiles: {
-    // recs_overflow: the recs engine's (20261210020000_recs_record_reaction.sql).
-    columns: ["client_id", "answers", "learned", "export_settings", "quiz_completed_at", "created_at", "updated_at", "recs_overflow"],
+    // learned_overflow, learned_reset_at: 20261210020000_recs_record_reaction.sql.
+    columns: [
+      "client_id", "answers", "learned", "export_settings", "quiz_completed_at", "created_at", "updated_at", "learned_overflow",
+      "learned_reset_at",
+    ],
     primaryKey: ["client_id"],
-    notNull: ["answers", "learned", "export_settings", "created_at", "updated_at", "recs_overflow"],
+    notNull: ["answers", "learned", "export_settings", "created_at", "updated_at", "learned_overflow"],
     defaults: {
       answers: emptyObject,
       learned: () => ({ artists: {}, styles: {}, notes: [] }),
       export_settings: emptyObject,
-      recs_overflow: () => ({ artists: {}, styles: {} }),
+      learned_overflow: () => ({ artists: {}, styles: {} }),
       created_at: now,
       updated_at: now,
     },

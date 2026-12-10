@@ -809,9 +809,9 @@ const RPC: Record<string, RpcFunction> = {
     if (p_learned != null) {
       profiles = profile
         ? profiles.map((row) =>
-            row === profile ? { ...row, learned: p_learned, recs_overflow: p_overflow ?? row.recs_overflow, updated_at: touchedAt(row.updated_at) } : row
+            row === profile ? { ...row, learned: p_learned, learned_overflow: p_overflow ?? row.learned_overflow, updated_at: touchedAt(row.updated_at) } : row
           )
-        : [...profiles, materializeRow(MOCK_TABLES.taste_profiles, { client_id: p_client_id, learned: p_learned, recs_overflow: p_overflow ?? undefined })];
+        : [...profiles, materializeRow(MOCK_TABLES.taste_profiles, { client_id: p_client_id, learned: p_learned, learned_overflow: p_overflow ?? undefined })];
     }
     db.tables = { ...db.tables, track_reactions: reactions, taste_profiles: profiles };
     markDirty();
