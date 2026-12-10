@@ -33,7 +33,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - A 🧊'd track no longer comes back under **AI picks** once What's Next drops it.
 - Taking back or switching a 🔥/🧊 undoes exactly what it taught your taste, even if the track's genres have changed since.
 - Two 🔥/🧊 sent at once (two tabs, a quick double tap) both count; one used to overwrite the other's learning.
-- 🔥/🧊 now move AI picks too, not just the engine's.
+- 🔥/🧊 now move AI picks too, not just the engine's, by the styles you lean into or away from as well as by song and artist.
 - A 🧊 on one release of a song (say the Extended Mix) is no longer outranked by an older 🔥 on another release of it.
 - If a 🔥/🧊 can't be fully saved, none of it is, so trying again saves it properly instead of leaving your taste out of step with your reactions.
 

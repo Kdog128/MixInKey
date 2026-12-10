@@ -31,7 +31,8 @@
  * passes, `empty` says why, so the UI never shows a bare "no suggestions".
  *
  * `gradeTracks` holds tracks found elsewhere (the Claude agent's verified
- * picks) to the same bar.
+ * picks) to the same bar, and `styleTags` reads a track's style tags the way
+ * grading does.
  */
 import {
   getBpmCompatibility,
@@ -446,6 +447,12 @@ function fitReason(source: NextTrackSource, candidate: Candidate, style: StyleMa
   return candidate.reason;
 }
 
+/** A track's style tags: its own genres (`genres` when the source had them), else its lead artist's. */
+export async function styleTags(providers: RecsProviders, track: { id: string; artist: string }, genres?: string[]): Promise<string[]> {
+  const own = genres ?? (await providers.trackGenres([track.id])).get(track.id) ?? [];
+  return own.length > 0 ? own : providers.artistGenres(primaryArtist(track.artist)).catch(() => []);
+}
+
 interface Graded extends NextTrackPick {
   /** The ranking order: the blend plus the source's lift. */
   quality: number;
@@ -499,8 +506,7 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
 
   const trackEnergy = run.vibe?.tracks.get(track.id);
   const vibe = run.context.energy && run.vibe?.seed != null && trackEnergy != null ? energyFit(run.vibe.seed, trackEnergy, run.context.energy) : null;
-  const genres = candidate.genres ?? (await run.providers.trackGenres([track.id])).get(track.id) ?? [];
-  const tags = genres.length > 0 ? genres : await run.providers.artistGenres(primaryArtist(track.artist)).catch(() => []);
+  const tags = await styleTags(run.providers, track, candidate.genres);
   const match = styleMatch(run.profile, { artist: track.artist, genres: tags });
   const style = Math.max(match.score, STYLE_FLOOR[source] ?? 0);
   const chart = source === "beatport_chart" ? undefined : run.chartBoost.get(trackKey(track.name, track.artist));
