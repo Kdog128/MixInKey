@@ -41,6 +41,15 @@ describe("set store", () => {
     expect(await findSetsWithSong("S", "Marta Spins")).toMatchObject([{ url: URL, tracks: first }]);
   });
 
+  it("a mashup's two halves found in different windows aren't spliced together", async () => {
+    const t = (name: string): SetTrack => ({ title: name, artist: "Marta Spins" });
+    await saveSets([set("research", [t("P"), t("One")])]);
+    await saveSets([set("research", [t("Two"), t("Q"), t("R")])]);
+    const [found, ...rest] = await findSetsWithSong("One / Two", "Marta Spins");
+    expect(rest).toEqual([]);
+    expect(found.tracks).toEqual([t("Two"), t("Q"), t("R")]);
+  });
+
   it("windows from the same page around different songs are all kept", async () => {
     await saveSets([set("research", tracks(13, 0))]);
     await saveSets([set("research", tracks(13, 40))]);

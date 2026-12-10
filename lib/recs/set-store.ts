@@ -47,8 +47,9 @@ const sameSong = (x: SetTrack, y: SetTrack) => {
   return songKeys(x.title, x.artist).some((k) => keys.includes(k));
 };
 
-/** Whether `a` around `ia` and `b` around `ib` are the same stretch of the set: every track both windows have on either side matches. */
+/** Whether `a` around `ia` and `b` around `ib` are the same stretch of the set: the same song there, and every track both windows have on either side matches. */
 function agree(a: DjSet, ia: number, b: DjSet, ib: number): boolean {
+  if (!sameSong(a.tracks[ia], b.tracks[ib])) return false;
   for (let d = 1; ia - d >= 0 && ib - d >= 0; d++) if (!sameSong(a.tracks[ia - d], b.tracks[ib - d])) return false;
   for (let d = 1; ia + d < a.tracks.length && ib + d < b.tracks.length; d++) if (!sameSong(a.tracks[ia + d], b.tracks[ib + d])) return false;
   return true;
