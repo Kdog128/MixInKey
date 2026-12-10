@@ -40,6 +40,10 @@ describe("tapTempo", () => {
     expect(result.stable).toBe(true);
   });
 
+  it("gives no tempo, never NaN, when two taps' gaps disagree so much that neither survives", () => {
+    expect(tapTempo([0, 100, 2000])).toEqual({ bpm: null, taps: 3, rejected: 2, stable: false });
+  });
+
   it("drops a missed beat and a doubled tap as outliers", () => {
     const beat = 60000 / 122;
     const taps = [0, 1, 2, 3, 5, 6, 7].map((n) => 1000 + n * beat); // beat 4 missed

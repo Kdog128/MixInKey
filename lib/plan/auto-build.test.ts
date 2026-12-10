@@ -190,6 +190,14 @@ describe("autoBuild: inclusion, length and variety", () => {
 });
 
 describe("autoBuild: edge cases", () => {
+  it("a length that only a short track fits still gets that track, even when the average track overshoots", () => {
+    const pool: PlanTrack[] = [
+      { id: "short", artist: "Aya", bpm: 124, camelot: "8A", energy: 0.6, duration_ms: 10 * 60_000 },
+      { id: "long-mix", artist: "Bo", bpm: 124, camelot: "8A", energy: 0.6, duration_ms: 60 * 60_000 },
+    ];
+    expect(autoBuild(pool, { shape: "bangers", length: { minutes: 10 } }).tracks.map((t) => t.id)).toEqual(["short"]);
+  });
+
   it("an empty pool gives an empty set", () => {
     const result = autoBuild([], { shape: "slow_burn", length: { tracks: 10 } });
     expect(result.tracks).toEqual([]);

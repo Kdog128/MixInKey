@@ -58,6 +58,14 @@ describe("bridgeCandidates", () => {
     expect(result[0].cost).toBeLessThan(result[1].cost);
   });
 
+  it("a pool copy without BPM/key doesn't hide the recs engine's complete copy of the same track", () => {
+    const result = bridgeCandidates(from, to, [
+      { track: track("same", null, null), source: "pool" as const },
+      { track: track("same", 124, "9A"), source: "recs" as const },
+    ]);
+    expect(result.map((c) => [c.track.spotify_id, c.source])).toEqual([["same", "recs"]]);
+  });
+
   it("drops tracks already in the set, duplicates and tracks without a Spotify id or BPM/key, and honours the limit", () => {
     const candidates = [
       { track: track("in-set", 124, "9A"), source: "pool" as const },

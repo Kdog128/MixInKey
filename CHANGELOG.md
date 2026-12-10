@@ -17,6 +17,17 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Native date pickers, select menus and scrollbars use their dark versions.
 - On a gig's Public feed card, **Show this gig on my public feed** is locked while a save is in flight. Unchecking it mid-save used to be undone when the save came back (from the review agent's `venues-3`).
 
+### AI picks and MCP review fixes (release)
+
+Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog128/MixInKey#102 and #65 (via #120) didn't cover. Those already fixed the deadline, the up-front key check, the refusal reason, the MCP header check and the re-ask `exclude`.
+
+#### Fixed
+
+- When Claude's list of picks has a mistake in it, Claude now gets the error and fixes the list, instead of the run ending with "Claude didn't submit any picks".
+- The MCP `recommend_next_tracks` tool no longer says a track has no BPM and key when MixInKey's cache has one and a lookup finds the other. The AI picks tool uses the same helper, preferring cached values.
+- AI picks find tracks in MixInKey's cache that mix on tempo, instead of sometimes getting only tracks at the wrong BPM.
+- Cached AI picks are kept apart by Track 1's name, artist and album, so picks checked without them (which could include a song mashed into Track 1) aren't reused for a request that has them.
+
 ### Migrations safe to re-run (release)
 
 #### For developers

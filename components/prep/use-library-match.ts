@@ -6,6 +6,7 @@ import type { Gig, UpdateGigInput } from "@/lib/gigs/model";
 import { isOwned, matchLibrary, type LibraryMatch } from "@/lib/library/match";
 import { scanDirectory, scanFiles, type DirectoryHandle, type LibraryScan, type ScanProgress } from "@/lib/library/scan";
 import { forgetLibrary, lastLibrary, saveLibrary, type StoredLibrary } from "@/lib/library/store";
+import { scanPatch } from "@/lib/prep/scan";
 import { trackKey, type Track } from "@/lib/track";
 
 type PermissionedHandle = DirectoryHandle & { queryPermission?: (d: { mode: "read" }) => Promise<PermissionState>; requestPermission?: (d: { mode: "read" }) => Promise<PermissionState> };
@@ -132,16 +133,14 @@ export function useLibraryMatch(gig: Gig | null, tracks: readonly Track[], onSav
     [library, matches]
   );
 
-  // Save what this scan owns on the gig, when it differs from what the gig has.
+  // Save what this scan owns on the gig, when it differs from what the gig has (`scanPatch`).
   const gigId = gig?.id ?? null;
-  const storedOwned = gig?.prep.owned.join("\n") ?? "";
-  const storedAt = gig?.prep.scanned?.at ?? null;
+  const stored = gig?.prep ?? null;
   useEffect(() => {
-    if (!gigId || !onSave || !library || tracks.length === 0) return;
-    const owned = tracks.map(trackKey).filter((key, i, all) => all.indexOf(key) === i && isOwned(matches.get(key)));
-    if (owned.join("\n") === storedOwned && storedAt === library.scannedAt) return;
-    void onSave({ prep: { owned, scanned: { folder: library.folder, at: library.scannedAt, owned: owned.length, total: new Set(tracks.map(trackKey)).size } } }).catch(() => undefined);
-  }, [gigId, onSave, library, matches, tracks, storedOwned, storedAt]);
+    if (!gigId || !onSave || !library || !stored || tracks.length === 0) return;
+    const patch = scanPatch(stored, tracks.map(trackKey), (key) => isOwned(matches.get(key)), { folder: library.folder, at: library.scannedAt });
+    if (patch) void onSave({ prep: patch }).catch(() => undefined);
+  }, [gigId, onSave, library, matches, tracks, stored]);
 
   return { status, library, matches, lookup, canPickFolder, pickFolder, scanPicked, rescan, forget };
 }

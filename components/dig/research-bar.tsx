@@ -27,10 +27,12 @@ function ResearchLog({ run, id }: { run: ResearchRunView | null; id: string }) {
   const box = useRef<HTMLOListElement>(null);
   const lines = run?.log ?? [];
   const opened = useRef(false);
+  // Measured as the reader scrolls, not after new lines render: a batch of lines would push them out of "near the bottom".
+  const following = useRef(true);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    if (!opened.current || el.scrollHeight - el.scrollTop - el.clientHeight < 80) el.scrollTop = el.scrollHeight;
+    if (!opened.current || following.current) el.scrollTop = el.scrollHeight;
     opened.current = true;
   }, [lines.length]);
 
@@ -40,6 +42,10 @@ function ResearchLog({ run, id }: { run: ResearchRunView | null; id: string }) {
         ref={box}
         aria-label="Research log"
         tabIndex={0}
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
         className="scrollbar-hide max-h-56 overflow-y-auto rounded-xl border border-border bg-zinc-950/80 px-3 py-2 font-mono text-[11px] leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/40"
       >
         {lines.length === 0 ? (
