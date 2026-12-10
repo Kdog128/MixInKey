@@ -7,8 +7,9 @@
  * `supabase/migrations/2026120902*_cycle_*.sql`, Phase 2's
  * `20261209030500_dig_research_state.sql`, and the phases 10–18 track's
  * public gigs feed (`20261209050000_gig_feed.sql`), venues
- * (`20261209060000_venues.sql`) and mashup ideas
- * (`20261209070000_mashup_ideas.sql`) (same columns, defaults,
+ * (`20261209060000_venues.sql`), mashup ideas
+ * (`20261209070000_mashup_ideas.sql`) and the recs engine's reaction leases
+ * (`20261210020000_recs_reaction_locks.sql`) (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -342,6 +343,12 @@ export const MOCK_TABLES = {
     defaults: { id: uuid, note: value(""), created_at: now },
     references: { gig_id: gigRef("cascade"), setlist_id: { table: "setlists", column: "id", onDelete: "cascade" } },
     clientScoped: true,
+  },
+  // ─── Recs reaction leases (supabase/migrations/20261210020000_recs_reaction_locks.sql) ─
+  recs_reaction_locks: {
+    columns: ["client_id", "spotify_id", "token", "expires_at"],
+    primaryKey: ["client_id", "spotify_id"],
+    notNull: ["token", "expires_at"],
   },
 } satisfies Record<string, TableSchema>;
 
