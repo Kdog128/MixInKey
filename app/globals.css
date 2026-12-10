@@ -3,6 +3,8 @@
 @import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
+/* Short windows (a 1280×800 or 1280×720 laptop): tighter rows, e.g. the sidebar nav. */
+@custom-variant short (@media (max-height: 820px));
 
 @theme inline {
   --font-heading: var(--font-geist-sans), 'Geist Fallback';

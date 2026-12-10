@@ -16,9 +16,12 @@ import { getVisitorClientId } from "@/lib/visitor-id";
 import { COHESIVE_PANEL_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-/** Shared icon bubble — active nav items use the same purple ring + glow as page headers. */
+/**
+ * Shared icon bubble — active nav items use the same purple ring + glow as page headers.
+ * Rows shrink on short windows (`short:`, max-height 820 px, in globals.css) so every group fits a 1280×720 laptop.
+ */
 const NAV_ICON_WRAPPER_CLASS =
-  "flex size-8 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 ease-in-out [@media(max-height:760px)]:size-7";
+  "flex size-8 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 ease-in-out short:size-7";
 
 const NAV_ICON_ACTIVE_CLASS = cn(
   "border-[#a855f7]/60 nav-icon-active-surface",
@@ -61,7 +64,7 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
         className="pointer-events-none absolute left-full top-0 z-40 h-full w-10 bg-gradient-to-r from-black/40 to-transparent"
         aria-hidden="true"
       />
-      <div className="flex h-full flex-col items-center gap-1 p-3 group-hover/sidebar:items-stretch group-hover/sidebar:px-4 [@media(max-height:760px)]:py-2">
+      <div className="flex h-full flex-col items-center gap-1 p-3 group-hover/sidebar:items-stretch group-hover/sidebar:px-4 short:py-2">
         <Link
           href="/"
           aria-label="MixInKey home"
@@ -116,7 +119,7 @@ function NavGroup({
   const labelId = `nav-group-${label.toLowerCase()}`;
   return (
     <div role="group" aria-labelledby={labelId} className="flex w-full flex-col gap-0.5">
-      <div className="relative flex h-6 w-full items-end px-3 pb-1 [@media(max-height:760px)]:h-4">
+      <div className="relative flex h-6 w-full items-end px-3 pb-1 short:h-4">
         {divider && (
           <span
             className="absolute left-1/2 top-1/2 h-px w-6 -translate-x-1/2 bg-border transition-opacity duration-300 group-hover/sidebar:opacity-0"
@@ -141,7 +144,7 @@ function NavGroup({
             title={itemLabel}
             onClick={() => handleNavClick(href, pathname)}
             className={cn(
-              "group/nav flex w-full items-center rounded-lg border border-transparent bg-transparent px-2.5 py-1.5 transition-colors duration-300 ease-in-out [@media(max-height:760px)]:py-1",
+              "group/nav flex w-full items-center rounded-lg border border-transparent bg-transparent px-2.5 py-1 transition-colors duration-300 ease-in-out short:py-0.5",
               "justify-center gap-0 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3",
               !active && "group-hover/sidebar:group-hover/nav:bg-[#a855f7]/10"
             )}

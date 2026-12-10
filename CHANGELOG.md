@@ -4,6 +4,12 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Sidebar keeps room for Review (release)
+
+#### Fixed
+
+- The desktop sidebar stays on screen at 1440×900, 1280×800 and 1280×720 once Review, Festival Match and Settings join it. Rows are 4 px shorter, and the compact rows now start at 820 px tall instead of 760 px, so a 1280×800 laptop gets them too.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added
