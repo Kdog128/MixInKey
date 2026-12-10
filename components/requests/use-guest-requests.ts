@@ -28,6 +28,7 @@ export type RequestsStatus = "off" | "starting" | "live" | "needs-migration" | "
 
 const POLL_MS = 3000;
 const NOW_REFRESH_MS = 30_000;
+const PLAYED_RETRY_MS = 5_000;
 const OPEN_KEY = (sessionId: string) => `mixinkey:requests-open:${sessionId}`;
 
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -123,13 +124,18 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
   useEffect(() => {
     nowRef.current = now;
   });
+  // In the order they're made: an older write landing last would leave guests (and their taps) on the last track.
+  const [publishes] = useState(linkQueue);
   useEffect(() => {
     if (!token) return;
-    const publish = () => void visitorFetch(base, { method: "PUT", ...json({ now: nowRef.current }) }).catch(() => null);
+    const publish = () => {
+      const value = nowRef.current;
+      void publishes(() => visitorFetch(base, { method: "PUT", ...json({ now: value }) })).catch(() => null);
+    };
     publish();
     const id = window.setInterval(publish, NOW_REFRESH_MS);
     return () => window.clearInterval(id);
-  }, [token, base, nowKey]);
+  }, [token, base, nowKey, publishes]);
 
   const answered = useRef(new Set<string>());
   const position = now?.position ?? null;
@@ -155,13 +161,31 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
     };
   }, [token, base, position]);
 
-  // A request that's now playing is marked played, so the guest's page says so.
-  const marked = useRef(new Set<string>());
+  // A request that's now playing is marked played, so the guest's page says so. One that doesn't save is owed
+  // and tried again every `PLAYED_RETRY_MS`, even after the next track starts (the server keeps played over a late accept).
+  const saved = useRef(new Set<string>());
+  const owed = useRef(new Set<string>());
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!playingRequest || marked.current.has(playingRequest)) return;
-    marked.current.add(playingRequest);
-    void visitorFetch(`${base}/${playingRequest}`, { method: "PATCH", ...json({ status: "played" }) }).catch(() => null);
-  }, [base, playingRequest]);
+    if (playingRequest && !saved.current.has(`${base}/${playingRequest}`)) owed.current.add(`${base}/${playingRequest}`);
+    if (owed.current.size === 0) return;
+    let live = true;
+    let timer: number | undefined;
+    void Promise.all(
+      [...owed.current].map(async (path) => {
+        const res = await visitorFetch(path, { method: "PATCH", ...json({ status: "played" }) }).catch(() => null);
+        if (!res?.ok) return;
+        owed.current.delete(path);
+        saved.current.add(path);
+      })
+    ).then(() => {
+      if (live && owed.current.size > 0) timer = window.setTimeout(() => setRetry((n) => n + 1), PLAYED_RETRY_MS);
+    });
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [base, playingRequest, retry]);
 
   const decide = useCallback(
     async (id: string, status: "accepted" | "dismissed", score: number | null = null) => {
