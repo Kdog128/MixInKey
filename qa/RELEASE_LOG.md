@@ -69,3 +69,7 @@ The release agent's timestamped steps, blockers and judgment calls (Murmur agent
   - #125: build passes; gig-feed, prep and full-screen e2e 9/9.
   - Added a CHANGELOG entry for the review fixes now live.
 - **23:16** Post-merge check of #104 on production (read-only, fake token, phone): an expired `/request/<token>` page polls once in 16 s (was every 5 s), loads 0 cover images, renders no app nav, and sends no writes. `main` 5f34bca deploy is green.
+- **23:20** More merges: #91 (`dig_renumber` migration), #120 (recs chain, with `recs_golden` and `recs_record_reaction`), #69, #99 (the review agent's report), #105 (UI audit + design doc), then #100 (re-runnable migrations).
+  - #100: merged `main` in first. All 13 migrations apply twice cleanly (295/295), and the 3 new files were added to `check-schema.sql` (52 objects) and `docs/MIGRATIONS.md`.
+  - #108: #120 brought #65's re-ask `exclude` fix to `main`, so #108 drops its copy and now carries 4 fixes. Recs tests 337/337, build and AI picks e2e pass.
+  - #118, #125: merged `main`; tsc, lint, 1751 unit tests and build pass.

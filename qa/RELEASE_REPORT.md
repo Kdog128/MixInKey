@@ -13,11 +13,11 @@ The release agent (`mixinkey/release-cleanup`), 2026-12-10, 00:07–01:30 UTC so
 | PR | What | Status |
 | --- | --- | --- |
 | Kdog128/MixInKey#50 | Rescue AI picks + MCP server (stranded #28) | **Merged** 00:38 |
-| Kdog128/MixInKey#108 | The Macroscope findings on #50 that Kdog128/MixInKey#102 (another agent, merged) didn't cover: invalid `submit_picks`, the MCP tool's BPM/key merge, the paired-track cache key, `cache_pool` tempo, the re-ask `exclude` | Narrowed after #102; re-review requested 23:06 |
+| Kdog128/MixInKey#108 | The Macroscope findings on #50 that #102 and #65 (via #120) didn't cover: invalid `submit_picks`, the MCP tool's BPM/key merge, the paired-track cache key, `cache_pool` tempo | Ready to merge (re-narrowed after #120) |
 | Kdog128/MixInKey#98 | Venue e2e checks the room's recommendations again | **Merged** 23:00 (deploy green) (my documented review; Macroscope skipped it as test-only) |
-| Kdog128/MixInKey#100 | Every migration re-runnable; `test:db` applies twice; read-only `qa/db/check-schema.sql`; `docs/MIGRATIONS.md` | Ready to merge |
+| Kdog128/MixInKey#100 | Every migration re-runnable; `test:db` applies twice; read-only `qa/db/check-schema.sql`; `docs/MIGRATIONS.md` | **Merged** 23:2x |
 | Kdog128/MixInKey#104 | Dead guest links stop polling; no hidden app nav or artwork wall under full-screen guest/crowd pages | **Merged** 23:00 (deploy green) |
-| Kdog128/MixInKey#105 | `qa/UI_AUDIT.md` + `docs/DESIGN_SYSTEM.md` (docs only) | Needs 2 owner answers (card tint, logo gradient) |
+| Kdog128/MixInKey#105 | `qa/UI_AUDIT.md` + `docs/DESIGN_SYSTEM.md` (docs only) | **Merged**. #109's plain look is still open; if it merges, `docs/DESIGN_SYSTEM.md` §2.5 needs to follow it |
 | Kdog128/MixInKey#118 | Layout pass: phone rows that fit, no text on the artwork wall (UI-09, UI-10) | Ready to merge |
 | Kdog128/MixInKey#125 | Accessibility: text below AA 26% → 0.6% (desktop) and 35% → 0.2% (phone); focus ring 2.05 → 6.97:1; phone targets under 24 px 183 → 58; skip link; reduced motion | Ready to merge (Macroscope's one finding fixed, re-review passed) |
 | UI PR B1 (gradient/glow) | — | Dropped: the owner's Kdog128/MixInKey#109 does it |
@@ -47,7 +47,7 @@ Every PR above had a Macroscope review with no open findings, or my own document
 | #31's own 5 bare policies | High | Patch posted on #31 |
 | MCP `Bearer <token> extra` bypassed rate limits (Macroscope on #50) | High (cost) | #102 (merged) |
 | AI picks: invalid Camelot key → 500 after spending a run; invalid `submit_picks` ends the run; BPM dropped on partial lookups (Macroscope on #50) | High | #108 |
-| 6 more AI picks / MCP findings | Medium | deadline and usage race: #102 (merged); cache key, cache_pool, exclude: #108 |
+| 6 more AI picks / MCP findings | Medium | deadline and usage race: #102 (merged); exclude: #65 via #120 (merged); cache key and cache_pool: #108 |
 | Expired guest links poll forever (production crawl) | Low | #104 (merged) |
 | Hidden app nav in the tab order under full-screen guest/crowd pages; ~60 unseen cover images on a guest's phone | Medium (a11y, data) | #104 (merged) |
 | Sidebar would scroll at all 3 laptop sizes once #31 adds 3 items | Medium | Kdog128/MixInKey#93 (dedicated agent); my #96 closed in its favour |
@@ -59,14 +59,11 @@ Every PR above had a Macroscope review with no open findings, or my own document
 
 ## Migrations (the owner applies them; I applied none)
 
-In version order, each before merging its PR:
-1. Kdog128/MixInKey#31: `20261209040000_review_share`, `045000_festival_lookups`, `046000_accounts_claim`, `047000_share_scope_set_owner`, `080000_accounts_claim_all_tables`, `090000_backup_restore_replace`, `100000_taste_learned_patch`.
-2. Kdog128/MixInKey#91: `20261210000000_dig_renumber`.
-3. Kdog128/MixInKey#66 (the recs lab chain #66 → #97 → #101 → #106 → #111): `20261210010000_recs_golden`.
+**On `main` now (merged Dec 10):** `010000` … `070000`, plus `20261210000000_dig_renumber` (#91), `20261210010000_recs_golden` and `20261210020000_recs_record_reaction` (the recs chain, #120). All 13 apply twice cleanly in `pnpm test:db` (295/295 assertions).
 
-- #100 needs none.
-- To check production read-only at any time, paste `qa/db/check-schema.sql` into the SQL editor.
-- Already applied: `010000` … `070000`.
+To confirm production has every one, run `qa/db/check-schema.sql` (read-only; 52 objects) in the Supabase SQL editor.
+
+**Still pending:** Kdog128/MixInKey#31: `20261209040000_review_share`, `045000_festival_lookups`, `046000_accounts_claim`, `047000_share_scope_set_owner`, `080000_accounts_claim_all_tables`, `090000_backup_restore_replace` and `100000_taste_learned_patch`, in that order, before merging it. Their versions sort before the Dec 10 files above, which is fine: every file is independent and re-runnable.
 
 ## Env vars to set
 
@@ -106,7 +103,7 @@ A mock-mode preview of that integration build runs on this VM (port 3500, behind
 ## The 5 most valuable next steps
 
 1. **Merge #31** after applying its 7 migrations. It brings Review, Spotify sign-in, accounts and the Phase 8 security fixes, and repairs `main`'s e2e. Then #93 (sidebar). Then run Part 7: full mock e2e on `main` and a read-only production smoke of every page, including Review.
-2. **Merge the remaining release fixes** (#100, #108). #100 closes a real database risk, and #108 closes the AI picks gaps #102 left. #98, #104 and 23 of the review agent's fix PRs are merged.
-3. **Decide on #109's look** (it answers #105's two questions), merge #118 and the accessibility PR, then type scale (A) and components (B2) on top of #109.
+2. **Merge #108**, which closes the AI picks gaps #102 and #65 left. #100 (re-runnable migrations) is merged. #98, #104 and 23 of the review agent's fix PRs are merged.
+3. **Decide on #109's look**, merge #118 and #125, then do type scale (A) and components (B2) on top of whichever look you keep.
 4. **Recs quality:** have the recs agent land the one-per-artist and seed-exclusion fix with tests, and make the engine return picks for the mock catalog so mock QA covers recommendations.
 5. **Check production's schema against the files** (`qa/db/check-schema.sql`, read-only) after each migration batch, and once with `supabase db dump` + `BASELINE_SQL=… pnpm test:db`.

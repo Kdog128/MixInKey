@@ -3,8 +3,9 @@
 /**
  * Recommended Next on the Set Planner: one track to play after the last track
  * of the set, from the recommendation engine (`lib/recs/`, the same one behind
- * What's Next) with every track in the set excluded. The dice steps through
- * the engine's picks, then asks for more (`widen`, excluding every pick shown).
+ * What's Next) with every track in the set left out, in any release. The dice
+ * steps through the engine's picks, then asks for more (`widen`, excluding
+ * every pick shown).
  *
  * Key exports: `SetlistRecommendedNext`.
  */
@@ -21,8 +22,13 @@ import { cn } from "@/lib/utils";
 /** Energy Arc drags change the last track's BPM every frame: wait for the set to settle. */
 const REQUEST_DEBOUNCE_MS = 300;
 
+type SetSoFar = Array<Pick<SetlistTrack, "spotify_id" | "name" | "artist">>;
+
 interface NextTrackRequest {
   track2: NextTrackSeed;
+  /** Every track in the set: never suggested again, in any release. */
+  set_so_far: SetSoFar;
+  /** Picks already shown, on a re-roll. */
   exclude_spotify_ids: string[];
   widen?: boolean;
 }
@@ -45,14 +51,15 @@ function lastTrackCamelot(track: SetlistTrack): string | null {
 
 interface SetlistRecommendedNextProps {
   lastTrack: SetlistTrack;
-  excludeIds: string[];
+  /** The whole set, which picks never repeat. */
+  setTracks: SetSoFar;
   onAdd: (track: NextTrackPick) => void;
   adding?: boolean;
 }
 
 export function SetlistRecommendedNext({
   lastTrack,
-  excludeIds,
+  setTracks,
   onAdd,
   adding = false,
 }: SetlistRecommendedNextProps) {
@@ -66,16 +73,17 @@ export function SetlistRecommendedNext({
 
   const camelot = lastTrackCamelot(lastTrack);
   const { spotify_id, name, artist, album, bpm } = lastTrack;
-  const excludeKey = useMemo(() => [...excludeIds].sort().join(","), [excludeIds]);
+  // A stable key, so reordering the set (or a new array of the same tracks) doesn't refetch.
+  const setKey = useMemo(
+    () => JSON.stringify(setTracks.map(({ spotify_id, name, artist }) => ({ spotify_id, name, artist })).sort((a, b) => a.spotify_id.localeCompare(b.spotify_id))),
+    [setTracks]
+  );
   const request = useMemo<NextTrackRequest | null>(
     () =>
       spotify_id && camelot && bpm != null
-        ? {
-            track2: { spotify_id, camelot, bpm, name, artist, album },
-            exclude_spotify_ids: excludeKey ? excludeKey.split(",") : [],
-          }
+        ? { track2: { spotify_id, camelot, bpm, name, artist, album }, set_so_far: JSON.parse(setKey) as SetSoFar, exclude_spotify_ids: [] }
         : null,
-    [spotify_id, camelot, bpm, name, artist, album, excludeKey]
+    [spotify_id, camelot, bpm, name, artist, album, setKey]
   );
 
   /** Shows what `fetchPicks` returns for `forRequest`, unless a newer load has started since. */
@@ -180,7 +188,7 @@ export function SetlistRecommendedNext({
         <CompatibleTrackRow
           track={suggestion}
           from={lastTrack}
-          detail={<NextTrackEvidence reason={suggestion.reason} source={suggestion.source} links={suggestion.links} />}
+          detail={<NextTrackEvidence reason={suggestion.reason} source={suggestion.source} sources={suggestion.sources} links={suggestion.links} />}
           actions={
             <button
               type="button"
