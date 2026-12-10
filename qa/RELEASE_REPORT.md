@@ -19,7 +19,7 @@ The release agent (`mixinkey/release-cleanup`), 2026-12-10, 00:07–01:30 UTC so
 | Kdog128/MixInKey#104 | Dead guest links stop polling; no hidden app nav or artwork wall under full-screen guest/crowd pages | Ready to merge |
 | Kdog128/MixInKey#105 | `qa/UI_AUDIT.md` + `docs/DESIGN_SYSTEM.md` (docs only) | Needs 2 owner answers (card tint, logo gradient) |
 | Kdog128/MixInKey#118 | Layout pass: phone rows that fit, no text on the artwork wall (UI-09, UI-10) | Ready to merge |
-| Kdog128/MixInKey#125 | Accessibility: text below AA 26% → 0.6% (desktop) and 35% → 0.2% (phone); focus ring 2.05 → 6.97:1; phone targets under 24 px 183 → 58; skip link; reduced motion | Macroscope finding fixed; re-review pending |
+| Kdog128/MixInKey#125 | Accessibility: text below AA 26% → 0.6% (desktop) and 35% → 0.2% (phone); focus ring 2.05 → 6.97:1; phone targets under 24 px 183 → 58; skip link; reduced motion | Ready to merge (Macroscope's one finding fixed, re-review passed) |
 | UI PR B1 (gradient/glow) | — | Dropped: the owner's Kdog128/MixInKey#109 does it |
 | `murmur/release-docs` | README, ROADMAP "what's live", this report, log, handoff | Opened last, merge last |
 | Kdog128/MixInKey#90, #96 | Sidebar fit | Closed: superseded by the owner's #68 and the dedicated sidebar PR #93 |
