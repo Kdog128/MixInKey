@@ -19,7 +19,7 @@ The release agent (`mixinkey/release-cleanup`), 2026-12-10, 00:07–01:30 UTC so
 | Kdog128/MixInKey#104 | Dead guest links stop polling; no hidden app nav or artwork wall under full-screen guest/crowd pages | Ready to merge |
 | Kdog128/MixInKey#105 | `qa/UI_AUDIT.md` + `docs/DESIGN_SYSTEM.md` (docs only) | Needs 2 owner answers (card tint, logo gradient) |
 | Kdog128/MixInKey#118 | Layout pass: phone rows that fit, no text on the artwork wall (UI-09, UI-10) | Ready to merge |
-| UI PR D (`murmur/release-ui-a11y`) | Accessibility: contrast tokens, focus ring, tap targets, skip link | Being written by a helper |
+| Kdog128/MixInKey#125 | Accessibility: text below AA 26% → 0.6% (desktop) and 35% → 0.2% (phone); focus ring 2.05 → 6.97:1; phone targets under 24 px 183 → 58; skip link; reduced motion | Macroscope finding fixed; re-review pending |
 | UI PR B1 (gradient/glow) | — | Dropped: the owner's Kdog128/MixInKey#109 does it |
 | `murmur/release-docs` | README, ROADMAP "what's live", this report, log, handoff | Opened last, merge last |
 | Kdog128/MixInKey#90, #96 | Sidebar fit | Closed: superseded by the owner's #68 and the dedicated sidebar PR #93 |
@@ -86,7 +86,7 @@ In version order, each before merging its PR:
 1. `main`'s e2e suite is red (8 of 73) until #31 / #93 land, because #68's UI change outran its tests.
 2. What's Next can return 2 tracks by one artist, and a seed track (recs agent).
 3. In mock mode the recs engine returns no picks for any demo-catalog track. That hides What's Next, Recommended Next, venue recs and Dig refill from mock QA (recs track).
-4. Accessibility: secondary-text contrast, focus ring, tap targets (PR D in progress).
+4. Accessibility: fixed in #125 once merged. What's left is listed in #125 (e.g. 58 phone targets under 24 px in files other PRs own).
 5. UI consistency: type scale, button hierarchy, gradient and glow (PRs B1, C in progress; A and B2 not started).
 
 ## Stale branches you can delete

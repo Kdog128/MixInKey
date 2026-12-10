@@ -35,7 +35,7 @@ Owner's brief (Kdog128, 2026-12-10): get Kdog128/MixInKey (Next.js 16, Supabase,
 | 3.2 Review in nav | Arrives with #31. With #93, Review is a gig-page tab after Perform (dimmed until #31 lands). |
 | 3.3 Recs quality | Repro and tests posted on Kdog128/MixInKey#66. The recs agent is active in `lib/recs`. If it's idle 6+ h, fix it yourself (≤ 1 track per artist; never a seed or set track) in `murmur/release-fix-recs-diversity`. |
 | 3.4 Production crawl | Done (read-only). Two bugs, fixed in Kdog128/MixInKey#104. |
-| 4 UI | Audit and design doc in Kdog128/MixInKey#105. Layout pass Kdog128/MixInKey#118 is **ready to merge**. A helper is writing PR D (accessibility, `murmur/release-ui-a11y`). PR B1 (gradient/glow) is dropped: the owner's own Kdog128/MixInKey#109 "Calmer look" does it and more (no gradient even on titles). PR A (type & spacing) and B2 (components) wait for #109 to land. |
+| 4 UI | Audit and design doc in Kdog128/MixInKey#105. Layout pass Kdog128/MixInKey#118 is **ready to merge**. Accessibility pass Kdog128/MixInKey#125 (Macroscope's one finding fixed; re-review requested 02:02). PR B1 (gradient/glow) is dropped: the owner's own Kdog128/MixInKey#109 "Calmer look" does it and more (no gradient even on titles). PR A (type & spacing) and B2 (components) wait for #109 to land. |
 | 5 Phase 8 | Being finished in #31 by its own agent (pushing within the last hour). Take over only if nobody has pushed to `murmur/phase-8-hardening` for 2+ hours. |
 | 6.1 PR #1 | Already merged/closed. |
 | 6.2 Stale branches | List below. |
@@ -53,6 +53,7 @@ Owner's brief (Kdog128, 2026-12-10): get Kdog128/MixInKey (Next.js 16, Supabase,
 | Kdog128/MixInKey#105 | `murmur/release-ui-audit` | `qa/UI_AUDIT.md`, `docs/DESIGN_SYSTEM.md` | Waiting on #109's direction for §2.5 |
 | Kdog128/MixInKey#108 | `murmur/release-fix-ai-picks-review` | The 9 Macroscope findings on #50 | Ready to merge |
 | Kdog128/MixInKey#118 | `murmur/release-ui-layout` | Layout pass (UI-09, UI-10) | Ready to merge |
+| Kdog128/MixInKey#125 | `murmur/release-ui-a11y` | Accessibility pass (UI-01, 03, 06, 16, 17) | Finding fixed; waiting on Macroscope's re-run |
 | (this branch) | `murmur/release-docs` | `qa/RELEASE_LOG.md`, this file; later the README/CHANGELOG/ROADMAP refresh and `qa/RELEASE_REPORT.md` | Not opened yet |
 
 Merged: Kdog128/MixInKey#50. Closed: Kdog128/MixInKey#90 (superseded by #68), Kdog128/MixInKey#96 (superseded by #93).
