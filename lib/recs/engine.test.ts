@@ -7,7 +7,7 @@ import { resetUsage } from "@/lib/recs/ai/usage";
 import { getRecommendations } from "@/lib/recs/engine";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
-import { blendScore, bpmFit, energyFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, type NextTrackSeed } from "@/lib/recs/next-track";
+import { blendScore, bpmFit, energyFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, SOURCE_PRIORITY, type NextTrackSeed } from "@/lib/recs/next-track";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 const seedOf = (id: string): NextTrackSeed => {
@@ -94,6 +94,8 @@ describe("getRecommendations", () => {
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
     expect(result.sourcesUsed[0]).toBe("sets");
     for (const t of result.tracks) expect(t.sources[0]).toBe(t.source);
+    // Every source that found a returned track counts as used, not just each track's strongest.
+    expect(new Set(result.sourcesUsed)).toEqual(new Set(result.tracks.flatMap((t) => t.sources)));
   });
 
   it("next: an energy direction changes the order", async () => {
@@ -142,6 +144,7 @@ describe("getRecommendations", () => {
 
   it("next: blends in cached AI picks, crediting the AI on a track the engine found too", async () => {
     const seed = seedOf(TRACK_2.id);
+    const engineOnly = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR }, count: 10 }, options);
     await agentRecommend(
       {
         seeds: [{ spotify_id: seed.spotify_id, name: seed.name!, artist: seed.artist!, camelot: seed.camelot, bpm: seed.bpm }],
@@ -152,6 +155,20 @@ describe("getRecommendations", () => {
     );
     const result = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR }, count: 10 }, options);
     expect(result.tracks.some((t) => t.sources.includes("agent"))).toBe(true);
+    // Whichever pick wins a merge, the engine's evidence (tracklist and Beatport links, label) stays.
+    for (const before of engineOnly.tracks) {
+      const after = result.tracks.find((t) => t.spotify_id === before.spotify_id);
+      if (!after) continue;
+      if (before.links) expect(after.links).toMatchObject(before.links);
+      if (before.label) expect(after.label).toBe(before.label);
+    }
+    // The pick's own source first (its reason is about that one), then the rest strongest first, so the
+    // two badges What's Next shows are the strongest evidence.
+    for (const t of result.tracks) {
+      expect(t.sources[0]).toBe(t.source);
+      const rest = t.sources.slice(1);
+      expect(rest).toEqual([...rest].sort((a, b) => SOURCE_PRIORITY.indexOf(a) - SOURCE_PRIORITY.indexOf(b)));
+    }
   });
 
   it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {
