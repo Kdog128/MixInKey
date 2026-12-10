@@ -229,9 +229,16 @@ describe("enrich", () => {
   });
 
   it("prefers an exact title anywhere in the results over a prefix match", () => {
-    const one = { ...umoya, name: "One", artist: "Amani Sol" };
-    const results = [result({ id: "longer", name: "One More Time" }), result({ id: "exact", name: "One" })];
+    const one = { ...umoya, name: "One", artist: "Amani Sol", durationSeconds: 300 };
+    const results = [result({ id: "longer", name: "One More Time", duration_ms: 320_000 }), result({ id: "exact", name: "One" })];
     expect(pickMatch(one, results)?.id).toBe("exact");
-    expect(pickMatch(one, [result({ id: "longer", name: "One More Time" })])?.id).toBe("longer");
+  });
+
+  it("takes a prefix match only when the lengths agree, so 'One' never becomes 'One More Time'", () => {
+    const one = { ...umoya, name: "One", artist: "Amani Sol", durationSeconds: 300 };
+    expect(pickMatch(one, [result({ id: "longer", name: "One More Time", duration_ms: 320_000 })])).toBeNull();
+    expect(pickMatch({ ...one, durationSeconds: null }, [result({ id: "longer", name: "One More Time", duration_ms: 300_000 })])).toBeNull();
+    const gypsy = { ...umoya, name: "Gypsy Woman She's Homeless", artist: "Amani Sol", durationSeconds: 301 };
+    expect(pickMatch(gypsy, [result({ id: "short-title", name: "Gypsy Woman", duration_ms: 300_000 })])?.id).toBe("short-title");
   });
 });

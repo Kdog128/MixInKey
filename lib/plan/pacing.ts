@@ -281,7 +281,8 @@ export function pacingAlerts(
   for (const run of longRuns(tracks, (t) => t.bpm ?? null, (b) => Math.max(...b) - Math.min(...b) <= window, thresholds.bpmMinutes, trailing)) {
     const slice = bpms.slice(run.from, run.to + 1) as number[];
     const [lo, hi] = [Math.min(...slice), Math.max(...slice)];
-    const tempoChange = (t: MixBadgeTrack) => t.bpm != null && (t.bpm < lo - thresholds.bpmWindow || t.bpm > hi + thresholds.bpmWindow);
+    // A tempo change is a track the run couldn't hold: with it, the span would pass the same limit detection uses.
+    const tempoChange = (t: MixBadgeTrack) => t.bpm != null && (t.bpm < hi - window || t.bpm > lo + window);
     alerts.push({
       id: `bpm-${run.from}`,
       kind: "bpm",

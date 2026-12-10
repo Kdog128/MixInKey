@@ -47,7 +47,9 @@ export function searchQuery(track: RekordboxTrack): string {
 /**
  * The result whose title (without version credits) matches and which shares
  * an artist word; null when none does. An exact title anywhere in the results
- * beats a prefix match ("One" is not "One More Time" when "One" is there too).
+ * wins. A title that only starts the other ("Gypsy Woman" for "Gypsy Woman
+ * She's Homeless") counts only when both lengths are known and agree within
+ * a few seconds, so "One" never becomes "One More Time".
  */
 export function pickMatch(track: RekordboxTrack, results: readonly TrackResult[]): TrackResult | null {
   const title = baseTitle(track.name);
@@ -58,11 +60,15 @@ export function pickMatch(track: RekordboxTrack, results: readonly TrackResult[]
     byArtist.find((result) => baseTitle(result.name) === title) ??
     byArtist.find((result) => {
       const candidate = baseTitle(result.name);
-      return candidate.startsWith(`${title} `) || title.startsWith(`${candidate} `);
+      const sameLength = track.durationSeconds != null && result.duration_ms > 0 && Math.abs(result.duration_ms / 1000 - track.durationSeconds) <= PREFIX_LENGTH_SLACK_S;
+      return sameLength && (candidate.startsWith(`${title} `) || title.startsWith(`${candidate} `));
     }) ??
     null
   );
 }
+
+/** How far apart (seconds) a prefix match's length may be from the Rekordbox track's. */
+const PREFIX_LENGTH_SLACK_S = 3;
 
 /** FNV-1a, 32-bit, base 36: a short, stable, browser-safe fingerprint (no crypto needed for an id). */
 function fingerprint(text: string): string {

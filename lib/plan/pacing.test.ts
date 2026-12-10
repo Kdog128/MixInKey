@@ -104,6 +104,15 @@ describe("BPM fatigue", () => {
     expect(live[0].from).toBe(5);
   });
 
+  it("a suggested tempo change actually breaks the run (the same span limit detection uses)", () => {
+    const flat = Array.from({ length: 6 }, (_, i) => t(`f${i}`, 120, "8A"));
+    const [alert] = pacingAlerts(flat).filter((a) => a.kind === "bpm");
+    // ±2 BPM means a 4 BPM span: 123 would still sit inside it, 125 wouldn't.
+    expect(alert.contrast?.({ bpm: 123, camelot: "8A" })).toBe(false);
+    expect(alert.contrast?.({ bpm: 125, camelot: "8A" })).toBe(true);
+    expect(alert.contrast?.({ bpm: 115, camelot: "8A" })).toBe(true);
+  });
+
   it("a wider window catches more", () => {
     expect(kinds(SET.slice(0, 4).concat(SET.slice(9)), { thresholds: { ...DEFAULT_THRESHOLDS, bpmWindow: 2, bpmMinutes: 20 } })).toContain("bpm");
   });
