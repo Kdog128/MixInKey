@@ -39,7 +39,8 @@ export function tapSender(send: (counts: ReactionCounts) => Promise<TapAnswer>, 
   let timer: ReturnType<typeof setTimeout> | null = null;
   let sending = false;
   let stopped = false;
-  let lastAnswer = Number.NEGATIVE_INFINITY;
+  /** No send before this (a second after the last answer, or the wait the server asked for). */
+  let notBefore = Number.NEGATIVE_INFINITY;
 
   const schedule = (ms: number) => {
     timer ??= setTimeout(() => void run(), ms);
@@ -48,7 +49,7 @@ export function tapSender(send: (counts: ReactionCounts) => Promise<TapAnswer>, 
   async function run() {
     timer = null;
     if (sending || stopped) return;
-    const wait = lastAnswer + gapMs - Date.now();
+    const wait = notBefore - Date.now();
     if (wait > 0) return schedule(wait);
     const counts = pending;
     pending = { ...EMPTY_COUNTS };
@@ -56,12 +57,13 @@ export function tapSender(send: (counts: ReactionCounts) => Promise<TapAnswer>, 
     sending = true;
     const answer = await send(counts);
     sending = false;
-    lastAnswer = Date.now();
+    const tooFast = "error" in answer && answer.retryAfterMs != null;
+    notBefore = Date.now() + Math.max(gapMs, tooFast ? answer.retryAfterMs! : 0);
     if (stopped) return;
-    if ("error" in answer && answer.retryAfterMs != null) {
-      // Too fast: these taps go with the next batch.
+    if (tooFast) {
+      // These taps go with the next batch; a timer a tap already set just waits for `notBefore`.
       pending = capped(counts, pending);
-      return schedule(Math.max(gapMs, answer.retryAfterMs));
+      return schedule(notBefore - Date.now());
     }
     onAnswer(answer);
     if (totalTaps(pending) > 0) schedule(gapMs);

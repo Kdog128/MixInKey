@@ -69,6 +69,28 @@ describe("tapSender", () => {
     expect(sent).toEqual([{ fire: 0, ice: 3, hands: 0 }]);
   });
 
+  it("waits out the server's Retry-After even when a tap has already set a timer", async () => {
+    vi.useFakeTimers();
+    const sendTimes: number[] = [];
+    let first = true;
+    const sender = tapSender(async () => {
+      sendTimes.push(Date.now());
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (first) {
+        first = false;
+        return { error: "That's a lot of tapping", retryAfterMs: 3000 };
+      }
+      return { reactions: { fire: 0, ice: 0, hands: 0 } };
+    }, () => {});
+    sender.tap("fire");
+    await vi.advanceTimersByTimeAsync(1250);
+    // A tap while the first batch is on its way sets the usual batch timer, sooner than the server's wait.
+    sender.tap("fire");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sendTimes).toHaveLength(2);
+    expect(sendTimes[1] - (sendTimes[0] + 100)).toBeGreaterThanOrEqual(3000);
+  });
+
   it("sends nothing more after stop", async () => {
     vi.useFakeTimers();
     const { send, received } = server();
