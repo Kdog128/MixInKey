@@ -11,10 +11,18 @@
 -- after the switch, gigs, Dig, Perform logging, sharing, venues, mashup ideas
 -- and the paid-call counters can't be read or written.
 --
--- Grants only, matching what the old defaults gave: tables with per-visitor
--- RLS policies (`to anon, authenticated`) to all three API roles; server-only
--- tables (RLS on, no policy) to service_role alone. RLS is unchanged and still
--- keeps visitors apart. No sequences are involved (every id is a uuid).
+-- Grants only, least privilege. Tables with per-visitor RLS policies (`to
+-- anon, authenticated`) go to all three API roles, as the old defaults gave;
+-- RLS is unchanged and still keeps visitors apart. Two exceptions are
+-- server-only for writes:
+--   * research_runs: visitors may read their runs, but only the server
+--     writes them. The Dig spend caps count these rows (lib/dig/caps.ts),
+--     and a queued run is picked up by the worker, so a visitor writing them
+--     directly with the public anon key could undo its counted spend or
+--     queue paid research past the caps. The old defaults allowed that.
+--   * server-only tables (RLS on, no policy): service_role alone.
+-- No sequences are involved (every id is a uuid). The app itself only uses
+-- service_role.
 -- Granting what a table already has is a no-op, so this is safe on a project
 -- that kept the old defaults, and safe to re-run.
 
@@ -24,7 +32,6 @@ grant select, insert, update, delete on table
   public.gig_bench_tracks,
   public.track_reactions,
   public.taste_profiles,
-  public.research_runs,
   public.perform_sessions,
   public.perform_events,
   public.guest_requests,
@@ -34,6 +41,11 @@ grant select, insert, update, delete on table
   public.venues,
   public.mashup_ideas
 to anon, authenticated, service_role;
+
+grant select on table public.research_runs to anon, authenticated, service_role;
+grant insert, update, delete on table public.research_runs to service_role;
+-- Writes it had from the old defaults, on a project that applied it before the switch.
+revoke insert, update, delete, truncate on table public.research_runs from anon, authenticated;
 
 grant select, insert, update, delete on table
   public.playlist_scan_cache,

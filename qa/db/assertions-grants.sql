@@ -22,7 +22,7 @@ select qa.ok(
    );
 
 select qa.ok(
-  'grants: anon and authenticated can read and write every table with a visitor policy',
+  'grants: anon and authenticated can read and write every table with a visitor policy, except research_runs',
   count(*) = 0,
   'missing on: ' || string_agg(distinct p.tablename, ', ')
 )
@@ -31,4 +31,15 @@ select qa.ok(
    and exists (
      select 1 from unnest(array['anon', 'authenticated']) r, unnest(array['select', 'insert', 'update', 'delete']) priv
       where not has_table_privilege(r, format('public.%I', p.tablename), priv)
+        and not (p.tablename = 'research_runs' and priv <> 'select')
    );
+
+-- The Dig spend caps count research_runs, and the worker runs queued ones: only the server writes them.
+select qa.ok(
+  'grants: visitors can read research_runs but not write them',
+  bool_and(has_table_privilege(r, 'public.research_runs', 'select'))
+  and not bool_or(has_table_privilege(r, 'public.research_runs', 'insert')
+                  or has_table_privilege(r, 'public.research_runs', 'update')
+                  or has_table_privilege(r, 'public.research_runs', 'delete'))
+)
+  from unnest(array['anon', 'authenticated']) r;
