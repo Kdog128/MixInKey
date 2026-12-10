@@ -30,7 +30,7 @@ export function WantedTracks({ tracks, onChange }: { tracks: WantedPick[]; onCha
   const key = (track: WantedPick) => track.spotify_id ?? `${track.artist}|${track.title}`;
   // The search sits inside the brief's <form>: Enter picks a track there, and must not submit the brief (that starts paid research).
   const keepEnterFromBrief = (e: KeyboardEvent) => {
-    if (cancelsBriefSubmit({ key: e.key, isComposing: e.nativeEvent.isComposing })) e.preventDefault();
+    if (cancelsBriefSubmit({ key: e.key, isComposing: e.nativeEvent.isComposing, inTextField: e.target instanceof HTMLInputElement })) e.preventDefault();
   };
 
   return (
