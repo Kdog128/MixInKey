@@ -119,7 +119,9 @@ export interface MergePlan {
 const FILLABLE = ["artwork_url", "release_date", "isrc", "popularity", "deezer_id", "duration_ms", "label"] as const;
 
 export function planMerge(group: CacheRow[]): MergePlan {
-  const [keep, ...rest] = [...group].sort((a, b) => rowScore(b) - rowScore(a));
+  // BPM/key first, whatever else the other rows have: the patch never copies BPM/key, and a kept row
+  // without them would take the recording out of the pool.
+  const [keep, ...rest] = [...group].sort((a, b) => Number(hasBpmKey(b)) - Number(hasBpmKey(a)) || rowScore(b) - rowScore(a));
   const patch: Partial<CacheRow> = {};
   for (const field of FILLABLE) {
     if (keep[field] != null && keep[field] !== "") continue;

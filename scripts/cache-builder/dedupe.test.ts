@@ -101,6 +101,12 @@ describe("duplicateGroups and planMerge", () => {
     expect(duplicateGroups([a, b, merged]).map((g) => g.map((r) => r.spotify_id))).toEqual([["a", "b"]]);
   });
 
+  it("keeps the only row with BPM/key even when the other scores higher on everything else", () => {
+    const complete = row("1790000002", "Song (2019 Master)", "X", { bpm: 124, camelot_label: "8A" });
+    const bare = row("0aL5jEWqfIwNDB3tdzyzH4", "Song - Extended Mix", "X", { genres: ["house"], artwork_url: "a", release_date: "2026", popularity: 90 });
+    expect(planMerge([bare, complete]).keep).toBe(complete.spotify_id);
+  });
+
   it("prefers BPM/key, then a Spotify id, then the canonical version", () => {
     expect(rowScore(spotifyRow)).toBeGreaterThan(rowScore(itunesRow));
     const extended = row("0aL5jEWqfIwNDB3tdzyzH4", "Cola - Extended Mix", "CamelPhat", { bpm: 122, camelot_label: "2B" });

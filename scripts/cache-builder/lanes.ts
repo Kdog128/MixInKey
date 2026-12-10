@@ -57,5 +57,7 @@ export function laneQuotas(size: number, lanes: readonly LaneName[]): Record<Lan
     const siblings = lanes.filter((other) => LANES[other].bucket === bucket).length;
     quotas[lane] = Math.round((size * BUCKET_MIX[bucket]) / total / siblings);
   }
+  // A tiny round rounds every share to 0; give it to the first lane rather than adding nothing.
+  if (size > 0 && lanes.length > 0 && lanes.every((lane) => quotas[lane] === 0)) quotas[lanes[0]] = size;
   return quotas;
 }

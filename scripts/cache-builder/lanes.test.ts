@@ -10,6 +10,12 @@ describe("laneQuotas", () => {
     expect(q.crowd).toBe(60);
   });
 
+  it("still adds tracks when the round is too small to split", () => {
+    const q = laneQuotas(2, LANE_NAMES);
+    expect(Object.values(q).reduce((a, b) => a + b, 0)).toBe(2);
+    expect(q.house).toBe(2);
+  });
+
   it("gives a --genres selection the whole round", () => {
     expect(laneQuotas(300, ["uk garage", "afro house"])).toMatchObject({ "uk garage": 150, "afro house": 150, house: 0, crowd: 0 });
   });

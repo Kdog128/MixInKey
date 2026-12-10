@@ -123,8 +123,10 @@ async function resolve(title: string, artist: string, pool: CacheRow[], analyze:
   const want = { title, artist };
   const genres = await artistGenres(primaryArtist(artist));
   const cached = pool.find((r) => r.title && r.artist && hasBpmKey(r) && sameRecording(want, { title: r.title, artist: r.artist }));
-  if (cached) {
-    return { spotify_id: cached.spotify_id, name: cached.title!, artist: cached.artist!, album: "", bpm: cached.bpm!, camelot: cached.camelot_label!, genres };
+  // Rows may carry only `musical_key` ("A minor"); the panel stores Camelot labels.
+  const cachedKey = cached ? parseMusicalKeyString(cached.camelot_label ?? cached.musical_key ?? "") : null;
+  if (cached && cachedKey) {
+    return { spotify_id: cached.spotify_id, name: cached.title!, artist: cached.artist!, album: "", bpm: cached.bpm!, camelot: cachedKey.label, genres };
   }
   const found = await findArtist(primaryArtist(artist));
   const versions = found ? (await artistCatalog(found.id, 10)).filter((t) => titleKey(t.title) === titleKey(title) && !rejectReason({ title: t.title, artist: t.artists.join(", ") })) : [];
@@ -194,6 +196,7 @@ export function assignBridgeTargets(seeds: PanelSeed[]): PanelSeed[] {
     const clashes = others.filter((o) => getKeyCompatibility(key, parseMusicalKeyString(o.track.camelot)!).type === "incompatible");
     const reachable = clashes.filter((o) => wheelDistance(s.track.camelot, o.track.camelot) <= 4);
     const target = reachable.find((o) => bpmGap(s.track.bpm, o.track.bpm) <= 0.1) ?? reachable[0] ?? clashes[0] ?? others[0];
+    if (!target) throw new Error(`No bridge target for "${s.track.name}": no other single seed resolved`);
     return { ...s, bridgeTo: target.track.spotify_id };
   });
 }
@@ -230,7 +233,8 @@ const toResult = (row: { spotify_id: string; title: string; artist: string; artw
 });
 
 export function panelProviders(state: BuilderState, pool: CacheRow[]): RecsProviders {
-  const usable = pool.filter(hasBpmKey);
+  // Merged duplicates (`canonical_id`) are out of production's pool, so out of the panel's too.
+  const usable = pool.filter((row) => hasBpmKey(row) && !row.canonical_id);
   const byId = new Map(pool.map((row) => [row.spotify_id, row]));
   const index = new RecordingIndex<CacheRow>();
   for (const row of usable) index.add({ title: row.title ?? "", artist: row.artist ?? "", isrc: row.isrc }, row);
@@ -363,7 +367,7 @@ export async function runPanel(
   const providers = panelProviders(state, pool);
   const byId = new Map(pool.map((row) => [row.spotify_id, row]));
   const nodes: BridgeGraphNode[] = pool.flatMap((row) => {
-    const camelot = hasBpmKey(row) ? parseMusicalKeyString(row.camelot_label ?? row.musical_key ?? "") : null;
+    const camelot = hasBpmKey(row) && !row.canonical_id ? parseMusicalKeyString(row.camelot_label ?? row.musical_key ?? "") : null;
     return camelot && row.bpm ? [{ id: row.spotify_id, name: row.title ?? "", artist: row.artist ?? "", image: null, bpm: row.bpm, camelot }] : [];
   });
   const tracks = new Map(seeds.flatMap((s) => [s.track, ...(s.paired ? [s.paired] : [])]).map((t) => [t.spotify_id, t]));
