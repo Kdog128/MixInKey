@@ -263,10 +263,16 @@ export function panelProviders(state: BuilderState, pool: CacheRow[]): RecsProvi
       return new Map(ids.flatMap((id) => (byId.get(id)?.genres?.length ? [[id, byId.get(id)!.genres!] as const] : [])));
     },
     publicPlaylists: (query) => remember(state, `playlists:${foldText(query)}`, () => scanPublicPlaylists(query).catch(() => [])),
+    // Sources the panel doesn't model: they need live research or Spotify's catalogue, not the cache.
     ownPlaylists: async () => null,
     djSets: async () => [],
     beatportCharts: async () => null,
     beatportReleases: async () => new Map(),
+    labelTracks: async () => [],
+    remixesBy: async () => [],
+    newReleases: async () => [],
+    // Panel requests carry no vibe, so the engine never asks for audio energy.
+    energies: async () => new Map(),
     async searchTrack(title, artist) {
       const cached = index.find({ title, artist });
       if (cached?.title && cached.artist) return toResult({ ...cached, title: cached.title, artist: cached.artist });
