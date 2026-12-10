@@ -16,6 +16,11 @@
  * refused session create drops its whole entry — so one bad entry can't
  * block the rest.
  *
+ * When this browser's storage refuses a write (full, or blocked), the outbox
+ * is kept in memory for the page view instead, so the log still uploads and
+ * `saved` still means the server has it; only a reload before the upload
+ * loses it.
+ *
  * Pure apart from the injected `store` and `send`. Used by
  * `lib/perform/use-perform-log.ts`. Key exports: `flushOutbox`, `enqueue`,
  * `pendingCount`, `readOutbox`, `writeOutbox`, `OUTBOX_KEY`, `Outbox`,
@@ -50,7 +55,12 @@ export interface OutboxStore {
   write(outbox: Outbox): void;
 }
 
+/** Outboxes a storage refused to hold, by storage (this page view only). */
+const unsaved = new WeakMap<object, Outbox>();
+
 export function readOutbox(storage: Pick<Storage, "getItem">): Outbox {
+  const held = unsaved.get(storage);
+  if (held) return held;
   try {
     const parsed: unknown = JSON.parse(storage.getItem(OUTBOX_KEY) ?? "{}");
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Outbox) : {};
@@ -63,8 +73,10 @@ export function writeOutbox(storage: Pick<Storage, "setItem" | "removeItem">, ou
   try {
     if (Object.keys(outbox).length === 0) storage.removeItem(OUTBOX_KEY);
     else storage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
+    unsaved.delete(storage);
   } catch {
-    // Storage full or blocked: the log for this page view is best effort.
+    // Storage full or blocked: hold it in memory so this page view still uploads it.
+    unsaved.set(storage, outbox);
   }
 }
 

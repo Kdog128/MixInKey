@@ -61,6 +61,29 @@ describe("outbox", () => {
     expect(readOutbox(fake)).toEqual({});
   });
 
+  it("still uploads what a full storage refused, and says saved only once the server has it", async () => {
+    const stored = new Map<string, string>();
+    const full = {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: () => {
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      },
+      removeItem: (k: string) => void stored.delete(k),
+    };
+    const store = { read: () => readOutbox(full), write: (next: Outbox) => writeOutbox(full, next) };
+    store.write(enqueue(store.read(), SESSION, { create, events: [event(1), event(2)] }));
+    expect(pendingCount(store.read())).toBe(3);
+
+    const offline = api(() => new Error("offline"));
+    expect(await flushOutbox(store, offline.send)).toBe("offline");
+    expect(pendingCount(store.read())).toBe(3);
+
+    const { calls, send } = api();
+    expect(await flushOutbox(store, send)).toBe("saved");
+    expect(calls).toEqual(["POST /api/perform/sessions", `POST /api/perform/sessions/${SESSION}/events ×2`]);
+    expect(store.read()).toEqual({});
+  });
+
   it("flushes in order: create, events in batches of 100 (with ISO times), then the end", async () => {
     const events = Array.from({ length: 150 }, (_, i) => event(i));
     const store = memory(enqueue({}, SESSION, { create, events, end: { ended_at: "2026-12-09T23:00:00.000Z" } }));
