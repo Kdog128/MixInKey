@@ -18,7 +18,8 @@ const track = { spotify_id: text(64), name: text(300), artist: text(300) };
 
 const requestSchema = z.object({
   seeds: z
-    .array(z.object({ ...track, camelot: text(12), bpm: z.number().positive().max(300) }))
+    // A bad key would only fail in verification, after the run is paid for.
+    .array(z.object({ ...track, camelot: text(12).refine((c) => parseMusicalKeyString(c) != null), bpm: z.number().positive().max(300) }))
     .min(1)
     .max(5),
   paired_with: z
@@ -49,14 +50,9 @@ function visitorKey(request: NextRequest): string {
 export async function POST(request: NextRequest) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Send seeds with spotify_id, name, artist, camelot and bpm." }, { status: 400 });
+    return NextResponse.json({ error: "Send seeds with spotify_id, name, artist, a Camelot key (e.g. 8A) and bpm." }, { status: 400 });
   }
   const { cached_only: cachedOnly, ...agentRequest } = parsed.data;
-  // A key grading can't parse would fail the run after it's paid for: refuse it first.
-  const badKey = agentRequest.seeds.find((s) => !parseMusicalKeyString(s.camelot));
-  if (badKey) {
-    return NextResponse.json({ error: `Invalid Camelot key: ${badKey.camelot}` }, { status: 400 });
-  }
 
   if (cachedOnly) {
     return NextResponse.json((await cachedAgentPicks(agentRequest)) ?? { status: "ok", picks: [], cached: false });

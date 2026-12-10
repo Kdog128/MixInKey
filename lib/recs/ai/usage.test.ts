@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentConfig, reserveRun } from "@/lib/recs/agent/guardrails";
-import { resetUsage, takeDailyRun } from "@/lib/recs/ai/usage";
+import { resetUsage, takeDailyRun, tryDailyRun } from "@/lib/recs/ai/usage";
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+// A shared counter whose answers arrive out of order: the visitor's (at its cap) after another call's failure.
+const { rpc } = vi.hoisted(() => ({
+  rpc: async (_name: string, { p_scope }: { p_scope: string }) => {
+    if (p_scope === "research") return { data: null, error: { message: "connection reset" } };
+    await new Promise((r) => setTimeout(r, 20));
+    return { data: false, error: null };
+  },
+}));
 vi.mock("@/lib/supabase", () => ({ createSupabaseServerClient: () => ({ rpc }) }));
 
 beforeEach(() => {
   vi.stubEnv("MOCK_APIS", "");
   vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("ANTHROPIC_API_KEY", "test");
   resetUsage();
-  rpc.mockReset();
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -18,25 +25,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("daily run caps on the shared counter", () => {
-  it("counts runs until the counter says the cap is reached", async () => {
-    rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: false, error: null });
-    expect(await takeDailyRun("scope", 1, { paid: true })).toBe(true);
-    expect(await takeDailyRun("scope", 1, { paid: true })).toBe(false);
+describe("daily run caps", () => {
+  it("says why each run was refused, and takeDailyRun answers yes/no", async () => {
+    expect(await tryDailyRun("agent:visitor:a", 5, { paid: true })).toBe("cap");
+    expect(await tryDailyRun("research", 5, { paid: true })).toBe("no_counter");
+    expect(await tryDailyRun("anything", 0)).toBe("cap");
+    expect(await takeDailyRun("agent:visitor:a", 5, { paid: true })).toBe(false);
   });
 
-  it("tells a capped visitor it's the cap while another request finds the counter down", async () => {
-    let release!: () => void;
-    const slow = new Promise<void>((resolve) => (release = resolve));
-    rpc.mockImplementation(async (_fn: string, { p_scope }: { p_scope: string }) => {
-      if (p_scope !== "agent:visitor:capped") return { data: null, error: { message: "connect timeout" } };
-      await slow;
-      return { data: false, error: null };
-    });
-    const config = { ...agentConfig(), provider: "anthropic" as const };
-    const capped = reserveRun("capped", config);
-    expect(await reserveRun("other", config)).toBe("unavailable");
-    release();
-    expect(await capped).toBe("visitor_cap");
+  it("reports a capped visitor as capped even when an overlapping call loses the counter", async () => {
+    const [paused] = await Promise.all([reserveRun("a", agentConfig()), tryDailyRun("research", 5, { paid: true })]);
+    expect(paused).toBe("visitor_cap");
   });
 });

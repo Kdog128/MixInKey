@@ -5,7 +5,7 @@
  * per seed + context in `next_track_cache` under `agent:v1:` keys.
  */
 import { aiConfig, effortOf, flag, int, type AiConfig, type Effort } from "@/lib/recs/ai/config";
-import { countDailyRun } from "@/lib/recs/ai/usage";
+import { tryDailyRun } from "@/lib/recs/ai/usage";
 import { isMockMode } from "@/lib/recs/mock/providers";
 import { createSupabaseServerClient } from "@/lib/supabase";
 
@@ -56,10 +56,10 @@ export async function reserveRun(visitorKey: string, config = agentConfig()): Pr
   if (!config.provider) return "unavailable";
   const paid = config.provider !== "mock";
   // Visitor first, so a capped visitor doesn't spend the global budget.
-  const visitor = await countDailyRun(`agent:visitor:${visitorKey}`, config.visitorDailyCap, { paid });
-  if (visitor) return visitor === "no_shared_counter" ? "unavailable" : "visitor_cap";
-  const global = await countDailyRun("agent:global", config.globalDailyCap, { paid });
-  if (global) return global === "no_shared_counter" ? "unavailable" : "global_cap";
+  const visitor = await tryDailyRun(`agent:visitor:${visitorKey}`, config.visitorDailyCap, { paid });
+  if (visitor) return visitor === "no_counter" ? "unavailable" : "visitor_cap";
+  const overall = await tryDailyRun("agent:global", config.globalDailyCap, { paid });
+  if (overall) return overall === "no_counter" ? "unavailable" : "global_cap";
   return null;
 }
 

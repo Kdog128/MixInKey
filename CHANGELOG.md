@@ -6,19 +6,23 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### AI picks and MCP review fixes (release)
 
-Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50.
+Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog128/MixInKey#102 didn't cover. #102 already fixed the deadline, the up-front key check, the refusal reason and the MCP header check.
 
 #### Fixed
 
 - Asking for AI picks again, when every pick is already listed in What's Next, now looks past those tracks. Before, it got the same cached answer and nothing new ever showed.
-- AI picks with a Track 2 key MixInKey can't read are refused up front. Before, the run went ahead, used one of the visitor's daily runs, and then failed with a server error.
-- AI picks stop at their time limit even when a source stalls while the picks are checked, and a failed check shows "AI picks failed" instead of a server error.
 - When Claude's list of picks has a mistake in it, Claude now gets the error and fixes the list, instead of the run ending with "Claude didn't submit any picks".
-- A track with its BPM in MixInKey's cache and its key from a lookup (or the other way round) is no longer dropped from AI picks, and the MCP `recommend_next_tracks` tool no longer says it has no BPM and key.
+- The MCP `recommend_next_tracks` tool no longer says a track has no BPM and key when MixInKey's cache has one and a lookup finds the other. The AI picks tool uses the same helper, preferring cached values.
 - AI picks find tracks in MixInKey's cache that mix on tempo, instead of sometimes getting only tracks at the wrong BPM.
 - Cached AI picks are kept apart by Track 1's name, artist and album, so picks checked without them (which could include a song mashed into Track 1) aren't reused for a request that has them.
-- A visitor who has used today's AI picks no longer sees "AI picks aren't set up on this server" when another request hits a database error at the same moment.
-- The MCP server refuses an `Authorization` header with extra text after the token (401). Before, such a request skipped the per-minute and daily limits.
+
+### Guest and crowd pages (release)
+
+#### Fixed
+
+- A guest page whose link was turned off or has expired stops asking the server every 5 seconds.
+- The request and party pages a guest opens from a QR, and the crowd screens, no longer load the app's artwork wall behind the page. On a guest's phone that's about 60 cover images nobody could see.
+- Keyboard users on those pages no longer tab through the app's hidden navigation first.
 
 ### AI picks and MCP server (recs part 3)
 
@@ -45,6 +49,20 @@ Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `m
 - **Save idea:** saves a match to a gig or a saved set, with a note. Ideas show as one card with both tracks, on the Mashups page and on the gig's page, with **Open in Studio** to build it.
 - Your cache's tracks are held to What's Next's bar too, so radio-stream uploads, untagged uploads and other genres don't show up.
 - Saving ideas needs the `20261209070000_mashup_ideas.sql` database update. Until it's applied, the finder works and the ideas cards say so.
+
+#### Fixed (after #37)
+
+- Removing two ideas quickly could bring the first one back. Both now stay removed.
+- Changing the mode or the track while a search was running could show results for the old one. The old search's results are dropped now.
+- An idea card showed the instrumental's key as where the shifted vocal lands. It now shows the vocal's actual key after the shift (e.g. 3B −1 → 8B over an 8A beat).
+- If Saved ideas failed to load, saving a new idea still left the error showing. The list now appears.
+- On a large cache, the finder asked Last.fm about tracks that could never match. It now looks up only tracks within 3 BPM and a fitting key, four at a time.
+- After you removed a saved idea, its match still said "Saved to …" and couldn't be saved again. It offers **Save idea** again.
+- An idea saved while Saved ideas was still loading could vanish when the list arrived. It stays.
+- Linking or unlinking a set on a gig now updates the gig's Mashup ideas right away, without a reload.
+- Cached tracks with a musical key but no Camelot label were never offered. Their key is read now.
+- A recommended track that's also in your cache gets the cache's genres, so it scores the shared-genre points it should.
+- With more than 39 candidates, the finder asked ReccoBeats for too many tracks at once and lost every energy reading, so known instrumentals could slip into vocal results. It asks 40 at a time now.
 
 ### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
 
