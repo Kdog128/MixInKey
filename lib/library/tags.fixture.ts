@@ -51,7 +51,14 @@ export function id3Tag(version: 2 | 3 | 4, frames: Uint8Array[], options: { flag
 }
 
 /** Unsynchronisation: a 0x00 after every 0xFF. */
-export const unsynchronise = (b: Uint8Array) => bytes(...[...b].map((x) => (x === 0xff ? [0xff, 0] : [x])));
+export function unsynchronise(b: Uint8Array): Uint8Array {
+  const out: number[] = [];
+  for (const x of b) {
+    out.push(x);
+    if (x === 0xff) out.push(0);
+  }
+  return Uint8Array.from(out);
+}
 
 export function id3v1(title: string, artist: string, album = ""): Uint8Array {
   const field = (s: string, n: number) => bytes(s.slice(0, n), zeros(n - Math.min(s.length, n)));
