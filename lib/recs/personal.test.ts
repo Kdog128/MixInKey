@@ -69,6 +69,17 @@ describe("reactions in the shared Krate model", () => {
     expect((await loadPersonalSignals(db, CLIENT)).songs).toEqual({});
   });
 
+  it("a 🧊 on another release of a song outranks an older 🔥 on this one", async () => {
+    await recordReaction(db, CLIENT, holdTheFloor, "fire");
+    await new Promise((resolve) => setTimeout(resolve, 2)); // newest first, by created_at
+    await recordReaction(db, CLIENT, { ...holdTheFloor, spotify_id: "hold-the-floor-extended", name: "Hold The Floor (Extended Mix)" }, "ice");
+    const signals = await loadPersonalSignals(db, CLIENT);
+    expect(personalLift(signals, { id: holdTheFloor.spotify_id, name: holdTheFloor.name, artist: holdTheFloor.artist, genres: [] })).toBe("iced");
+    // The browser's own record still wins for the releases it covers (it's this device's latest).
+    const browser = await loadPersonalSignals(db, CLIENT, { [holdTheFloor.spotify_id]: "fire" });
+    expect(personalLift(browser, { id: holdTheFloor.spotify_id, name: holdTheFloor.name, artist: holdTheFloor.artist, genres: [] })).toMatchObject({ lift: expect.any(Number) });
+  });
+
   it("undoes a reaction with the genres it was learned from, not the ones sent now", async () => {
     await recordReaction(db, CLIENT, holdTheFloor, "fire");
     // The card sends whatever genres it has today; the 🔥 was learned from "tech house".
