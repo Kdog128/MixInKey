@@ -1,6 +1,6 @@
 # Code review report: Dec 8–9 merges
 
-About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 244 are real and 4 are not. Reviewing the fixes turned up 5 more, including a Critical: deleting a gig refunded its paid research, so the Dig caps never bound. Every real Critical and High is either fixed in one of 59 small PRs into `main`, or handed to the agent whose PR changes that code. **Two fixes come with migrations you need to apply soon (see risk 1).** **Macroscope spend: $213.17** ($106.06 for the area reviews, $58.72 for reviewing the fixes, $48.39 for the report PR).
+About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 244 are real and 4 are not. Reviewing the fixes turned up 5 more, including a Critical: deleting a gig refunded its paid research, so the Dig caps never bound. Every real Critical and High is either fixed in one of 60 small PRs into `main`, or handed to the agent whose PR changes that code. **Two fixes come with migrations you need to apply soon (see risk 1).** **Macroscope spend: $215.36** ($106.06 for the area reviews, $59.72 for reviewing the fixes, $49.58 for the report PR).
 
 Triage of every finding: `qa/CODE_REVIEW.md`. How the review was run: `qa/REVIEW_LOG.md`. How to pick it up: `qa/REVIEW_HANDOFF.md`.
 
@@ -27,7 +27,7 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 
 ## What was fixed
 
-59 PRs into `main` fix 166 findings: all 3 Criticals, 14 Highs, 57 Mediums and 92 Lows. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the 2 narrower follow-ups still open above, answered on the PR. All are marked ready to merge once their latest review is clean. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
+60 PRs into `main` fix 169 findings: all 3 Criticals, 14 Highs, 57 Mediums and 95 Lows. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the 2 narrower follow-ups still open above, answered on the PR. All are marked ready to merge once their latest review is clean. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
 
 | PR | Fixes | What |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 | Kdog128/MixInKey#143 | api-2, api-4 | When saved sets failed to load, the gig page said "No saved sets yet", with no way to retry; with two linked sets, the second row's Perform this set opened the first. |
 | Kdog128/MixInKey#147 | api-11 | **Critical, cost.** Deleting a gig deleted its research runs, which are what the Dig spend caps count, so create, dig, delete, repeat never hit either cap. Runs now outlive their gig. Migration below. |
 | Kdog128/MixInKey#145 | api-10, api-10-f1 | The Dec 9 tables had no explicit grants. Since Supabase's Oct 30, 2026 change, that means 42501 on every Data API query, the server's included. The grants are now explicit, and `research_runs` is read-only for visitors so they can't undo counted spend. Migration below. |
+| Kdog128/MixInKey#151 | venues-1, venues-5 | On a gig's day, its tracklist link field appeared only the next day though the feed already listed the set as past; gigs in different time zones were listed out of order. |
 | Kdog128/MixInKey#150 | studio-1-7, studio-1-10, studio-1-9, studio-1-8, studio-1-12 | A full browser storage quota broke stem separation, and every retry downloaded the model again. Saving stems read every cached track's audio (about 250 MB each) just to evict, and two tabs could keep more than 3. Stretched vocals could start silent, and a slower file load could replace a newer one. |
 | Kdog128/MixInKey#149 | studio-1-1, studio-1-2, studio-1-3, studio-1-4, studio-1-6 | Studio assist could suggest a vocal that ran past B's end, or past A's vocal, without counting double or half time. A drum intro near a track's end looped bars that don't exist, rendering silence. An echo-out and a loop roll on the same bar cancelled each other. |
 | Kdog128/MixInKey#148 | recs-1-1 | The shared provider limiter kept a slot forever when a task threw before returning a promise. Latent: today's callers pass async functions. |
@@ -82,7 +83,7 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 | Kdog128/MixInKey#110 | shared-2-4 | A remembered UI choice snapped back when browser storage was blocked or full. |
 | Kdog128/MixInKey#114 | dig-1-5, prep-1-7, dig-1-2, dig-2-12, dig-2-18 | Text folding dropped every non-Latin letter: Dig merged different Japanese, Chinese or Cyrillic tracks, the shared brief cache could reuse the wrong research, and the library match confused "東京 Love" with "大阪 Love". |
 | Kdog128/MixInKey#123 | perform-5-7 | `/perform` didn't render at all in a browser that blocks storage. |
-| Kdog128/MixInKey#128 | studio-2-9, studio-2-6, studio-2-4, studio-2-7, studio-2-8, studio-2-10, studio-2-11 | A crafted `/studio?task=` link crashed the Studio page; the mashup preview cut the vocal short at double or half time; dragging the vocal lagged the pointer; times read "3:60"; the RMX banner ignored hand corrections; Remove left a preview playing; a full storage broke RMX status. |
+| Kdog128/MixInKey#128 | studio-2-9, studio-2-6, studio-2-4, studio-2-7, studio-2-8, studio-2-10, studio-2-11, studio-1-11 | A crafted `/studio?task=` link crashed the Studio page; the mashup preview cut the vocal short at double or half time; dragging the vocal lagged the pointer; times read "3:60"; the RMX banner ignored hand corrections; Remove left a preview playing; a full storage broke RMX status. A preview finishing after the Studio closed started a loop nobody could stop. |
 | Kdog128/MixInKey#126 | plan-2-7, plan-2-1 | Keyboard users could get stuck in the Energy Arc when a track had no BPM, and the last node lost its ring and highlight. |
 | Kdog128/MixInKey#124 | plan-2-2, plan-2-3, plan-2-4, plan-2-6, plan-2-5 | The set length field couldn't be typed into, dragging the curve stuttered, a popularity slider did nothing, and "Reset to defaults" didn't reset after a full storage. |
 | Kdog128/MixInKey#122 | perform-5-6 | An ended set still showed a track Playing and one Next in the launcher's running order. |
@@ -116,6 +117,7 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
   - A table of the fix PRs that touch files #31 also changes. They don't overlap its hunks.
 - **Kdog128/MixInKey#109 and #93 (UI agents, rewriting the mobile nav):** `shared-2-3`. On landscape phones the More/Tools sheet runs off the top of the screen and can't be scrolled. A one-line fix is suggested on #109, which edits that exact line. #93 also deletes the `/prep` overview card, which resolves `prep-2-4`: a failed pool load showed "nothing to check yet".
 - **Kdog128/MixInKey#93 (release agent, restructuring the sidebar and moving the gig page into tabs):** `api-5` (Medium), where adding the venue to the brief remounts the details form and drops unsaved edits; and `api-8` (Low), where Studio opened from the nav isn't cross-origin isolated, so stem separation runs single-threaded until a reload. Both are in lines #93 (and #109) rewrite. Fixes and test ideas are [on #93](https://github.com/Kdog128/MixInKey/pull/93#issuecomment-7577151838).
+- **Kdog128/MixInKey#103 (refine gigs and venues, another agent):** `venues-2` (saving one venue form dropped the other's unsaved edits) is already fixed there: the forms are no longer keyed on `updated_at`.
 - **Kdog128/MixInKey#65 (carries the recs agent's engine to `main`):** 19 ranking findings in `lib/recs` (5 Medium, 14 Low). The recs agent owns ranking. First posted on Kdog128/MixInKey#34, which turned out to be closed. Kdog128/MixInKey#66 links to them. On that branch since: `recs-1-2`, `1-3`, `1-5` and `1-7` are fixed, `1-6` is gone (the sources run in parallel) and `1-8` is mostly covered. Five Lows are still open there (`recs-1-4`, `1-9`, `1-10`, `1-11`, `1-12`); [a status note on #65](https://github.com/Kdog128/MixInKey/pull/65#issuecomment-7578246358) lists each with its one-line fix.
 
 ## Dismissed
@@ -141,15 +143,15 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
    These must be fixed before that rescue merges.
 3. **The visitor id is the only credential.** `x-client-id` is a self-minted UUID with no secret behind it. RLS checks the same header, and `readVisitorClientId` also accepts `?client_id=` in URLs, where ids end up in logs and referrers. Anyone who learns an id has that visitor's data. Accounts (#31) are meant to fix this, which is why risk 1 matters.
 4. **Shared data anyone can write.** `/api/tracks/essentia` (older than this run) lets any caller store a BPM/key for any Spotify id in the shared cache that every visitor reads. #79 stops metadata overwrites but not readings. Pasted tracklists (#75) are also still shared by everyone, by design. Whether they should be is a product call.
-5. **Concurrency the database doesn't enforce.** Nothing stops two active research runs per gig (`dig-1-9`), and pool capacity (`dig-2-*`) and guest-request dedupe and caps (`perform-3-h8`, `h9`) are all check-then-write. Most of the review's race fixes use `updated_at` compare-and-swap in app code. The remaining ones need unique or partial indexes, which are migrations. They're deferred and listed in `qa/CODE_REVIEW.md`. 45 real findings remain open (5 Medium, 40 Low, including 2 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
+5. **Concurrency the database doesn't enforce.** Nothing stops two active research runs per gig (`dig-1-9`), and pool capacity (`dig-2-*`) and guest-request dedupe and caps (`perform-3-h8`, `h9`) are all check-then-write. Most of the review's race fixes use `updated_at` compare-and-swap in app code. The remaining ones need unique or partial indexes, which are migrations. They're deferred and listed in `qa/CODE_REVIEW.md`. 41 real findings remain open (5 Medium, 36 Low, including 2 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
 
 ## Spend
 
 | What | Reviews | KB billed | $ |
 | --- | ---: | ---: | ---: |
 | 22 area review PRs | 22 | 2,120.4 | 106.06 |
-| 59 fix PRs, every push re-reviewed | 115 | 1,174.4 | 58.72 |
-| Report PR Kdog128/MixInKey#99, every push | 38 | 967.0 | 48.39 |
-| **Total** | **175** | **4,261.8** | **213.17** |
+| 60 fix PRs, every push re-reviewed | 117 | 1,194.4 | 59.72 |
+| Report PR Kdog128/MixInKey#99, every push | 39 | 990.9 | 49.58 |
+| **Total** | **178** | **4,305.7** | **215.36** |
 
 All reviews ran in Balanced mode at $0.05/KB, with a $0.50 minimum per review. Each check run's "Billed Total" line gives the actual figure. Macroscope reviewed every PR on its own once the limit was raised, so I posted no `@macroscope-app review this PR` comments: on a PR it had already reviewed, a manual trigger would have billed a second review. Further pushes are billed only on the change since the last review, with the same $0.50 minimum; this table doesn't include the review of the commit that adds it. On Kdog128/MixInKey#132, Macroscope skipped the correctness check ("All code in this push has already been reviewed") and ran only its approvability check, which billed nothing. A `@macroscope-app review this PR` comment didn't start a review: the integration posts comments under Macroscope's own app identity.
