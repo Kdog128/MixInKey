@@ -7,10 +7,15 @@
  * `exportBackup` reads all of a visitor's rows (paged, so tables past the
  * API's row limit come out whole) into a `Backup`; a table the database
  * doesn't have yet is listed in `missing` instead of failing. `restoreBackup`
- * plans the restore (`plan.ts`), then — for `replace` — deletes the
- * visitor's rows children first, and inserts parents first. Supabase's API
- * has no transactions, so everything is validated and planned before the
- * first write; a database error part-way through is reported as is.
+ * plans the restore (`plan.ts`), then:
+ * - `replace` hands the whole plan to the `restore_backup_replace` database
+ *   function (20261209090000), which deletes and re-inserts in one
+ *   transaction: a refused row changes nothing, and gigs that come back keep
+ *   their feed publication, share links and venue. Without that migration,
+ *   replace answers "needs the database update" rather than risk a half-done
+ *   swap.
+ * - `merge` only adds rows, parents first, so it needs no transaction; a
+ *   database error part-way through leaves the rows already added.
  *
  * Also the visitor-wide `backup` share token (`lib/share-tokens.ts`):
  * `backupToken`, `revokeBackupToken`, `resolveBackupToken`.
@@ -25,7 +30,7 @@ import { planRestore, uniqueKey, type ExistingRows, type RestoreMode, type Table
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { currentShareToken, liveShareToken, resolveShareToken, revokeShareTokens, type DbFail } from "@/lib/share-tokens";
 
-type Db = Pick<SupabaseClient, "from">;
+type Db = Pick<SupabaseClient, "from" | "rpc">;
 type DbError = { code?: string; message: string };
 
 /** Rows per request (PostgREST's default cap is 1000). */
@@ -46,6 +51,7 @@ export class BackupError extends Error {
 }
 
 const NEEDS_MIGRATION = "Backup links need the database update. Downloading and restoring files still works.";
+const REPLACE_NEEDS_MIGRATION = "Replacing your data with a backup needs the database update. Merging it in still works.";
 
 const tokenFail: DbFail = (error, context) => {
   if (isMissingSchemaError(error)) {
@@ -148,21 +154,6 @@ async function readTaste(db: Db, clientId: string): Promise<BackupRow | null> {
   return (data as BackupRow | null) ?? null;
 }
 
-/** Deletes the visitor's rows, children first (set tracks through the visitor's sets). */
-async function wipe(db: Db, clientId: string, tables: readonly BackupTable[], setlistIds: readonly string[]): Promise<void> {
-  for (const table of [...tables].reverse()) {
-    if (table === "setlist_tracks") {
-      for (const ids of chunks(setlistIds, CHUNK)) {
-        const { error } = await db.from(table).delete().in("setlist_id", ids);
-        if (error) dbFail(error, `clear of ${table}`);
-      }
-      continue;
-    }
-    const { error } = await db.from(table).delete().eq("client_id", clientId);
-    if (error) dbFail(error, `clear of ${table}`);
-  }
-}
-
 /** Restores `backup` into the visitor's data (`merge` adds what's missing; `replace` swaps everything for the file). */
 export async function restoreBackup(db: Db, clientId: string, backup: Backup, mode: RestoreMode): Promise<RestoreResult> {
   const missing: BackupTable[] = [];
@@ -183,7 +174,24 @@ export async function restoreBackup(db: Db, clientId: string, backup: Backup, mo
 
   const plan = planRestore({ backup, clientId, mode, existing, taste, skipTables: missing });
   const present = BACKUP_TABLES.filter((table) => !missing.includes(table));
-  if (mode === "replace") await wipe(db, clientId, present, setlistIds);
+  if (mode === "replace") {
+    // One transaction in the database (20261209090000_backup_restore_replace.sql):
+    // a refused row leaves the visitor's data as it was, and gigs that come back
+    // keep their feed publication, share links and venue.
+    const tables = Object.fromEntries(
+      present.map((table) => [table, table === "taste_profiles" ? (plan.taste ? [plan.taste] : []) : plan.inserts[table]])
+    );
+    const { error } = await db.rpc("restore_backup_replace", { p_client_id: clientId, p_tables: tables });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        warnMissingSchemaOnce("backup", error);
+        throw new BackupError(503, REPLACE_NEEDS_MIGRATION, "needs_migration");
+      }
+      console.error("[backup] replace restore failed:", error.message);
+      throw new BackupError(500, `The database refused the restore, so nothing was changed (${error.message}).`);
+    }
+    return { mode, tables: plan.counts, missing };
+  }
 
   for (const table of present) {
     if (table === "taste_profiles") {

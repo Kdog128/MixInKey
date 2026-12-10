@@ -20,7 +20,7 @@
  * routes and the Settings page. Key exports: `BACKUP_APP`, `BACKUP_VERSION`,
  * `BACKUP_TABLES`, `BackupTable`, `TABLE_SPECS`, `TableSpec`, `Backup`,
  * `BackupRow`, `parseBackup`, `emptyBackupData`, `MAX_BACKUP_BYTES`,
- * `MAX_TABLE_ROWS`, `MAX_TOTAL_ROWS`, `TABLE_LABELS`.
+ * `MAX_TABLE_ROWS`, `MAX_TOTAL_ROWS`, `TABLE_LABELS`, `NOT_NULL`.
  */
 import { z } from "zod";
 
@@ -204,12 +204,36 @@ const OVERRIDES: Partial<Record<BackupTable, z.ZodRawShape>> = {
   },
 };
 
+/**
+ * Columns the database declares NOT NULL, per table (the ones a backup row
+ * carries; `client_id` is set on restore). A row may leave them out (the
+ * column default applies) but not send null. Kept in step with the
+ * migrations by a test against the mock schema.
+ */
+export const NOT_NULL: Record<BackupTable, readonly string[]> = {
+  gigs: ["name", "brief", "brief_settings", "status", "pool_ordered", "prep", "created_at", "updated_at"],
+  setlists: ["name"],
+  setlist_tracks: ["spotify_id", "position"],
+  favorites: ["spotify_id"],
+  comparison_history: ["track1_spotify_id", "track2_spotify_id"],
+  gig_pool_tracks: ["gig_id", "position", "title", "artist", "genres", "sources", "provider_data", "is_wildcard", "created_at", "updated_at", "locked"],
+  gig_bench_tracks: ["gig_id", "position", "title", "artist", "genres", "sources", "provider_data", "is_wildcard", "created_at", "updated_at", "origin"],
+  track_reactions: ["context", "reaction", "title", "artist", "track", "created_at"],
+  taste_profiles: ["answers", "learned", "export_settings", "created_at", "updated_at"],
+  perform_sessions: ["mode", "status", "plan", "settings", "started_at", "created_at", "updated_at"],
+  perform_events: ["session_id", "type", "at", "source", "payload", "created_at"],
+  guest_requests: ["kind", "status", "title", "artist", "created_at"],
+};
+
 function rowSchema(table: BackupTable) {
   const spec = TABLE_SPECS[table];
   const shape: Record<string, z.ZodType> = Object.fromEntries(spec.columns.map((column) => [column, z.unknown().optional()]));
   if (spec.id) shape.id = uuid;
   for (const ref of spec.refs) shape[ref.column] = ref.required ? uuid : uuid.nullable().optional();
   Object.assign(shape, OVERRIDES[table]);
+  for (const column of NOT_NULL[table]) {
+    shape[column] = shape[column].refine((value) => value !== null, { message: "can't be null" });
+  }
   // Unknown keys (client_id included) are dropped.
   return z.object(shape);
 }

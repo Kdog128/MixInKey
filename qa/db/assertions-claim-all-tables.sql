@@ -50,7 +50,7 @@ select qa.ok('claim all tables: the account''s feed wins, the device''s stays be
   (select token from public.gig_feeds where client_id = 'c1c1c1c1-0000-4000-8000-000000000001') = 'account-feed-token-0123456789'
   and (select (r #>> '{kept,gig_feeds}')::int from claim_all_result) = 1, '');
 select qa.ok('claim all tables: the gig''s publication follows it',
-  (select client_id from public.gig_publications) = 'c1c1c1c1-0000-4000-8000-000000000001'
+  (select p.client_id from public.gig_publications p join public.gigs g on g.id = p.gig_id where g.name = 'Device gig') = 'c1c1c1c1-0000-4000-8000-000000000001'
   and (select (r #>> '{moved,gig_publications}')::int from claim_all_result) = 1, '');
 select qa.ok('claim all tables: anon may not call the widened functions',
   not has_function_privilege('anon', 'public.client_data_counts(text)', 'execute')

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BACKUP_APP, BACKUP_VERSION, emptyBackupData, parseBackup, type Backup, type BackupRow, type BackupTable } from "@/lib/backup/format";
+import { BACKUP_APP, BACKUP_TABLES, BACKUP_VERSION, emptyBackupData, NOT_NULL, parseBackup, TABLE_SPECS, type Backup, type BackupRow, type BackupTable } from "@/lib/backup/format";
+import { MOCK_TABLES } from "@/lib/mock/db/schema";
 import { derivedId, mergeTaste, planRestore, uniqueKey, type ExistingRows } from "@/lib/backup/plan";
 
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -167,6 +168,15 @@ describe("planRestore", () => {
   });
 });
 
+describe("mergeTaste", () => {
+  it("keeps the visitor's learned signals when only their listening (Spotify / Last.fm) is filled", () => {
+    const mine = { answers: {}, learned: { artists: {}, styles: {}, notes: [], sets: null, listening: { spotify: { artists: ["Kayla Strand"], genres: ["house"] } } } };
+    const file = { answers: {}, learned: { artists: { "dex carrow": 2 }, styles: {}, notes: [], sets: null, listening: {} } };
+    expect(mergeTaste(mine, file).learned).toEqual(mine.learned);
+    expect(mergeTaste({ answers: {}, learned: { artists: {}, styles: {}, notes: [], sets: null, listening: {} } }, file).learned).toEqual(file.learned);
+  });
+});
+
 describe("parseBackup", () => {
   it("accepts a backup, drops unknown keys and client ids", () => {
     const result = parseBackup({ ...sample, data: { ...sample.data, gigs: [{ id: GIG, name: "Blue Light", client_id: "someone", extra: 1 }] } });
@@ -186,6 +196,21 @@ describe("parseBackup", () => {
     expect(parseBackup({ ...sample, data: { gigs: [{ id: "not-a-uuid", name: "x" }] } })).toMatchObject({ ok: false, error: expect.stringContaining("data.gigs.0.id") });
     expect(parseBackup({ ...sample, data: { track_reactions: [{ id: GIG, reaction: "love", title: "a", artist: "b" }] } })).toMatchObject({ ok: false });
     expect(parseBackup({ ...sample, data: { taste_profiles: [{}, {}] } })).toMatchObject({ ok: false, error: expect.stringContaining("more than one profile") });
+  });
+
+  it("refuses null in a NOT NULL column before anything is replaced (a gig's brief, a pool track's title)", () => {
+    expect(parseBackup({ ...sample, data: { ...sample.data, gigs: [{ id: GIG, name: "Blue Light", brief: null }] } })).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("data.gigs.0.brief"),
+    });
+    expect(parseBackup({ ...sample, data: { ...sample.data, gigs: [{ id: GIG, name: "Blue Light" }] } })).toMatchObject({ ok: true }); // left out: the default applies
+  });
+
+  it("knows every NOT NULL column the migrations declare for the backed-up columns", () => {
+    for (const table of BACKUP_TABLES) {
+      const notNull = (MOCK_TABLES[table] as { notNull?: readonly string[] }).notNull ?? [];
+      expect([...NOT_NULL[table]].sort(), table).toEqual(TABLE_SPECS[table].columns.filter((column) => notNull.includes(column)).sort());
+    }
   });
 
   it("caps the rows per table", () => {

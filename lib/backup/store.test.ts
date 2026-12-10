@@ -2,16 +2,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportBackup, restoreBackup } from "@/lib/backup/store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
-import { resetMockDb } from "@/lib/mock/db/store";
+import { mockDb, resetMockDb } from "@/lib/mock/db/store";
+import type { Backup } from "@/lib/backup/format";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 
-/** The mock DB, minus `tables` (they answer like PostgREST before a migration). */
-function withoutTables(db: SupabaseClient, tables: string[]): Pick<SupabaseClient, "from"> {
+/** The mock DB, minus `tables` (they answer like PostgREST before a migration), and minus `rpc` functions when asked. */
+function withoutTables(db: SupabaseClient, tables: string[], functions: string[] = []): Pick<SupabaseClient, "from" | "rpc"> {
   const missing = { data: null, error: { code: "42P01", message: "relation does not exist" } };
   const chain: Record<string, unknown> = new Proxy({}, { get: (_, key) => (key === "then" ? (resolve: (v: unknown) => void) => resolve(missing) : () => chain) });
-  return { from: ((table: string) => (tables.includes(table) ? chain : db.from(table))) as SupabaseClient["from"] };
+  const noFunction = { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+  return {
+    from: ((table: string) => (tables.includes(table) ? chain : db.from(table))) as SupabaseClient["from"],
+    rpc: ((fn: string, args?: object) => (functions.includes(fn) ? Promise.resolve(noFunction) : db.rpc(fn, args))) as SupabaseClient["rpc"],
+  };
 }
 
 beforeEach(() => {
@@ -47,5 +52,50 @@ describe("backup store without the database update", () => {
     expect(result.tables.favorites.added + result.tables.favorites.skipped).toBe(full.data.favorites.length);
     expect(result.tables.setlists.added).toBe(full.data.setlists.length);
     expect(result.tables.gigs).toEqual({ added: 0, skipped: 0 });
+  });
+});
+
+describe("replace restore is all or nothing (restore_backup_replace)", () => {
+  async function seeded() {
+    const db = createMockSupabaseClient();
+    const backup = await exportBackup(db, A);
+    const gig = backup.data.gigs[0];
+    const { data: venue } = await db.from("venues").insert({ client_id: A, name: "The Blue Light" }).select("id").single();
+    await db.from("gigs").update({ venue_id: (venue as { id: string }).id }).eq("id", gig.id as string);
+    await db.from("gig_publications").insert({ gig_id: gig.id, client_id: A, venue: "The Blue Light, SF" });
+    await db.from("share_tokens").insert({ token: "tracklist-link-kept-0123456789", client_id: A, gig_id: gig.id, scope: "tracklist" });
+    return { db, backup, gigId: gig.id as string, venueId: (venue as { id: string }).id };
+  }
+  const snapshot = () => JSON.stringify(mockDb().tables);
+
+  it("replaces the visitor's data with the file and keeps the feed, links and venue of gigs that come back", async () => {
+    const { db, backup, gigId, venueId } = await seeded();
+    await db.from("favorites").insert({ client_id: A, spotify_id: "added-after-the-export", name: "Extra" });
+    const result = await restoreBackup(db, A, backup, "replace");
+    expect(result.mode).toBe("replace");
+    const favorites = mockDb().tables.favorites.filter((f) => f.client_id === A).map((f) => f.spotify_id);
+    expect(favorites).not.toContain("added-after-the-export");
+    expect(favorites).toHaveLength(backup.data.favorites.length);
+    const tables = mockDb().tables;
+    expect(tables.gig_publications.find((p) => p.gig_id === gigId)?.venue).toBe("The Blue Light, SF");
+    expect(tables.share_tokens.some((t) => t.token === "tracklist-link-kept-0123456789")).toBe(true);
+    expect(tables.gigs.find((g) => g.id === gigId)?.venue_id).toBe(venueId);
+  });
+
+  it("a row the database refuses changes nothing", async () => {
+    const { db, backup } = await seeded();
+    const before = snapshot();
+    const bad: Backup = { ...backup, data: { ...backup.data, gigs: [...backup.data.gigs, { id: "9f000000-0000-4000-8000-000000000001", name: "Bad", brief: null }] } };
+    await expect(restoreBackup(db, A, bad, "replace")).rejects.toMatchObject({ status: 500, message: expect.stringContaining("nothing was changed") });
+    expect(snapshot()).toBe(before);
+  });
+
+  it("without the database update, replace is refused before anything is deleted; merge still works", async () => {
+    const { db, backup } = await seeded();
+    const before = snapshot();
+    const old = withoutTables(db, [], ["restore_backup_replace"]);
+    await expect(restoreBackup(old, A, backup, "replace")).rejects.toMatchObject({ status: 503, code: "needs_migration" });
+    expect(snapshot()).toBe(before);
+    expect((await restoreBackup(old, A, backup, "merge")).mode).toBe("merge");
   });
 });

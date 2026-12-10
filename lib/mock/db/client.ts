@@ -30,8 +30,9 @@
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
  *   `claim_research_run` (returns the claimed row in an array, like a
  *   `setof` function), `heartbeat_research_run` (boolean), and the share
- *   reads `shared_gig` / `shared_tracklist` (JSON or null), and the accounts
- *   claim functions from `claim.ts`. Unknown
+ *   reads `shared_gig` / `shared_tracklist` (JSON or null), the accounts
+ *   claim functions from `claim.ts`, and the backup's all-or-nothing
+ *   `restore_backup_replace` from `restore.ts` (async). Unknown
  *   functions answer PGRST202, like PostgREST before a migration is applied.
  *
  * Per-visitor tables trigger the lazy demo seed for every client_id the query
@@ -53,6 +54,7 @@ import {
   type TableSchema,
 } from "@/lib/mock/db/schema";
 import { CLAIM_RPC, RpcError } from "@/lib/mock/db/claim";
+import { restoreBackupReplace } from "@/lib/mock/db/restore";
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
 
 interface MockResult {
@@ -870,10 +872,11 @@ const RPC: Record<string, RpcFunction> = {
     };
   },
   ...CLAIM_RPC,
+  restore_backup_replace: (args: Row) => restoreBackupReplace(client as unknown as SupabaseClient, args),
 };
 
 function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {
-  return Promise.resolve().then((): MockResult => {
+  return Promise.resolve().then(async (): Promise<MockResult> => {
     const call = Object.hasOwn(RPC, fn) ? RPC[fn] : undefined;
     if (!call) {
       const error = {
@@ -885,7 +888,7 @@ function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {
       return { data: null, error, count: null, status: 404, statusText: STATUS_TEXT[404] };
     }
     try {
-      return { data: wire(call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
+      return { data: wire(await call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
     } catch (err) {
       if (!(err instanceof RpcError)) throw err;
       return { data: null, error: { message: err.message, code: err.code, details: null, hint: null }, count: null, status: 400, statusText: STATUS_TEXT[400] };
