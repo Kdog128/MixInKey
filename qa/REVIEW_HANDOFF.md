@@ -26,5 +26,5 @@ All 51 open fix PRs (`murmur/review-fix-*`; none merged yet) are marked ready to
 Backlog, by priority:
 1. The account/OAuth findings on Kdog128/MixInKey#31 (`pr31-*`) must be fixed before that rescue merges.
 2. `plan-3-3` (unmatched Rekordbox rows lost on Save) needs a `setlist_tracks` migration; it's on #31.
-3. The 3 follow-ups (`api-own-2-f1`, `perform-5-4-f1`, `-f2`) and the 9 open Mediums in `qa/CODE_REVIEW.md`; the races among them need unique or partial indexes (migrations).
+3. The 2 open follow-ups (`api-own-2-f1`, `perform-5-4-f1`) and the 9 open Mediums in `qa/CODE_REVIEW.md`; the races among them need unique or partial indexes (migrations).
 4. Tests and mock fixtures were never sent to Macroscope (about 20k lines); review them if wanted (about $25 more at $0.05/KB).
