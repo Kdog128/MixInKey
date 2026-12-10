@@ -1,0 +1,89 @@
+# Release handoff
+
+**This file is a self-contained prompt for whoever takes over the release (Claude Code, Codex, OpenCode, a human).** Read it top to bottom, then do "Exact next action". The timestamped history is in `qa/RELEASE_LOG.md`. Keep both current.
+
+## The job
+
+Owner's brief (Kdog128, 2026-12-10): get Kdog128/MixInKey (Next.js 16, Supabase, Vercel; live at mixinkey.vercel.app; pushing to `main` deploys) into a clean, fully merged, reviewed and working state while other agents finish. Parts:
+
+1. Rescue stranded work.
+2. Retroactive review. **Skipped by owner:** a separate review agent, `review-mixin-key-code`, owns it, and its comments count as review findings.
+3. Fix what's visibly broken on the live site.
+4. UI audit and cleanup.
+5. Finish Phase 8.
+6. Repo hygiene.
+7. Final verification and `qa/RELEASE_REPORT.md`.
+
+**Rules:**
+- Release agents can't merge (`gh pr merge` is blocked). Prepare each PR, then post "Ready to merge. Apply these migrations first: …" and the owner merges.
+- Never apply migrations to production. Files must be add-only and safe to re-run (`docs/MIGRATIONS.md`).
+- Never push to `main` or to another agent's active branch, never force-push, never touch `sf7x7_*`, never commit secrets or media.
+- Evidence goes through Murmur's upload. Every PR has a **Files changed** table and a CHANGELOG entry.
+- Force a Macroscope review with `@macroscope-app review this PR`; re-run all reviews with `@macroscope-app run all enabled reviews on the latest commit`.
+- Vercel previews are off for `murmur/**`, so test locally in mock mode and with read-only checks on production.
+
+## Status (01:10 UTC, `main` at ab1294e)
+
+| Part | State |
+| --- | --- |
+| 1.1 Phase 6+7 | In Kdog128/MixInKey#31 (phases 0–9 agent, active). Not mine. I commented about its sidebar overflow and its 5 unguarded policies (with a tested patch). |
+| 1.2 AI picks + MCP | **Merged** as Kdog128/MixInKey#50. Macroscope found 9 issues after the merge; a helper is fixing them in `murmur/release-fix-ai-picks-review` (PR pending). |
+| 1.3 Mashups | **Merged** as Kdog128/MixInKey#37, by another agent. |
+| 1.4 key-shift leftover | Nothing to rescue (content already on `main`). |
+| 2 Review | Skipped (owner). |
+| 3.1 Sidebar fits | The owner's Kdog128/MixInKey#68 regrouped and compacted the nav. Kdog128/MixInKey#96 keeps it fitting once #31's 3 items land and fixes the nav e2e tests. **Ready to merge.** |
+| 3.2 Review in nav | Arrives with #31 (Gigs group: Gigs → Prep → Perform → Review, per #68's structure). |
+| 3.3 Recs quality | Repro and tests posted on Kdog128/MixInKey#66. The recs agent is active in `lib/recs`. If it's idle 6+ h, fix it yourself (≤ 1 track per artist; never a seed or set track) in `murmur/release-fix-recs-diversity`. |
+| 3.4 Production crawl | Done (read-only). Two bugs, fixed in Kdog128/MixInKey#104. |
+| 4 UI | Audit and design doc in Kdog128/MixInKey#105 (two owner decisions inside). Helpers are writing PR D (accessibility, `murmur/release-ui-a11y`) and PR C (layout, `murmur/release-ui-layout`). PR A (type & spacing) and PR B (components; card tint needs the owner's answer on #105) aren't started. |
+| 5 Phase 8 | Being finished in #31 by its own agent (pushing within the last hour). Take over only if nobody has pushed to `murmur/phase-8-hardening` for 2+ hours. |
+| 6.1 PR #1 | Already merged/closed. |
+| 6.2 Stale branches | List below. |
+| 6.3 Migrations | Kdog128/MixInKey#100: every file re-runnable, `test:db` applies twice, `qa/db/check-schema.sql`, `docs/MIGRATIONS.md`. **Ready to merge.** |
+| 6.4 Docs | README / CHANGELOG / ROADMAP_COVERAGE update not started. Do it after #31 lands, so it describes what's actually live. |
+| 7 Final verification | Not started. |
+
+## My open PRs
+
+| PR | Branch | What | State |
+| --- | --- | --- | --- |
+| Kdog128/MixInKey#96 | `murmur/release-sidebar-room` | Sidebar room for 15 items; nav e2e for #68's groups | Ready to merge |
+| Kdog128/MixInKey#98 | `murmur/release-fix-e2e` | Venue e2e checks recommendations again | Macroscope correctness was skipped; re-requested |
+| Kdog128/MixInKey#100 | `murmur/release-hygiene` | Re-runnable migrations, schema check, `docs/MIGRATIONS.md` | Ready to merge |
+| Kdog128/MixInKey#104 | `murmur/release-fix-guest-pages` | Dead guest links stop polling; no app chrome under full-screen pages | Review pending |
+| Kdog128/MixInKey#105 | `murmur/release-ui-audit` | `qa/UI_AUDIT.md`, `docs/DESIGN_SYSTEM.md` | Needs the owner's 2 answers |
+| (this branch) | `murmur/release-docs` | `qa/RELEASE_LOG.md`, this file; later the README/CHANGELOG/ROADMAP refresh and `qa/RELEASE_REPORT.md` | Not opened yet |
+
+Merged: Kdog128/MixInKey#50. Closed: Kdog128/MixInKey#90 (superseded by #68).
+
+## Known conflicts between open PRs
+
+- #96 and #31 both edit `qa/e2e/navigation.test.mjs`. The second to merge adds Review (Gigs) and Festival Match + Settings (You) to the expected lists.
+- #100 and #31: clean textually. After both land, `pnpm test:db` fails on #31's 5 unguarded policies until #31 applies the patch I posted.
+- Deferred until #31 lands: untrack `tsconfig.tsbuildinfo` (it churns on every `tsc`), and add `.claude/**` to `vitest.config.mts`'s `exclude`. Both conflict with #31 today.
+
+## Stale branches (all commits in `main`, no open PR; the owner can delete them)
+
+`murmur/compat-dashboard`, `murmur/phase-0-baseline`, `murmur/phase-10-midi`, `murmur/phase-14-gig-feed`, `murmur/phase-16-mashups`, `murmur/phase-17-studio`, `murmur/phase-18-rmx`, `murmur/phase-18-rmx-build`, `murmur/phase-2-dig`, `murmur/phase-3-plan`, `murmur/phase-4-prep`, `murmur/phase-5-perform`, `murmur/recs-1-whats-next-fix`, `murmur/recs-2-spotify-playlists`, `murmur/recs-2b-sets-and-beatport`, `murmur/release-ai-picks-mcp`, `murmur/w/mixinkey/github/291210863/center-object`, `murmur/w/mixinkey/github/291210863/push-past-vercel-issues`.
+
+Also safe: `murmur/phase-11-key-shift` and `murmur/phase-13-venues`. Each has 1 commit not in `main`'s history, but merging either changes nothing. Not stale yet:
+- `murmur/phase-1-foundations`, `phase-6-review`, `phase-7-integrations`: carried by #31.
+- `recs-2a-quality`: 7 lines of recs log only.
+- `recs-3-agent-and-mcp`: Part 4, carried by Kdog128/MixInKey#65.
+- `macroscope-test` / `pre-scope` (PR #1) are fully in `main`.
+- `v0/yassinikeyan-2479-1d307ae8` (June, 7 commits, not murmur) is left alone.
+
+## How to run things
+
+- `pnpm install`. Mock-mode app: `pnpm build && MOCK_APIS=1 pnpm start -p <port>` (or `pnpm dev:mock`). `pnpm test`, `pnpm lint`, `npx tsc --noEmit`.
+- e2e against a build: `E2E_SERVER=start E2E_PORT=<port> pnpm test:e2e`, or single files with `node --test --test-global-setup=qa/e2e/server.mjs qa/e2e/<file>`.
+- `pnpm test:db` needs PostgreSQL 15 (`sudo apt-get install -y postgresql-15`).
+- The VM has 7 GB of RAM: run one `next build` at a time (`flock /home/murmur/build.lock …`).
+- Playwright: use a scratch dir outside the repo (`/home/murmur/pw`). Before desktop screenshots, `page.mouse.move(900, 450)`: the sidebar rail expands on hover, and Playwright's mouse starts over it.
+- Recs pair in mock mode: `/?a=mock-witch-doctor-mixed&b=mock-dont-believe-it` needs `/api/tracks/metadata` and `/api/spotify/features` stubbed in the browser (the recs fixtures aren't in `lib/mock`'s catalog).
+
+## Exact next action
+
+1. Check the helpers' PRs: `murmur/release-fix-ai-picks-review`, `murmur/release-ui-a11y`, `murmur/release-ui-layout`. Each needs a Macroscope review, fixes for findings, and a "Ready to merge" comment.
+2. Check Macroscope on #98 and #104, fix any findings, and post the merge-gate comments.
+3. When #31 merges: do the deferred hygiene; merge `main` into #96 if needed; refresh README / CHANGELOG / `qa/ROADMAP_COVERAGE.md`; run Part 7 (full mock e2e on `main`, read-only production smoke) and write `qa/RELEASE_REPORT.md`.
