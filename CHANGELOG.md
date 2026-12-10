@@ -4,6 +4,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Variety in What's Next (recs part 10)
+
+#### Changed
+
+- What's Next shows at most one track per artist. Two tracks by the same artist (or with a shared credit) no longer take two of the three slots.
+- The third pick is a **✨ wildcard**: the best track a different source found, or failing that one that takes the set a different way (say, an energy drop after two same-key picks). It's labelled, and its reason starts with "Wildcard". The first two stay the safest picks.
+
 ### Label & remixer graph in What's Next (recs part 9)
 
 #### Added

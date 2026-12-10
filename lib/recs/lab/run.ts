@@ -26,7 +26,7 @@ async function resolve(seed: GoldenSeed, providers: RecsProviders) {
   return { spotify_id: id, name: meta.name, artist: meta.artist, album: meta.album, bpm: analysis.bpm, camelot: analysis.camelot.label };
 }
 
-export async function runSeed(seed: GoldenSeed, providers: RecsProviders, count = GOLDEN_K + 2): Promise<SeedRun> {
+export async function runSeed(seed: GoldenSeed, providers: RecsProviders, count = GOLDEN_K): Promise<SeedRun> {
   const resolved = await resolve(seed, providers).catch(() => null);
   if (!resolved) return { seed_id: seed.id, resolved: null, picks: [], error: "Not found on Spotify, or no BPM and key yet." };
   const paired = seed.paired_with;

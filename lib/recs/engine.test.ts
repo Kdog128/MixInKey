@@ -112,10 +112,19 @@ describe("getRecommendations", () => {
     const [up, down] = await Promise.all([run("up"), run("down")]);
     // Seed energy 0.78. Build: Static Bloom 0.84, the John Summit remix 0.80, Pressure Point 0.90.
     // Cool down: Late Checkout 0.74 and Hold The Floor 0.62 lead.
-    expect(up.tracks.map((t) => t.name)).toContain("Pressure Point (Extended Mix)");
-    for (const t of up.tracks) expect(t.reason).toMatch(/^Lifts the energy · /);
+    for (const t of up.tracks.filter((t) => !t.wildcard)) expect(t.reason).toMatch(/^Lifts the energy · /);
     expect(down.tracks.slice(0, 2).map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)"]);
     for (const t of down.tracks.slice(0, 2)) expect(t.reason).toMatch(/^Brings the energy down · /);
+  });
+
+  it("variety: one track per artist, 2 safe picks and a labelled wildcard", async () => {
+    const result = await getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR } }, options);
+    const artists = result.tracks.flatMap((t) => t.artist.split(", "));
+    expect(new Set(artists).size).toBe(artists.length); // Late Checkout gives way: Static Bloom is Kilo Harbor too
+    expect(result.tracks.map((t) => Boolean(t.wildcard))).toEqual([false, false, true]);
+    // Static Bloom (9A, a boost) and the remix (8A, same key) leave Hold The Floor's energy drop (7A) as the new direction.
+    expect(result.tracks[2]).toMatchObject({ name: "Hold The Floor (Extended Mix)", compatibility: { type: "energy_drop" } });
+    expect(result.tracks[2].reason).toMatch(/^Wildcard · /);
   });
 
   it("sources: only the listed sources run", async () => {

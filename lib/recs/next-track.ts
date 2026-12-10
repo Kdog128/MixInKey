@@ -174,6 +174,8 @@ export interface NextTrackOptions {
   sources?: readonly NextTrackSource[];
   /** The DJ's 🔥/🧊 (`personal.ts`): lifts or drops verified picks after the bar. */
   personal?: PersonalSignals | null;
+  /** Return up to this many of the verified picks (default `count`), so the caller can choose among them (variety). */
+  pool?: number;
 }
 
 /**
@@ -1089,7 +1091,7 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
   await verify(run, byRound(mergeCandidates(lists)));
   run.picks = run.passing
     .sort((a, b) => b.quality - a.quality)
-    .slice(0, count)
+    .slice(0, Math.max(count, options.pool ?? count))
     .map(({ quality: _quality, ...pick }) => pick);
   await applyBeatportReleases(run, notes, defer);
   await fillArtwork(run);

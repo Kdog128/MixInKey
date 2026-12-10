@@ -157,6 +157,8 @@ const bridgeFetchInflight = new Map<string, Promise<BridgeTracksResponse>>();
 interface NextTrackResult {
   /** Owned per the browser's library scan (`lib/recs/library.ts`). */
   in_library?: boolean;
+  /** The list's wildcard (`lib/recs/variety.ts`). */
+  wildcard?: boolean;
   spotify_id: string;
   name: string;
   artist: string;
@@ -631,6 +633,7 @@ function NextTrackRow({
           sources={track.sources}
           links={track.links}
           inLibrary={track.in_library}
+          wildcard={track.wildcard}
         />
       </div>
       {feedback && (

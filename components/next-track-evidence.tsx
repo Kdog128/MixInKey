@@ -2,13 +2,14 @@
 
 /**
  * Why a recommendation engine pick (`lib/recs/`) was suggested: its one-line
- * reason, "In your library" when the DJ owns it, badges for the two strongest
+ * reason, "✨ wildcard" on the list's wildcard, "In your library" when the DJ owns it, badges for the two strongest
  * sources that found it (all of them on hover), and its source tracklist and
  * Beatport links. Shared by What's Next
  * and Bridge Tracks (`compatibility-card.tsx`) and the Set Planner's
  * Recommended Next (`setlist-recommended-next.tsx`).
  */
 import { Check, ExternalLink } from "lucide-react";
+import { WildcardBadge } from "@/components/dig/dig-track-row";
 import type { NextTrackPick, NextTrackSource } from "@/lib/recs/next-track";
 
 const SOURCE_BADGES: Record<NextTrackSource, string> = {
@@ -33,7 +34,10 @@ export function NextTrackEvidence({
   sources,
   links,
   inLibrary = false,
+  wildcard = false,
 }: Partial<Pick<NextTrackPick, "reason" | "source" | "sources" | "links">> & {
+  /** The list's wildcard (`lib/recs/variety.ts`): Dig's "✨ wildcard" chip. */
+  wildcard?: boolean;
   /** The DJ owns it (matched to the browser's library scan): an "In your library" chip before the source badges. */
   inLibrary?: boolean;
 }) {
@@ -46,10 +50,11 @@ export function NextTrackEvidence({
           {reason}
         </p>
       )}
-      {(inLibrary || badges.length > 0 || links?.tracklist || links?.beatport) && (
+      {(wildcard || inLibrary || badges.length > 0 || links?.tracklist || links?.beatport) && (
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {(inLibrary || badges.length > 0) && (
+          {(wildcard || inLibrary || badges.length > 0) && (
             <span className="inline-flex flex-wrap gap-1" title={all.length > badges.length ? `Found by ${all.join(", ")}` : undefined}>
+              {wildcard && <WildcardBadge />}
               {inLibrary && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-1.5 py-px text-[10px] font-semibold leading-tight text-emerald-300">
                   <Check className="size-2.5" strokeWidth={3} aria-hidden="true" />

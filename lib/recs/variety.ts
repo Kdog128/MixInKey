@@ -1,0 +1,51 @@
+/**
+ * Variety in a short list of picks: at most one track per artist, and every
+ * third slot a labelled wildcard, so What's Next shows 2 safe picks and 1
+ * wildcard. The wildcard is the best remaining pick found by a source not
+ * already in the list ("discovered differently"), else the best one whose key
+ * move differs from every pick so far (an energy drop after two same-key
+ * picks: it takes the set somewhere else). It gets `wildcard: true` and its
+ * reason starts with "Wildcard · ". With neither, the slot takes the next
+ * best, unlabelled. Pure; used by `engine.ts`.
+ */
+import { foldText, splitArtists } from "@/lib/recs/normalize";
+
+/** Every `WILDCARD_EVERY`th slot is a wildcard (What's Next: 2 safe + 1). */
+export const WILDCARD_EVERY = 3;
+
+interface Pick {
+  artist: string;
+  source: string;
+  reason: string;
+  compatibility?: { type: string };
+}
+
+/** `count` picks from `ranked` (best first): one per artist, with a wildcard in every third slot. */
+export function varied<T extends Pick>(ranked: readonly T[], count: number): Array<T & { wildcard?: true }> {
+  const seen = new Set<string>();
+  const distinct = ranked.filter((pick) => {
+    const artists = splitArtists(pick.artist).map(foldText);
+    if (artists.some((a) => seen.has(a))) return false;
+    artists.forEach((a) => seen.add(a));
+    return true;
+  });
+  const out: Array<T & { wildcard?: true }> = [];
+  const left = [...distinct];
+  while (out.length < count && left.length > 0) {
+    const slot = out.length + 1;
+    const sources = new Set(out.map((p) => p.source));
+    const moves = new Set(out.map((p) => p.compatibility?.type));
+    const fresh =
+      slot % WILDCARD_EVERY !== 0
+        ? -1
+        : [left.findIndex((p) => !sources.has(p.source)), left.findIndex((p) => p.compatibility && !moves.has(p.compatibility.type))].find((i) => i >= 0) ?? -1;
+    if (fresh >= 0) {
+      const [pick] = left.splice(fresh, 1);
+      out.push({ ...pick, wildcard: true, reason: `Wildcard · ${pick.reason}` });
+    } else {
+      // Not a wildcard slot, or nothing new to offer: the next best, unlabelled.
+      out.push(left.shift()!);
+    }
+  }
+  return out;
+}

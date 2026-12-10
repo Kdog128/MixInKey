@@ -11,7 +11,8 @@
  * ```
  *
  * Modes:
- * - `next`: tracks that mix out of the last seed (What's Next).
+ * - `next`: tracks that mix out of the last seed (What's Next): one per
+ *   artist, 2 safe picks and a labelled wildcard per 3 (`variety.ts`).
  * - `bridge`: tracks that mix out of `seeds[0]` and into `seeds[1]` (Bridge tracks).
  * - `set`: the next track for a set; `context.setSoFar` is excluded and the
  *   previous seed is treated as the paired track.
@@ -40,6 +41,7 @@ import {
 } from "@/lib/recs/next-track";
 import { trackKey } from "@/lib/recs/normalize";
 import { personalLift, type PersonalSignals } from "@/lib/recs/personal";
+import { varied } from "@/lib/recs/variety";
 import type { Defer, RecsProviders } from "@/lib/recs/providers";
 
 export type RecsMode = "next" | "bridge" | "set" | "bench";
@@ -75,6 +77,8 @@ export interface RecsRequest {
 export interface RankedTrack extends NextTrackPick {
   score: number;
   sources: RecsSource[];
+  /** The list's wildcard: found by a source the safe picks don't use (`variety.ts`). */
+  wildcard?: boolean;
 }
 
 export interface RecsResult {
@@ -183,6 +187,8 @@ async function nextFor(
           providers: options.providers,
           pairedWith,
           count,
+          // Twice as many to choose from, so one-per-artist and the wildcard don't leave gaps.
+          pool: count * 2,
           exclude,
           widen: context.widen,
           userToken: context.userToken,
@@ -200,9 +206,10 @@ async function nextFor(
     })),
   ]);
   const excluded = new Set(exclude);
-  const tracks = merge([(outcome?.tracks ?? []).map(ranked), ai.picks.filter(
-      (p) => !excluded.has(p.spotify_id) && personalLift(context.personal, { id: p.spotify_id, name: p.name, artist: p.artist, genres: [] }) !== "iced"
-    )]).slice(0, count);
+  const aiShown = ai.picks.filter(
+    (p) => !excluded.has(p.spotify_id) && personalLift(context.personal, { id: p.spotify_id, name: p.name, artist: p.artist, genres: [] }) !== "iced"
+  );
+  const tracks = varied(merge([(outcome?.tracks ?? []).map(ranked), aiShown]), count);
   return {
     tracks,
     sourcesUsed: sourcesOf(tracks),
