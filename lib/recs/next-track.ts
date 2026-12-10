@@ -701,12 +701,6 @@ function asRelease(run: Run, pick: Graded, release: BeatportRelease, notes: stri
   };
 }
 
-/**
- * The best `want` passing picks, each as its Beatport release when one is
- * known for that recording (`asRelease`). Releases are looked up only for
- * picks about to be shown; one Beatport rules out, or regrades below the next
- * best, gives way to it.
- */
 const artistsOf = (track: { artist: string }) => splitArtists(track.artist).map(foldText);
 
 /** Whether `track` shares a credited artist with any of `picks` (case and accents folded). */
@@ -722,33 +716,40 @@ function byDistinctArtists<T extends { artist: string; quality?: number }>(picks
   return kept;
 }
 
+/**
+ * The best `want` passing picks (one per artist when the run asks), each as
+ * its Beatport release when one is known for that recording (`asRelease`).
+ * Every passing pick is regraded with its cached release before choosing, so
+ * a correction that raises or sinks a pick decides its place; one Beatport
+ * rules out gives way to the next best. Paid research for releases not
+ * cached yet is scheduled only for the picks shown.
+ */
 async function releasedPicks(run: Run, want: number, notes: string[], defer?: Defer): Promise<NextTrackPick[]> {
-  const ranked = [...run.passing].sort((a, b) => b.quality - a.quality);
-  /** Every pick looked up so far, as its release; the choice is remade from all of them each round. */
-  const looked: Graded[] = [];
-  // Best first and, when the run asks, one per artist: regrading can reorder an artist's picks, and
-  // dropping one can free an artist for a pick that lost to it earlier.
-  const chosen = () => {
-    const best = [...looked].sort((a, b) => b.quality - a.quality);
-    return (run.onePerArtist ? byDistinctArtists(best) : best).slice(0, want);
+  const tracks = (picks: readonly Graded[]) => picks.map((p) => ({ title: p.name, artist: p.artist }));
+  const cached = await run.providers
+    .beatportReleases(tracks(run.passing), { defer, research: false })
+    .catch(() => new Map<string, BeatportRelease>());
+  const releaseOf = (pick: Graded) => {
+    const release = cached.get(trackKey(pick.name, pick.artist));
+    return release && sameRecording(pick.name, releaseTitle(release)) ? release : null;
   };
-  // Regrading can sink a chosen pick, so go on while the next one could still outrank the weakest chosen.
-  const outranks = (pick: Graded) => {
-    const picks = chosen();
-    return picks.length < want || pick.quality > picks[picks.length - 1].quality;
-  };
-  for (let next = 0; next < ranked.length && outranks(ranked[next]); ) {
-    const batch = ranked.slice(next, (next += Math.max(1, want - chosen().length)));
-    const releases = await run.providers
-      .beatportReleases(batch.map((p) => ({ title: p.name, artist: p.artist })), { defer })
-      .catch(() => new Map<string, BeatportRelease>());
-    for (const pick of batch) {
-      const release = releases.get(trackKey(pick.name, pick.artist));
-      const swapped = release && sameRecording(pick.name, releaseTitle(release)) ? asRelease(run, pick, release, notes) : pick;
-      if (swapped) looked.push(swapped);
-    }
-  }
-  return chosen().map(shown);
+  const left: Array<{ pick: Graded; why: string[] }> = [];
+  const looked = run.passing.flatMap((pick) => {
+    const release = releaseOf(pick);
+    if (!release) return [pick];
+    const why: string[] = [];
+    const swapped = asRelease(run, pick, release, why);
+    if (!swapped) left.push({ pick, why });
+    return swapped ? [swapped] : [];
+  });
+  const best = looked.sort((a, b) => b.quality - a.quality);
+  const chosen = (run.onePerArtist ? byDistinctArtists(best) : best).slice(0, want);
+  // Say why a pick is missing only when it would otherwise have been shown.
+  const cut = chosen.length < want ? -Infinity : chosen[chosen.length - 1].quality;
+  for (const { pick, why } of left) if (pick.quality > cut) notes.push(...why);
+  const unresearched = chosen.filter((pick) => !cached.has(trackKey(pick.name, pick.artist)));
+  if (unresearched.length > 0) void run.providers.beatportReleases(tracks(unresearched), { defer }).catch(() => undefined);
+  return chosen.map(shown);
 }
 
 function fromPlaylists(
