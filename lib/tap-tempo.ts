@@ -58,6 +58,8 @@ export function tapTempo(taps: readonly number[]): TapTempo {
   if (intervals.length === 0) return { bpm: null, taps: taps.length, rejected: 0, stable: false };
   const mid = median(intervals);
   const kept = intervals.filter((d) => Math.abs(d - mid) <= mid * OUTLIER_RATIO);
+  // Every interval rejected (two wildly different gaps around a zero-length median): no tempo yet, never NaN.
+  if (kept.length === 0) return { bpm: null, taps: taps.length, rejected: intervals.length, stable: false };
   const mean = kept.reduce((a, b) => a + b, 0) / kept.length;
   const spread = Math.sqrt(kept.reduce((a, d) => a + (d - mean) ** 2, 0) / kept.length) / mean;
   return {

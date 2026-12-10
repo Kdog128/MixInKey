@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMusicalKeyString } from "@/lib/camelot";
-import { effectiveBpmDelta, keyCompatBetween, keyRelation, MIX_BADGES, mixBadge, type MixBadgeKind } from "@/lib/mix-badges";
+import { effectiveBpmDelta, keyCompatBetween, keyLabelOf, keyRelation, MIX_BADGES, mixBadge, type MixBadgeKind } from "@/lib/mix-badges";
 
 const t = (bpm: number | null, camelot: string | null) => ({ bpm, camelot });
 const kind = (fromBpm: number, fromKey: string, toBpm: number, toKey: string) =>
@@ -120,5 +120,17 @@ describe("badge wiring: every surface's track shape", () => {
     expect(keyCompatBetween(setRow(null, "8A"), setRow(null, "9A"))?.type).toBe("energy_boost");
     expect(keyCompatBetween(setRow(124, "8A"), t(124, "8B"))?.type).toBe("relative");
     expect(keyCompatBetween(setRow(124, null), setRow(124, "8A"))).toBeNull();
+  });
+});
+
+describe("keyLabelOf", () => {
+  it("labels a track's key the way the badge reads it, a musical key included, so the badge never shows a blank end", () => {
+    expect(keyLabelOf({ bpm: 124, camelot: "8A" })).toBe("8A");
+    expect(keyLabelOf({ bpm: 124, camelot_label: "9B" })).toBe("9B");
+    expect(keyLabelOf({ bpm: 124, musical_key: "A minor" })).toBe("8A");
+    expect(keyLabelOf({ bpm: 124 })).toBeNull();
+    const badge = mixBadge({ bpm: 124, musical_key: "A minor" }, { bpm: 124, camelot: "8A" });
+    expect(badge).not.toBeNull();
+    expect(badge!.tooltip).toContain(`${keyLabelOf({ bpm: 124, musical_key: "A minor" })} → 8A`);
   });
 });
