@@ -15,7 +15,7 @@
  * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
  * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
  * `saveTaste`, `LearnedProfile`, `readLearnedProfile`, `updateLearned`,
- * `resetLearned`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
+ * `resetLearned`, `ReactionChange`, `saveReactionAtomically`, `inTurn`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
  * `TRACK_SELECT`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -105,8 +105,6 @@ export async function benchRows(db: Db, clientId: string, gigId: string): Promis
 export interface GigReactions {
   /** spotify_id → the latest 🔥/👍 still standing in this gig. */
   standing: Map<string, "fire" | "keep">;
-  /** spotify_id → when its standing reaction was made. */
-  since: Map<string, string>;
   /** spotify_ids skipped or iced in this gig (never re-added to it). */
   removed: Set<string>;
   /** "Artist — Title" of removed tracks, for the research prompt's "don't suggest". */
@@ -126,20 +124,16 @@ export async function gigReactions(db: Db, clientId: string, gigId: string): Pro
   const latest = new Map<string, Row>();
   for (const row of (data ?? []) as Row[]) if (row.spotify_id) latest.set(String(row.spotify_id), row);
   const standing = new Map<string, "fire" | "keep">();
-  const since = new Map<string, string>();
   const removed = new Set<string>();
   const removedNames: string[] = [];
   for (const [id, row] of latest) {
-    if (row.reaction === "fire" || row.reaction === "keep") {
-      standing.set(id, row.reaction);
-      since.set(id, String(row.created_at));
-    }
+    if (row.reaction === "fire" || row.reaction === "keep") standing.set(id, row.reaction);
     if (row.reaction === "skip" || row.reaction === "ice") {
       removed.add(id);
       removedNames.push(`${row.artist} — ${row.title}`);
     }
   }
-  return { standing, since, removed, removedNames };
+  return { standing, removed, removedNames };
 }
 
 /** The latest dig/redig run and the latest refill run of a gig. */
@@ -224,7 +218,7 @@ const LEARN_ATTEMPTS = 5;
 
 /** The learned part of a taste profile, as read for a change to it. */
 export interface LearnedProfile extends Learning {
-  /** When learned taste was last reset (`learned_reset_at`): reactions from before it no longer count. */
+  /** When learned taste was last reset (`learned_reset_at`): reactions learned under an earlier value no longer count. */
   resetAt: string | null;
   /** `updated_at`, for a compare-and-swap; null when there's no profile yet. */
   updatedAt: string | null;
@@ -277,14 +271,79 @@ export async function updateLearned(db: Db, clientId: string, change: (profile: 
 
 /**
  * Clears learned taste (quiz answers stay), and with the recs migration, what
- * the cap held back too, noting when (`learned_reset_at`): reactions from
- * before it no longer count, so taking one back takes nothing.
+ * the cap held back too, with a new `learned_reset_at`. Each reaction notes the
+ * value it was learned under, so one learned before this (even a moment before,
+ * mid-request) no longer counts, and taking it back takes nothing.
  */
 export async function resetLearned(db: Db, clientId: string): Promise<TasteProfile> {
   const reset = { client_id: clientId, learned: emptyLearned(), learned_overflow: { artists: {}, styles: {} }, learned_reset_at: new Date().toISOString() };
   const { error } = await db.from("taste_profiles").upsert(reset, { onConflict: "client_id" });
   if (error && !isMissingSchemaError(error)) fail(error, "save taste");
   return error ? saveTaste(db, clientId, { learned: emptyLearned() }) : getTaste(db, clientId);
+}
+
+/** The reaction change `recs_record_reaction` saves: What's Next's (context `recs`) or Dig's (`dig`, in a gig). */
+export interface ReactionChange {
+  context: "recs" | "dig";
+  gigId: string | null;
+  spotifyId: string;
+  /** The reactions that stand: recs 🔥/🧊, Dig 🔥/👍. */
+  kinds: readonly string[];
+  /** Ids of the track's standing reactions the change was worked out from; the change replaces them. */
+  standing: unknown[];
+  /** The new reaction (`reaction`, `track_key`, `title`, `artist`, `track`), or null to take it back. */
+  row: Row | null;
+  /** The learned taste after it, or null to leave the taste alone. */
+  learning: Learning | null;
+  /** `updated_at` of the taste it was worked out from; null when there was no profile. */
+  tasteUpdatedAt: string | null;
+}
+
+/**
+ * Saves `change` in one transaction (`recs_record_reaction`): the old rows
+ * out, the new one in and the learned taste, all or nothing, and only if the
+ * rows and taste it was worked out from are still current. False when they
+ * aren't (a double tap, another tab or server), so the caller works it out
+ * again; null when the function isn't in the database yet.
+ */
+export async function saveReactionAtomically(db: Db, clientId: string, change: ReactionChange): Promise<boolean | null> {
+  const saved = await db.rpc("recs_record_reaction", {
+    p_client_id: clientId,
+    p_context: change.context,
+    p_gig_id: change.gigId,
+    p_spotify_id: change.spotifyId,
+    p_kinds: change.kinds,
+    p_standing: change.standing,
+    p_row: change.row,
+    p_learned: change.learning?.learned ?? null,
+    p_overflow: change.learning?.overflow ?? null,
+    p_taste_updated_at: change.tasteUpdatedAt,
+  });
+  if (!saved.error) return saved.data === true;
+  if (!isMissingSchemaError(saved.error)) fail(saved.error, "save reaction");
+  warnMissingSchemaOnce("reactions", saved.error);
+  return null;
+}
+
+/** Each database client's queues, per visitor: one client per server process (`createSupabaseServerClient`). */
+const turns = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+/**
+ * `work` once every earlier `work` for `clientId` on `db` has finished: a
+ * visitor's reaction changes run one at a time per server (one database
+ * client per process). Across servers, only `recs_record_reaction` keeps them
+ * apart; this covers the step-by-step saves of a database without it.
+ */
+export function inTurn<T>(db: Db, clientId: string, work: () => Promise<T>): Promise<T> {
+  const queues = turns.get(db) ?? new Map<string, Promise<unknown>>();
+  turns.set(db, queues);
+  const run = (queues.get(clientId) ?? Promise.resolve()).then(work);
+  const done = run.catch(() => {});
+  queues.set(clientId, done);
+  void done.then(() => {
+    if (queues.get(clientId) === done) queues.delete(clientId);
+  });
+  return run;
 }
 
 export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answers: QuizAnswers; learned: LearnedSignals; quiz_completed_at: string | null }>): Promise<TasteProfile> {
