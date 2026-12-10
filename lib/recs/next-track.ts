@@ -166,6 +166,8 @@ export interface NextTrackOptions {
   excludeSongs?: ReadonlyArray<{ name: string; artist: string }>;
   /** Return up to this many of the verified picks (default `count`), so the caller can choose among them. */
   pool?: number;
+  /** At most one pick per artist (any credited artist): verification goes on until there are enough artists. */
+  onePerArtist?: boolean;
   /** Re-roll: more Last.fm breadth, looser BPM, and cache picks outside the seed's genres. */
   widen?: boolean;
   /** Signed-in DJ's Spotify token, to use their own playlists. */
@@ -373,6 +375,8 @@ interface Run {
   seedKey: CamelotKey;
   seedBpm: number;
   count: number;
+  /** Keep one pick per artist while verifying and choosing (`NextTrackOptions.onePerArtist`). */
+  onePerArtist: boolean;
   widen: boolean;
   seenIds: Set<string>;
   seenKeys: Set<string>;
@@ -575,8 +579,10 @@ function claim(run: Run, id: string, name: string, artist: string): boolean {
  */
 async function verify(run: Run, candidates: Candidate[]): Promise<void> {
   const wanted = run.count * OVERFETCH;
+  // With one pick per artist, a run of tracks by one artist doesn't count towards the picks wanted.
+  const passed = () => (run.onePerArtist ? byDistinctArtists(run.passing).length : run.passing.length);
   const queue = candidates.filter((c) => !run.seenKeys.has(trackKey(c.name, c.artist)));
-  const done = () => run.passing.length >= wanted || Date.now() > run.deadline;
+  const done = () => passed() >= wanted || Date.now() > run.deadline;
   const consider = async (items: Array<{ candidate: Candidate; track: TrackRef; analysis: TrackAnalysis }>) => {
     const graded = await Promise.all(items.map((i) => grade(run, i.candidate, i.track, i.analysis)));
     run.passing.push(...graded.filter((g): g is Graded => typeof g !== "string"));
@@ -594,7 +600,10 @@ async function verify(run: Run, candidates: Candidate[]): Promise<void> {
     const found = await Promise.all(chunk.map((c) => c.track ?? run.providers.searchTrack(c.name, c.artist)));
     const resolved = chunk.flatMap((candidate, j) => {
       const track = found[j];
-      return track && claim(run, track.id, track.name, track.artist) ? [{ candidate, track }] : [];
+      // A remix the evidence names is that remix: a search that only found the song's original doesn't stand in for it.
+      // (Search already checked the artist, so only the title is compared.)
+      const wrongRecording = track && !candidate.track && namesRecording(candidate.name) && !sameRecording(track.name, candidate.name);
+      return track && !wrongRecording && claim(run, track.id, track.name, track.artist) ? [{ candidate, track }] : [];
     });
 
     // Analyse in rank order and stop once there are enough picks, so a cached
@@ -622,12 +631,23 @@ async function verify(run: Run, candidates: Candidate[]): Promise<void> {
   }
 }
 
-/** One list per source, merged: a track found twice is verified once, under its strongest source. */
+/** A recording's key: the song with its remix credit kept (versions like "Extended Mix" still dropped), and the lead artist. */
+const recordingKey = (name: string, artist: string) => `${foldText(cleanTitle(name))}::${foldText(primaryArtist(artist))}`;
+
+/** Whether a candidate names a particular recording (a remix, rework or edit credit), not just the song. */
+const namesRecording = (name: string) => foldText(cleanTitle(name)) !== foldText(cleanTitle(name, { dropRemix: true }));
+
+/**
+ * One list per source, merged: a recording found twice is verified once,
+ * under its strongest source. Different recordings of a song (the original
+ * and a remix) stay separate candidates, each with its own source and
+ * evidence; the run still returns at most one of them (`claim`).
+ */
 function mergeCandidates(lists: Candidate[][]): Candidate[][] {
   const byKey = new Map<string, Candidate>();
   const merged = lists.map((list) =>
     list.filter((candidate) => {
-      const key = trackKey(candidate.name, candidate.artist);
+      const key = recordingKey(candidate.name, candidate.artist);
       const first = byKey.get(key);
       if (!first) {
         byKey.set(key, candidate);
@@ -637,7 +657,7 @@ function mergeCandidates(lists: Candidate[][]): Candidate[][] {
         first.alsoFrom = [...(first.alsoFrom ?? []), candidate.source];
       }
       // A track and its analysis travel together: another release's BPM and key would mislabel it.
-      // Only a real release is adopted (the key ignores versions, so it may be a "- Mixed" cut), and
+      // Only a real release is adopted (the key ignores edits, so it may be a "- Mixed" cut), and
       // it replaces one that isn't, which grading would reject.
       if (candidate.track && isRelease(candidate.track) && (!first.track || !isRelease(first.track))) {
         Object.assign(first, { track: candidate.track, analysis: candidate.analysis });
@@ -814,26 +834,48 @@ function asRelease(run: Run, pick: Graded, release: BeatportRelease, notes: stri
  * picks about to be shown; one Beatport rules out, or regrades below the next
  * best, gives way to it.
  */
+const artistsOf = (track: { artist: string }) => splitArtists(track.artist).map(foldText);
+
+/** Whether `track` shares a credited artist with any of `picks` (case and accents folded). */
+function sharesArtist(track: { artist: string }, picks: ReadonlyArray<{ artist: string }>): boolean {
+  const taken = new Set(picks.flatMap(artistsOf));
+  return artistsOf(track).some((a) => taken.has(a));
+}
+
+/** The best pick per artist, best first: a track sharing an artist with a better one is left out. */
+function byDistinctArtists<T extends { artist: string; quality?: number }>(picks: readonly T[]): T[] {
+  const kept: T[] = [];
+  for (const pick of [...picks].sort((a, b) => (b.quality ?? 0) - (a.quality ?? 0))) if (!sharesArtist(pick, kept)) kept.push(pick);
+  return kept;
+}
+
 async function releasedPicks(run: Run, want: number, notes: string[], defer?: Defer): Promise<NextTrackPick[]> {
   const ranked = [...run.passing].sort((a, b) => b.quality - a.quality);
-  const kept: Graded[] = [];
-  // Regrading can sink a kept pick, so go on while the next one could still outrank the weakest kept.
-  const outranks = (pick: Graded) => kept.length < want || pick.quality > Math.min(...kept.map((p) => p.quality));
+  /** Every pick looked up so far, as its release; the choice is remade from all of them each round. */
+  const looked: Graded[] = [];
+  // Best first and, when the run asks, one per artist: regrading can reorder an artist's picks, and
+  // dropping one can free an artist for a pick that lost to it earlier.
+  const chosen = () => {
+    const best = [...looked].sort((a, b) => b.quality - a.quality);
+    return (run.onePerArtist ? byDistinctArtists(best) : best).slice(0, want);
+  };
+  // Regrading can sink a chosen pick, so go on while the next one could still outrank the weakest chosen.
+  const outranks = (pick: Graded) => {
+    const picks = chosen();
+    return picks.length < want || pick.quality > picks[picks.length - 1].quality;
+  };
   for (let next = 0; next < ranked.length && outranks(ranked[next]); ) {
-    const batch = ranked.slice(next, (next += Math.max(1, want - kept.length)));
+    const batch = ranked.slice(next, (next += Math.max(1, want - chosen().length)));
     const releases = await run.providers
       .beatportReleases(batch.map((p) => ({ title: p.name, artist: p.artist })), { defer })
       .catch(() => new Map<string, BeatportRelease>());
     for (const pick of batch) {
       const release = releases.get(trackKey(pick.name, pick.artist));
       const swapped = release && sameRecording(pick.name, releaseTitle(release)) ? asRelease(run, pick, release, notes) : pick;
-      if (swapped) kept.push(swapped);
+      if (swapped) looked.push(swapped);
     }
   }
-  return kept
-    .sort((a, b) => b.quality - a.quality)
-    .slice(0, want)
-    .map(shown);
+  return chosen().map(shown);
 }
 
 function fromPlaylists(
@@ -1034,6 +1076,7 @@ async function newRun(
     exclude = [],
     excludeSongs = [],
     widen = false,
+    onePerArtist = false,
     context = {},
     target = null,
     budgetMs = SOURCE_BUDGET_MS,
@@ -1065,6 +1108,7 @@ async function newRun(
     seedKey,
     seedBpm: seed.bpm,
     count,
+    onePerArtist,
     widen,
     seenIds: new Set([seed.spotify_id, ...(pairedWith ? [pairedWith.spotify_id] : []), ...exclude]),
     seenKeys: new Set(name && artist ? [trackKey(name, artist)] : []),

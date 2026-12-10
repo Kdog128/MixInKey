@@ -10,6 +10,7 @@ import {
   bpmGap,
   recommendNextTracks,
   type NextTrackSeed,
+  type NextTrackSource,
 } from "@/lib/recs/next-track";
 import { trackKey } from "@/lib/recs/normalize";
 import type { RecsProviders } from "@/lib/recs/providers";
@@ -240,6 +241,47 @@ describe("fallback chain", () => {
     // The cache knows the original's 8A / 127; the remix needs its own lookup (and has none).
     expect(p.lookupAnalysis).toHaveBeenCalledWith(remix.id);
     expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain(remix.id);
+  });
+
+  describe("a remix and its original are different recordings", () => {
+    // A DJ set names "Late Checkout (Dub Remix)" right after the seed; the cache only has the original.
+    const remixSet = {
+      url: "https://example.com/set",
+      title: "Dub Night",
+      dj: null,
+      date: "2026-11-01",
+      notability: 0.8,
+      origin: "research" as const,
+      tracks: [
+        { title: "DON'T BELIEVE IT", artist: "John Summit, Absolutely" },
+        { title: "Late Checkout (Dub Remix)", artist: "Kilo Harbor" },
+      ],
+    };
+    const options = { pairedWith: PAIR, count: 10, sources: ["sets", "cache"] as NextTrackSource[] };
+
+    it("the original isn't graded as the remix's DJ-set pick", async () => {
+      const searchTrack = vi.fn(mockProviders.searchTrack);
+      const outcome = await run(seedOf(TRACK_2), withResearch({ djSets: vi.fn(async () => [remixSet]), searchTrack }), options);
+      // The remix was looked up as itself, and the only match was the original, which doesn't stand in for it.
+      expect(searchTrack).toHaveBeenCalledWith("Late Checkout (Dub Remix)", "Kilo Harbor");
+      expect(outcome.tracks.find((t) => t.spotify_id === "mock-late-checkout")).toMatchObject({ source: "cache", sources: ["cache"] });
+    });
+
+    it("a remix that is on Spotify is verified as itself, under the source that named it", async () => {
+      const dub = { id: "late-checkout-dub", name: "Late Checkout (Dub Remix)", artist: "Kilo Harbor", artist_id: null, album: "Remixes", image: null, preview_url: null, duration_ms: 1, popularity: 50, explicit: false, release_date: "2026-01-01", isrc: null };
+      const outcome = await run(
+        seedOf(TRACK_2),
+        withResearch({
+          djSets: vi.fn(async () => [remixSet]),
+          searchTrack: vi.fn(async (title: string, artist: string) => (title === dub.name ? dub : mockProviders.searchTrack(title, artist))),
+          lookupAnalysis: vi.fn(async (id: string) => (id === dub.id ? { bpm: 126, camelot: parseMusicalKeyString("8A")! } : mockProviders.lookupAnalysis(id))),
+        }),
+        options
+      );
+      expect(outcome.tracks.find((t) => t.spotify_id === dub.id)).toMatchObject({ source: "sets" });
+      // One recording of the song per list.
+      expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain("mock-late-checkout");
+    });
   });
 
   it("step 1 retries without the remix credit before giving up", async () => {
@@ -638,6 +680,43 @@ describe("DJ sets and Beatport (production pair)", () => {
     });
     const outcome = await run(seedOf(TRACK_2), stalled, { pairedWith: { spotify_id: PAIR.spotify_id }, budgetMs: 400 });
     expect(outcome.tracks.length).toBeGreaterThan(0);
+  });
+
+  it("one per artist keeps the artist's best pick after Beatport regrading", async () => {
+    const real = await mockProviders.cachePool();
+    const like = real.find((r) => r.title?.startsWith("Late Checkout")) ?? real[0];
+    const twin = (id: string, title: string, camelot: string) => ({ ...like, spotify_id: id, title, artist: "Twin Artist", bpm: 126, camelot_label: camelot });
+    // First Light ranks above Second Light until Beatport puts it at 9A and 136 BPM.
+    const release = { url: "u", title: "First Light", mix: null, artists: ["Twin Artist"], label: null, bpm: 136, key: "E Minor", release_date: null };
+    const outcome = await run(
+      seedOf(TRACK_2),
+      withResearch({
+        cachePool: vi.fn(async () => [twin("twin-a", "First Light", "8A"), twin("twin-b", "Second Light", "9A"), ...real]),
+        beatportReleases: vi.fn(async () => new Map([[trackKey("First Light", "Twin Artist"), release]])),
+      }),
+      { count: 8, sources: ["cache"], onePerArtist: true }
+    );
+    expect(outcome.tracks.filter((t) => t.artist === "Twin Artist").map((t) => t.spotify_id)).toEqual(["twin-b"]);
+  });
+
+  it("one per artist reconsiders a pick once a replacement frees its artist", async () => {
+    const real = await mockProviders.cachePool();
+    const like = real.find((r) => r.title?.startsWith("Late Checkout")) ?? real[0];
+    const row = (id: string, title: string, artist: string, camelot: string, bpm: number) => ({ ...like, spotify_id: id, title, artist, bpm, camelot_label: camelot });
+    // A collab of A and B ranks first and keeps A's own track out, until Beatport lifts B's own track past it.
+    const rows = [row("x", "Both Of Us", "Artist A, Artist B", "8A", 130), row("y", "Only A", "Artist A", "8A", 132), row("z", "Only B", "Artist B", "9A", 126)];
+    const release = { url: "u", title: "Only B", mix: null, artists: ["Artist B"], label: null, bpm: 126, key: "A Minor", release_date: null };
+    const outcome = await run(
+      seedOf(TRACK_2),
+      withResearch({
+        cachePool: vi.fn(async () => [...rows, ...real]),
+        beatportReleases: vi.fn(async () => new Map([[trackKey("Only B", "Artist B"), release]])),
+      }),
+      { count: 8, sources: ["cache"], onePerArtist: true }
+    );
+    const ids = outcome.tracks.map((t) => t.spotify_id);
+    expect(ids).toEqual(expect.arrayContaining(["y", "z"]));
+    expect(ids).not.toContain("x");
   });
 
   it("keeps looking when Beatport regrading drops a kept pick below the next one", async () => {

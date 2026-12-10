@@ -40,7 +40,7 @@ afterEach(() => {
 describe("POST /api/recommendations/react", () => {
   it("🔥 and 🧊 reorder that visitor's What's Next, and no one else's", async () => {
     const before = await names(await call(next, "next-track", pair));
-    expect(before).toEqual(["Static Bloom (Extended Mix)", "Inside Out (John Summit Remix)", "Hold The Floor (Extended Mix)"]);
+    expect(before).toEqual(["Static Bloom (Extended Mix)", "Inside Out (John Summit Remix)", "Night Drive (Original Mix)"]);
 
     const fire = await call(react, "react", { track: { spotify_id: "mock-hold-the-floor", name: "Hold The Floor", artist: "Duskline" }, reaction: "fire" });
     expect(await fire.json()).toEqual({ reaction: "fire" });
