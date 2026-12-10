@@ -165,6 +165,8 @@ export interface NextTrackOptions {
   count?: number;
   /** Spotify ids not to suggest (already shown, already in the set). */
   exclude?: Iterable<string>;
+  /** Songs not to suggest in any release (the set so far): left out by title and artist, like the pair. */
+  excludeSongs?: ReadonlyArray<{ name: string; artist: string }>;
   /** Re-roll: more Last.fm breadth, looser BPM, and cache picks outside the seed's genres. */
   widen?: boolean;
   /** Signed-in DJ's Spotify token, to use their own playlists. */
@@ -417,6 +419,12 @@ function isRecent(releaseDate: string | null | undefined, now: number, days = NE
 }
 
 const songTitle = (title: string) => foldText(cleanTitle(title, { dropRemix: true }));
+
+/** Whether two tracks are the same song (any release, edit or remix) by a shared credited artist. */
+export function isSameSong(a: { name: string; artist: string }, b: { name: string; artist: string }): boolean {
+  const credits = new Set(splitArtists(b.artist).map(foldText));
+  return songTitle(a.name) === songTitle(b.name) && splitArtists(a.artist).some((x) => credits.has(foldText(x)));
+}
 
 /** The pair's tracks and the songs inside their mashups. */
 function isBlocked(run: Run, name: string, artist: string): boolean {
@@ -1018,6 +1026,7 @@ async function newRun(
     pairedWith = null,
     count = 3,
     exclude = [],
+    excludeSongs = [],
     widen = false,
     context = {},
     target = null,
@@ -1039,6 +1048,11 @@ async function newRun(
   const album = seed.album ?? meta?.album ?? null;
   const releaseDate = seed.release_date ?? meta?.release_date ?? null;
   const segment = detectMixSegment({ name, artist, album });
+  // Another release of the pair is the same track, so it's left out by song too: look up its name if the caller didn't send it.
+  const paired =
+    pairedWith && !(pairedWith.name && pairedWith.artist)
+      ? { ...pairedWith, ...(await providers.trackMetadata(pairedWith.spotify_id).catch(() => null)) }
+      : pairedWith;
   const songsIn = (track: { name: string; artist: string; album?: string | null }) => {
     const info = detectMixSegment(track);
     const artists = splitArtists(track.artist);
@@ -1060,9 +1074,8 @@ async function newRun(
     profile: { title: cleanTitle(name), artists: [], genres: [], similar: [] },
     blocked: [
       ...(name && artist ? songsIn({ name, artist, album }) : []),
-      ...(pairedWith?.name && pairedWith.artist
-        ? songsIn({ name: pairedWith.name, artist: pairedWith.artist, album: pairedWith.album })
-        : []),
+      ...(paired?.name && paired.artist ? songsIn({ name: paired.name, artist: paired.artist, album: paired.album }) : []),
+      ...excludeSongs.flatMap((song) => songsIn(song)),
     ],
     rejected: 0,
     chartBoost: new Map(),
