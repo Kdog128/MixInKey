@@ -13,6 +13,7 @@
  * `normalizeSetlistTrack`, `buildSetlistTrack`, `getSetlistTracks`,
  * `setSetlistTracks`, `addTrackToSetlist`, `removeTrackFromSetlist`,
  * `reorderSetlistTracks`, `clearSetlistTracks`, `formatSetDuration`,
+ * `setlistSavePayload`, `applyBpmChange`, `PacingUndo`, `pacingUndoRows`,
  * `SetlistGig`, `SETLIST_GIG_KEY`, `parseSetlistGig`, `getSetlistGig`,
  * `setSetlistGig`.
  */
@@ -100,6 +101,35 @@ export function setSetlistTracks(tracks: SetlistTrack[]): SetlistTrack[] {
   const normalized = withPositions(tracks);
   writeTracks(normalized);
   return normalized;
+}
+
+/** What `/api/setlists` stores for the set: positions from the order the planner shows, never the rows' own (an inserted row has 0, a reorder keeps old ones). */
+export function setlistSavePayload(tracks: SetlistTrack[]): { spotify_id: string; position: number }[] {
+  return tracks.map((t, index) => ({ spotify_id: t.spotify_id, position: index + 1 }));
+}
+
+/**
+ * An Energy Arc BPM drag: the track the chart showed at `index` (in `shown`)
+ * gets the new BPM on the `current` rows. The chart's last flush can arrive
+ * after tracks were added or analysed, so the change must not write the
+ * chart's older copy of the set back.
+ */
+export function applyBpmChange(current: SetlistTrack[], shown: SetlistTrack[], index: number, bpm: number): SetlistTrack[] {
+  const id = shown[index]?.spotify_id;
+  if (!id) return current;
+  return current.map((track) => (track.spotify_id === id ? { ...track, bpm: Math.max(1, Math.round(bpm)), original_bpm: track.original_bpm ?? track.bpm } : track));
+}
+
+/** The last pacing fix: the set before it, and the set it produced. */
+export interface PacingUndo {
+  before: SetlistTrack[];
+  after: SetlistTrack[];
+}
+
+/** The rows "Undo the last pacing fix" restores, or null once the working set is no longer the one the fix produced (another set loaded, a new set, an import, a reorder). */
+export function pacingUndoRows(undo: PacingUndo | null, current: SetlistTrack[]): SetlistTrack[] | null {
+  if (!undo || undo.after.length !== current.length) return null;
+  return undo.after.every((track, i) => track.spotify_id === current[i].spotify_id) ? undo.before : null;
 }
 
 /**

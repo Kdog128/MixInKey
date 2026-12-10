@@ -3,9 +3,12 @@ import type { CamelotKey } from "@/lib/camelot";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import {
   addTrackToSetlist,
+  applyBpmChange,
   buildSetlistTrack,
   getSetlistTracks,
   normalizeSetlistTrack,
+  pacingUndoRows,
+  setlistSavePayload,
   type SetlistTrack,
 } from "@/lib/setlist";
 import type { TrackAnalysis, TrackResult } from "@/lib/track";
@@ -267,5 +270,61 @@ describe("the working set's gig link", async () => {
     expect(parseSetlistGig(JSON.stringify({ id: "not-a-uuid", name: "x" }))).toBeNull();
     expect(parseSetlistGig("{")).toBeNull();
     expect(parseSetlistGig(null)).toBeNull();
+  });
+});
+
+describe("saving and editing the working set", () => {
+  const row = (spotify_id: string, position: number, extra: Partial<SetlistTrack> = {}): SetlistTrack => ({
+    spotify_id,
+    position,
+    name: spotify_id.toUpperCase(),
+    artist: "Artist",
+    album: "",
+    image: null,
+    bpm: 124,
+    original_bpm: 124,
+    musical_key: "A minor",
+    camelot_label: "8A",
+    duration_ms: 300_000,
+    ...extra,
+  });
+  const ids = (rows: SetlistTrack[]) => rows.map((r) => r.spotify_id);
+
+  it("saves positions in the order the planner shows, not the rows' own positions", () => {
+    // A fit inserted as #2 arrives with position 0; a peak-hour reorder keeps each row's old position.
+    expect(setlistSavePayload([row("a", 1), row("x", 0), row("b", 2)])).toEqual([
+      { spotify_id: "a", position: 1 },
+      { spotify_id: "x", position: 2 },
+      { spotify_id: "b", position: 3 },
+    ]);
+    expect(setlistSavePayload([row("c", 3), row("a", 1), row("b", 2)]).map((t) => t.position)).toEqual([1, 2, 3]);
+  });
+
+  it("applies an Energy Arc BPM drag to the current rows, keeping what changed since the chart drew", () => {
+    const shown = [row("a", 1), row("b", 2, { bpm: null, musical_key: null, camelot_label: null })];
+    // Since the drag began: b's analysis came back and c was added.
+    const current = [row("a", 1), row("b", 2, { bpm: 126 }), row("c", 3)];
+    const next = applyBpmChange(current, shown, 0, 127.6);
+    expect(ids(next)).toEqual(["a", "b", "c"]);
+    expect(next[0]).toMatchObject({ bpm: 128, original_bpm: 124 });
+    expect(next[1]).toMatchObject({ bpm: 126, musical_key: "A minor" });
+    // The dragged track moved in the meantime: the change follows it, not the index.
+    expect(applyBpmChange([row("c", 1), row("a", 2)], shown, 0, 130).map((t) => t.bpm)).toEqual([124, 130]);
+    // It was removed: nothing changes.
+    expect(applyBpmChange([row("b", 1)], shown, 0, 130)).toEqual([row("b", 1)]);
+  });
+
+  it("offers the pacing undo only while the set is still the one the fix produced", () => {
+    const before = [row("a", 1), row("b", 2), row("c", 3)];
+    const after = [row("c", 1), row("a", 2), row("b", 3)];
+    const undo = { before, after };
+    expect(pacingUndoRows(undo, after)).toEqual(before);
+    // A BPM tweak since the fix keeps the order, so the undo still applies.
+    expect(pacingUndoRows(undo, [row("c", 1, { bpm: 128 }), row("a", 2), row("b", 3)])).toEqual(before);
+    // Another set loaded, a new set, an import or any reorder: set B must not get set A's tracks.
+    expect(pacingUndoRows(undo, [row("x", 1), row("y", 2)])).toBeNull();
+    expect(pacingUndoRows(undo, [])).toBeNull();
+    expect(pacingUndoRows(undo, [row("a", 1), row("c", 2), row("b", 3)])).toBeNull();
+    expect(pacingUndoRows(null, after)).toBeNull();
   });
 });
