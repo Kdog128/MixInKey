@@ -106,8 +106,13 @@ export function learnVenueProfile(logs: GigLog[]): LearnedProfile {
     for (const play of plays) {
       const k = key(play.title, play.artist);
       scores.set(k, (scores.get(k) ?? 0) + play.crowd);
-      if (!tracks.has(k)) {
-        tracks.set(k, { title: play.title, artist: play.artist, spotify_id: play.spotify_id, bpm: play.bpm, camelot: play.camelot, score: 0 });
+      const seen = tracks.get(k);
+      if (!seen) tracks.set(k, { title: play.title, artist: play.artist, spotify_id: play.spotify_id, bpm: play.bpm, camelot: play.camelot, score: 0 });
+      else {
+        // First seen in a review (no metadata): a play of it, in any gig, fills in what's missing.
+        seen.spotify_id ??= play.spotify_id;
+        seen.bpm ??= play.bpm;
+        seen.camelot ??= play.camelot;
       }
     }
     for (const review of log.reviews) {

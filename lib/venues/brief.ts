@@ -4,12 +4,14 @@
  * - `briefFromVenue`: the opening of a Dig brief for a gig at the venue (the
  *   room, the crowd, the usual hours, when and at what tempo it peaks, what
  *   works, what got iced), for the DJ to edit.
+ * - `briefWithVenue` / `startsFromVenue`: that opening put in front of the
+ *   gig's brief within the brief's 4,000 characters, and whether it's there.
  * - `orderForVenue`: applies a venue's profile to recommendations from
  *   `lib/recs` without changing the engine: tracks iced at the venue go, and
  *   tracks in the room's peak BPM range come first (stable otherwise).
  *
  * Used by `components/venues/*`. Key exports: `briefFromVenue`,
- * `orderForVenue`.
+ * `briefWithVenue`, `startsFromVenue`, `orderForVenue`.
  */
 import { trackKey } from "@/lib/recs/normalize";
 import type { Venue, VenueProfile } from "@/lib/venues/model";
@@ -32,6 +34,32 @@ export function briefFromVenue(venue: Venue, profile: VenueProfile): string {
   ];
   return lines.filter(Boolean).join(" ");
 }
+
+/** The gig brief's limit (`lib/gigs/model.ts`). */
+const BRIEF_MAX = 4000;
+
+const sentences = (text: string) => text.split(/(?<=\.) /);
+
+/**
+ * The gig's brief with the venue's opening in front, within the brief's
+ * 4,000 characters: the DJ's own text stays whole and the opening is cut at a
+ * sentence. Null when not even its first sentence fits.
+ */
+export function briefWithVenue(existing: string, venueBrief: string): string | null {
+  const own = existing.trim();
+  const room = own ? BRIEF_MAX - own.length - 2 : BRIEF_MAX;
+  let opening = "";
+  for (const sentence of sentences(venueBrief)) {
+    const next = opening ? `${opening} ${sentence}` : sentence;
+    if (next.length > room) break;
+    opening = next;
+  }
+  if (!opening) return null;
+  return own ? `${opening}\n\n${own}` : opening;
+}
+
+/** Whether the brief already starts from the venue: its first sentence (the room) is in it, even if the rest was cut to fit. */
+export const startsFromVenue = (brief: string, venueBrief: string): boolean => brief.includes(sentences(venueBrief)[0]);
 
 /** Recommendations with the venue as context: iced tracks dropped, the room's peak tempo first. */
 export function orderForVenue<T extends { name: string; artist: string; bpm: number | null }>(picks: T[], profile: VenueProfile): T[] {
