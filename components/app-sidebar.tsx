@@ -6,10 +6,9 @@ import { usePathname } from "next/navigation";
 import { MixInKeyLogo } from "@/components/mixinkey-logo";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
 import {
-  CYCLE_NAV_ITEMS,
   getActiveNavHref,
   handleNavClick,
-  TOOL_NAV_ITEMS,
+  NAV_GROUPS,
   type NavItem,
 } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
@@ -19,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 /** Shared icon bubble — active nav items use the same purple ring + glow as page headers. */
 const NAV_ICON_WRAPPER_CLASS =
-  "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 ease-in-out";
+  "flex size-8 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 ease-in-out [@media(max-height:760px)]:size-7";
 
 const NAV_ICON_ACTIVE_CLASS = cn(
   "border-[#a855f7]/60 nav-icon-active-surface",
@@ -54,7 +53,7 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
         "app-sidebar group/sidebar fixed left-0 top-0 z-30 hidden h-screen w-16 flex-col overflow-hidden md:flex",
         "border-r border-transparent bg-transparent",
         "transition-[width,background-color,border-color,box-shadow] duration-300 ease-in-out",
-        "hover:w-60 hover:border-sidebar-border hover:bg-sidebar hover:shadow-[4px_0_24px_rgba(0,0,0,0.35)]"
+        "hover:w-64 hover:border-sidebar-border hover:bg-sidebar hover:shadow-[4px_0_24px_rgba(0,0,0,0.35)]"
       )}
       aria-label="Main navigation"
     >
@@ -62,7 +61,7 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
         className="pointer-events-none absolute left-full top-0 z-40 h-full w-10 bg-gradient-to-r from-black/40 to-transparent"
         aria-hidden="true"
       />
-      <div className="flex h-full flex-col items-center gap-1 p-3 group-hover/sidebar:items-stretch group-hover/sidebar:p-4">
+      <div className="flex h-full flex-col items-center gap-1 p-3 group-hover/sidebar:items-stretch group-hover/sidebar:px-4 [@media(max-height:760px)]:py-2">
         <Link
           href="/"
           aria-label="MixInKey home"
@@ -83,9 +82,17 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
           />
         </Link>
 
-        <nav className="mt-3 flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-clip group-hover/sidebar:overflow-x-visible">
-          <NavGroup label="Cycle" items={CYCLE_NAV_ITEMS} activeHref={activeHref} pathname={pathname} />
-          <NavGroup label="Tools" items={TOOL_NAV_ITEMS} activeHref={activeHref} pathname={pathname} divider />
+        <nav className="scrollbar-hide mt-2 flex w-full flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-clip">
+          {NAV_GROUPS.map((group, index) => (
+            <NavGroup
+              key={group.id}
+              label={group.label}
+              items={group.items}
+              activeHref={activeHref}
+              pathname={pathname}
+              divider={index > 0}
+            />
+          ))}
         </nav>
       </div>
     </aside>
@@ -108,8 +115,8 @@ function NavGroup({
 }) {
   const labelId = `nav-group-${label.toLowerCase()}`;
   return (
-    <div role="group" aria-labelledby={labelId} className="flex w-full flex-col gap-1">
-      <div className="relative flex h-7 w-full items-end px-3 pb-1">
+    <div role="group" aria-labelledby={labelId} className="flex w-full flex-col gap-0.5">
+      <div className="relative flex h-6 w-full items-end px-3 pb-1 [@media(max-height:760px)]:h-4">
         {divider && (
           <span
             className="absolute left-1/2 top-1/2 h-px w-6 -translate-x-1/2 bg-border transition-opacity duration-300 group-hover/sidebar:opacity-0"
@@ -134,7 +141,7 @@ function NavGroup({
             title={itemLabel}
             onClick={() => handleNavClick(href, pathname)}
             className={cn(
-              "group/nav flex w-full items-center rounded-lg border border-transparent bg-transparent px-2.5 py-2.5 transition-colors duration-300 ease-in-out",
+              "group/nav flex w-full items-center rounded-lg border border-transparent bg-transparent px-2.5 py-1.5 transition-colors duration-300 ease-in-out [@media(max-height:760px)]:py-1",
               "justify-center gap-0 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3",
               !active && "group-hover/sidebar:group-hover/nav:bg-[#a855f7]/10"
             )}

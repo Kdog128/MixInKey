@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { BriefComposer } from "@/components/dig/brief-composer";
 import { SeedTrackFlow } from "@/components/dig/seed-track-flow";
 import { WaysIn } from "@/components/dig/ways-in";
@@ -16,18 +14,7 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <Link
-          href="/gigs"
-          className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]"
-        >
-          <ArrowLeft className="size-3.5" />
-          All gigs
-        </Link>
-        <PageHeader
-          icon="shovel"
-          title="New gig"
-          description="MixInKey digs the 50: fresh web research every time, with every BPM and key cross-checked by MixInKey's own providers. You curate, you play."
-        />
+        <PageHeader icon="calendar" title="New gig" back={{ href: "/gigs", label: "Gigs" }} />
         <WaysIn current={way} />
         {way === "track" ? <SeedTrackFlow /> : <BriefComposer />}
       </div>

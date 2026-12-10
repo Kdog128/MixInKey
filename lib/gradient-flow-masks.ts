@@ -22,7 +22,9 @@ export type GradientFlowIconName =
   | "star"
   | "layout-grid"
   | "sliders-horizontal"
-  | "audio-waveform";
+  | "audio-waveform"
+  | "map-pin"
+  | "calendar";
 
 export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
   headphones: lucideIconMaskUrl(
@@ -63,5 +65,11 @@ export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
   ),
   "audio-waveform": lucideIconMaskUrl(
     '<path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/>'
+  ),
+  "map-pin": lucideIconMaskUrl(
+    '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'
+  ),
+  calendar: lucideIconMaskUrl(
+    '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'
   ),
 };

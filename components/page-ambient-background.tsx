@@ -1,18 +1,7 @@
-/** Shared ambient overlays — grid + purple/blue glows behind all pages. */
+/** Shared ambient overlays: purple/blue glows. (The 40px grid lines were dropped: they cut across the artwork tiles.) */
 export function PageAmbientBackground() {
   return (
     <>
-      <div
-        className="pointer-events-none fixed inset-0"
-        style={{
-          backgroundImage: `
-            linear-gradient(rgba(168,85,247,0.03) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(168,85,247,0.03) 1px, transparent 1px)
-          `,
-          backgroundSize: "40px 40px",
-        }}
-        aria-hidden="true"
-      />
       <div
         className="pointer-events-none fixed top-0 left-1/4 h-[500px] w-[500px] rounded-full"
         style={{
