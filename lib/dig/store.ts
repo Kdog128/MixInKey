@@ -14,7 +14,8 @@
  * Key exports: `Db`, `DigError`, `fail`, `loadGig`, `loadDigView`, `digSummaries`,
  * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
  * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
- * `saveTaste`, `updateLearned`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
+ * `saveTaste`, `LearnedProfile`, `readLearnedProfile`, `updateLearned`,
+ * `resetLearned`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
  * `TRACK_SELECT`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -28,7 +29,7 @@ import {
   type DigView,
   type PoolTrack,
 } from "@/lib/dig/model";
-import { emptyLearned, readAnswers, readLearned, type LearnedSignals, type QuizAnswers } from "@/lib/dig/taste";
+import { emptyLearned, readAnswers, readLearned, readOverflow, type LearnedSignals, type Learning, type QuizAnswers } from "@/lib/dig/taste";
 
 export type Db = Pick<SupabaseClient, "from" | "rpc">;
 type Row = Record<string, unknown>;
@@ -104,6 +105,8 @@ export async function benchRows(db: Db, clientId: string, gigId: string): Promis
 export interface GigReactions {
   /** spotify_id → the latest 🔥/👍 still standing in this gig. */
   standing: Map<string, "fire" | "keep">;
+  /** spotify_id → when its standing reaction was made. */
+  since: Map<string, string>;
   /** spotify_ids skipped or iced in this gig (never re-added to it). */
   removed: Set<string>;
   /** "Artist — Title" of removed tracks, for the research prompt's "don't suggest". */
@@ -123,16 +126,20 @@ export async function gigReactions(db: Db, clientId: string, gigId: string): Pro
   const latest = new Map<string, Row>();
   for (const row of (data ?? []) as Row[]) if (row.spotify_id) latest.set(String(row.spotify_id), row);
   const standing = new Map<string, "fire" | "keep">();
+  const since = new Map<string, string>();
   const removed = new Set<string>();
   const removedNames: string[] = [];
   for (const [id, row] of latest) {
-    if (row.reaction === "fire" || row.reaction === "keep") standing.set(id, row.reaction);
+    if (row.reaction === "fire" || row.reaction === "keep") {
+      standing.set(id, row.reaction);
+      since.set(id, String(row.created_at));
+    }
     if (row.reaction === "skip" || row.reaction === "ice") {
       removed.add(id);
       removedNames.push(`${row.artist} — ${row.title}`);
     }
   }
-  return { standing, removed, removedNames };
+  return { standing, since, removed, removedNames };
 }
 
 /** The latest dig/redig run and the latest refill run of a gig. */
@@ -215,26 +222,69 @@ export async function getTaste(db: Db, clientId: string): Promise<TasteProfile> 
 /** Tries at a learned-taste change before giving up on a visitor whose taste keeps changing underneath. */
 const LEARN_ATTEMPTS = 5;
 
+/** The learned part of a taste profile, as read for a change to it. */
+export interface LearnedProfile extends Learning {
+  /** When learned taste was last reset (`learned_reset_at`): reactions from before it no longer count. */
+  resetAt: string | null;
+  /** `updated_at`, for a compare-and-swap; null when there's no profile yet. */
+  updatedAt: string | null;
+  /** Whether the profile has `learned_overflow` (the recs migration); without it, only the capped scores are kept. */
+  tracked: boolean;
+}
+
+/** A `taste_profiles` row (`*`) as a `LearnedProfile`. */
+export function readLearnedProfile(row: Row | null): LearnedProfile {
+  return {
+    learned: row ? readLearned(row.learned) : emptyLearned(),
+    overflow: readOverflow(row?.learned_overflow),
+    resetAt: typeof row?.learned_reset_at === "string" ? row.learned_reset_at : null,
+    updatedAt: typeof row?.updated_at === "string" ? row.updated_at : null,
+    tracked: row != null && "learned_overflow" in row,
+  };
+}
+
 /**
- * `change` applied to the visitor's learned taste as a compare-and-swap on
- * `updated_at` (the trigger's column). If another write lands between the
- * read and the write (What's Next's `recs_record_reaction`, a 🔥 in another
- * tab), it reads again and re-applies the change, so neither is lost.
+ * `change` applied to the visitor's learned taste (and what the cap holds
+ * back) as a compare-and-swap on `updated_at` (the trigger's column). If
+ * another write lands between the read and the write (What's Next's
+ * `recs_record_reaction`, a 🔥 in another tab), it reads again and re-applies
+ * the change, so neither is lost.
  */
-export async function updateLearned(db: Db, clientId: string, change: (learned: LearnedSignals) => LearnedSignals): Promise<LearnedSignals> {
+export async function updateLearned(db: Db, clientId: string, change: (profile: LearnedProfile) => Learning): Promise<LearnedSignals> {
+  let tracked = true;
   for (let attempt = 0; attempt < LEARN_ATTEMPTS; attempt++) {
-    const read = await db.from("taste_profiles").select("learned, updated_at").eq("client_id", clientId).maybeSingle();
+    const read = await db.from("taste_profiles").select("*").eq("client_id", clientId).maybeSingle();
     if (read.error) fail(read.error, "load taste");
-    const row = read.data as { learned: unknown; updated_at: string } | null;
-    const learned = change(row ? readLearned(row.learned) : emptyLearned());
+    const row = read.data as Row | null;
+    const profile = readLearnedProfile(row);
+    const { learned, overflow } = change(profile);
+    // No profile yet: whether it can keep the overflow shows when it's created.
+    const keeps = row ? profile.tracked : tracked;
+    const values = { learned, ...(keeps ? { learned_overflow: overflow } : {}) };
     const write = row
-      ? await db.from("taste_profiles").update({ learned }).eq("client_id", clientId).eq("updated_at", row.updated_at).select("client_id")
-      : await db.from("taste_profiles").insert({ client_id: clientId, learned }).select("client_id");
+      ? await db.from("taste_profiles").update(values).eq("client_id", clientId).eq("updated_at", row.updated_at).select("client_id")
+      : await db.from("taste_profiles").insert({ client_id: clientId, ...values }).select("client_id");
     if (!write.error && (write.data ?? []).length > 0) return learned;
+    if (write.error && !row && keeps && isMissingSchemaError(write.error)) {
+      tracked = false;
+      continue;
+    }
     // No row matched, or another request created the profile first: the taste moved on.
     if (write.error && write.error.code !== "23505") fail(write.error, "save taste");
   }
   throw new Error("save taste: it kept changing; try again");
+}
+
+/**
+ * Clears learned taste (quiz answers stay), and with the recs migration, what
+ * the cap held back too, noting when (`learned_reset_at`): reactions from
+ * before it no longer count, so taking one back takes nothing.
+ */
+export async function resetLearned(db: Db, clientId: string): Promise<TasteProfile> {
+  const reset = { client_id: clientId, learned: emptyLearned(), learned_overflow: { artists: {}, styles: {} }, learned_reset_at: new Date().toISOString() };
+  const { error } = await db.from("taste_profiles").upsert(reset, { onConflict: "client_id" });
+  if (error && !isMissingSchemaError(error)) fail(error, "save taste");
+  return error ? saveTaste(db, clientId, { learned: emptyLearned() }) : getTaste(db, clientId);
 }
 
 export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answers: QuizAnswers; learned: LearnedSignals; quiz_completed_at: string | null }>): Promise<TasteProfile> {

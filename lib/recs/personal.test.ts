@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getTaste } from "@/lib/dig/store";
+import { getTaste, resetLearned } from "@/lib/dig/store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { getRecommendations } from "@/lib/recs/engine";
@@ -233,6 +233,37 @@ describe("reactions in the shared Krate model", () => {
     expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 4 });
     for (const t of tracks) await recordReaction(db, CLIENT, t, null);
     expect(await taste()).toEqual({ artists: {}, styles: {} });
+  });
+
+  describe("after the Taste page clears learned taste", () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 2)); // the reset and the reactions go by time
+
+    it("taking back a 🔥 from before takes nothing, and switching it to 🧊 teaches only the 🧊", async () => {
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      await tick();
+      await resetLearned(db, CLIENT);
+      await tick();
+      await recordReaction(db, CLIENT, holdTheFloor, "ice");
+      expect(await taste()).toEqual({ artists: { duskline: -1 }, styles: { "tech house": -1 } });
+      await recordReaction(db, CLIENT, holdTheFloor, null);
+      expect(await taste()).toEqual({ artists: {}, styles: {} });
+    });
+
+    it("forgets what the cap held back too, and a re-saved reaction from before stays forgotten", async () => {
+      const tracks = Array.from({ length: 7 }, (_, i) => ({ ...holdTheFloor, spotify_id: `duskline-${i}`, name: `Track ${i}` }));
+      for (const t of tracks) await recordReaction(db, CLIENT, t, "fire");
+      await tick();
+      await resetLearned(db, CLIENT);
+      await tick();
+      // A 🧊 on another release of Track 0 since; 🔥 on Track 0 again moves its row to the front, learning nothing.
+      await recordReaction(db, CLIENT, { ...tracks[0], spotify_id: "duskline-0-extended", name: "Track 0 (Extended Mix)" }, "ice");
+      await tick();
+      await recordReaction(db, CLIENT, tracks[0], "fire");
+      expect((await loadPersonalSignals(db, CLIENT)).songs["track 0::duskline"]).toBe("fire");
+      expect((await taste()).artists).toEqual({ duskline: -1 });
+      for (const t of tracks) await recordReaction(db, CLIENT, t, null);
+      expect((await taste()).artists).toEqual({ duskline: -1 }); // the 🧊 since the reset still stands
+    });
   });
 
   describe("a reaction, what it taught and the taste are saved together", () => {
