@@ -32,6 +32,14 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 - A DJ set's remix and the original song are no longer mixed up. When a set names "Late Checkout (Dub Remix)" and only the original is known, the original isn't shown as "Played right after it". A remix on Spotify is found as itself.
 - A big tempo change no longer comes with a loose key move. Picks a diagonal or two steps away on the wheel stay within ±6% of Track 2's BPM (±10% on a re-roll). Same-key, relative and ±1 moves keep the full ±10%.
 
+### Guest and crowd pages (release)
+
+#### Fixed
+
+- A guest page whose link was turned off or has expired stops asking the server every 5 seconds.
+- The request and party pages a guest opens from a QR, and the crowd screens, no longer load the app's artwork wall behind the page. On a guest's phone that's about 60 cover images nobody could see.
+- Keyboard users on those pages no longer tab through the app's hidden navigation first.
+
 ### AI picks and MCP server (recs part 3)
 
 Kdog128/MixInKey#50 (first merged as Kdog128/MixInKey#28, which never reached `main`).
