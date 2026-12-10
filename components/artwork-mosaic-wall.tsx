@@ -141,6 +141,10 @@ function pickUrlAvoiding(
 ): string {
   if (pool.length === 0) return "";
 
+  const live = pool.filter((url) => !brokenArtworkUrls.has(url));
+  if (live.length === 0) return "";
+  pool = live;
+
   const blocked = new Set(forbidden);
   if (exclude) blocked.add(exclude);
 
@@ -476,7 +480,7 @@ export function ArtworkMosaicWall({ active = true, className }: ArtworkMosaicWal
     const initialPairs = buildInitialPairs(assignments, uniqueUrls);
 
 
-    return { uniqueUrls, initialPairs, layoutKey: `${tileCount}:${uniqueUrls.length}` };
+    return { uniqueUrls, initialPairs, layoutKey: `${tileCount}:${assignments.join("|")}` };
   }, [artworkUrls, tileCount]);
 
   if (!active) return null;

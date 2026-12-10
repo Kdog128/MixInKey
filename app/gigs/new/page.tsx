@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { PAGE_CONTENT_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "New gig | MixInKey" };
+export const metadata: Metadata = { title: "New gig" };
 
 /** Dig's entry point: write a brief, or seed one track and answer the vibe questions (`?from=track`). */
 export default async function NewGigPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
