@@ -76,7 +76,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
           id={sheetId}
           role="dialog"
           aria-label="More"
-          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-xl border border-border bg-popover p-2 shadow-2xl"
+          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] max-h-[calc(100dvh-5.25rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-2 shadow-2xl"
         >
           <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">
             More
