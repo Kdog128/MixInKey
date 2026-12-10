@@ -6,6 +6,8 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### A calmer look
 
+Kdog128/MixInKey#109
+
 - **Flat, neutral surfaces.** Cards and panels are plain dark grey instead of purple-tinted gradients, with no glows. The violet background texture, glow blobs and grain are gone, and the album-art wall behind pages is much fainter.
 - **Plain titles and icons.** Page titles are plain text (no glowing pill, no animated gradient) with the date or location under them, nav and section icons are grey, and the active nav item is a simple filled square. Progress bars and the gig stage dot are solid purple instead of purple-to-blue.
 - **Purple means something.** It's kept for buttons, the current stage, Track 1 and selected options; Recommendations, What's Next, Recommended Next and Off-plan no longer use the sparkle icon, which now only marks AI features.
