@@ -42,6 +42,8 @@ first, then the DJ's 🔥/🧊 (`personal.ts`, below) lift picks they lean towar
 and drop songs they 🧊'd, and tracks from their last 3 Perform sets sink by 0.25.
 In the browser, owned tracks (the Prep library scan) get +0.1 (`library.ts`).
 Cached AI picks join the blend for free; a fresh agent run only happens
+and drop songs they 🧊'd, AI picks included (their style tags are read with
+`styleTags`, as grading reads them). Cached AI picks join the blend for free; a fresh agent run only happens
 when `sources` includes `"agent"`. All weights are constants in
 `next-track.ts` with unit tests in `engine.test.ts`.
 
