@@ -1,8 +1,8 @@
 /**
  * "What's Next" recommendations: tracks that mix well out of a seed.
  *
- * Sources run as a fallback chain, each consulted only while fewer than
- * `count` verified picks are found:
+ * Every source gathers candidates in parallel, and the engine waits at most
+ * `budgetMs` for them (a slow source is left out, never waited on):
  *   1. DJ sets: tracks played next to the seed in real tracklists (strongest signal)
  *   2. Beatport charts (DJ and genre) that include the seed
  *   3. The signed-in DJ's own Spotify playlists (co-occurrence with the seed)
@@ -10,6 +10,10 @@
  *   5. Last.fm track.getSimilar (on the original songs for DJ-mix segments and mashups)
  *   6. Last.fm artist.getSimilar → those artists' top tracks
  *   7. The `tracks_cache` pool
+ * A track found by several sources is verified once, with a bonus. Candidates
+ * are verified round-robin across sources (strongest source first in each
+ * round) until there are twice `count` passing, and the best `count` by
+ * blended score (`blendScore`) are returned.
  * A track sharing a Beatport chart with the seed gets a boost whatever its
  * source, and every pick is matched to its canonical Beatport release (title
  * with mix, label, BPM, key, link) when one is known.
@@ -17,8 +21,9 @@
  * (not a radio rip, stream upload or DJ-mix cut), isn't either track of the
  * pair or part of a mashup in it, has a known BPM and Camelot key that mix
  * from the seed, and matches the seed's style (`style.ts`). Picks rank by
- * style first, then key, then BPM, then the source's own signal, and must
- * clear a minimum quality score: fewer picks beat filler. When nothing
+ * the blended score (style first, then key, then BPM fit, then the sources'
+ * own evidence, plus the popularity slider when set) and must clear a minimum
+ * score: fewer picks beat filler. When nothing
  * passes, `empty` says why, so the UI never shows a bare "no suggestions".
  *
  * `gradeTracks` holds tracks found elsewhere (the Claude agent's verified
@@ -31,6 +36,7 @@ import {
   type CamelotKey,
   type KeyCompatibility,
 } from "@/lib/camelot";
+import { keysClash } from "@/lib/key-shift";
 import type { LastFmSimilarTrack } from "@/lib/lastfm";
 import { rankNextTracksFromCacheRows } from "@/lib/next-track-cache";
 import { detectMixSegment, type MixSegmentInfo } from "@/lib/recs/mix-segment";
@@ -101,6 +107,16 @@ export interface NextTrackPick {
   links?: { tracklist?: string; beatport?: string };
   /** Record label, from Beatport. */
   label?: string | null;
+  /** Blended score, 0–1 (`blendScore`). */
+  score?: number;
+  /** Every source that found it, strongest first; `source` is the first. */
+  sources?: NextTrackSource[];
+}
+
+/** What the DJ asked for: an energy move and the popularity slider (0 = deep cuts, 100 = big records). */
+export interface BlendContext {
+  energy?: "up" | "down" | "steady";
+  popularity?: number;
 }
 
 export type EmptyReasonCode =
@@ -147,6 +163,13 @@ export interface NextTrackOptions {
   /** Runs slow web research after the response (the route passes `after`). */
   defer?: Defer;
   now?: number;
+  context?: BlendContext;
+  /** Bridge mode: picks must also mix into this track, and its neighbours are candidates too. */
+  target?: NextTrackSeed | null;
+  /** How long sources may take to gather candidates (ms); slower ones are left out. */
+  budgetMs?: number;
+  /** Only these sources (default: all). */
+  sources?: readonly NextTrackSource[];
 }
 
 /**
@@ -180,6 +203,79 @@ const STYLE_FLOOR: Partial<Record<NextTrackSource, number>> = {
 };
 /** Extra source signal for sharing a Beatport chart with the seed. */
 const CHART_BOOST = 0.25;
+/** Extra source signal per additional source that found the same track. */
+const MULTI_SOURCE_BONUS = 0.05;
+/** With the popularity slider set, this share of the score is closeness to it. */
+export const POPULARITY_WEIGHT = 0.1;
+/**
+ * Ranking lift after the bar, so the DJ's own playlists come first and what
+ * DJs played in real sets next (`score` includes it; the bar doesn't).
+ */
+export const SOURCE_LIFT: Partial<Record<NextTrackSource, number>> = { own_playlists: 0.1, sets: 0.05 };
+/** Sources gather in parallel for at most this long by default. */
+export const SOURCE_BUDGET_MS = 8_000;
+/** Verify up to this many times `count` passing picks, so the blend chooses across sources. */
+const OVERFETCH = 2;
+/** Strongest first: order of each verification round, and the primary source of a track found twice. */
+export const SOURCE_PRIORITY: NextTrackSource[] = [
+  "sets",
+  "beatport_chart",
+  "own_playlists",
+  "playlists",
+  "lastfm_track",
+  "agent",
+  "lastfm_artist",
+  "cache",
+];
+
+export interface BlendSignals {
+  /** Genre overlap or similar artists (`styleMatch`), floored by the source. */
+  style: number;
+  /** Camelot relation, 0–1 (the weaker of the two relations in bridge mode). */
+  key: number;
+  /** Tempo fit (`bpmFit`). */
+  bpm: number;
+  /** The sources' own evidence: co-occurrence strength, Last.fm similarity, chart strength, AI confidence, plus bonuses. */
+  evidence: number;
+  /** Closeness to the popularity slider, or null when it isn't set. */
+  popularity: number | null;
+}
+
+/**
+ * The blended score, 0–1: the source's weights (`QUALITY_WEIGHTS`, or
+ * evidence-led for DJ sets and own playlists) over style, key, BPM fit and
+ * evidence, with `POPULARITY_WEIGHT` given to the popularity slider when the
+ * DJ set one.
+ */
+export function blendScore(signals: BlendSignals, source: NextTrackSource): number {
+  const w = SOURCE_WEIGHTS[source] ?? QUALITY_WEIGHTS;
+  const core = w.style * signals.style + w.key * signals.key + w.bpm * signals.bpm + w.signal * signals.evidence;
+  return signals.popularity == null ? core : (1 - POPULARITY_WEIGHT) * core + POPULARITY_WEIGHT * signals.popularity;
+}
+
+/**
+ * Tempo fit, 0–1: how close the tempos are (half/double time counts), and
+ * with an energy direction, half of it is whether the track moves that way
+ * (a faster tempo or an energy-boost key to build; the reverse to cool down;
+ * the same tempo and key family to hold steady).
+ */
+export function bpmFit(seedBpm: number, bpm: number, keyType: KeyCompatibility["type"], energy?: BlendContext["energy"]): number {
+  const closeness = seedBpm > 0 ? getBpmCompatibility(seedBpm, bpm) / 100 : 0.5;
+  if (!energy || seedBpm <= 0) return closeness;
+  const ratio = bpm / seedBpm;
+  const delta = (ratio > 1.5 ? bpm / 2 : ratio < 0.75 ? bpm * 2 : bpm) - seedBpm;
+  const rises = delta > 0.5 || keyType === "energy_boost";
+  const falls = delta < -0.5 || keyType === "energy_drop";
+  let direction: number;
+  if (energy === "steady") {
+    direction = Math.abs(delta) <= 1 && (keyType === "perfect" || keyType === "relative") ? 1 : Math.abs(delta) <= 2 ? 0.6 : 0.3;
+  } else {
+    const toward = energy === "up" ? rises && !falls : falls && !rises;
+    const away = energy === "up" ? falls && !rises : rises && !falls;
+    direction = toward ? 1 : away ? 0 : 0.5;
+  }
+  return 0.5 * closeness + 0.5 * direction;
+}
 /** Fewer public playlists than this from song searches → also search by artist + genre. */
 const MIN_SONG_PLAYLISTS = 3;
 
@@ -194,6 +290,9 @@ const ANALYSIS_BATCH = 3;
 const NEW_RELEASE_DAYS = 365;
 
 interface Candidate {
+  source: NextTrackSource;
+  /** Other sources that found the same track. */
+  alsoFrom?: NextTrackSource[];
   name: string;
   artist: string;
   /** Why the source suggested it (co-occurrence, similarity); style evidence is added on top. */
@@ -216,6 +315,8 @@ interface Run {
   widen: boolean;
   seenIds: Set<string>;
   seenKeys: Set<string>;
+  /** Verified picks so far, unranked. */
+  passing: Graded[];
   picks: NextTrackPick[];
   searchesLeft: number;
   /** Similar tracks Last.fm returned, before verification. */
@@ -227,6 +328,11 @@ interface Run {
   rejected: number;
   /** Tracks sharing a Beatport chart with the seed → the chart they share. */
   chartBoost: Map<string, string>;
+  context: BlendContext;
+  /** Bridge mode: the track picks must also mix into. */
+  target: { key: CamelotKey; bpm: number } | null;
+  /** Verification stops here (epoch ms), keeping what passed. */
+  deadline: number;
 }
 
 /**
@@ -264,16 +370,11 @@ interface Graded extends NextTrackPick {
   quality: number;
 }
 
-type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & { album: string | null };
+type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & { album: string | null; popularity?: number };
 
 /** A pick with its quality score, or why it was dropped: it doesn't mix, isn't a release, or doesn't fit the style. */
-async function grade(
-  run: Run,
-  source: NextTrackSource,
-  candidate: Candidate,
-  track: TrackRef,
-  analysis: TrackAnalysis
-): Promise<Graded | string> {
+async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: TrackAnalysis): Promise<Graded | string> {
+  const { source } = candidate;
   if (!analysis.camelot || analysis.bpm == null) return "no BPM and key";
   if (isNonRelease(track.name, track.album) || detectMixSegment(track).lowConfidence) {
     return "not a release (radio rip, stream upload or DJ-mix cut)";
@@ -283,19 +384,37 @@ async function grade(
   if (run.seedBpm > 0 && bpmGap(run.seedBpm, analysis.bpm) > (run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP)) {
     return `${analysis.bpm} BPM is too far from ${run.seedBpm}`;
   }
+  let keyScore = compatibility.score / 100;
+  if (run.target) {
+    // A bridge only helps if both hops mix cleanly (same key, relative, or ±1 energy step).
+    const into = getKeyCompatibility(analysis.camelot, run.target.key);
+    if (keysClash(run.seedKey, analysis.camelot) || keysClash(analysis.camelot, run.target.key)) {
+      return `key ${analysis.camelot.label} isn't a clean step from ${run.seedKey.label} to ${run.target.key.label}`;
+    }
+    if (run.target.bpm > 0 && bpmGap(analysis.bpm, run.target.bpm) > MAX_BPM_GAP) {
+      return `${analysis.bpm} BPM is too far from ${run.target.bpm}`;
+    }
+    keyScore = Math.min(keyScore, into.score / 100);
+  }
 
   const genres = candidate.genres ?? (await run.providers.trackGenres([track.id])).get(track.id) ?? [];
   const tags = genres.length > 0 ? genres : await run.providers.artistGenres(primaryArtist(track.artist)).catch(() => []);
   const match = styleMatch(run.profile, { artist: track.artist, genres: tags });
   const style = Math.max(match.score, STYLE_FLOOR[source] ?? 0);
   const chart = source === "beatport_chart" ? undefined : run.chartBoost.get(trackKey(track.name, track.artist));
-  const bpmScore = run.seedBpm > 0 ? getBpmCompatibility(run.seedBpm, analysis.bpm) / 100 : 0.5;
-  const weights = SOURCE_WEIGHTS[source] ?? QUALITY_WEIGHTS;
-  const quality =
-    weights.style * style +
-    weights.key * (compatibility.score / 100) +
-    weights.bpm * bpmScore +
-    weights.signal * Math.min(1, (candidate.weight ?? 0) + (chart ? CHART_BOOST : 0));
+  const alsoFrom = candidate.alsoFrom ?? [];
+  const quality = blendScore(
+    {
+      style,
+      key: keyScore,
+      bpm: bpmFit(run.seedBpm, analysis.bpm, compatibility.type, run.context.energy),
+      // Chart and multi-source bonuses share one cap, so they can't outweigh the source's own evidence.
+      evidence: Math.min(1, (candidate.weight ?? 0) + Math.min(CHART_BOOST, (chart ? CHART_BOOST : 0) + MULTI_SOURCE_BONUS * alsoFrom.length)),
+      popularity:
+        run.context.popularity == null ? null : 1 - Math.abs((track.popularity ?? 50) - run.context.popularity) / 100,
+    },
+    source
+  );
   if (style < MIN_STYLE || quality < MIN_QUALITY) {
     run.rejected++;
     return style < MIN_STYLE ? "doesn't match the seed's style" : "below the quality bar";
@@ -312,7 +431,9 @@ async function grade(
     source,
     reason: chart ? `${fitReason(source, candidate, match)} · on ${chart}` : fitReason(source, candidate, match),
     ...(candidate.links ? { links: candidate.links } : {}),
-    quality,
+    score: Math.round(Math.min(1, quality + (SOURCE_LIFT[source] ?? 0)) * 1000) / 1000,
+    sources: [source, ...alsoFrom],
+    quality: quality + (SOURCE_LIFT[source] ?? 0),
   };
 }
 
@@ -325,21 +446,21 @@ function claim(run: Run, id: string, name: string, artist: string): boolean {
 }
 
 /**
- * Search, verify BPM/key, and add up to the remaining count, in chunks so a
- * request stops spending Spotify searches once it has enough. Returns how many
- * were added.
+ * Search and verify BPM/key in the given order, in chunks, until there are
+ * `count × OVERFETCH` passing picks, the search budget is spent or the
+ * deadline passes. Passing picks collect in `run.passing`.
  */
-async function verify(run: Run, candidates: Candidate[], source: NextTrackSource): Promise<number> {
-  const needed = run.count - run.picks.length;
+async function verify(run: Run, candidates: Candidate[]): Promise<void> {
+  const wanted = run.count * OVERFETCH;
   const queue = candidates.filter((c) => !run.seenKeys.has(trackKey(c.name, c.artist)));
-  const passing: Graded[] = [];
-  const consider = async (items: Array<{ candidate: Candidate; track: SpotifyTrackResult; analysis: TrackAnalysis }>) => {
-    const graded = await Promise.all(items.map((i) => grade(run, source, i.candidate, i.track, i.analysis)));
-    passing.push(...graded.filter((g): g is Graded => typeof g !== "string"));
+  const done = () => run.passing.length >= wanted || Date.now() > run.deadline;
+  const consider = async (items: Array<{ candidate: Candidate; track: TrackRef; analysis: TrackAnalysis }>) => {
+    const graded = await Promise.all(items.map((i) => grade(run, i.candidate, i.track, i.analysis)));
+    run.passing.push(...graded.filter((g): g is Graded => typeof g !== "string"));
   };
 
-  for (let i = 0; i < queue.length && passing.length < needed && run.searchesLeft > 0; ) {
-    const chunk = queue.slice(i, i + Math.min(SEARCH_CHUNK, run.searchesLeft));
+  for (let i = 0; i < queue.length && !done() && (run.searchesLeft > 0 || queue[i].track); ) {
+    const chunk = queue.slice(i, i + Math.max(1, Math.min(SEARCH_CHUNK, run.searchesLeft)));
     i += chunk.length;
     run.searchesLeft -= chunk.filter((c) => !c.track).length;
 
@@ -352,7 +473,7 @@ async function verify(run: Run, candidates: Candidate[], source: NextTrackSource
     // Analyse in rank order and stop once there are enough picks, so a cached
     // lower-ranked track can't crowd out a stronger one that needs a lookup.
     const cached = await run.providers.cachedAnalysis(resolved.filter((r) => !r.candidate.analysis).map((r) => r.track.id));
-    for (let k = 0; k < resolved.length && passing.length < needed; ) {
+    for (let k = 0; k < resolved.length && !done(); ) {
       const batch = resolved.slice(k, k + ANALYSIS_BATCH);
       k += batch.length;
       const analyses = await Promise.all(
@@ -364,13 +485,29 @@ async function verify(run: Run, candidates: Candidate[], source: NextTrackSource
       await consider(batch.map((r, j) => ({ ...r, analysis: analyses[j] })));
     }
   }
+}
 
-  const added = passing
-    .sort((a, b) => b.quality - a.quality)
-    .slice(0, needed)
-    .map(({ quality: _quality, ...pick }) => pick);
-  run.picks.push(...added);
-  return added.length;
+/** One list per source, merged: a track found twice is verified once, under its strongest source. */
+function mergeCandidates(lists: Candidate[][]): Candidate[][] {
+  const byKey = new Map<string, Candidate>();
+  const merged = lists.map((list) =>
+    list.filter((candidate) => {
+      const key = trackKey(candidate.name, candidate.artist);
+      const first = byKey.get(key);
+      if (!first) {
+        byKey.set(key, candidate);
+        return true;
+      }
+      if (first.source !== candidate.source && !first.alsoFrom?.includes(candidate.source)) {
+        first.alsoFrom = [...(first.alsoFrom ?? []), candidate.source];
+      }
+      first.track ??= candidate.track;
+      first.analysis ??= candidate.analysis;
+      first.genres ??= candidate.genres;
+      return false;
+    })
+  );
+  return merged;
 }
 
 /** First non-empty getSimilar across title variants (as credited, then without the remix). */
@@ -434,29 +571,24 @@ function playlistReason(track: CooccurringTrack, seedTitle: string, own: boolean
 /** Pasted text has no page to link back to. */
 const linkTo = (url: string | undefined) => (url ? { links: { tracklist: url } } : {});
 
-async function fromSets(run: Run, sets: DjSet[], seeds: SetTrack[], now: number): Promise<number> {
+function fromSets(run: Run, sets: DjSet[], seeds: SetTrack[], now: number): Candidate[] {
   const ranked = rankSetCooccurrence(sets, seeds, now);
   run.similarFound += ranked.length;
-  return verify(
-    run,
-    ranked.slice(0, 30).map((n) => ({
-      name: n.title,
-      artist: n.artist,
-      weight: n.strength,
-      reason: setReason(n),
-      ...linkTo(n.sets.find((set) => /^https?:\/\//.test(set.url))?.url),
-    })),
-    "sets"
-  );
+  return ranked.slice(0, 30).map((n) => ({
+    source: "sets",
+    name: n.title,
+    artist: n.artist,
+    weight: n.strength,
+    reason: setReason(n),
+    ...linkTo(n.sets.find((set) => /^https?:\/\//.test(set.url))?.url),
+  }));
 }
 
-async function fromCharts(run: Run, neighbours: ChartNeighbour[]): Promise<number> {
+function fromCharts(run: Run, neighbours: ChartNeighbour[]): Candidate[] {
   run.similarFound += neighbours.length;
-  return verify(
-    run,
-    neighbours.slice(0, 30).map((n) => ({ name: n.title, artist: n.artist, weight: n.strength, reason: chartReason(n) })),
-    "beatport_chart"
-  );
+  return neighbours
+    .slice(0, 30)
+    .map((n) => ({ source: "beatport_chart", name: n.title, artist: n.artist, weight: n.strength, reason: chartReason(n) }));
 }
 
 /**
@@ -475,7 +607,12 @@ async function applyBeatportReleases(run: Run, notes: string[], defer?: Defer): 
     const key = beatportKey(release.key);
     const bpm = release.bpm ?? pick.bpm;
     const compatibility = key ? getKeyCompatibility(run.seedKey, key) : pick.compatibility;
-    if (compatibility.type === "incompatible" || (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > MAX_BPM_GAP_WIDE)) {
+    const intoTarget = key && run.target ? getKeyCompatibility(key, run.target.key).type !== "incompatible" : true;
+    if (
+      compatibility.type === "incompatible" ||
+      !intoTarget ||
+      (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > MAX_BPM_GAP_WIDE)
+    ) {
       notes.push(`Left out “${pick.name}”: Beatport lists it at ${bpm} BPM in ${key?.label ?? pick.camelot}.`);
       return [];
     }
@@ -494,29 +631,26 @@ async function applyBeatportReleases(run: Run, notes: string[], defer?: Defer): 
   });
 }
 
-async function fromPlaylists(
+function fromPlaylists(
   run: Run,
   playlists: ScannedPlaylist[],
   seeds: Array<{ title: string; artist: string; spotify_id?: string }>,
   seedTitle: string,
   source: "own_playlists" | "playlists",
   anchorArtists: string[]
-): Promise<number> {
+): Candidate[] {
   const unique = [...new Map(playlists.map((p) => [`${p.source}:${p.id}`, p])).values()];
   const ranked = rankCooccurrence(unique, seeds, { anchorArtists });
   run.similarFound += ranked.length;
   const own = source === "own_playlists";
-  return verify(
-    run,
-    ranked.slice(0, 40).map((t) => ({
-      name: t.title,
-      artist: t.artist,
-      track: t.spotify,
-      weight: t.strength,
-      reason: playlistReason(t, seedTitle, own, primaryArtist(anchorArtists[0] ?? t.artist)),
-    })),
-    source
-  );
+  return ranked.slice(0, 40).map((t) => ({
+    source,
+    name: t.title,
+    artist: t.artist,
+    track: t.spotify,
+    weight: t.strength,
+    reason: playlistReason(t, seedTitle, own, primaryArtist(anchorArtists[0] ?? t.artist)),
+  }));
 }
 
 async function fromPublicPlaylists(
@@ -525,7 +659,7 @@ async function fromPublicPlaylists(
   lookups: Array<{ title: string; artist: string }>,
   artists: string[],
   seedTitle: string
-): Promise<number> {
+): Promise<Candidate[]> {
   const queries = playlistQueries(lookups.map((l) => ({ title: cleanTitle(l.title, { dropRemix: true }), artist: l.artist })), null);
   const playlists = (await Promise.all(queries.songs.map((q) => run.providers.publicPlaylists(q)))).flat();
   if (playlists.length < MIN_SONG_PLAYLISTS && artists[0]) {
@@ -540,18 +674,20 @@ async function fromSimilarTracks(
   run: Run,
   lookups: Array<{ title: string; artist: string }>,
   seedTitle: string
-): Promise<number> {
+): Promise<Candidate[]> {
   const lists = await Promise.all(lookups.map(({ title, artist }) => similarFor(run, title, artist)));
   const similar = interleave(lists);
   run.similarFound += similar.length;
-  return verify(
-    run,
-    similar.map((t) => ({ ...t, weight: t.match, reason: `Last.fm listeners pair it with “${seedTitle}”` })),
-    "lastfm_track"
-  );
+  return similar.map((t) => ({
+    source: "lastfm_track",
+    name: t.name,
+    artist: t.artist,
+    weight: t.match,
+    reason: `Last.fm listeners pair it with “${seedTitle}”`,
+  }));
 }
 
-async function fromSimilarArtists(run: Run, artists: string[]): Promise<number> {
+async function fromSimilarArtists(run: Run, artists: string[]): Promise<Candidate[]> {
   const perSeedArtist = await Promise.all(
     artists.slice(0, 2).map(async (artist) =>
       (await run.providers.similarArtists(artist, 10)).map((similar) => ({ ...similar, seed: artist }))
@@ -563,19 +699,23 @@ async function fromSimilarArtists(run: Run, artists: string[]): Promise<number> 
 
   const topTracks = await Promise.all(
     similarArtists.map(async (similar) =>
-      (await run.providers.artistTopTracks(similar.name, 3)).map((t) => ({
-        ...t,
-        reason: `${similar.name} is similar to ${similar.seed} on Last.fm`,
-      }))
+      (await run.providers.artistTopTracks(similar.name, 3)).map(
+        (t): Candidate => ({
+          source: "lastfm_artist",
+          name: t.name,
+          artist: t.artist,
+          reason: `${similar.name} is similar to ${similar.seed} on Last.fm`,
+        })
+      )
     )
   );
   const candidates = interleave(topTracks);
   run.similarFound += candidates.length;
-  return verify(run, candidates, "lastfm_artist");
+  return candidates;
 }
 
 /** Cache rows that mix from the seed, held to the same style and quality bar as every other source. */
-async function fromCachePool(run: Run, seed: NextTrackSeed): Promise<number> {
+async function fromCachePool(run: Run, seed: NextTrackSeed): Promise<Candidate[]> {
   const rows = await run.providers.cachePool();
   const byId = new Map(rows.map((row) => [row.spotify_id, row]));
   const ranked = rankNextTracksFromCacheRows(
@@ -586,24 +726,21 @@ async function fromCachePool(run: Run, seed: NextTrackSeed): Promise<number> {
     rows.length,
     { relaxGenres: true }
   );
-  return verify(
-    run,
-    ranked.flatMap((t) => {
-      const key = parseMusicalKeyString(t.camelot);
-      if (t.bpm == null || !key) return [];
-      return [
-        {
-          name: t.name,
-          artist: t.artist,
-          reason: "Already analysed in MixInKey",
-          track: { id: t.spotify_id, name: t.name, artist: t.artist, image: t.image, album: "" } as SpotifyTrackResult,
-          analysis: { bpm: t.bpm, camelot: key },
-          genres: byId.get(t.spotify_id)?.genres ?? [],
-        },
-      ];
-    }),
-    "cache"
-  );
+  return ranked.flatMap((t): Candidate[] => {
+    const key = parseMusicalKeyString(t.camelot);
+    if (t.bpm == null || !key) return [];
+    return [
+      {
+        source: "cache",
+        name: t.name,
+        artist: t.artist,
+        reason: "Already analysed in MixInKey",
+        track: { id: t.spotify_id, name: t.name, artist: t.artist, image: t.image, album: "" } as SpotifyTrackResult,
+        analysis: { bpm: t.bpm, camelot: key },
+        genres: byId.get(t.spotify_id)?.genres ?? [],
+      },
+    ];
+  });
 }
 
 function emptyReason(
@@ -680,10 +817,21 @@ async function fillArtwork(run: Run): Promise<void> {
 /** The seed as the engine sees it (names from metadata, mix-segment info) and an empty run for it. */
 async function newRun(
   seed: NextTrackSeed,
-  { providers, pairedWith = null, count = 3, exclude = [], widen = false }: NextTrackOptions
+  {
+    providers,
+    pairedWith = null,
+    count = 3,
+    exclude = [],
+    widen = false,
+    context = {},
+    target = null,
+    budgetMs = SOURCE_BUDGET_MS,
+  }: NextTrackOptions
 ) {
   const seedKey = parseMusicalKeyString(seed.camelot);
   if (!seedKey) throw new Error(`Invalid Camelot key: ${seed.camelot}`);
+  const targetKey = target ? parseMusicalKeyString(target.camelot) : null;
+  if (target && !targetKey) throw new Error(`Invalid Camelot key: ${target.camelot}`);
 
   const needsMeta = !seed.name || !seed.artist || seed.album == null || seed.release_date == null;
   const meta = needsMeta ? await providers.trackMetadata(seed.spotify_id).catch(() => null) : null;
@@ -706,6 +854,7 @@ async function newRun(
     widen,
     seenIds: new Set([seed.spotify_id, ...(pairedWith ? [pairedWith.spotify_id] : []), ...exclude]),
     seenKeys: new Set(name && artist ? [trackKey(name, artist)] : []),
+    passing: [],
     picks: [],
     searchesLeft: MAX_SEARCHES_PER_REQUEST,
     similarFound: 0,
@@ -718,24 +867,50 @@ async function newRun(
     ],
     rejected: 0,
     chartBoost: new Map(),
+    context,
+    target: targetKey && target ? { key: targetKey, bpm: target.bpm } : null,
+    // Verification gets the rest of a generous window after gathering.
+    deadline: Date.now() + budgetMs * 2.5,
   };
+  if (target) {
+    run.seenIds.add(target.spotify_id);
+    if (target.name && target.artist) {
+      run.seenKeys.add(trackKey(target.name, target.artist));
+      run.blocked.push(...songsIn({ name: target.name, artist: target.artist, album: target.album }));
+    }
+  }
   return { run, name, artist, album, releaseDate, segment };
 }
 
-export async function recommendNextTracks(
-  seed: NextTrackSeed,
-  options: NextTrackOptions
-): Promise<NextTrackOutcome> {
-  const { providers, count = 3, userToken = null, defer, now = Date.now() } = options;
+/** A source's results, or none (`[]`) if it fails or takes longer than `ms`. */
+async function within<T>(source: NextTrackSource, ms: number, work: () => Promise<T[]>): Promise<T[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T[]>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`[recs] ${source} took longer than ${ms} ms; continuing without it`);
+      resolve([]);
+    }, ms);
+  });
+  try {
+    return await Promise.race([work().catch(() => []), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrackOptions): Promise<NextTrackOutcome> {
+  const { providers, count = 3, userToken = null, defer, now = Date.now(), target = null, budgetMs = SOURCE_BUDGET_MS } = options;
+  const started = Date.now();
+  const allowed = (source: NextTrackSource) => !options.sources || options.sources.includes(source);
+  /** A gatherer for an allowed source, bounded by what's left of the budget. */
+  const ask = <T>(source: NextTrackSource, work: () => Promise<T[]>): Promise<T[]> =>
+    allowed(source) ? within(source, left(), work) : Promise.resolve([]);
   const { run, name, artist, releaseDate, segment } = await newRun(seed, options);
-  const used = new Set<NextTrackSource>();
   const notes: string[] = [];
-  const step = async (source: NextTrackSource, fn: () => Promise<number>) => {
-    if (run.picks.length >= count) return;
-    if ((await fn()) > 0) used.add(source);
-  };
+  const left = () => Math.max(0, budgetMs - (Date.now() - started));
 
   let originals: Array<{ title: string; artist: string }> = [];
+  const lists: Candidate[][] = [];
   if (name && artist) {
     originals = segment.lowConfidence ? await resolveOriginals(run, segment) : [];
     const lookups = segment.lowConfidence
@@ -743,40 +918,67 @@ export async function recommendNextTracks(
         ? originals
         : segment.originals.map((o) => ({ title: o.title, artist: o.remixer ?? primaryArtist(artist) }))
       : [{ title: name, artist }];
+    // Bridge mode: what's played around the target counts too.
+    if (target?.name && target.artist) lookups.push({ title: target.name, artist: target.artist });
     const seedTitle = segment.lowConfidence ? lookups.map((l) => cleanTitle(l.title)).join(" / ") : cleanTitle(name);
-    const artists = segment.lowConfidence ? segment.artists : splitArtists(artist);
+    const artists = [
+      ...new Set([...(segment.lowConfidence ? segment.artists : splitArtists(artist)), ...(target?.artist ? splitArtists(target.artist) : [])]),
+    ];
     const seeds = [{ title: name, artist, spotify_id: seed.spotify_id }, ...lookups];
     const [profile, sets, beatport] = await Promise.all([
       styleProfile(providers, seed.spotify_id, seedTitle, artists),
-      Promise.all(lookups.map((l) => providers.djSets(l.title, l.artist, { defer }).catch(() => []))).then((s) => s.flat()),
-      Promise.all(lookups.map((l) => providers.beatportCharts(l.title, l.artist, { defer }).catch(() => null))),
+      ask("sets", async () =>
+        (await Promise.all(lookups.map((l) => providers.djSets(l.title, l.artist, { defer }).catch(() => [])))).flat()
+      ),
+      // Charts also boost picks from other sources, so they're read even when not a source themselves.
+      within("beatport_chart", left(), () =>
+        Promise.all(lookups.map((l) => providers.beatportCharts(l.title, l.artist, { defer }).catch(() => null)))
+      ),
     ]);
     run.profile = profile;
     const chartNeighbours = rankChartNeighbours(beatport.flatMap((b) => b?.charts ?? []), seeds);
     for (const n of chartNeighbours) run.chartBoost.set(trackKey(n.title, n.artist), chartLabel(n.charts[0]));
 
-    await step("sets", () => fromSets(run, sets, seeds, now));
-    await step("beatport_chart", () => fromCharts(run, chartNeighbours));
-
-    if (userToken) {
-      const own = await providers.ownPlaylists(userToken).catch(() => null);
-      if (own) await step("own_playlists", () => fromPlaylists(run, own, seeds, seedTitle, "own_playlists", []));
-      else notes.push("Reconnect Spotify so What’s Next can use your own playlists.");
-    }
-    await step("playlists", () => fromPublicPlaylists(run, seeds, lookups, artists, seedTitle));
-    await step("lastfm_track", () => fromSimilarTracks(run, lookups, seedTitle));
-    await step("lastfm_artist", () => fromSimilarArtists(run, artists));
+    const own = userToken
+      ? ask("own_playlists", async () => {
+          const playlists = await providers.ownPlaylists(userToken).catch(() => null);
+          if (!playlists) {
+            notes.push("Reconnect Spotify so What’s Next can use your own playlists.");
+            return [];
+          }
+          return fromPlaylists(run, playlists, seeds, seedTitle, "own_playlists", []);
+        })
+      : Promise.resolve([]);
+    lists.push(
+      ...(await Promise.all([
+        Promise.resolve(fromSets(run, sets, seeds, now)),
+        Promise.resolve(allowed("beatport_chart") ? fromCharts(run, chartNeighbours) : []),
+        own,
+        ask("playlists", () => fromPublicPlaylists(run, seeds, lookups, artists, seedTitle)),
+        ask("lastfm_track", () => fromSimilarTracks(run, lookups, seedTitle)),
+        ask("lastfm_artist", () => fromSimilarArtists(run, artists)),
+        ask("cache", () => fromCachePool(run, seed)),
+      ]))
+    );
+  } else {
+    lists.push(await ask("cache", () => fromCachePool(run, seed)));
   }
-  await step("cache", () => fromCachePool(run, seed));
+
+  await verify(run, interleave(mergeCandidates(lists)));
+  run.picks = run.passing
+    .sort((a, b) => b.quality - a.quality)
+    .slice(0, count)
+    .map(({ quality: _quality, ...pick }) => pick);
   await applyBeatportReleases(run, notes, defer);
   await fillArtwork(run);
   if (run.picks.length > 0 && run.picks.length < count && run.rejected > 0) {
     notes.push(`Only ${run.picks.length} track${run.picks.length === 1 ? "" : "s"} met the bar for style, key and BPM.`);
   }
+  const used = new Set(run.picks.map((p) => p.source));
 
   return {
     tracks: run.picks,
-    sources_used: [...used],
+    sources_used: SOURCE_PRIORITY.filter((s) => used.has(s)),
     empty: run.picks.length > 0 ? null : emptyReason(run, name, releaseDate, now),
     seed: {
       mix_segment: segment.isMixSegment,
@@ -821,7 +1023,8 @@ export async function gradeTracks(
       dropped.push({ spotify_id: track.id, why: "the seed, the other track of the pair, a duplicate, or excluded" });
       continue;
     }
-    const result = await grade(run, options.source, { name: track.name, artist: track.artist, reason: item.reason, weight: item.weight }, track, item.analysis);
+    const candidate: Candidate = { source: options.source, name: track.name, artist: track.artist, reason: item.reason, weight: item.weight };
+    const result = await grade(run, candidate, track, item.analysis);
     if (typeof result === "string") dropped.push({ spotify_id: track.id, why: result });
     else graded.push(result);
   }

@@ -1,0 +1,243 @@
+/**
+ * One entry point for every recommendation in MixInKey.
+ *
+ * ```ts
+ * const { tracks, sourcesUsed, notes } = await getRecommendations({
+ *   seeds: [{ spotify_id, name, artist, camelot: "8A", bpm: 126 }],
+ *   context: { energy: "up", popularity: 40, pairedWith },
+ *   mode: "next",
+ *   count: 3,
+ * });
+ * ```
+ *
+ * Modes:
+ * - `next`: tracks that mix out of the last seed (What's Next).
+ * - `bridge`: tracks that mix out of `seeds[0]` and into `seeds[1]` (Bridge tracks).
+ * - `set`: the next track for a set; `context.setSoFar` is excluded and the
+ *   previous seed is treated as the paired track.
+ * - `bench`: backups for a set, mixing with any of the last 3 seeds; a track
+ *   that fits several seeds ranks higher.
+ *
+ * Every source runs in parallel inside `budgetMs` (`next-track.ts`), and
+ * every pick is verified (on Spotify, a real release, a BPM and key that mix,
+ * the seed's style) and ranked by one blended score (`blendScore`: style, key,
+ * BPM fit and energy direction, the sources' evidence, the popularity slider).
+ * AI picks (`agent/`) join the blend from cache for free; a fresh agent run
+ * happens only when `sources` includes `"agent"`, and counts against its caps.
+ */
+import { agentRecommend, cachedAgentPicks, type AgentRequest } from "@/lib/recs/agent/run";
+import {
+  recommendNextTracks,
+  SOURCE_BUDGET_MS,
+  SOURCE_PRIORITY,
+  type BlendContext,
+  type NextTrackOutcome,
+  type NextTrackPick,
+  type NextTrackSeed,
+  type NextTrackSource,
+  type PairedTrack,
+} from "@/lib/recs/next-track";
+import type { Defer, RecsProviders } from "@/lib/recs/providers";
+
+export type RecsMode = "next" | "bridge" | "set" | "bench";
+export type RecsSource = NextTrackSource;
+
+export interface RecsContext extends BlendContext {
+  /** Tracks already played, in order (set and bench modes exclude them). */
+  setSoFar?: Array<{ spotify_id: string; name?: string; artist?: string }>;
+  /** Genres or artists the DJ leans towards (passed to AI picks). */
+  taste?: string[];
+  /** The other track of a comparison: never suggested, nor any song mashed into it. */
+  pairedWith?: PairedTrack | null;
+  exclude?: string[];
+  /** Re-roll: look wider (more Last.fm breadth, looser BPM). */
+  widen?: boolean;
+  /** A signed-in DJ's Spotify token, for their own playlists. */
+  userToken?: string | null;
+  /** Who's asking, for AI-pick caps (an IP or client id). */
+  visitorKey?: string;
+}
+
+export interface RecsRequest {
+  seeds: NextTrackSeed[];
+  context?: RecsContext;
+  mode: RecsMode;
+  count?: number;
+  /** Only these sources; `"agent"` also allows a fresh (capped) AI run. */
+  sources?: RecsSource[];
+}
+
+export interface RankedTrack extends NextTrackPick {
+  score: number;
+  sources: RecsSource[];
+}
+
+export interface RecsResult {
+  tracks: RankedTrack[];
+  sourcesUsed: RecsSource[];
+  notes: string[];
+  /** Why there are no tracks, when there are none. */
+  empty: NextTrackOutcome["empty"];
+  /** What the engine made of the (last) seed: DJ-mix segment, mashup, originals. */
+  seed: NextTrackOutcome["seed"] | null;
+}
+
+export interface RecsOptions {
+  providers: RecsProviders;
+  /** How long sources may take (ms); slower ones are left out. */
+  budgetMs?: number;
+  defer?: Defer;
+  now?: number;
+}
+
+/** AI picks are always asked for (and cached) in threes, whatever the list length. */
+const AI_COUNT = 3;
+/** A track that fits more than one seed of the bench ranks this much higher per extra seed. */
+const BENCH_MULTI_SEED_BONUS = 0.05;
+const BENCH_SEEDS = 3;
+
+const ranked = (pick: NextTrackPick): RankedTrack => ({
+  ...pick,
+  score: pick.score ?? 0,
+  sources: pick.sources ?? [pick.source],
+});
+
+/** Merge picks by Spotify id (keeping the best, crediting every source) and rank by score. */
+function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
+  const byId = new Map<string, RankedTrack & { repeats: number }>();
+  for (const pick of lists.flat()) {
+    const known = byId.get(pick.spotify_id);
+    if (!known) {
+      byId.set(pick.spotify_id, { ...pick, repeats: 0 });
+      continue;
+    }
+    const best = pick.score > known.score ? pick : known;
+    byId.set(pick.spotify_id, {
+      ...best,
+      sources: [...new Set([...best.sources, ...known.sources, ...pick.sources])],
+      repeats: known.repeats + 1,
+    });
+  }
+  return [...byId.values()]
+    .map(({ repeats, ...pick }) => ({ ...pick, score: Math.min(1, pick.score + bonusPerRepeat * repeats) }))
+    .sort((a, b) => b.score - a.score);
+}
+
+function sourcesOf(tracks: RankedTrack[]): RecsSource[] {
+  const used = new Set(tracks.flatMap((t) => t.source));
+  return SOURCE_PRIORITY.filter((s) => used.has(s));
+}
+
+/** AI picks for the seed: from cache always, from a fresh run only when asked for. */
+async function aiPicks(
+  seeds: NextTrackSeed[],
+  context: RecsContext,
+  run: boolean,
+  { providers, defer }: RecsOptions
+): Promise<RankedTrack[]> {
+  const usable = seeds.every((s) => s.name && s.artist);
+  if (!usable) return [];
+  const request: AgentRequest = {
+    seeds: seeds.map((s) => ({ spotify_id: s.spotify_id, name: s.name!, artist: s.artist!, camelot: s.camelot, bpm: s.bpm })),
+    paired_with: context.pairedWith ?? null,
+    count: AI_COUNT,
+    ...(context.energy || context.popularity != null || context.taste
+      ? { context: { energy: context.energy, popularity: context.popularity, taste: context.taste } }
+      : {}),
+  };
+  const outcome = run
+    ? await agentRecommend(request, { visitorKey: context.visitorKey ?? "anonymous", providers, defer })
+    : await cachedAgentPicks(request);
+  return (outcome?.picks ?? []).map(ranked);
+}
+
+/** `next` and `set`: picks out of the last seed, blended with AI picks. */
+async function nextFor(
+  seeds: NextTrackSeed[],
+  context: RecsContext,
+  count: number,
+  sources: RecsSource[] | undefined,
+  options: RecsOptions
+): Promise<RecsResult> {
+  const seed = seeds.at(-1)!;
+  const previous = seeds.at(-2);
+  const exclude = [...(context.exclude ?? []), ...(context.setSoFar ?? []).map((t) => t.spotify_id), ...seeds.map((s) => s.spotify_id)];
+  const pairedWith = context.pairedWith ?? (previous ? { spotify_id: previous.spotify_id, name: previous.name, artist: previous.artist } : null);
+  const engineSources = sources?.filter((s) => s !== "agent");
+  const [outcome, ai] = await Promise.all([
+    !sources || engineSources!.length > 0
+      ? recommendNextTracks(seed, {
+          providers: options.providers,
+          pairedWith,
+          count,
+          exclude,
+          widen: context.widen,
+          userToken: context.userToken,
+          context: { energy: context.energy, popularity: context.popularity },
+          budgetMs: options.budgetMs,
+          defer: options.defer,
+          now: options.now,
+          sources: engineSources,
+        })
+      : null,
+    aiPicks([seed], { ...context, pairedWith }, Boolean(sources?.includes("agent")), options).catch(() => []),
+  ]);
+  const excluded = new Set(exclude);
+  const tracks = merge([(outcome?.tracks ?? []).map(ranked), ai.filter((p) => !excluded.has(p.spotify_id))]).slice(0, count);
+  return {
+    tracks,
+    sourcesUsed: sourcesOf(tracks),
+    notes: outcome?.notes ?? [],
+    empty: tracks.length > 0 ? null : (outcome?.empty ?? { code: "no_compatible", message: "No AI picks for this track yet." }),
+    seed: outcome?.seed ?? null,
+  };
+}
+
+export async function getRecommendations(request: RecsRequest, options: RecsOptions): Promise<RecsResult> {
+  const { seeds, mode, sources } = request;
+  const context = request.context ?? {};
+  const count = request.count ?? 3;
+  if (seeds.length === 0) throw new Error("getRecommendations needs at least one seed");
+  const budgetMs = options.budgetMs ?? SOURCE_BUDGET_MS;
+
+  switch (mode) {
+    case "next":
+      return nextFor(seeds.slice(-1), context, count, sources, { ...options, budgetMs });
+    case "set":
+      return nextFor(seeds, context, count, sources, { ...options, budgetMs });
+    case "bridge": {
+      if (seeds.length < 2) throw new Error("Bridge mode needs two seeds: from and to");
+      const [from, to] = seeds;
+      const outcome = await recommendNextTracks(from, {
+        providers: options.providers,
+        target: to,
+        count,
+        exclude: context.exclude,
+        context: { energy: context.energy, popularity: context.popularity },
+        budgetMs,
+        defer: options.defer,
+        now: options.now,
+        sources: sources?.filter((s) => s !== "agent"),
+      });
+      const tracks = outcome.tracks.map(ranked);
+      return { tracks, sourcesUsed: sourcesOf(tracks), notes: outcome.notes, empty: outcome.empty, seed: outcome.seed };
+    }
+    case "bench": {
+      const recent = seeds.slice(-BENCH_SEEDS);
+      const exclude = [...(context.exclude ?? []), ...(context.setSoFar ?? []).map((t) => t.spotify_id), ...seeds.map((s) => s.spotify_id)];
+      const results = await Promise.all(
+        recent.map((seed) =>
+          nextFor([seed], { ...context, exclude, pairedWith: null }, count, sources, { ...options, budgetMs })
+        )
+      );
+      const tracks = merge(results.map((r) => r.tracks), BENCH_MULTI_SEED_BONUS).slice(0, count);
+      return {
+        tracks,
+        sourcesUsed: sourcesOf(tracks),
+        notes: [...new Set(results.flatMap((r) => r.notes))],
+        empty: tracks.length > 0 ? null : (results.at(-1)?.empty ?? null),
+        seed: results.at(-1)?.seed ?? null,
+      };
+    }
+  }
+}

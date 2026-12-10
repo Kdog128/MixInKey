@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getKeyCompatibility, parseMusicalKeyString } from "@/lib/camelot";
+import { MIXABLE_KEY_SCORE } from "@/lib/key-shift";
+import { resetAgentCache } from "@/lib/recs/agent/guardrails";
+import { agentRecommend } from "@/lib/recs/agent/run";
+import { resetUsage } from "@/lib/recs/ai/usage";
+import { getRecommendations } from "@/lib/recs/engine";
+import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
+import { mockProviders } from "@/lib/recs/mock/providers";
+import { blendScore, bpmFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, type NextTrackSeed } from "@/lib/recs/next-track";
+
+const NOW = Date.parse("2026-12-09T12:00:00Z");
+const seedOf = (id: string): NextTrackSeed => {
+  const t = FIXTURE_TRACKS.find((f) => f.id === id)!;
+  return { spotify_id: t.id, camelot: t.camelot!, bpm: t.bpm!, name: t.name, artist: t.artists.join(", "), album: t.album };
+};
+const PAIR = { spotify_id: TRACK_1.id, name: TRACK_1.name, artist: TRACK_1.artists.join(", "), album: TRACK_1.album };
+const options = { providers: mockProviders, now: NOW };
+
+beforeEach(() => {
+  vi.stubEnv("MOCK_APIS", "1");
+  resetUsage();
+  resetAgentCache();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("blendScore", () => {
+  const perfect = { style: 1, key: 1, bpm: 1, evidence: 1, popularity: null };
+
+  it("weights style, then key, then BPM, then evidence, summing to 1", () => {
+    expect(QUALITY_WEIGHTS.style).toBeGreaterThan(QUALITY_WEIGHTS.key);
+    expect(QUALITY_WEIGHTS.key).toBeGreaterThan(QUALITY_WEIGHTS.bpm);
+    expect(blendScore(perfect, "playlists")).toBeCloseTo(1);
+    expect(blendScore({ ...perfect, style: 0 }, "playlists")).toBeCloseTo(1 - QUALITY_WEIGHTS.style);
+  });
+
+  it("lets DJ sets and own playlists lead with their own evidence", () => {
+    const weakEvidence = { ...perfect, evidence: 0 };
+    expect(blendScore(weakEvidence, "sets")).toBeLessThan(blendScore(weakEvidence, "playlists"));
+  });
+
+  it("counts the popularity slider only when it's set", () => {
+    expect(blendScore({ ...perfect, popularity: 0 }, "cache")).toBeCloseTo(1 - POPULARITY_WEIGHT);
+    expect(blendScore({ ...perfect, popularity: 1 }, "cache")).toBeCloseTo(1);
+  });
+});
+
+describe("bpmFit", () => {
+  it("is plain tempo closeness without an energy direction", () => {
+    expect(bpmFit(126, 126, "perfect")).toBe(1);
+    expect(bpmFit(126, 63, "perfect")).toBeGreaterThan(0.5); // half time counts
+  });
+
+  it("rewards the requested direction", () => {
+    expect(bpmFit(126, 128, "energy_boost", "up")).toBeGreaterThan(bpmFit(126, 124, "energy_drop", "up"));
+    expect(bpmFit(126, 124, "energy_drop", "down")).toBeGreaterThan(bpmFit(126, 128, "energy_boost", "down"));
+    expect(bpmFit(126, 126, "perfect", "steady")).toBeGreaterThan(bpmFit(126, 129, "adjacent", "steady"));
+  });
+});
+
+describe("getRecommendations", () => {
+  it("next: verified, ranked picks for the production pair, best first", async () => {
+    const result = await getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR } }, options);
+    expect(result.tracks).toHaveLength(3);
+    expect(result.tracks[0]).toMatchObject({ name: "Static Bloom (Extended Mix)", source: "sets" });
+    const scores = result.tracks.map((t) => t.score);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    expect(result.sourcesUsed[0]).toBe("sets");
+    for (const t of result.tracks) expect(t.sources[0]).toBe(t.source);
+  });
+
+  it("next: an energy direction changes the order", async () => {
+    const run = (energy: "up" | "down") =>
+      getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR, energy }, count: 8 }, options);
+    const [up, down] = await Promise.all([run("up"), run("down")]);
+    const rank = (r: Awaited<ReturnType<typeof run>>, name: string) => r.tracks.findIndex((t) => t.name.startsWith(name));
+    // Hold The Floor is 7A at 124 (an energy drop); Pressure Point is 9B at 128 (a lift).
+    expect(rank(down, "Hold The Floor")).toBeLessThan(rank(up, "Hold The Floor"));
+    expect(rank(up, "Pressure Point")).toBeLessThan(rank(down, "Pressure Point"));
+  });
+
+  it("sources: only the listed sources run", async () => {
+    const result = await getRecommendations(
+      { mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR }, sources: ["cache"] },
+      options
+    );
+    expect(result.tracks.length).toBeGreaterThan(0);
+    expect(result.tracks.every((t) => t.source === "cache")).toBe(true);
+  });
+
+  it("next: blends in cached AI picks, crediting the AI on a track the engine found too", async () => {
+    const seed = seedOf(TRACK_2.id);
+    await agentRecommend(
+      {
+        seeds: [{ spotify_id: seed.spotify_id, name: seed.name!, artist: seed.artist!, camelot: seed.camelot, bpm: seed.bpm }],
+        paired_with: PAIR,
+        count: 3,
+      },
+      { visitorKey: "test", providers: mockProviders }
+    );
+    const result = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR }, count: 10 }, options);
+    expect(result.tracks.some((t) => t.sources.includes("agent"))).toBe(true);
+  });
+
+  it("bridge: one track that mixes cleanly out of Track 1 and into Track 2", async () => {
+    const from = seedOf(TRACK_2.id); // 8A, 126
+    const to = seedOf("mock-second-wind"); // 10A, 126: two steps away
+    const result = await getRecommendations({ mode: "bridge", seeds: [from, to] }, options);
+    expect(result.tracks.length).toBeGreaterThan(0);
+    for (const t of result.tracks) {
+      const key = parseMusicalKeyString(t.camelot)!;
+      expect(getKeyCompatibility(parseMusicalKeyString("8A")!, key).score).toBeGreaterThanOrEqual(MIXABLE_KEY_SCORE);
+      expect(getKeyCompatibility(key, parseMusicalKeyString("10A")!).score).toBeGreaterThanOrEqual(MIXABLE_KEY_SCORE);
+      expect(t.spotify_id).not.toBe(to.spotify_id);
+    }
+    expect(result.tracks[0].name).toMatch(/Static Bloom/);
+  });
+
+  it("set: never repeats a track from the set so far", async () => {
+    const setSoFar = [{ spotify_id: "mock-static-bloom" }, { spotify_id: "mock-late-checkout" }];
+    const result = await getRecommendations(
+      { mode: "set", seeds: [seedOf(TRACK_2.id)], context: { setSoFar, pairedWith: PAIR } },
+      options
+    );
+    expect(result.tracks.map((t) => t.spotify_id)).not.toContain("mock-static-bloom");
+    expect(result.tracks.map((t) => t.spotify_id)).not.toContain("mock-late-checkout");
+    expect(result.tracks.length).toBeGreaterThan(0);
+  });
+
+  it("bench: backups that mix with recent seeds, ranking tracks that fit several higher", async () => {
+    const result = await getRecommendations(
+      { mode: "bench", seeds: [seedOf("mock-concrete-bloom"), seedOf(TRACK_2.id)], count: 5, sources: ["cache"] },
+      options
+    );
+    expect(result.tracks.length).toBeGreaterThan(0);
+    expect(result.tracks.map((t) => t.spotify_id)).not.toContain(TRACK_2.id);
+    expect(result.tracks.map((t) => t.spotify_id)).not.toContain("mock-concrete-bloom");
+  });
+});
