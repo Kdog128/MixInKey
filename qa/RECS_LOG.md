@@ -127,6 +127,10 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
   - The lab showed a 5-pick run but scored a separate 3-pick run, and verification depth depends on the count, so the scored top 3 could differ from the rated one. Both now use one run of `GOLDEN_K` (3) picks, the list What's Next shows; parts 10 and 11 already relied on that. The "rate the rest too" picks 4–5 are gone.
   - Rating and score writes the database refused were logged and acknowledged. They now throw `GoldenStoreError` and the API answers 502. The lab rolls the 👍/👎 back and shows the error. Missing tables still fall back to memory.
   - A 👍/👎 clicked just before **Score engine** could miss the score, because the server reads ratings first. Scoring now waits for in-flight rating writes.
+- 2026-12-10T02:30Z Two more Macroscope findings on Kdog128/MixInKey#66, both fixed in `components/recs-lab.tsx`:
+  - High: a quick 👎 then 👍 sent two independent writes for the same rating, so a slow first one could land last and the server kept 👎 while the lab showed 👍. Each pick's writes now go in click order, and only the newest one's failure rolls the thumb back, to the rating the server last confirmed. Reproduced with Playwright by holding the first write for 1.5 s: before, 👎 was saved; after, 👍.
+  - Medium: a failed engine run left the seed on "Running the engine…" for good. The only message was a raw JSON parse error, because a timed-out function answers with an HTML page. The panel now says why ("The lab request failed (504).") and offers **Try again**. `labFetch` no longer chokes on a non-JSON error body.
+  - The repo has no component test harness, so both fixes were checked in the browser on the real lab (mock mode). The scripted network conditions are the only simulation.
 
 ## Part 6: 🔥/🧊 personal ranking (`murmur/recs-6-reactions`)
 
