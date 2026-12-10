@@ -25,8 +25,6 @@ const noSubscription = () => () => {};
 function assistTrack(track: StudioTrack, analysis: TrackAnalysis): AssistTrack | null {
   if (!track.bpm || !track.camelot || analysis.bars === 0) return null;
   return {
-    title: track.title,
-    artist: track.artist,
     bpm: track.bpm,
     camelot: track.camelot.label,
     bars: analysis.bars,

@@ -19,9 +19,8 @@ const SectionInput = z.object({
   drums: z.boolean(),
 });
 
+/** Structure only. Unknown keys (a file's title or artist from an older page) are stripped, so they never reach Claude. */
 const TrackInput = z.object({
-  title: z.string().max(200),
-  artist: z.string().max(200),
   bpm: z.number().min(40).max(250),
   camelot: z.string().max(4),
   bars: z.number().int().min(1).max(2000),
