@@ -16,6 +16,121 @@ Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog12
 - AI picks find tracks in MixInKey's cache that mix on tempo, instead of sometimes getting only tracks at the wrong BPM.
 - Cached AI picks are kept apart by Track 1's name, artist and album, so picks checked without them (which could include a song mashed into Track 1) aren't reused for a request that has them.
 
+### New this week in What's Next (recs part 11)
+
+#### Added
+
+- **New this week.** What's Next checks this week's new releases from Track 2's artists and artists like them ("New from Nova Rae this week"). Any pick released in the last 7 days, whichever source found it, gets a **New this week** chip and a small nudge up, so fresh promos aren't buried under older tracks.
+
+#### Changed
+
+- The fixture golden-set test now fails when a 👎 pick reaches a top 3 or a seed loses all its 👍 picks, instead of below +0.80. New picks nobody has rated yet lower the score but aren't regressions; the score is still reported in every PR.
+
+#### Fixed
+
+- A new release that the AI also picked keeps its **New this week** chip. AI picks get the chip themselves too, when their tools saw the release date.
+- **New this week** finds new releases on Spotify's Personal tier too. Spotify's new-releases feed isn't available there, so What's Next now searches Track 2's artists (and a few similar ones) for albums released in the last two weeks instead.
+
+### Variety in What's Next (recs part 10)
+
+#### Changed
+
+- What's Next shows at most one track per artist. Two tracks by the same artist (or with a shared credit) no longer take two of the three slots.
+- The third pick is a **✨ wildcard**: the best track a different source found, or failing that one that takes the set a different way (say, an energy drop after two same-key picks). It's labelled, and its reason starts with "Wildcard". The first two stay the safest picks.
+
+### Label & remixer graph in What's Next (recs part 9)
+
+#### Added
+
+- What's Next also looks at who made Track 2 and where it came out. It finds remixes its artists made for others ("A John Summit remix"), other tracks on its label ("Also on Defected"), and, when Track 2 is a remix, the remixer's own tracks ("By Hot Since 82, who remixed it"). These picks carry a **Label & remixers** badge and meet the same style, key and BPM bar as the rest.
+
+#### Fixed
+
+- The label & remixer graph works on Spotify's Personal tier: its searches asked for 20 tracks where 10 is the limit, so they all failed and the graph found nothing on Spotify. It also recognises remixes credited after a dash ("Witch Doctor - Hot Since 82 Remix"), and no longer takes "(Radio Edit)" for a remix by "Radio". When Track 2 is one remix and Beatport only knows another, the graph no longer uses the other remix's remixer and label.
+
+### Vibe chips on What's Next (recs part 8)
+
+#### Added
+
+- **Same energy · Build · Cool down** chips above What's Next. Pick one and the list re-ranks by how each track's energy compares with Track 2's: Build favours a small lift, Cool down a small drop, Same energy the closest match. Matching picks say so at the start of their reason ("Lifts the energy · …"). Tap the chip again for the plain list.
+
+#### Fixed
+
+- With a vibe picked, a slow ReccoBeats no longer holds What's Next: the energy lookup gives up within the time budget and the picks fall back to tempo and key.
+- AI picks follow the vibe too. They're scored by how their energy compares with Track 2's, and say "Lifts the energy" or "Brings the energy down" like the rest of What's Next.
+
+### Library and set history in What's Next (recs part 7)
+
+#### Added
+
+- **In your library.** If you've scanned your music folder for the Prep library check, What's Next moves tracks you already own up and marks them **In your library**. The scan stays in your browser; only the list of picks is matched against it.
+- **Fresh picks over repeats.** Tracks you played in your last 3 Perform sets sink below fresh picks. When one still shows, its reason says when ("In your set on 5 Dec").
+
+### 🔥/🧊 on What's Next (recs part 6)
+
+#### Added
+
+- **🔥 / 🧊 on every What's Next pick.** 🔥 ("more like this") moves the track up and lifts its artist and styles in later suggestions; the reason line says so ("You 🔥'd this", "You 🔥'd Duskline"). 🧊 ("less like this") takes the track out and never suggests it again. Taste reorders tracks that already meet the bar; it never lets a weaker one in.
+- The reactions are the same ones Dig and the Set Planner use. A 🔥 in What's Next teaches the Taste page and Dig's ranking, and a 🔥/🧊 on a Set Planner track counts in What's Next on the same device.
+
+#### Fixed
+
+- A 🧊'd track no longer comes back under **AI picks** once What's Next drops it.
+- Taking back or switching a 🔥/🧊 undoes exactly what it taught your taste, even if the track's genres have changed since.
+- Two 🔥/🧊 sent at once (two tabs, a quick double tap) both count; one used to overwrite the other's learning.
+- A 🔥/🧊 in Dig no longer overwrites what a What's Next 🔥/🧊 taught your taste at the same moment. Dig now saves its learning on top of the latest taste, the way What's Next does.
+- Dig and What's Next keep one running total of your taste. Taking back What's Next 🔥s no longer cancels a Dig 🔥 for the same artist when you'd gone past the maximum.
+- After **Reset learned signals** on the Taste page, taking back (or switching) a 🔥/🧊 you made before the reset no longer marks the artist down, even one saved while the reset was under way. Those reactions stopped counting at the reset.
+- A 🔥 tapped twice in Dig, or in two tabs, counts once.
+- What's Next goes by your latest 🔥/🧊 on a song across devices: a 🧊 on another release from your phone is no longer outweighed by an older 🔥 this browser remembers. If the Set Planner can't save a 🔥/🧊 to the gig and puts the old one back, that doesn't count as a new reaction.
+- 🔥/🧊 now move AI picks too, not just the engine's, by the styles you lean into or away from as well as by song and artist.
+- A 🧊 on one release of a song (say the Extended Mix) is no longer outranked by an older 🔥 on another release of it.
+- If a 🔥/🧊 can't be fully saved, none of it is, so trying again saves it properly instead of leaving your taste out of step with your reactions.
+- A song you 🧊'd long ago stays out, however many reactions you've made since. Only your latest 500 used to count.
+- A 🧊 you've just made in this browser always counts in What's Next, however many reactions it remembers. Past 300, the newest used to be the ones left out.
+- Taking back 🔥/🧊 leaves your taste where it was, in any order, even for an artist you'd already pushed past the maximum. Six 🔥 and six take-backs used to leave the artist marked down, and one 🔥 and six 🧊 taken back 🔥 first left the artist marked up.
+- 🔥 (or 🧊) again on a release whose other release you reacted to differently since now counts as your latest word on the song. It used to keep the newer reaction on the other release.
+- A 🔥 sent twice at once (a double tap, two tabs) counts once, so taking it back leaves nothing behind. A reaction and what it teaches your taste are now saved together or not at all, so a dropped connection can't leave them out of step. Needs the new `recs_record_reaction` migration; without it, reactions save as before.
+
+### Recs lab and golden set (recs part 5)
+
+#### Added
+
+- **Recs lab** at `/recs-lab`: rate the 3 picks What's Next shows 👍/👎 for a golden set of seeds (the DON'T BELIEVE IT pair plus 20 house, UK garage and Afro house tracks), then **Score engine** to get one number from −1 to +1. Each run is saved with the engine version, so a change that makes picks worse shows up as a lower score next to the earlier ones. Changing a vote quickly saves the last one, and a seed whose run fails says why and offers **Try again**. The page is hidden from search engines and needs `RECS_LAB_TOKEN`.
+- `pnpm recs:score` prints the engine's score on the fixture golden set, and `pnpm test` fails if a 👎 pick reaches a top 3 or a seed loses all its 👍 picks. Every recommendation PR reports the score.
+
+#### Fixed
+
+- If the lab can't read its seeds, ratings or scores, it says so instead of showing stand-ins, and **Score engine** no longer saves a score built without them.
+
+### One recommendation engine (recs part 4)
+
+Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `main`).
+
+#### Changed
+
+- What's Next asks every source at once (DJ sets, Beatport charts, your playlists, public playlists, Last.fm, the cache, and AI picks you've already asked for). It ranks the results with one blended score: style first, then key, BPM fit and how strongly the sources back the track. Results come back after at most about 8 s of gathering, even if a source is slow.
+- A track found by several sources shows up to two of their badges (all of them on hover).
+- **Bridge Tracks** now suggests one verified track that mixes cleanly out of Track 1 and into Track 2 (same key, relative key, or a one-step energy move on both sides), in Track 1's style. Each suggestion has a reason, badges, links and up to two alternatives under **Or bridge with**. When no single track bridges the pair, it falls back to the path through MixInKey's cache, as before. Adjacent-key pairs used to be shown as a "direct mix"; they now get a bridge when a clean one exists.
+
+#### Added
+
+- `getRecommendations({ seeds, context, mode, count, sources })` in `lib/recs/engine.ts` with `next`, `bridge`, `set` and `bench` modes. The context takes an energy direction (`up`, `down`, `steady`) and a popularity slider; the What's Next API accepts both as `energy` and `popularity`.
+
+#### Fixed
+
+- When Beatport rules a pick out (its key or BPM no longer mixes), the next best pick takes its place, so What's Next no longer comes back with fewer picks.
+- A pick takes Beatport's title, BPM and key only from a release of the same recording. A remix no longer shows the original mix's BPM and key, or the other way round.
+- A track that Beatport's key or BPM lifts above a shown pick now takes that pick's place, even if it ranked lower before the correction.
+- Beatport's BPM and key re-rank the pick, and its tempo must stay within the same ±10% as the analysed one (±16% on a re-roll).
+- A slow Last.fm or Spotify lookup no longer leaves What's Next empty. That covers the lookup that finds a mashup's original songs and the seed's style profile: each is now cut off within the time budget, like the sources already were.
+- AI picks asked for with a set so far keep showing in the blend on the next request, instead of disappearing until asked for again.
+- AI picks are scored for the energy direction and popularity you asked for, like the rest of What's Next. A cooling track the AI also found no longer outranks a building one when you ask for energy up.
+- What's Next shows at most one track per artist ("MEDUZA", "Meduza" and "MEDUZA, Becky Hill" count as one). The next-best track by another artist takes the slot, so the list stays full.
+- Neither track of the pair comes back as a suggestion under another Spotify release, even when only its id is known. The Set Planner also leaves out every track already in the set, in any release, however long the set is (it used to check only 200 tracks).
+- A DJ set's remix and the original song are no longer mixed up. When a set names "Late Checkout (Dub Remix)" and only the original is known, the original isn't shown as "Played right after it". A remix on Spotify is found as itself.
+- A big tempo change no longer comes with a loose key move. Picks a diagonal or two steps away on the wheel stay within ±6% of Track 2's BPM (±10% on a re-roll). Same-key, relative and ±1 moves keep the full ±10%.
+
 ### Guest and crowd pages (release)
 
 #### Fixed
@@ -25,6 +140,8 @@ Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog12
 - Keyboard users on those pages no longer tab through the app's hidden navigation first.
 
 ### AI picks and MCP server (recs part 3)
+
+Kdog128/MixInKey#50 (first merged as Kdog128/MixInKey#28, which never reached `main`).
 
 #### Added
 
