@@ -8,7 +8,9 @@
  * have yet (a partial backup). Rows never carry `client_id`: a backup belongs
  * to whoever restores it. Columns are a fixed list per table (`TABLE_SPECS`),
  * so unknown keys in a file are dropped and the format doesn't drift with the
- * database.
+ * database. Every column is checked against its database type and CHECK
+ * constraints (`COLUMN_TYPES`), so a restore never starts on a file the
+ * database would refuse part-way.
  *
  * Left out on purpose: `share_tokens` (live credentials; a restored backup
  * must not re-open links the owner rotated), `research_runs` (job leases and
@@ -171,6 +173,61 @@ const text = z.string().max(20_000);
 const optionalText = text.nullable().optional();
 const nonEmpty = z.string().min(1).max(2_000);
 
+const nullable = (type: z.ZodType) => type.nullable().optional();
+const int = (min = -(2 ** 31), max = 2 ** 31 - 1) => nullable(z.int().min(min).max(max));
+const smallint = (min = -32_768, max = 32_767) => int(min, max);
+const real = nullable(z.number());
+const fraction = nullable(z.number().min(0).max(1));
+const timestamp = nullable(
+  z
+    .string()
+    .regex(/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/, "isn't a date and time")
+    .refine((value) => !Number.isNaN(Date.parse(value)), "isn't a date and time")
+);
+const columns = (names: readonly string[], type: z.ZodType) => Object.fromEntries(names.map((name) => [name, type]));
+
+/**
+ * Every stored column's type by name, with the database's checks (the
+ * migrations, and the pre-existing tables as `qa/db/baseline-inferred.sql`
+ * has them), so a file the database would refuse is refused here, before a
+ * restore writes anything. Where tables differ for the same name, the table's
+ * entry in `OVERRIDES` wins.
+ */
+const COLUMN_TYPES: Record<string, z.ZodType> = {
+  ...columns(
+    [
+      "name", "artist", "title", "brief", "timezone", "venue_notes", "vibe_notes", "review_notes", "spotify_id", "isrc", "mix", "album",
+      "musical_key", "camelot", "release_date", "artwork_url", "preview_url", "preview_provider", "reason", "note", "rank_reason", "track_key",
+      "image",
+    ],
+    nullable(z.string())
+  ),
+  // jsonb holds any JSON value.
+  ...columns(["brief_settings", "prep", "sources", "provider_data", "track", "answers", "learned", "export_settings", "plan", "settings", "payload", "score_detail"], z.unknown().optional()),
+  ...columns(["created_at", "updated_at", "reviewed_at", "saved_at", "compared_at", "quiz_completed_at", "started_at", "ended_at", "at", "decided_at"], timestamp),
+  gig_date: nullable(z.iso.date()),
+  ...columns(["start_time", "end_time", "peak_time"], nullable(z.iso.time())),
+  ...columns(["pool_ordered", "is_wildcard", "locked"], nullable(z.boolean())),
+  genres: nullable(z.array(z.string())),
+  ...columns(["position", "from_position"], int()),
+  duration_ms: int(0),
+  year: smallint(),
+  popularity: smallint(0, 100),
+  deck: smallint(1, 4),
+  ...columns(["bpm", "score", "rank_score", "confidence"], real),
+  ...columns(["energy", "danceability", "confidence_score"], fraction),
+};
+
+/** A pool or bench track's checks (`20261209020100_cycle_dig.sql`). */
+const GIG_TRACK_CHECKS: z.ZodRawShape = {
+  title: nonEmpty,
+  artist: nonEmpty,
+  position: z.int().min(0).max(2 ** 31 - 1).optional(),
+  bpm: nullable(z.number().gt(0).lt(400)),
+  camelot: nullable(z.string().regex(/^(1[0-2]|[1-9])[AB]$/)),
+  confidence: nullable(z.enum(["high", "medium", "low"])),
+};
+
 const OVERRIDES: Partial<Record<BackupTable, z.ZodRawShape>> = {
   gigs: {
     name: z.string().min(1).max(200),
@@ -180,11 +237,11 @@ const OVERRIDES: Partial<Record<BackupTable, z.ZodRawShape>> = {
   },
   setlists: { name: nonEmpty },
   // A saved set may hold a track with no Spotify match (stored as "", as the setlist routes accept).
-  setlist_tracks: { spotify_id: z.string().max(2_000), position: z.number().int() },
+  setlist_tracks: { spotify_id: z.string().max(2_000), position: z.int().min(-(2 ** 31)).max(2 ** 31 - 1) },
   favorites: { spotify_id: nonEmpty },
   comparison_history: { track1_spotify_id: nonEmpty, track2_spotify_id: nonEmpty },
-  gig_pool_tracks: { title: nonEmpty, artist: nonEmpty, position: z.number().int().min(0).optional() },
-  gig_bench_tracks: { title: nonEmpty, artist: nonEmpty, position: z.number().int().min(0).optional(), origin: slug.optional() },
+  gig_pool_tracks: GIG_TRACK_CHECKS,
+  gig_bench_tracks: { ...GIG_TRACK_CHECKS, origin: slug.optional() },
   track_reactions: {
     context: slug.optional(),
     reaction: z.enum(["fire", "keep", "skip", "ice", "up", "down", "never", "always"]),
@@ -193,7 +250,7 @@ const OVERRIDES: Partial<Record<BackupTable, z.ZodRawShape>> = {
     note: optionalText,
   },
   perform_sessions: { mode: z.enum(["perform", "chill"]).optional(), status: z.enum(["live", "paused", "ended"]).optional() },
-  perform_events: { type: slug, source: slug.optional() },
+  perform_events: { type: slug, source: slug.optional(), confidence: fraction },
   guest_requests: {
     kind: z.enum(["request", "collab"]).optional(),
     status: z.enum(["pending", "accepted", "dismissed", "played"]).optional(),
@@ -227,10 +284,12 @@ export const NOT_NULL: Record<BackupTable, readonly string[]> = {
 
 function rowSchema(table: BackupTable) {
   const spec = TABLE_SPECS[table];
-  const shape: Record<string, z.ZodType> = Object.fromEntries(spec.columns.map((column) => [column, z.unknown().optional()]));
+  const shape: Record<string, z.ZodType> = Object.fromEntries(spec.columns.map((column) => [column, COLUMN_TYPES[column]]));
   if (spec.id) shape.id = uuid;
   for (const ref of spec.refs) shape[ref.column] = ref.required ? uuid : uuid.nullable().optional();
   Object.assign(shape, OVERRIDES[table]);
+  const untyped = spec.columns.filter((column) => !shape[column]);
+  if (untyped.length) throw new Error(`lib/backup/format: no type for ${table}.${untyped.join(", ")}`);
   for (const column of NOT_NULL[table]) {
     shape[column] = shape[column].refine((value) => value !== null, { message: "can't be null" });
   }

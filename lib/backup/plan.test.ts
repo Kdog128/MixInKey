@@ -208,6 +208,27 @@ describe("parseBackup", () => {
     expect(parseBackup({ ...sample, data: { ...sample.data, gigs: [{ id: GIG, name: "Blue Light" }] } })).toMatchObject({ ok: true }); // left out: the default applies
   });
 
+  it("refuses a value the database would refuse, so a restore never writes part of a file (a BPM of 500, a 13A key, text in a number column)", () => {
+    const withRow = (table: BackupTable, row: BackupRow) => parseBackup({ ...sample, data: { ...sample.data, [table]: [{ ...sample.data[table][0], ...row }] } });
+    const refused = (table: BackupTable, row: BackupRow, column: string) =>
+      expect(withRow(table, row), `${table}.${column}`).toMatchObject({ ok: false, error: expect.stringContaining(`data.${table}.0.${column}`) });
+    refused("gig_pool_tracks", { bpm: 500 }, "bpm");
+    refused("gig_bench_tracks", { gig_id: GIG, title: "x", artist: "y", id: id("d2", 1), camelot: "13A" }, "camelot");
+    refused("gig_pool_tracks", { position: "first" }, "position");
+    refused("gig_pool_tracks", { genres: "house" }, "genres");
+    refused("gigs", { gig_date: "next friday" }, "gig_date");
+    refused("gigs", { pool_ordered: "yes" }, "pool_ordered");
+    refused("perform_events", { deck: 7 }, "deck");
+    refused("perform_events", { at: "soon" }, "at");
+    refused("setlist_tracks", { position: 1.5 }, "position");
+    // What exports look like (PostgREST and mock mode) passes.
+    expect(
+      withRow("gig_pool_tracks", { bpm: 124.5, camelot: "8A", confidence: "high", energy: 0.7, genres: ["house"], year: 2024, created_at: "2026-12-09T10:00:00.123456+00:00" })
+    ).toMatchObject({ ok: true });
+    expect(withRow("gigs", { gig_date: "2026-12-12", start_time: "22:00", end_time: "03:00:00", reviewed_at: "2026-12-13T09:00:00.000Z" })).toMatchObject({ ok: true });
+    expect(withRow("perform_events", { deck: 2, confidence: 0.9, at: "2026-12-12T23:10:00+00:00", payload: { request_id: "r" } })).toMatchObject({ ok: true });
+  });
+
   it("knows every NOT NULL column the migrations declare for the backed-up columns", () => {
     for (const table of BACKUP_TABLES) {
       const notNull = (MOCK_TABLES[table] as { notNull?: readonly string[] }).notNull ?? [];
