@@ -43,6 +43,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Taking back or switching a 🔥/🧊 undoes exactly what it taught your taste, even if the track's genres have changed since.
 - Two 🔥/🧊 sent at once (two tabs, a quick double tap) both count; one used to overwrite the other's learning.
 - 🔥/🧊 now move AI picks too, not just the engine's.
+- A 🧊 on one release of a song (say the Extended Mix) is no longer outranked by an older 🔥 on another release of it.
 
 ### Recs lab and golden set (recs part 5)
 
