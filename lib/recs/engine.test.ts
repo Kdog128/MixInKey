@@ -4,9 +4,10 @@ import { MIXABLE_KEY_SCORE } from "@/lib/key-shift";
 import { agentConfig, resetAgentCache, writeCachedResult } from "@/lib/recs/agent/guardrails";
 import { agentCacheKey, agentRecommend } from "@/lib/recs/agent/run";
 import { resetUsage } from "@/lib/recs/ai/usage";
-import { getRecommendations } from "@/lib/recs/engine";
-import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
-import { mockProviders } from "@/lib/recs/mock/providers";
+import { getRecommendations, type RecsSource } from "@/lib/recs/engine";
+import { FIXTURE_TRACKS, TRACK_1, TRACK_2, type FixtureTrack } from "@/lib/recs/mock/fixtures";
+import { mockProviders, toCacheRow } from "@/lib/recs/mock/providers";
+import { noSignals, PERSONAL, type PersonalSignals } from "@/lib/recs/personal";
 import { blendScore, bpmFit, energyFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, SOURCE_PRIORITY, type NextTrackSeed } from "@/lib/recs/next-track";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
@@ -209,6 +210,102 @@ describe("getRecommendations", () => {
     expect(merged.links?.tracklist).toBe("https://tracklists.example/defected-ibiza-2026");
     expect(merged.links?.beatport).toBeUndefined();
     expect(merged.label ?? null).toBeNull();
+  });
+
+  describe("never suggests the pair or the set, whatever the release", () => {
+    /** The mock providers, with extra cache rows (each a full fixture track, so they can be searched and graded). */
+    const withRows = (...extra: Array<Partial<FixtureTrack> & Pick<FixtureTrack, "id" | "name" | "artists">>) => {
+      const tracks = extra.map((t) => ({ ...TRACK_2, cached: true, genres: ["tech house"], ...t }) as FixtureTrack);
+      return {
+        ...mockProviders,
+        cachePool: async () => [...(await mockProviders.cachePool()), ...tracks.map(toCacheRow)],
+        trackMetadata: async (id: string) => {
+          const t = tracks.find((x) => x.id === id);
+          return t ? { name: t.name, artist: t.artists.join(", "), album: t.album, release_date: t.release_date, image: null } : mockProviders.trackMetadata(id);
+        },
+      };
+    };
+    const ids = (result: { tracks: Array<{ spotify_id: string }> }) => result.tracks.map((t) => t.spotify_id);
+
+    it("next: leaves out the seed and the paired track under another Spotify id", async () => {
+      const providers = withRows(
+        { id: "dbi-compilation", name: "Don't Believe It - Extended Mix", artists: ["John Summit", "Absolutely"] },
+        { id: "late-checkout-copy", name: "Late Checkout", artists: ["Kilo Harbor"], camelot: "8A", bpm: 127 }
+      );
+      const pair = { spotify_id: "mock-late-checkout", name: "Late Checkout", artist: "Kilo Harbor" };
+      const result = await getRecommendations({ mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: pair }, count: 10 }, { ...options, providers });
+      expect(result.tracks.length).toBeGreaterThan(0);
+      expect(ids(result)).not.toContain("dbi-compilation");
+      expect(ids(result)).not.toContain("late-checkout-copy");
+    });
+
+    it("next: leaves out the paired track by song even when the request names only its id", async () => {
+      const providers = withRows({ id: "late-checkout-copy", name: "Late Checkout (Original Mix)", artists: ["Kilo Harbor"], camelot: "8A", bpm: 127 });
+      const result = await getRecommendations(
+        { mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: { spotify_id: "mock-late-checkout" } }, count: 10 },
+        { ...options, providers }
+      );
+      expect(ids(result)).not.toContain("late-checkout-copy");
+      expect(ids(result)).not.toContain("mock-late-checkout");
+    });
+
+    it("set: leaves out a track already in the set under another Spotify id", async () => {
+      const providers = withRows({ id: "static-bloom-copy", name: "Static Bloom", artists: ["Kilo Harbor"], camelot: "9A", bpm: 126 });
+      const setSoFar = [{ spotify_id: "mock-static-bloom", name: "Static Bloom", artist: "Kilo Harbor" }];
+      const result = await getRecommendations(
+        { mode: "set", seeds: [seedOf(TRACK_2.id)], context: { setSoFar, pairedWith: PAIR }, count: 10 },
+        { ...options, providers }
+      );
+      expect(result.tracks.length).toBeGreaterThan(0);
+      expect(ids(result)).not.toContain("static-bloom-copy");
+      expect(ids(result)).not.toContain("mock-static-bloom");
+    });
+  });
+
+  it("next: at most one track per artist, however the credit is written, and the list still fills", async () => {
+    const meduza = (id: string, name: string, artists: string[], camelot = "8A") =>
+      ({ ...TRACK_2, id, name, artists, album: name, camelot, bpm: 126, cached: true, genres: ["tech house", "house"] }) as FixtureTrack;
+    const extra = [meduza("meduza-1", "Lose Control", ["MEDUZA"]), meduza("meduza-2", "Piece Of Your Heart", ["Meduza"]), meduza("meduza-3", "Paradise", ["MEDUZA", "Becky Hill"])];
+    const providers = { ...mockProviders, cachePool: async () => [...extra.map(toCacheRow), ...(await mockProviders.cachePool())] };
+    const result = await getRecommendations(
+      { mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR }, count: 5, sources: ["cache"] },
+      { ...options, providers }
+    );
+    // All three would rank 3rd to 5th: one stays, and two other artists fill the list.
+    const leads = result.tracks.map((t) => t.artist.split(",")[0].trim().toLowerCase());
+    expect(leads.filter((a) => a === "meduza")).toHaveLength(1);
+    expect(new Set(leads).size).toBe(leads.length);
+    expect(result.tracks).toHaveLength(5);
+  });
+
+  describe("the DJ's taste moves AI picks like the engine's", () => {
+    const seed = seedOf(TRACK_2.id);
+    const cacheAiPicks = () =>
+      agentRecommend(
+        { seeds: [{ spotify_id: seed.spotify_id, name: seed.name!, artist: seed.artist!, camelot: seed.camelot, bpm: seed.bpm }], paired_with: PAIR, count: 3 },
+        { visitorKey: "test", providers: mockProviders }
+      );
+    const run = (personal?: PersonalSignals, sources?: RecsSource[]) =>
+      getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR, personal }, count: 10, sources }, options);
+
+    it("a 🔥 lifts an AI pick and says so", async () => {
+      const [first] = (await cacheAiPicks()).picks;
+      const plain = (await run(undefined, ["agent"])).tracks.find((t) => t.spotify_id === first.spotify_id)!;
+      const fired = (await run({ ...noSignals(), ids: { [first.spotify_id]: "fire" } }, ["agent"])).tracks.find((t) => t.spotify_id === first.spotify_id)!;
+      expect(fired.score).toBeCloseTo(Math.min(1, plain.score + PERSONAL.song), 3);
+      expect(fired.reason).toMatch(/You 🔥'd this$/);
+    });
+
+    it("a song the DJ's taste demotes stays demoted when the AI found it too", async () => {
+      await cacheAiPicks();
+      const plain = await run();
+      const both = plain.tracks.find((t) => t.sources.includes("agent") && t.sources.some((s) => s !== "agent"))!;
+      expect(both).toBeDefined();
+      // Static Bloom: the engine has it at 0.998, the AI at 0.917. Demoting its artist by the cap moves both.
+      const cold = { ...noSignals(), artists: { [both.artist.split(",")[0].trim().toLowerCase()]: -4 } };
+      const demoted = (await run(cold)).tracks.find((t) => t.spotify_id === both.spotify_id)!;
+      expect(demoted.score).toBeCloseTo(both.score - PERSONAL.artistCap, 3);
+    });
   });
 
   it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {
