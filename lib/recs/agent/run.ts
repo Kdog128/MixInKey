@@ -242,6 +242,7 @@ export async function runAgent(
   const tokens = { input: 0, output: 0 };
   let status: AgentStatus = "ok";
   let message: string | undefined;
+  const timeoutMessage = `AI picks took longer than ${Math.round(config.timeoutMs / 1000)} s.`;
 
   try {
     const runner = client.beta.messages.toolRunner({ ...params, stream: false }, { signal: controller.signal });
@@ -262,27 +263,34 @@ export async function runAgent(
   } catch (err) {
     if (err instanceof Anthropic.APIUserAbortError) {
       status = "timeout";
-      message = `AI picks took longer than ${Math.round(config.timeoutMs / 1000)} s.`;
+      message = timeoutMessage;
     } else {
       status = "error";
       message = err instanceof Anthropic.APIError ? `Claude API error ${err.status ?? ""}`.trim() : "AI picks failed.";
       console.warn("[recs/agent] Run failed:", err);
     }
-  } finally {
-    clearTimeout(timer);
   }
 
   const outcome = { ...base, tool_calls: toolCalls, tokens };
-  if (!submitted) {
-    return { ...outcome, status: status === "ok" ? "error" : status, message: message ?? "Claude didn't submit any picks." };
+  try {
+    if (!submitted) {
+      return { ...outcome, status: status === "ok" ? "error" : status, message: message ?? "Claude didn't submit any picks." };
+    }
+    // Verification runs under the same deadline, so a stalled lookup can't hold the request open.
+    const verified = await Promise.race([verifyPicks(submitted, tools.ledger, request, providers), aborted]);
+    return {
+      ...outcome,
+      ...verified,
+      status,
+      ...(message ? { message } : verified.picks.length === 0 ? { message: "None of the AI’s suggestions passed MixInKey’s checks." } : {}),
+    };
+  } catch (err) {
+    if (err instanceof Anthropic.APIUserAbortError) return { ...outcome, status: "timeout", message: timeoutMessage };
+    console.warn("[recs/agent] Verification failed:", err);
+    return { ...outcome, status: "error", message: "AI picks couldn’t be checked. Try again." };
+  } finally {
+    clearTimeout(timer);
   }
-  const verified = await verifyPicks(submitted, tools.ledger, request, providers);
-  return {
-    ...outcome,
-    ...verified,
-    status,
-    ...(message ? { message } : verified.picks.length === 0 ? { message: "None of the AI’s suggestions passed MixInKey’s checks." } : {}),
-  };
 }
 
 /** Cache key for a seed + context: same request, same model → same answer for a day. */
