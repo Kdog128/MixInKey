@@ -30,9 +30,10 @@
  */
 import { agentRecommend, cachedAgentPicks, type AgentRequest } from "@/lib/recs/agent/run";
 import {
-  isSameSong,
+  inBlocked,
   recommendNextTracks,
   sameRecording,
+  songsIn,
   SOURCE_BUDGET_MS,
   SOURCE_PRIORITY,
   type BlendContext,
@@ -243,10 +244,12 @@ async function nextFor(
     })),
   ]);
   const excluded = new Set(exclude);
-  // The DJ's taste moves AI picks as it moves the engine's, on copies (the AI cache is shared), so that
-  // an AI pick can't outrank a demoted engine pick of the same song, and a 🔥 lifts it too.
+  // The same songs the engine keeps out, mashups' parts included, apply to AI picks. Then the DJ's taste
+  // moves them as it moves the engine's, on copies (the AI cache is shared), so an AI pick can't outrank
+  // a demoted engine pick of the same song, and a 🔥 lifts it too.
+  const blocked = excludeSongs.flatMap((song) => songsIn(song));
   const aiShown = ai.picks.flatMap((p) => {
-    if (excluded.has(p.spotify_id) || excludeSongs.some((song) => isSameSong(song, p))) return [];
+    if (excluded.has(p.spotify_id) || inBlocked(blocked, p.name, p.artist)) return [];
     const personal = personalLift(context.personal, { id: p.spotify_id, name: p.name, artist: p.artist, genres: [] });
     if (personal === "iced") return [];
     const score = Math.round(Math.max(0, Math.min(1, p.score + personal.lift)) * 1000) / 1000;
@@ -299,7 +302,8 @@ export async function getRecommendations(request: RecsRequest, options: RecsOpti
       const results = await Promise.all(
         recent.map((seed) =>
           // Wider than `count` per seed, so a track that fits several seeds survives to get its bonus.
-          nextFor([seed], { ...context, exclude, pairedWith: context.pairedWith ?? null }, count * recent.length, sources, {
+          // Every seed stays out by song (another release of one is still that track), not just by id.
+          nextFor([seed], { ...context, setSoFar: [...(context.setSoFar ?? []), ...seeds], exclude, pairedWith: context.pairedWith ?? null }, count * recent.length, sources, {
             ...options,
             budgetMs,
           })

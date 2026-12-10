@@ -297,8 +297,15 @@ export const MAX_SEARCHES_PER_REQUEST = 30;
 /** Pitch range a DJ can cover: ±10% (±16% on a re-roll), or half/double time. */
 export const MAX_BPM_GAP = 0.1;
 const MAX_BPM_GAP_WIDE = 0.16;
-/** The tempo window out of the seed for this run. */
-const seedGap = (run: Run) => (run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP);
+/**
+ * Pitch range for a key move that isn't clean (diagonal, two steps): ±6%
+ * (±10% on a re-roll). A big tempo change and a loose key move are each
+ * workable, but together they make a hard mix.
+ */
+export const MAX_BPM_GAP_LOOSE_KEY = 0.06;
+/** The tempo window out of the seed for a pick in `key`: the full range for a clean key move, narrower otherwise. */
+const seedGap = (run: Run, key: CamelotKey) =>
+  keysClash(run.seedKey, key) ? (run.widen ? MAX_BPM_GAP : MAX_BPM_GAP_LOOSE_KEY) : run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP;
 /** Spotify searches per verification round. */
 const SEARCH_CHUNK = 8;
 const ANALYSIS_BATCH = 3;
@@ -368,18 +375,28 @@ function isRecent(releaseDate: string | null | undefined, now: number): boolean 
 
 const songTitle = (title: string) => foldText(cleanTitle(title, { dropRemix: true }));
 
-/** Whether two tracks are the same song (any release, edit or remix) by a shared credited artist. */
-export function isSameSong(a: { name: string; artist: string }, b: { name: string; artist: string }): boolean {
-  const credits = new Set(splitArtists(b.artist).map(foldText));
-  return songTitle(a.name) === songTitle(b.name) && splitArtists(a.artist).some((x) => credits.has(foldText(x)));
+/** A song kept out of the picks, by title and credited artists. */
+export interface BlockedSong {
+  title: string;
+  artists: string[];
+}
+
+/** The song a track is, plus the songs inside it when it's a mashup ("A / B"). */
+export function songsIn(track: { name: string; artist: string; album?: string | null }): BlockedSong[] {
+  const info = detectMixSegment(track);
+  const artists = splitArtists(track.artist);
+  return [track.name, ...info.originals.map((o) => o.title)].map((title) => ({ title: songTitle(title), artists }));
+}
+
+/** Whether a track is one of `blocked`, in any release, by a shared credited artist. */
+export function inBlocked(blocked: readonly BlockedSong[], name: string, artist: string): boolean {
+  const title = songTitle(name);
+  const credits = new Set(splitArtists(artist).map(foldText));
+  return blocked.some((b) => b.title === title && b.artists.some((a) => credits.has(foldText(a))));
 }
 
 /** The pair's tracks and the songs inside their mashups. */
-function isBlocked(run: Run, name: string, artist: string): boolean {
-  const title = songTitle(name);
-  const credits = new Set(splitArtists(artist).map(foldText));
-  return run.blocked.some((b) => b.title === title && b.artists.some((a) => credits.has(foldText(a))));
-}
+const isBlocked = (run: Run, name: string, artist: string) => inBlocked(run.blocked, name, artist);
 
 /** Why it fits: the source's own evidence, or style evidence where the source has none to offer. */
 function fitReason(source: NextTrackSource, candidate: Candidate, style: StyleMatch): string {
@@ -410,9 +427,13 @@ type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & {
  * Why a key and BPM don't mix out of the seed within `seedGap` (and, in
  * bridge mode, cleanly into the target), or null when they do.
  */
-function mixProblem(run: Run, key: CamelotKey, bpm: number, seedGap: number): string | null {
+function mixProblem(run: Run, key: CamelotKey, bpm: number): string | null {
   if (getKeyCompatibility(run.seedKey, key).type === "incompatible") return `key ${key.label} clashes with ${run.seedKey.label}`;
-  if (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > seedGap) return `${bpm} BPM is too far from ${run.seedBpm}`;
+  if (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > seedGap(run, key)) {
+    return keysClash(run.seedKey, key)
+      ? `${bpm} BPM is too far from ${run.seedBpm} for a ${run.seedKey.label} → ${key.label} key move`
+      : `${bpm} BPM is too far from ${run.seedBpm}`;
+  }
   if (!run.target) return null;
   // A bridge only helps if both hops mix cleanly (same key, relative, or ±1 energy step).
   if (keysClash(run.seedKey, key) || keysClash(key, run.target.key)) {
@@ -432,7 +453,7 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
   if (!isRelease(track)) {
     return "not a release (radio rip, stream upload or DJ-mix cut)";
   }
-  const problem = mixProblem(run, analysis.camelot, analysis.bpm, seedGap(run));
+  const problem = mixProblem(run, analysis.camelot, analysis.bpm);
   if (problem) return problem;
 
   const genres = candidate.genres ?? (await run.providers.trackGenres([track.id])).get(track.id) ?? [];
@@ -649,7 +670,7 @@ export const sameRecording = (a: string, b: string) => foldText(cleanTitle(a)) =
 function asRelease(run: Run, pick: Graded, release: BeatportRelease, notes: string[]): Graded | null {
   const key = beatportKey(release.key) ?? parseMusicalKeyString(pick.camelot);
   const bpm = release.bpm ?? pick.bpm;
-  const quality = key && !mixProblem(run, key, bpm, seedGap(run)) ? pick.regrade(key, bpm) : null;
+  const quality = key && !mixProblem(run, key, bpm) ? pick.regrade(key, bpm) : null;
   if (!key || quality == null) {
     notes.push(`Left out “${pick.name}”: Beatport lists it at ${bpm} BPM in ${key?.label ?? pick.camelot}.`);
     return null;
@@ -906,22 +927,19 @@ async function newRun(
   if (target && !targetKey) throw new Error(`Invalid Camelot key: ${target.camelot}`);
 
   const needsMeta = !seed.name || !seed.artist || seed.album == null || seed.release_date == null;
+  // Another release of the pair is the same track, so it's left out by song too: look up its name if the caller
+  // didn't send it. It only sharpens what's left out, so it gets a quarter of the budget, alongside the seed's.
+  const pairedMeta =
+    pairedWith && !(pairedWith.name && pairedWith.artist)
+      ? inTime("paired metadata", budgetMs / 4, providers.trackMetadata(pairedWith.spotify_id), null)
+      : Promise.resolve(null);
   const meta = needsMeta ? await providers.trackMetadata(seed.spotify_id).catch(() => null) : null;
   const name = seed.name || meta?.name || "";
   const artist = seed.artist || meta?.artist || "";
   const album = seed.album ?? meta?.album ?? null;
   const releaseDate = seed.release_date ?? meta?.release_date ?? null;
   const segment = detectMixSegment({ name, artist, album });
-  // Another release of the pair is the same track, so it's left out by song too: look up its name if the caller didn't send it.
-  const paired =
-    pairedWith && !(pairedWith.name && pairedWith.artist)
-      ? { ...pairedWith, ...(await providers.trackMetadata(pairedWith.spotify_id).catch(() => null)) }
-      : pairedWith;
-  const songsIn = (track: { name: string; artist: string; album?: string | null }) => {
-    const info = detectMixSegment(track);
-    const artists = splitArtists(track.artist);
-    return [track.name, ...info.originals.map((o) => o.title)].map((title) => ({ title: songTitle(title), artists }));
-  };
+  const paired = pairedWith ? { ...pairedWith, ...(await pairedMeta) } : null;
 
   const run: Run = {
     providers,
