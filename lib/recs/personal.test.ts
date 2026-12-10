@@ -169,6 +169,47 @@ describe("reactions in the shared Krate model", () => {
     expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
   });
 
+  describe("the same reaction again", () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 2)); // newest first, by created_at
+    const extended = { ...holdTheFloor, spotify_id: "hold-the-floor-extended", name: "Hold The Floor (Extended Mix)" };
+    const song = async () => (await loadPersonalSignals(db, CLIENT)).songs["hold the floor::duskline"];
+
+    it("after a newer, different one on another release, makes this release the song's latest, learning nothing new", async () => {
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      await tick();
+      await recordReaction(db, CLIENT, extended, "ice");
+      await tick();
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      expect(await song()).toBe("fire");
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({}); // the 🔥 (+1) and the other release's 🧊 (−1) still stand
+      await tick();
+      await recordReaction(db, CLIENT, extended, "ice");
+      expect(await song()).toBe("ice");
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({});
+    });
+
+    it("when it's already the song's latest, changes nothing", async () => {
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      const rows = async () => (await db.from("track_reactions").select("id, created_at").eq("client_id", CLIENT)).data;
+      const first = await rows();
+      await tick();
+      await recordReaction(db, CLIENT, holdTheFloor, "fire");
+      expect(await rows()).toEqual(first);
+      expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 1 });
+    });
+  });
+
+  it("taking back 🔥s past the ±5 cap leaves no taste behind", async () => {
+    const tracks = Array.from({ length: 6 }, (_, i) => ({ ...holdTheFloor, spotify_id: `duskline-${i}`, name: `Track ${i}` }));
+    for (const t of tracks) await recordReaction(db, CLIENT, t, "fire");
+    expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: { duskline: 5 }, styles: { "tech house": 5 } });
+    // Switching the capped 🔥 to 🧊: five 🔥 and a 🧊 stand, so 4.
+    await recordReaction(db, CLIENT, tracks[5], "ice");
+    expect((await getTaste(db, CLIENT)).learned.artists).toEqual({ duskline: 4 });
+    for (const t of tracks) await recordReaction(db, CLIENT, t, null);
+    expect((await getTaste(db, CLIENT)).learned).toMatchObject({ artists: {}, styles: {} });
+  });
+
   describe("one track's changes run one at a time", () => {
     it("a 🔥 sent twice at once is learned once, so taking it back leaves nothing behind", async () => {
       await Promise.all([recordReaction(db, CLIENT, holdTheFloor, "fire"), recordReaction(db, CLIENT, holdTheFloor, "fire")]);
