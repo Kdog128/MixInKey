@@ -6,7 +6,9 @@
  *
  * Client-safe. Used by `components/crowd/use-remote-crowd.ts` and
  * `components/requests/use-guest-requests.ts`. Key exports:
- * `turnOffShareLink`, `linkQueue`, `shownError`, `supersededLink`, `LINK_STILL_ON`.
+ * `turnOffShareLink`, `linkQueue`, `TrackedLinks`, `afterTurnOff`,
+ * `replaceLink`, `linksToTurnOff`, `shownError`, `supersededLink`,
+ * `LINK_STILL_ON`.
  */
 
 export const LINK_STILL_ON = "Couldn't turn the link off, so it still works. Check the connection and try again.";
@@ -52,8 +54,32 @@ export function linkQueue(): <T>(change: () => Promise<T>) => Promise<T> {
 }
 
 /**
- * The error to show under a link: a failed turn-off (`revokeError`: the link
- * still works) stays until the link is turned off or replaced, whatever
- * later publishes say.
+ * A shared link as the DJ's screen tracks it: the live one (`session` +
+ * `token`) and, by session, the links whose turn-off failed, which still
+ * work until a retry is confirmed.
  */
-export const shownError = ({ error, revokeError }: { error: string | null; revokeError: string | null }): string | null => revokeError ?? error;
+export interface TrackedLinks {
+  session: string | null;
+  token: string | null;
+  error: string | null;
+  failedOff: string[];
+}
+
+/** After turning `session`'s link off: confirmed (dropped, and cleared if it's the live one) or failed (kept, to retry). */
+export function afterTurnOff<T extends TrackedLinks>(links: T, session: string, revoked: boolean, off: T): T {
+  const failedOff = links.failedOff.filter((s) => s !== session);
+  if (!revoked) return { ...links, failedOff: [...failedOff, session] };
+  return links.session === session || links.session == null ? { ...off, failedOff } : { ...links, failedOff };
+}
+
+/** `next` as the live link (or the lack of one), still tracking every link whose turn-off failed. */
+export const replaceLink = <T extends TrackedLinks>(links: T, next: T): T => ({ ...next, failedOff: links.failedOff });
+
+/** Every link Stop sharing turns off: each whose turn-off failed, then the live one. */
+export const linksToTurnOff = (links: TrackedLinks, sessionId: string): string[] => [...new Set([...links.failedOff, links.session ?? sessionId])];
+
+/**
+ * The error to show: while any link whose turn-off failed still works, that
+ * stays on screen, whatever later publishes say.
+ */
+export const shownError = (links: Pick<TrackedLinks, "error" | "failedOff">): string | null => (links.failedOff.length > 0 ? LINK_STILL_ON : links.error);

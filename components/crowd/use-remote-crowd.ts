@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { REMOTE_HEARTBEAT_MS, type CrowdState } from "@/lib/crowd/protocol";
 import { openCrowdRealtime, type CrowdRealtime } from "@/lib/crowd/realtime";
-import { linkQueue, shownError, supersededLink, turnOffShareLink } from "@/lib/share-link";
+import { afterTurnOff, linkQueue, linksToTurnOff, replaceLink, shownError, supersededLink, turnOffShareLink } from "@/lib/share-link";
 import { visitorFetch } from "@/lib/visitor-id";
 
 export type RemoteStatus = "off" | "starting" | "live" | "needs-migration" | "unavailable" | "error";
@@ -33,11 +33,11 @@ interface Remote {
   /** Screens that polled lately (server) or are present (Realtime), whichever is more. */
   screens: number;
   error: string | null;
-  /** Stop sharing failed, so the link still works: shown until it's turned off or replaced. */
-  revokeError: string | null;
+  /** Sessions whose link a turn-off failed to stop (they still work): retried by Stop sharing, shown until confirmed off. */
+  failedOff: string[];
 }
 
-const OFF: Remote = { status: "off", token: null, session: null, realtime: false, screens: 0, error: null, revokeError: null };
+const OFF: Remote = { status: "off", token: null, session: null, realtime: false, screens: 0, error: null, failedOff: [] };
 const SHARE_KEY = (sessionId: string) => `mixinkey:crowd-share:${sessionId}`;
 const tokenUrl = (sessionId: string) => `/api/perform/sessions/${sessionId}/crowd-token`;
 
@@ -72,10 +72,11 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
           } catch {
             // Storage blocked: sharing just won't resume after a reload.
           }
-          return setRemote({ status: "live", token: body.token, session: sessionId, realtime: body.realtime === true, screens: 0, error: null, revokeError: null });
+          const token = body.token;
+          return setRemote((r) => replaceLink(r, { ...OFF, status: "live", token, session: sessionId, realtime: body.realtime === true }));
         }
         const status: RemoteStatus = body?.code === "needs_migration" ? "needs-migration" : res?.status === 404 ? "unavailable" : "error";
-        setRemote({ ...OFF, status, error: body?.error ?? "Couldn't reach MixInKey." });
+        setRemote((r) => replaceLink(r, { ...OFF, status, error: body?.error ?? "Couldn't reach MixInKey." }));
       }),
     [base, sessionId, queue]
   );
@@ -87,16 +88,17 @@ export function useRemoteCrowd({ sessionId, ready, snapshot, changeKey }: { sess
         turnOffShareLink(() => visitorFetch(tokenUrl(owner), { method: "DELETE" }), {
           onRevoked: () => {
             forget(owner);
-            setRemote((r) => (r.session === owner || r.session == null ? OFF : r));
+            setRemote((r) => afterTurnOff(r, owner, true, OFF));
           },
-          onFailed: (revokeError) => setRemote((r) => (r.session === owner || r.session == null ? { ...r, revokeError } : r)),
+          onFailed: () => setRemote((r) => afterTurnOff(r, owner, false, OFF)),
         })
       ),
     [queue]
   );
 
   const owner = remote.session;
-  const stop = useCallback(() => turnOff(owner ?? sessionId), [turnOff, owner, sessionId]);
+  // Every link still known to work: the live one and each an earlier turn-off failed to stop.
+  const stop = useCallback(() => Promise.all(linksToTurnOff(remote, sessionId).map(turnOff)), [turnOff, remote, sessionId]);
 
   // A restarted set is a new session: the old session's link would keep showing the ended set.
   useEffect(() => {

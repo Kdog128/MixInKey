@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { LINK_STILL_ON, linkQueue, shownError, supersededLink, turnOffShareLink } from "@/lib/share-link";
+import { LINK_STILL_ON, afterTurnOff, linkQueue, linksToTurnOff, replaceLink, shownError, supersededLink, turnOffShareLink, type TrackedLinks } from "@/lib/share-link";
 
 /** A share link's state as the DJ's screen keeps it, with the steps `turnOffShareLink` takes, in order. */
 function screen() {
@@ -100,12 +100,33 @@ describe("linkQueue", () => {
   });
 });
 
-describe("shownError", () => {
+describe("tracking links whose turn-off failed", () => {
+  type Link = TrackedLinks & { status: string };
+  const OFF: Link = { status: "off", session: null, token: null, error: null, failedOff: [] };
+
   it("keeps a failed turn-off on screen after the next publish succeeds", () => {
-    let link = { error: null as string | null, revokeError: null as string | null };
-    link = { ...link, revokeError: LINK_STILL_ON }; // Stop sharing failed
+    let link: Link = { ...OFF, status: "live", session: "A", token: "tok-a" };
+    link = afterTurnOff(link, "A", false, OFF); // Stop sharing failed
     link = { ...link, error: null }; // the heartbeat publish went through
     expect(shownError(link)).toBe(LINK_STILL_ON);
-    expect(shownError({ error: "Couldn't update the crowd link; retrying.", revokeError: null })).toBe("Couldn't update the crowd link; retrying.");
+    expect(shownError({ error: "Couldn't update the crowd link; retrying.", failedOff: [] })).toBe("Couldn't update the crowd link; retrying.");
+  });
+
+  it("a set restarted on a new session keeps retrying the old link until it's confirmed off", () => {
+    let link: Link = { ...OFF, status: "live", session: "A", token: "tok-a" };
+    // Restart: turning A's link off fails, then the DJ makes a new link for B.
+    link = afterTurnOff(link, "A", false, OFF);
+    link = replaceLink(link, { ...OFF, status: "live", session: "B", token: "tok-b" });
+    expect(shownError(link)).toBe(LINK_STILL_ON);
+    expect(linksToTurnOff(link, "B")).toEqual(["A", "B"]);
+
+    // Stop sharing: A goes this time, B fails.
+    link = afterTurnOff(link, "A", true, OFF);
+    expect(link).toMatchObject({ session: "B", token: "tok-b", failedOff: [] });
+    link = afterTurnOff(link, "B", false, OFF);
+    expect(linksToTurnOff(link, "B")).toEqual(["B"]);
+    link = afterTurnOff(link, "B", true, OFF);
+    expect(link).toEqual(OFF);
+    expect(shownError(link)).toBeNull();
   });
 });
