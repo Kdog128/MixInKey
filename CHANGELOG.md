@@ -20,6 +20,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Adding the venue to a gig's brief no longer wipes unsaved changes to its name, date, times or notes. The details form takes the new brief only if you haven't edited the brief yourself (code review `api-5`).
 - Opening the Studio from the sidebar, the phone nav or the 404 page loads it as a full page, so its cross-origin isolation headers apply and stem separation can use several threads (code review `api-8`).
 
+### Migrations safe to re-run (release)
+
+#### For developers
+
+- Every file in `supabase/migrations/` can be run again. The 14 bare `create policy` statements are guarded with a `pg_policies` check. The three functions production hardened with `search_path = ''` pin it in their files too, so re-running a file can't undo it.
+- `pnpm test:db` applies every migration twice and runs `qa/db/check-schema.sql`. That's a new read-only check you can paste into the Supabase SQL editor to see which files production is missing. `docs/MIGRATIONS.md` covers how production is migrated and the rules for new files.
+
 ### New this week in What's Next (recs part 11)
 
 #### Added
