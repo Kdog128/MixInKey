@@ -63,6 +63,16 @@ TBA`);
     expect(parseAct("Rina Okoro (b2b Mo Bassington)")?.artists).toEqual(["Rina Okoro", "Mo Bassington"]);
   });
 
+  it("reads numeric date lines as day headers, so acts after them don't keep the previous day and stage", () => {
+    const acts = parseLineup("Friday\nMain Stage\nDex Carrow\n12/07/2026\nKayla Strand\n2026-07-12 — Garden\nNova Reyes\nSAT 12.07.\nEzra Holm").acts;
+    expect(acts.map((a) => [a.name, a.day, a.stage])).toEqual([
+      ["Dex Carrow", "Friday", "Main Stage"],
+      ["Kayla Strand", "12/07/2026", null],
+      ["Nova Reyes", "2026-07-12", "Garden"],
+      ["Ezra Holm", "Sat 12.07.", null],
+    ]);
+  });
+
   it("strips a bare trailing 'live' like ' - live' and '(live)'", () => {
     expect(parseLineup("Bicep live\nKayla Strand LIVE\nDex Carrow (live)").acts.map((a) => a.name)).toEqual(["Bicep", "Kayla Strand", "Dex Carrow"]);
   });

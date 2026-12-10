@@ -18,7 +18,8 @@
  *   ("(live)", "[AUS]"), trailing "live" / "DJ set" / "all night long" and
  *   numbering are stripped;
  * - header lines set the day and stage of the acts below them instead of
- *   becoming acts: weekdays and dates ("FRIDAY", "Sat 12 July"), "Day 1",
+ *   becoming acts: weekdays and dates ("FRIDAY", "Sat 12 July", "12/07/2026",
+ *   "2026-07-12"), "Day 1",
  *   stage names ("Main Stage", "Stage 2", "The Arena", "Garden Tent"), and
  *   "Main Stage: A, B" carries its acts on the same line; filler ("Line-up",
  *   "Festival 2026", "+ many more", "TBA", "Phase 2") is dropped;
@@ -55,8 +56,10 @@ export interface Lineup {
 export const actKey = (act: Pick<LineupAct, "name">) => foldText(act.name);
 
 const MONTH = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
-const DAY_RE = new RegExp(`^(?:(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|nesday|sday|rday|urday)?\\.?)(?:\\s+(?:\\d{1,2}(?:st|nd|rd|th)?(?:\\s+(?:${MONTH})\\.?)?|(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?)(?:,?\\s+\\d{4})?)?$`, "i");
-const DATE_RE = new RegExp(`^(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTH})\\.?|(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}[./-]\\d{1,2}(?:[./-]\\d{2,4})?)(?:,?\\s+\\d{4})?$`, "i");
+/** A numeric date: 12/07/2026, 12.07.26, 12.07., 12-07, 2026-07-12. */
+const NUMERIC_DATE = String.raw`(?:\d{1,2}[./-]\d{1,2}(?:[./-](?:\d{2,4})?)?|\d{4}-\d{1,2}-\d{1,2})`;
+const DAY_RE = new RegExp(`^(?:(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|nesday|sday|rday|urday)?\\.?)(?:,?\\s+(?:${NUMERIC_DATE}|\\d{1,2}(?:st|nd|rd|th)?(?:\\s+(?:${MONTH})\\.?)?|(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?)(?:,?\\s+\\d{4})?)?$`, "i");
+const DATE_RE = new RegExp(`^(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTH})\\.?|(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|${NUMERIC_DATE})(?:,?\\s+\\d{4})?$`, "i");
 const NUMBERED_DAY_RE = /^(?:day|night|weekend)\s+(?:\d+|one|two|three|four|five)$/i;
 const STAGE_WORDS = "stage|arena|tent|room|terrace|garden|yard|dome|hangar|ballroom|courtyard";
 const STAGE_RE = new RegExp(`^(?:(?:[\\p{L}\\d'’.-]+\\s+){0,3}(?:${STAGE_WORDS})|stage\\s+[\\p{L}\\d]+)$`, "iu");
@@ -119,6 +122,8 @@ const isStage = (part: string) => STAGE_RE.test(part);
 
 /** A header line's day and stage ("FRIDAY — Main Stage"), or null when the line holds acts. */
 function header(line: string): { day: string | null; stage: string | null } | null {
+  // A whole-line date ("12/07/2026", "Sat 12.07.") before the separators below split it apart.
+  if (isDay(line)) return { day: titleCase(line), stage: null };
   const parts = line.split(/\s+[-–—]\s+|\s*[|/:,·]\s*/).map(clean).filter(Boolean);
   if (parts.length === 0) return null;
   let day: string | null = null;
@@ -165,7 +170,13 @@ export function parseLineup(text: string): Lineup {
   let stage: string | null = null;
 
   for (const rawLine of text.slice(0, MAX_LINEUP_CHARS).split(/\r?\n/)) {
-    let line = clean(stripTimes(rawLine.replace(BULLET_RE, "")));
+    const bare = clean(rawLine.replace(BULLET_RE, ""));
+    // A date line, checked before set times are stripped ("12.07." reads like 12:07).
+    if (bare && isDay(bare)) {
+      [day, stage] = [titleCase(bare), null];
+      continue;
+    }
+    let line = clean(stripTimes(bare));
     if (!line) continue;
     // "Main Stage: A, B" / "Friday: A, B" — a header before the colon.
     const colon = /^([^:]{1,40}):\s*(.+)$/.exec(line);
