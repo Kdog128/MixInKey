@@ -6,7 +6,8 @@
  * move differs from every pick so far (an energy drop after two same-key
  * picks: it takes the set somewhere else). It gets `wildcard: true` and its
  * reason starts with "Wildcard · ". With neither, the slot takes the next
- * best, unlabelled. Pure; used by `engine.ts`.
+ * best, unlabelled. `onePerArtist` is the same artist rule without wildcards,
+ * for bench. Pure; used by `engine.ts`.
  */
 import { foldText, splitArtists } from "@/lib/recs/normalize";
 
@@ -34,17 +35,16 @@ export function onePerArtist<T extends { artist: string }>(ranked: readonly T[])
   });
 }
 
-/** `count` picks from `ranked` (best first): one per artist, with a wildcard in every third slot. */
+/**
+ * `count` picks from `ranked` (best first): one per artist, with a wildcard in
+ * every third slot. Each artist is represented by their best-ranked track, and
+ * the wildcard is chosen among those: a weaker track by an artist doesn't
+ * replace their best just to bring a new source (on the golden set that swaps
+ * a liked pick for an unrated one).
+ */
 export function varied<T extends Pick>(ranked: readonly T[], count: number): Array<T & { wildcard?: true }> {
-  const seen = new Set<string>();
-  const distinct = ranked.filter((pick) => {
-    const artists = splitArtists(pick.artist).map(foldText);
-    if (artists.some((a) => seen.has(a))) return false;
-    artists.forEach((a) => seen.add(a));
-    return true;
-  });
   const out: Array<T & { wildcard?: true }> = [];
-  const left = [...distinct];
+  const left = onePerArtist(ranked);
   while (out.length < count && left.length > 0) {
     const slot = out.length + 1;
     const sources = new Set(out.map((p) => p.source));
