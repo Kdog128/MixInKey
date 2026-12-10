@@ -771,10 +771,13 @@ function remixerIn(title: string): string | null {
 /**
  * The label & remixer graph around the seed: remixes its artists made for
  * others, the remixer's own tracks when the seed is a remix, and other
- * tracks on its label (from its Beatport release).
+ * tracks on its label (from its Beatport release, when that release is the
+ * seed's own recording).
  */
-async function fromLabelGraph(run: Run, title: string, artist: string, release: BeatportRelease | null): Promise<Candidate[]> {
+async function fromLabelGraph(run: Run, title: string, artist: string, found: BeatportRelease | null): Promise<Candidate[]> {
   const artists = splitArtists(artist).slice(0, 2);
+  // Releases are found by song, so this may be another mix: its remixer and label aren't the seed's.
+  const release = found && sameRecording(title, releaseTitle(found)) ? found : null;
   const remixer = (release?.mix ? remixerIn(`(${release.mix})`) : null) ?? remixerIn(title);
   const [remixes, byRemixer, onLabel] = await Promise.all([
     Promise.all(artists.map((a) => run.providers.remixesBy(a).catch(() => []))),
