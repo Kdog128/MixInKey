@@ -3,7 +3,7 @@ import { parseMusicalKeyString, getKeyCompatibility } from "@/lib/camelot";
 import { keysClash } from "@/lib/key-shift";
 import type { BeatportRelease } from "@/lib/recs/beatport";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
-import { mockProviders } from "@/lib/recs/mock/providers";
+import { mockProviders, toCacheRow } from "@/lib/recs/mock/providers";
 import {
   MAX_BPM_GAP,
   MAX_SEARCHES_PER_REQUEST,
@@ -156,6 +156,25 @@ describe("fallback chain", () => {
     expect(outcome.tracks).toHaveLength(3);
     const scores = outcome.tracks.map((t) => t.score!);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  });
+
+  it("narrows the tempo window when the key move isn't clean", async () => {
+    // The seed is 126 BPM in 8A. A 6–10% tempo change is fine with a clean key move, not with a loose one.
+    // Credited to the seed's artist, so style alone clears the bar whatever the key.
+    const row = (id: string, bpm: number, camelot: string) =>
+      toCacheRow({ ...TRACK_2, id, name: id, artists: ["John Summit"], album: id, bpm, camelot, cached: true, genres: ["tech house"] });
+    const rows = [
+      row("two-steps-far", 134, "10A"), // +6.3%, two steps: like l0st the pl0t → Crazy What Love Can Do
+      row("diagonal-far", 116, "9B"), // −8.6%, diagonal: like Lady → Ocean Drive
+      row("two-steps-near", 129, "10A"), // +2.4%, two steps
+      row("diagonal-near", 128, "9B"), // +1.6%, diagonal
+      row("clean-far", 134, "9A"), // +6.3%, energy boost
+    ];
+    const p = providers({ ...noPlaylists, similarTracks: vi.fn(async () => []), similarArtists: vi.fn(async () => []), cachePool: vi.fn(async () => rows) });
+    const ids = async (extra = {}) => (await run(seedOf(TRACK_2), p, { count: 10, sources: ["cache"], ...extra })).tracks.map((t) => t.spotify_id).sort();
+    expect(await ids()).toEqual(["clean-far", "diagonal-near", "two-steps-near"]);
+    // A re-roll widens both windows: a loose move gets the normal ±10%.
+    expect(await ids({ widen: true })).toEqual(["clean-far", "diagonal-far", "diagonal-near", "two-steps-far", "two-steps-near"]);
   });
 
   it("leaves out a source that misses the time budget instead of waiting for it", async () => {

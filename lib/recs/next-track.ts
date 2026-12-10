@@ -294,8 +294,15 @@ export const MAX_SEARCHES_PER_REQUEST = 30;
 /** Pitch range a DJ can cover: ±10% (±16% on a re-roll), or half/double time. */
 export const MAX_BPM_GAP = 0.1;
 const MAX_BPM_GAP_WIDE = 0.16;
-/** The tempo window out of the seed for this run. */
-const seedGap = (run: Run) => (run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP);
+/**
+ * Pitch range for a key move that isn't clean (diagonal, two steps): ±6%
+ * (±10% on a re-roll). A big tempo change and a loose key move are each
+ * workable, but together they make a hard mix.
+ */
+export const MAX_BPM_GAP_LOOSE_KEY = 0.06;
+/** The tempo window out of the seed for a pick in `key`: the full range for a clean key move, narrower otherwise. */
+const seedGap = (run: Run, key: CamelotKey) =>
+  keysClash(run.seedKey, key) ? (run.widen ? MAX_BPM_GAP : MAX_BPM_GAP_LOOSE_KEY) : run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP;
 /** Spotify searches per verification round. */
 const SEARCH_CHUNK = 8;
 const ANALYSIS_BATCH = 3;
@@ -416,9 +423,13 @@ type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & {
  * Why a key and BPM don't mix out of the seed within `seedGap` (and, in
  * bridge mode, cleanly into the target), or null when they do.
  */
-function mixProblem(run: Run, key: CamelotKey, bpm: number, seedGap: number): string | null {
+function mixProblem(run: Run, key: CamelotKey, bpm: number): string | null {
   if (getKeyCompatibility(run.seedKey, key).type === "incompatible") return `key ${key.label} clashes with ${run.seedKey.label}`;
-  if (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > seedGap) return `${bpm} BPM is too far from ${run.seedBpm}`;
+  if (run.seedBpm > 0 && bpmGap(run.seedBpm, bpm) > seedGap(run, key)) {
+    return keysClash(run.seedKey, key)
+      ? `${bpm} BPM is too far from ${run.seedBpm} for a ${run.seedKey.label} → ${key.label} key move`
+      : `${bpm} BPM is too far from ${run.seedBpm}`;
+  }
   if (!run.target) return null;
   // A bridge only helps if both hops mix cleanly (same key, relative, or ±1 energy step).
   if (keysClash(run.seedKey, key) || keysClash(key, run.target.key)) {
@@ -438,7 +449,7 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
   if (!isRelease(track)) {
     return "not a release (radio rip, stream upload or DJ-mix cut)";
   }
-  const problem = mixProblem(run, analysis.camelot, analysis.bpm, seedGap(run));
+  const problem = mixProblem(run, analysis.camelot, analysis.bpm);
   if (problem) return problem;
 
   const genres = candidate.genres ?? (await run.providers.trackGenres([track.id])).get(track.id) ?? [];
@@ -651,7 +662,7 @@ export const sameRecording = (a: string, b: string) => foldText(cleanTitle(a)) =
 function asRelease(run: Run, pick: Graded, release: BeatportRelease, notes: string[]): Graded | null {
   const key = beatportKey(release.key) ?? parseMusicalKeyString(pick.camelot);
   const bpm = release.bpm ?? pick.bpm;
-  const quality = key && !mixProblem(run, key, bpm, seedGap(run)) ? pick.regrade(key, bpm) : null;
+  const quality = key && !mixProblem(run, key, bpm) ? pick.regrade(key, bpm) : null;
   if (!key || quality == null) {
     notes.push(`Left out “${pick.name}”: Beatport lists it at ${bpm} BPM in ${key?.label ?? pick.camelot}.`);
     return null;
