@@ -129,21 +129,37 @@ create or replace trigger gig_bench_tracks_set_updated_at
 alter table public.gig_pool_tracks enable row level security;
 alter table public.gig_bench_tracks enable row level security;
 
-create policy gig_pool_tracks_visitor on public.gig_pool_tracks
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'gig_pool_tracks' and policyname = 'gig_pool_tracks_visitor'
+  ) then
+    create policy gig_pool_tracks_visitor on public.gig_pool_tracks
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
+      );
+  end if;
+end $$;
 
-create policy gig_bench_tracks_visitor on public.gig_bench_tracks
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'gig_bench_tracks' and policyname = 'gig_bench_tracks_visitor'
+  ) then
+    create policy gig_bench_tracks_visitor on public.gig_bench_tracks
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
+      );
+  end if;
+end $$;
 
 -- ─── Reactions ──────────────────────────────────────────────────────────────
 
@@ -181,16 +197,24 @@ create index if not exists track_reactions_client_id_spotify_id_idx
 
 alter table public.track_reactions enable row level security;
 
-create policy track_reactions_visitor on public.track_reactions
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and (
-      gig_id is null
-      or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
-    )
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'track_reactions' and policyname = 'track_reactions_visitor'
+  ) then
+    create policy track_reactions_visitor on public.track_reactions
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and (
+          gig_id is null
+          or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
+        )
+      );
+  end if;
+end $$;
 
 -- ─── Taste profile ──────────────────────────────────────────────────────────
 
@@ -216,10 +240,18 @@ create or replace trigger taste_profiles_set_updated_at
 
 alter table public.taste_profiles enable row level security;
 
-create policy taste_profiles_visitor on public.taste_profiles
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (client_id = public.mixinkey_client_id());
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'taste_profiles' and policyname = 'taste_profiles_visitor'
+  ) then
+    create policy taste_profiles_visitor on public.taste_profiles
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (client_id = public.mixinkey_client_id());
+  end if;
+end $$;
 
 -- ─── Research runs (durable jobs) ───────────────────────────────────────────
 --
@@ -280,13 +312,21 @@ create or replace trigger research_runs_set_updated_at
 
 alter table public.research_runs enable row level security;
 
-create policy research_runs_visitor on public.research_runs
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'research_runs' and policyname = 'research_runs_visitor'
+  ) then
+    create policy research_runs_visitor on public.research_runs
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
+      );
+  end if;
+end $$;
 
 -- Claims the oldest queued run, or a running one whose lease expired (or the
 -- given run, if claimable), for `p_worker` for `p_lease_seconds` (5–900).

@@ -21,6 +21,13 @@ Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/M
 - A 1001Tracklists row with an apostrophe in a double-quoted title ("Don't Stop") is no longer cut short.
 - **Bridge Tracks** through the cache keeps to the pair's style: among equally short paths it takes the one whose tracks share the two tracks' genres or artists, then the smoothest key moves. An amapiano pair no longer bridges through whichever house tracks were cached first, so the same few tracks stop turning up in most bridges.
 
+### Migrations safe to re-run (release)
+
+#### For developers
+
+- Every file in `supabase/migrations/` can be run again. The 14 bare `create policy` statements are guarded with a `pg_policies` check. The three functions production hardened with `search_path = ''` pin it in their files too, so re-running a file can't undo it.
+- `pnpm test:db` applies every migration twice and runs `qa/db/check-schema.sql`. That's a new read-only check you can paste into the Supabase SQL editor to see which files production is missing. `docs/MIGRATIONS.md` covers how production is migrated and the rules for new files.
+
 ### New this week in What's Next (recs part 11)
 
 #### Added
