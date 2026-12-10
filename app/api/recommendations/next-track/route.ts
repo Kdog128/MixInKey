@@ -112,6 +112,17 @@ function parseSeed(raw: unknown): NextTrackSeed | null {
   };
 }
 
+/** The Set Planner's set so far: ids, plus names so other releases of those songs stay out too. */
+function parseSetSoFar(raw: unknown): Array<{ spotify_id: string; name?: string; artist?: string }> {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 200).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const track = item as Record<string, unknown>;
+    const spotifyId = optionalText(track.spotify_id);
+    return spotifyId ? [{ spotify_id: spotifyId, name: optionalText(track.name), artist: optionalText(track.artist) }] : [];
+  });
+}
+
 function parsePaired(raw: unknown): PairedTrack | null {
   if (!raw || typeof raw !== "object") return null;
   const track = raw as Record<string, unknown>;
@@ -142,6 +153,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as {
       track2?: unknown;
       exclude_spotify_ids?: unknown;
+      set_so_far?: unknown;
       widen?: unknown;
       paired_with?: unknown;
       energy?: unknown;
@@ -158,10 +170,11 @@ export async function POST(request: NextRequest) {
     }
 
     const excludeIds = parseExcludeIds(body.exclude_spotify_ids);
+    const setSoFar = parseSetSoFar(body.set_so_far);
     const widen = body.widen === true;
     const userToken = await getUserAccessToken().catch(() => null);
     // A signed-in DJ's own playlists make results personal: don't serve or store them via the shared cache.
-    const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && !userToken;
+    const cacheable = !isMockMode() && !widen && excludeIds.length === 0 && setSoFar.length === 0 && !userToken;
     const pairedWith = parsePaired(body.paired_with);
     const energy = body.energy === "up" || body.energy === "down" || body.energy === "steady" ? body.energy : undefined;
     const popularity =
@@ -179,7 +192,7 @@ export async function POST(request: NextRequest) {
       {
         mode: "next",
         seeds: [seed],
-        context: { pairedWith, exclude: excludeIds, widen, userToken, energy, popularity },
+        context: { pairedWith, exclude: excludeIds, setSoFar, widen, userToken, energy, popularity },
       },
       // DJ-set and Beatport research runs after the response; results show up next time.
       { providers: getProviders(), defer: (task) => after(task) }
