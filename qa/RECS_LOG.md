@@ -103,6 +103,11 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
   - Low: bench now keeps the pair out, looks wider per seed before applying its bonus, and agent-only requests say why there are no AI picks. A fresh AI re-roll excludes what was shown, and the bridge target no longer leaks into `seed.originals`.
   - 4 new regression tests fail on the old code. The Set Planner and mashup findings belong to those agents' code and are left to them.
 - 2026-12-10T00:42Z Merged `main` after Kdog128/MixInKey#50 shipped Part 3 (AI picks + MCP) on its own. Conflicts were docs only: `CHANGELOG.md`, `lib/recs/README.md` and this log. Kept this branch's side of each, since `main`'s versions predate Part 4. The Part 3 changelog section and the handoff now credit #50. Kdog128/MixInKey#65 is now Part 4 alone.
+- 2026-12-10T02:05Z Fixed the three ranking findings the code review left open in the Beatport step (recs-1-2, 1-3, 1-5, relayed on Kdog128/MixInKey#65):
+  - recs-1-2: picks were cut to `count` before the Beatport swap, so a pick it dropped wasn't replaced. `releasedPicks` now swaps in rounds, and the next best passing pick fills each gap. Releases are still only looked up for picks about to be shown, so paid research doesn't grow.
+  - recs-1-3: releases are cached by `trackKey`, which ignores remixes, so a remix could take the original's BPM and key. The swap now needs `sameRecording` (same song and same remix, whatever the edit). Otherwise the pick stays as Spotify has it.
+  - recs-1-5: the Beatport tempo got the ±16% window on every request, and quality wasn't recomputed. It now gets the run's window (`seedGap`), and each graded pick carries `regrade(key, bpm)`, so Beatport's key and BPM re-rank it against the same bar.
+  - 4 new regression tests fail on the old code.
 
 ## Set Planner recommendations (`murmur/w/mixinkey/github/291210863/fix-set-planner-recommendations`)
 
@@ -118,6 +123,10 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
 - 2026-12-10T00:15Z Lab API needs `RECS_LAB_TOKEN` (constant-time compare, 503 when unset, like MCP). The page is `noindex`; the key is kept in the browser's localStorage. "Score engine" runs only rated seeds, 3 at a time, and saves the run with the commit SHA.
 - 2026-12-10T00:22Z Merged `murmur/recs-4-unified-engine` (now with `main`, merged by the `fix-set-planner-recommendations` agent) into this branch. 1461 tests pass, `tsc` 0 errors.
 - 2026-12-10T00:25Z Installed Postgres 15 in the VM and ran `pnpm test:db`: all migrations apply. Added `qa/db/assertions-recs.sql` for the three recs migrations (20 checks: RLS on with no policies, the 21 seeded golden seeds, server writes, anon/authenticated read nothing and can't write, rating and score constraints, the AI cap function). 250/250 pass.
+- 2026-12-10T01:50Z Macroscope review on Kdog128/MixInKey#66, three highs, all fixed:
+  - The lab showed a 5-pick run but scored a separate 3-pick run, and verification depth depends on the count, so the scored top 3 could differ from the rated one. Both now use one run of `GOLDEN_K` (3) picks, the list What's Next shows; parts 10 and 11 already relied on that. The "rate the rest too" picks 4–5 are gone.
+  - Rating and score writes the database refused were logged and acknowledged. They now throw `GoldenStoreError` and the API answers 502. The lab rolls the 👍/👎 back and shows the error. Missing tables still fall back to memory.
+  - A 👍/👎 clicked just before **Score engine** could miss the score, because the server reads ratings first. Scoring now waits for in-flight rating writes.
 
 ## Part 6: 🔥/🧊 personal ranking (`murmur/recs-6-reactions`)
 
