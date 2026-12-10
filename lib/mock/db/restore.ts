@@ -3,8 +3,9 @@
  * (`supabase/migrations/20261209090000_backup_restore_replace.sql`, venues
  * from `20261209130000_backup_restore_venues.sql`): the visitor's rows in the
  * named backed-up tables are swapped for the given rows, all or nothing, and
- * feed publications and share links of gigs (and sessions) that come back are
- * kept, and their venue links too when the file doesn't carry venues. Every query runs at once
+ * feed publications, share links and mashup ideas of gigs (and sessions and
+ * sets) that come back are kept, and their venue links too when the file
+ * doesn't carry venues, as the migration does. Every query runs at once
  * (`MockQuery.now`), so the whole call is one synchronous step: no other
  * request's write can land in the middle, and on failure the state before the
  * call (the tables are copy-on-write) is exactly what to put back.
@@ -85,6 +86,7 @@ export function restoreBackupReplace(from: From, args: Row): Record<string, numb
   const ownSets = before.setlists.filter((s) => s.client_id === clientId).map((s) => s.id);
   const keptTokens = before.share_tokens.filter((s) => s.client_id === clientId && (s.gig_id != null || s.session_id != null));
   const keptPublications = before.gig_publications.filter((p) => p.client_id === clientId);
+  const keptMashups = before.mashup_ideas.filter((m) => m.client_id === clientId);
   // A file that carries venues brings each gig's venue itself.
   const keptVenues = named.includes("venues") ? new Map() : new Map(before.gigs.filter((g) => g.client_id === clientId && g.venue_id != null).map((g) => [g.id, g.venue_id]));
   return atomically(() => {
@@ -104,6 +106,10 @@ export function restoreBackupReplace(from: From, args: Row): Record<string, numb
     if (named.includes("gigs")) {
       const publications = keptPublications.filter((p) => gigBack(p.gig_id) && !now.gig_publications.some((q) => q.gig_id === p.gig_id));
       if (publications.length > 0) run(from("gig_publications").insert(publications));
+      // Mashup ideas cascade with their gig or set: put back those whose gig and set came back.
+      const setBack = (id: unknown) => id == null || now.setlists.some((s) => s.id === id && s.client_id === clientId);
+      const ideas = keptMashups.filter((m) => gigBack(m.gig_id) && setBack(m.setlist_id) && !now.mashup_ideas.some((n) => n.id === m.id));
+      if (ideas.length > 0) run(from("mashup_ideas").insert(ideas));
       for (const [gigId, venueId] of keptVenues) {
         if (!now.gigs.some((g) => g.id === gigId && g.client_id === clientId && g.venue_id == null)) continue;
         if (!now.venues.some((v) => v.id === venueId && v.client_id === clientId)) continue;

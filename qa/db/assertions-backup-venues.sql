@@ -17,6 +17,10 @@ insert into public.gigs (id, client_id, name, venue_id) values
   ('a6000000-0000-4000-8000-000000000011', 'a6a6a6a6-0000-4000-8000-000000000001', 'Thursday', 'a6000000-0000-4000-8000-000000000001'),
   ('a6000000-0000-4000-8000-000000000012', 'a6a6a6a6-0000-4000-8000-000000000001', 'Loft night', 'a6000000-0000-4000-8000-000000000002');
 
+-- A mashup idea on the Thursday gig (cascades with it, so the restore must put it back).
+insert into public.mashup_ideas (client_id, gig_id, instrumental, vocal, note) values
+  ('a6a6a6a6-0000-4000-8000-000000000001', 'a6000000-0000-4000-8000-000000000011', '{"title": "Beat"}', '{"title": "Hook"}', 'kept idea');
+
 -- 1. A file without venues (made before they were backed up): the venues and both links stay.
 select public.restore_backup_replace('a6a6a6a6-0000-4000-8000-000000000001',
   '{"gigs": [{"id": "a6000000-0000-4000-8000-000000000011", "name": "Thursday"}, {"id": "a6000000-0000-4000-8000-000000000012", "name": "Loft night"}]}');
@@ -24,6 +28,9 @@ select qa.ok('backup venues: a file without venues keeps the visitor''s venues a
   (select count(*) from public.venues where client_id = 'a6a6a6a6-0000-4000-8000-000000000001') = 2
   and (select venue_id from public.gigs where id = 'a6000000-0000-4000-8000-000000000011') = 'a6000000-0000-4000-8000-000000000001'
   and (select venue_id from public.gigs where id = 'a6000000-0000-4000-8000-000000000012') = 'a6000000-0000-4000-8000-000000000002', '');
+
+select qa.ok('backup venues: a returning gig keeps its mashup ideas',
+  (select note from public.mashup_ideas where gig_id = 'a6000000-0000-4000-8000-000000000011') = 'kept idea', '');
 
 -- 2. A file with venues (another device's ids): its venues replace the visitor's, and gigs point where the file says.
 select public.restore_backup_replace('a6a6a6a6-0000-4000-8000-000000000001',

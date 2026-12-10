@@ -99,6 +99,7 @@ describe("replace restore is all or nothing (restore_backup_replace)", () => {
     await db.from("gigs").update({ venue_id: (venue as { id: string }).id }).eq("id", gig.id as string);
     await db.from("gig_publications").insert({ gig_id: gig.id, client_id: A, venue: "The Blue Light, SF" });
     await db.from("share_tokens").insert({ token: "tracklist-link-kept-0123456789", client_id: A, gig_id: gig.id, scope: "tracklist" });
+    await db.from("mashup_ideas").insert({ client_id: A, gig_id: gig.id, instrumental: { title: "Beat" }, vocal: { title: "Hook" }, note: "kept idea" });
     return { db, backup, gigId: gig.id as string, venueId: (venue as { id: string }).id };
   }
   const snapshot = () => JSON.stringify(mockDb().tables);
@@ -114,6 +115,7 @@ describe("replace restore is all or nothing (restore_backup_replace)", () => {
     const tables = mockDb().tables;
     expect(tables.gig_publications.find((p) => p.gig_id === gigId)?.venue).toBe("The Blue Light, SF");
     expect(tables.share_tokens.some((t) => t.token === "tracklist-link-kept-0123456789")).toBe(true);
+    expect(tables.mashup_ideas.filter((m) => m.gig_id === gigId).map((m) => m.note)).toEqual(["kept idea"]);
     // The file is from before the venue link: replace brings back the file's state.
     expect(tables.gigs.find((g) => g.id === gigId)?.venue_id ?? null).toBeNull();
   });
