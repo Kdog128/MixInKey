@@ -70,6 +70,33 @@ describe("feed settings", () => {
     expect(await loadPublicFeed(db, tokenOf(replaced.json_url), ORIGIN, NOW)).toBeNull();
   });
 
+  it("a rename racing a new link from another tab doesn't bring the old link back", async () => {
+    const first = await saveFeed(db, A, { title: "DJ KYN" }, ORIGIN);
+    // This tab reads the feed, then another tab replaces the link before this rename writes.
+    let raced: Awaited<ReturnType<typeof saveFeed>> | null = null;
+    const racing = {
+      from: (table: string) => {
+        const query = db.from(table);
+        if (table !== "gig_feeds" || raced) return query;
+        return new Proxy(query, {
+          get(target, prop, receiver) {
+            const value = Reflect.get(target, prop, receiver);
+            if (prop !== "maybeSingle") return value;
+            return () =>
+              (value as () => Promise<unknown>).call(target).then(async (result) => {
+                raced = await saveFeed(db, A, { title: "DJ KYN", new_link: true }, ORIGIN);
+                return result;
+              });
+          },
+        });
+      },
+    } as unknown as SupabaseClient;
+    const renamed = await saveFeed(racing, A, { title: "KYN" }, ORIGIN);
+    expect(tokenOf(raced!.json_url)).not.toBe(tokenOf(first.json_url));
+    expect(tokenOf(renamed.json_url)).toBe(tokenOf(raced!.json_url));
+    expect((await getFeed(db, A, ORIGIN)).feed).toMatchObject({ title: "KYN", json_url: raced!.json_url });
+  });
+
   it("gives each visitor their own feed", async () => {
     const a = await saveFeed(db, A, { title: "A" }, ORIGIN);
     const b = await saveFeed(db, B, { title: "B" }, ORIGIN);
