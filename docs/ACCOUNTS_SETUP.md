@@ -78,8 +78,12 @@ account's sealed `mik_account` cookie (`lib/account/visitor.ts`). A request
 without it — a stranger replaying the id, or this browser after its session
 ended — gets a 401 `{ code: "account_required" }` and no data; the app shows a
 toast and Settings offers to sign in again or start fresh as a guest. Guest
-(unclaimed) ids are unchanged bearer ids. The binding is off while `ACCOUNTS`
-is off or the migration isn't applied, so turning accounts off never locks
+(unclaimed) ids are unchanged bearer ids. The database holds the same line
+for the public anon key: from `20261209110000_claimed_ids_need_account.sql`,
+RLS treats a claimed `x-client-id` as no id unless the request carries the
+claiming account's Supabase Auth JWT, so PostgREST with the anon key and a
+claimed id opens nothing (`qa/db/assertions-claimed-ids.sql`). The app's
+binding is off while `ACCOUNTS` is off or the migration isn't applied, so turning accounts off never locks
 anyone out of their data. A claim made on one server instance binds on the
 others within 15 s (the "not claimed" answer is cached that long).
 
@@ -93,6 +97,10 @@ Apply in order, after the earlier ones (`20261209010000_playlist_scan_cache.sql`
 - `supabase/migrations/20261209046000_accounts_claim.sql` — additive: two
   tables (`account_links`, `client_claims`) with RLS, and three functions
   (`client_data_counts`, `account_claim_preview`, `claim_client_data`).
+- Later, in `qa/RELEASE_PLAN.md`'s order: `20261209080000_accounts_claim_all_tables.sql`
+  (the claim covers every table with a `client_id`) and
+  `20261209110000_claimed_ids_need_account.sql` (RLS: a claimed id needs its
+  account's session).
 
 Until it's applied, a signed-in DJ sees "Claiming data needs this site's
 database update" and keeps working in guest mode.
