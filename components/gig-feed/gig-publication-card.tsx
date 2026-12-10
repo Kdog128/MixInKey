@@ -5,9 +5,10 @@ import Link from "next/link";
 import { Check, DatabaseZap, Loader2, Rss, Save } from "lucide-react";
 import { LabeledField } from "@/components/labeled-field";
 import { deletePublication, fetchPublication, savePublication } from "@/lib/gig-feed/client";
+import { tracklistEditable } from "@/lib/gig-feed/feed";
 import type { Publication } from "@/lib/gig-feed/model";
 import { isGigsUnavailable } from "@/lib/gigs/client";
-import { formatGigDate, formatGigTimes, localIsoDate, type Gig } from "@/lib/gigs/model";
+import { formatGigDate, formatGigTimes, type Gig } from "@/lib/gigs/model";
 import { ACCENT_BUTTON_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +58,8 @@ export function GigPublicationCard({ gig }: { gig: Gig }) {
   const ready = state.kind === "ready" ? state : null;
   const initial = formFrom(ready?.publication ?? null);
   const changed = ready != null && !same(form, initial);
-  const past = (gig.gig_date != null && gig.gig_date < localIsoDate()) || gig.status === "played" || gig.status === "reviewed";
+  // The same "over" as the feed's past sets: the venue-local end time, not the browser's date.
+  const past = tracklistEditable(gig);
 
   const update = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
