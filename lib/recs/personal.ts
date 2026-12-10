@@ -54,8 +54,8 @@ export const PERSONAL = { song: 0.15, artist: 0.03, artistCap: 0.12, style: 0.01
 /** Perform sets whose tracks are pushed down. */
 export const HISTORY_SETS = 3;
 
-/** Reactions read per visitor, newest first. */
-const REACTION_LIMIT = 500;
+/** Reactions read per request, newest first: Supabase's default cap on rows per request. */
+const REACTION_PAGE = 1000;
 /** `track_reactions.context` for reactions made on recommendations. */
 const CONTEXT = "recs";
 
@@ -103,24 +103,35 @@ export function personalLift(
   return { lift: Math.round(lift * 1000) / 1000, reason };
 }
 
-/** The visitor's newest 🔥/🧊 rows in every context (Dig's too), newest first: a song's first row is its reaction. */
-const latestReactions = (db: Db, clientId: string) =>
-  db
-    .from("track_reactions")
-    .select("id, spotify_id, title, artist, reaction")
-    .eq("client_id", clientId)
-    .in("reaction", ["fire", "ice"])
-    .order("created_at", { ascending: false })
-    .limit(REACTION_LIMIT);
+type ReactionRow = { id: unknown; spotify_id: string | null; title: string; artist: string; reaction: PersonalReaction };
+
+/**
+ * Every 🔥/🧊 row of the visitor's, in every context (Dig's too), newest
+ * first, a page at a time: a song's first row is its reaction, so however
+ * many newer ones there are, an old 🧊 still counts.
+ */
+async function latestReactions(db: Db, clientId: string): Promise<ReactionRow[]> {
+  const rows: ReactionRow[] = [];
+  for (;;) {
+    const page = await db
+      .from("track_reactions")
+      .select("id, spotify_id, title, artist, reaction")
+      .eq("client_id", clientId)
+      .in("reaction", ["fire", "ice"])
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(rows.length, rows.length + REACTION_PAGE - 1);
+    if (page.error) throw new Error(`load reactions: ${page.error.message}`);
+    const data = (page.data ?? []) as ReactionRow[];
+    rows.push(...data);
+    if (data.length < REACTION_PAGE) return rows;
+  }
+}
 
 /** Whether the song `row` reacts to has a newer, different 🔥/🧊 since, on another release or in Dig. */
 async function superseded(db: Db, clientId: string, row: { id: unknown; title: string; artist: string; reaction: PersonalReaction }): Promise<boolean> {
-  const recent = await latestReactions(db, clientId);
-  if (recent.error) throw new Error(`load reactions: ${recent.error.message}`);
   const song = trackKey(row.title, row.artist);
-  const latest = ((recent.data ?? []) as Array<{ id: unknown; title: string; artist: string; reaction: string }>).find(
-    (r) => trackKey(r.title, r.artist) === song
-  );
+  const latest = (await latestReactions(db, clientId)).find((r) => trackKey(r.title, r.artist) === song);
   return latest != null && latest.id !== row.id && latest.reaction !== row.reaction;
 }
 
@@ -196,9 +207,8 @@ export async function loadPersonalSignals(
     recentlyPlayed(db, clientId).catch(() => ({})),
     latestReactions(db, clientId),
   ]);
-  if (rows.error) throw new Error(`load reactions: ${rows.error.message}`);
   const signals: PersonalSignals = { artists: taste.learned.artists, styles: taste.learned.styles, songs: {}, ids: { ...local }, played };
-  for (const row of (rows.data ?? []) as Array<{ spotify_id: string | null; title: string; artist: string; reaction: PersonalReaction }>) {
+  for (const row of rows) {
     // Newest first: the first reaction seen for a song is its latest; older ones (any release) are superseded.
     const song = trackKey(row.title, row.artist);
     if (song in signals.songs) continue;
@@ -341,29 +351,38 @@ async function saveAtomically(db: Db, clientId: string, spotifyId: string, chang
 /**
  * `change` as separate writes, for a database without the migration: the
  * old rows out (by id, so never a newer request's), the new row in, then the
- * taste as a compare-and-swap on `updated_at`. If a write fails or the taste
- * moved on, the rows go back exactly as they were (same ids and times) and
- * it throws or returns false to try again. A request killed between the
+ * taste as a compare-and-swap on `updated_at`. If another request already
+ * took an old row out, or a write fails, or the taste moved on, the rows this
+ * request took out go back exactly as they were (same ids and times; never
+ * one another request removed) and it throws or returns false to try again. A request killed between the
  * writes can still leave them out of step; the migration closes that.
  */
 async function saveInSteps(db: Db, clientId: string, change: Change): Promise<boolean> {
   const reactions = () => db.from("track_reactions");
   const ids = change.standing.map((r) => r.id);
   let added: unknown = null;
+  let removed: StandingRow[] = [];
   const putBack = () =>
     (async () => {
       if (added != null) {
-        const removed = await reactions().delete().eq("client_id", clientId).eq("id", added);
-        if (removed.error) throw new Error(removed.error.message);
+        const gone = await reactions().delete().eq("client_id", clientId).eq("id", added);
+        if (gone.error) throw new Error(gone.error.message);
       }
-      const restored = change.standing.length > 0 ? await reactions().insert(change.standing) : null;
+      const restored = removed.length > 0 ? await reactions().insert(removed) : null;
       if (restored?.error) throw new Error(restored.error.message);
     })().catch((err) => console.warn("[recs/personal] Couldn't restore the reaction after a failed save:", err));
 
   try {
     if (ids.length > 0) {
-      const removed = await reactions().delete().eq("client_id", clientId).in("id", ids);
-      if (removed.error) throw new Error(`undo reaction: ${removed.error.message}`);
+      const gone = await reactions().delete().eq("client_id", clientId).in("id", ids).select("id");
+      if (gone.error) throw new Error(`undo reaction: ${gone.error.message}`);
+      const mine = new Set(((gone.data ?? []) as Array<{ id: unknown }>).map((r) => String(r.id)));
+      removed = change.standing.filter((r) => mine.has(String(r.id)));
+      // Another request is changing this reaction too: let it finish, then work it out again.
+      if (removed.length < ids.length) {
+        await putBack();
+        return false;
+      }
     }
     if (change.row) {
       const saved = await reactions().insert(change.row).select("id").single();
