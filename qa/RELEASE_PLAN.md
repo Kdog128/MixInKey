@@ -67,7 +67,7 @@ Never touch `sf7x7_*` tables; none of these files do.
 19. `20261209130000_backup_restore_venues.sql`. Replaces `restore_backup_replace()` so a backup "replace" restore takes venues and each gig's venue (backups now carry them), and so a column a row leaves out gets its default. Until it's applied, a replace of a file with venues answers "needs the database update" (merge still works).
 20. `20261209140000_backup_restore_merge.sql`. Adds `restore_backup_merge()`: a backup "merge" restore adds its rows in one transaction, so a refused row can't leave a set without its tracks. Until it's applied, merge works request by request as before.
 21. `20261209150000_claim_merge_revokes_backup_link.sql`. Replaces `claim_client_data()` so a merge turns the device's visitor-wide backup link off instead of moving it onto the account.
-22. `20261209160000_thaw_track.sql`. Adds `thaw_track()`: thawing a track in the graveyard deletes its 🧊s and updates the taste scores in one transaction that a Reset or another thaw can't race. Until it's applied, thawing works as before. **Changed on 2026-12-10 05:50 UTC** (it now checks the whole reaction snapshot): if you applied it before then, apply it again. It drops the earlier version.
+22. `20261209160000_change_dig_reactions.sql`. Adds `change_dig_reactions()`: reacting to a pool track in Dig and thawing a track in the graveyard change the reactions and the learned taste scores together, in one transaction that a Reset, another reaction or a thaw can't race. Until it's applied, both work as before. **Rewritten on 2026-12-10 06:20 UTC** (it was `…160000_thaw_track.sql`). If you applied any earlier version, apply this one: it drops the old `thaw_track()`.
 23. `20261209170000_start_research_run.sql`. Adds `start_research_run()`: two simultaneous Dig starts on one gig start one dig. Until it's applied, starts work as before.
 
 **C. Mashups (Kdog128/MixInKey#37, merged to `main` 2026-12-10) — apply now:**
@@ -100,9 +100,9 @@ Results:
 
 | Run | Result |
 | --- | --- |
-| Version order (empty DB + inferred production schema) | **402 / 402 passed** (24 files, re-run after the 160000 change) |
-| The real apply order: A, then C (already on `main`), then B | **402 / 402 passed** |
-| Re-run: the same, then all 14 of #31's files a second time (owner rule: every migration must be safe to run again) | **402 / 402 passed**; the release agent's #100 guards the files already on `main` |
+| Version order (empty DB + inferred production schema) | **404 / 404 passed** (24 files, re-run after the 160000 rewrite) |
+| The real apply order: A, then C (already on `main`), then B | **404 / 404 passed** |
+| Re-run: the same, then all 14 of #31's files a second time (owner rule: every migration must be safe to run again) | **404 / 404 passed**; the release agent's #100 guards the files already on `main` |
 | On a completely empty database (no production tables) | Fails at `020000_cycle_gigs` (`setlists` doesn't exist), as expected: these migrations extend production's existing tables. |
 
 **Not verified against the real production schema.** The VM has no Supabase credentials, and the live site doesn't ship the anon key, so I couldn't introspect production. To run the same check against the real schema (read-only, nothing applied to production):
