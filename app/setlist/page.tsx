@@ -203,12 +203,26 @@ export default function SetlistPage() {
     }
   }, []);
 
+  // The working set's generation (`WorkingSet`): bumped by every change to its rows except an in-place edit of one row.
+  const [generation, setGeneration] = useState(0);
+  const generationRef = useRef(0);
+  const shownRef = useRef<SetlistTrack[]>([]);
+
+  /** Shows `rows` as the working set; anything but an in-place edit starts a new generation (stale arc drags and the pacing undo stop applying). */
+  const showTracks = useCallback((rows: SetlistTrack[], { inPlace = false }: { inPlace?: boolean } = {}) => {
+    shownRef.current = rows;
+    setTracks(rows);
+    if (!inPlace) setGeneration(++generationRef.current);
+  }, []);
+
   useEffect(() => {
-    setTracks(getSetlistTracks());
+    showTracks(getSetlistTracks());
     void loadSavedSetlists();
 
+    // Another tab or page may have changed the set; refocusing with nothing changed keeps the generation.
     function syncFromStorage() {
-      setTracks(getSetlistTracks());
+      const rows = getSetlistTracks();
+      if (JSON.stringify(rows) !== JSON.stringify(shownRef.current.map(normalizeSetlistTrack))) showTracks(rows);
     }
 
     window.addEventListener("focus", syncFromStorage);
@@ -217,7 +231,7 @@ export default function SetlistPage() {
       window.removeEventListener("focus", syncFromStorage);
       window.removeEventListener("storage", syncFromStorage);
     };
-  }, [loadSavedSetlists]);
+  }, [loadSavedSetlists, showTracks]);
 
   useEffect(() => {
     if (!savedSetsOpen) return;
@@ -260,7 +274,7 @@ export default function SetlistPage() {
   }, [showSaveSuccess, saveSuccessFading]);
 
   const pageTitle = setlistName.trim() || "Set Planner";
-  const undoRows = pacingUndoRows(pacingUndo, tracks);
+  const undoRows = pacingUndoRows(pacingUndo, generation);
   const hasNamedSet = setlistName.trim().length > 0;
 
   useEffect(() => {
@@ -271,11 +285,14 @@ export default function SetlistPage() {
   }, [pageTitle]);
 
   /** Stores the working set and shows it, positions renumbered from its order. */
-  const persistTracks = useCallback((next: SetlistTrack[]) => {
-    const rows = setSetlistTracks(next);
-    setTracks(rows);
-    return rows;
-  }, []);
+  const persistTracks = useCallback(
+    (next: SetlistTrack[], options?: { inPlace?: boolean }) => {
+      const rows = setSetlistTracks(next);
+      showTracks(rows, options);
+      return rows;
+    },
+    [showTracks]
+  );
 
   const applyBackgroundAnalysis = useCallback((track: TrackResult) => {
     if (!track.id) return;
@@ -300,7 +317,8 @@ export default function SetlistPage() {
                   camelot_label: nextFeatures.camelot?.label ?? item.camelot_label,
                 }
               : item
-          )
+          ),
+          { inPlace: true }
         );
       })
       .catch(() => undefined)
@@ -410,12 +428,14 @@ export default function SetlistPage() {
       return;
     }
     if (fix.kind === "move") {
-      setPacingUndo({ before: tracks, after: persistTracks(reorderSetlistTracks(fix.from, fix.to)) });
+      persistTracks(reorderSetlistTracks(fix.from, fix.to));
+      setPacingUndo({ before: tracks, generation: generationRef.current });
       showRows(fix.to, fix.to);
       return;
     }
     const built = autoBuild(tracks.map(planTrackFromRow), { shape: "custom", curve: peakCurve(fix.peakAt), length: { tracks: tracks.length } });
-    setPacingUndo({ before: tracks, after: persistTracks(built.tracks.map((t) => t.row)) });
+    persistTracks(built.tracks.map((t) => t.row));
+    setPacingUndo({ before: tracks, generation: generationRef.current });
   }
 
   async function handleLoadSet(id: string, name: string) {
@@ -476,12 +496,13 @@ export default function SetlistPage() {
     persistTracks(reorderSetlistTracks(fromIndex, toIndex));
   }
 
-  // The arc's last flush can land after an add or a background analysis: change the stored rows, not this render's copy.
+  // The arc's last flush can land after a background analysis (applied to the stored rows) or after the set changed (dropped).
   const handleBpmChange = useCallback(
     (trackIndex: number, newBpm: number) => {
-      persistTracks(applyBpmChange(getSetlistTracks(), tracks, trackIndex, newBpm));
+      const rows = applyBpmChange({ rows: getSetlistTracks(), generation: generationRef.current }, { generation, index: trackIndex, bpm: newBpm });
+      if (rows) persistTracks(rows, { inPlace: true });
     },
-    [tracks, persistTracks]
+    [generation, persistTracks]
   );
 
   function handleNewSetClick() {
@@ -492,7 +513,7 @@ export default function SetlistPage() {
   function handleConfirmNewSet() {
     clearSetlistTracks();
     linkGig(null);
-    setTracks([]);
+    showTracks([]);
     setSetlistName("");
     setLoadedSetlistId(null);
     setSaveModalName("");
@@ -827,7 +848,7 @@ export default function SetlistPage() {
               <RekordboxImportButton
                 defaultTarget={{ kind: "set", mode: tracks.length > 0 ? "append" : "replace" }}
                 onDone={(summary) => {
-                  setTracks(getSetlistTracks());
+                  showTracks(getSetlistTracks());
                   if (summary.target.kind === "set" && summary.target.mode === "replace") linkGig(null);
                 }}
               />

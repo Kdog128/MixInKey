@@ -300,38 +300,36 @@ describe("saving and editing the working set", () => {
     expect(setlistSavePayload([row("c", 3), row("a", 1), row("b", 2)]).map((t) => t.position)).toEqual([1, 2, 3]);
   });
 
-  it("applies an Energy Arc BPM drag to the current rows, keeping what changed since the chart drew", () => {
-    const shown = [row("a", 1), row("b", 2, { bpm: null, musical_key: null, camelot_label: null })];
-    // Since the drag began: b's analysis came back and c was added.
-    const current = [row("a", 1), row("b", 2, { bpm: 126 }), row("c", 3)];
-    const next = applyBpmChange(current, shown, 0, 127.6);
-    expect(ids(next)).toEqual(["a", "b", "c"]);
-    expect(next[0]).toMatchObject({ bpm: 128, original_bpm: 124 });
-    expect(next[1]).toMatchObject({ bpm: 126, musical_key: "A minor" });
-    // The dragged track moved in the meantime: the change follows it, not the index.
-    expect(applyBpmChange([row("c", 1), row("a", 2)], shown, 0, 130).map((t) => t.bpm)).toEqual([124, 130]);
-    // It was removed: nothing changes.
-    expect(applyBpmChange([row("b", 1)], shown, 0, 130)).toEqual([row("b", 1)]);
+  it("applies an Energy Arc BPM drag to the current rows by index, keeping edits made in place since the chart drew", () => {
+    // Since the drag began, b's analysis came back (an in-place edit: same generation).
+    const current = [row("a", 1), row("b", 2, { bpm: 126 })];
+    const next = applyBpmChange({ rows: current, generation: 4 }, { generation: 4, index: 0, bpm: 127.6 });
+    expect(ids(next!)).toEqual(["a", "b"]);
+    expect(next![0]).toMatchObject({ bpm: 128, original_bpm: 124 });
+    expect(next![1]).toMatchObject({ bpm: 126, musical_key: "A minor" });
   });
 
-  it("changes only the dragged occurrence of a track that's in the set twice", () => {
-    const shown = [row("a", 1), row("b", 2), row("a", 3)];
+  it("changes only the dragged copy of a track that's in the set twice", () => {
     const current = [row("a", 1), row("b", 2), row("a", 3), row("c", 4)];
-    expect(applyBpmChange(current, shown, 2, 130).map((t) => t.bpm)).toEqual([124, 124, 130, 124]);
-    expect(applyBpmChange(current, shown, 0, 118).map((t) => t.bpm)).toEqual([118, 124, 124, 124]);
+    expect(applyBpmChange({ rows: current, generation: 1 }, { generation: 1, index: 2, bpm: 130 })!.map((t) => t.bpm)).toEqual([124, 124, 130, 124]);
+    expect(applyBpmChange({ rows: current, generation: 1 }, { generation: 1, index: 0, bpm: 118 })!.map((t) => t.bpm)).toEqual([118, 124, 124, 124]);
   });
 
-  it("offers the pacing undo only while the set is still the one the fix produced", () => {
+  it("drops a drag the chart drew before the set was replaced or reordered", () => {
+    // [a, b, a'] was reordered to [a', a, b]: the two copies crossed, so no id or occurrence count finds a' again.
+    const reordered = [row("a", 1, { bpm: 100 }), row("a", 2), row("b", 3)];
+    expect(applyBpmChange({ rows: reordered, generation: 2 }, { generation: 1, index: 2, bpm: 130 })).toBeNull();
+    // A track added since (a new generation) or a row that no longer exists.
+    expect(applyBpmChange({ rows: [row("a", 1)], generation: 3 }, { generation: 3, index: 5, bpm: 130 })).toBeNull();
+  });
+
+  it("offers the pacing undo only for the generation the fix produced", () => {
     const before = [row("a", 1), row("b", 2), row("c", 3)];
-    const after = [row("c", 1), row("a", 2), row("b", 3)];
-    const undo = { before, after };
-    expect(pacingUndoRows(undo, after)).toEqual(before);
-    // A BPM tweak since the fix keeps the order, so the undo still applies.
-    expect(pacingUndoRows(undo, [row("c", 1, { bpm: 128 }), row("a", 2), row("b", 3)])).toEqual(before);
-    // Another set loaded, a new set, an import or any reorder: set B must not get set A's tracks.
-    expect(pacingUndoRows(undo, [row("x", 1), row("y", 2)])).toBeNull();
-    expect(pacingUndoRows(undo, [])).toBeNull();
-    expect(pacingUndoRows(undo, [row("a", 1), row("c", 2), row("b", 3)])).toBeNull();
-    expect(pacingUndoRows(null, after)).toBeNull();
+    const undo = { before, generation: 7 };
+    // A BPM tweak since the fix is an in-place edit: same generation, still undoable.
+    expect(pacingUndoRows(undo, 7)).toEqual(before);
+    // Another set loaded (even one with the very same order), a new set, an import or a reorder: set B must not get set A's tracks.
+    expect(pacingUndoRows(undo, 8)).toBeNull();
+    expect(pacingUndoRows(null, 7)).toBeNull();
   });
 });
