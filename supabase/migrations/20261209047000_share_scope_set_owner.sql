@@ -115,14 +115,30 @@ revoke all on function public.mixinkey_owns_setlist(uuid) from public;
 grant execute on function public.mixinkey_owns_setlist(uuid) to anon, authenticated, service_role;
 
 drop policy if exists perform_sessions_own_setlist_insert on public.perform_sessions;
-create policy perform_sessions_own_setlist_insert on public.perform_sessions
-  as restrictive
-  for insert to anon, authenticated
-  with check (setlist_id is null or public.mixinkey_owns_setlist(setlist_id));
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'perform_sessions' and policyname = 'perform_sessions_own_setlist_insert'
+  ) then
+    create policy perform_sessions_own_setlist_insert on public.perform_sessions
+      as restrictive
+      for insert to anon, authenticated
+      with check (setlist_id is null or public.mixinkey_owns_setlist(setlist_id));
+  end if;
+end $$;
 
 drop policy if exists perform_sessions_own_setlist_update on public.perform_sessions;
-create policy perform_sessions_own_setlist_update on public.perform_sessions
-  as restrictive
-  for update to anon, authenticated
-  using (true)
-  with check (setlist_id is null or public.mixinkey_owns_setlist(setlist_id));
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'perform_sessions' and policyname = 'perform_sessions_own_setlist_update'
+  ) then
+    create policy perform_sessions_own_setlist_update on public.perform_sessions
+      as restrictive
+      for update to anon, authenticated
+      using (true)
+      with check (setlist_id is null or public.mixinkey_owns_setlist(setlist_id));
+  end if;
+end $$;

@@ -80,13 +80,29 @@ create index if not exists client_claims_canonical_client_id_idx on public.clien
 alter table public.account_links enable row level security;
 alter table public.client_claims enable row level security;
 
-create policy account_links_own on public.account_links
-  for select to authenticated
-  using (user_id = auth.uid());
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'account_links' and policyname = 'account_links_own'
+  ) then
+    create policy account_links_own on public.account_links
+      for select to authenticated
+      using (user_id = auth.uid());
+  end if;
+end $$;
 
-create policy client_claims_own on public.client_claims
-  for select to authenticated
-  using (user_id = auth.uid());
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'client_claims' and policyname = 'client_claims_own'
+  ) then
+    create policy client_claims_own on public.client_claims
+      for select to authenticated
+      using (user_id = auth.uid());
+  end if;
+end $$;
 
 -- ─── client_data_counts(client_id) ──────────────────────────────────────────
 

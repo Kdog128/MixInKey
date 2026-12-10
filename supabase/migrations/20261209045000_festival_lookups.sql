@@ -51,6 +51,14 @@ create index if not exists festival_lookups_spent_created_at_idx
 
 alter table public.festival_lookups enable row level security;
 
-create policy festival_lookups_visitor_read on public.festival_lookups
-  for select to anon, authenticated
-  using (client_id = public.mixinkey_client_id());
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'festival_lookups' and policyname = 'festival_lookups_visitor_read'
+  ) then
+    create policy festival_lookups_visitor_read on public.festival_lookups
+      for select to anon, authenticated
+      using (client_id = public.mixinkey_client_id());
+  end if;
+end $$;
