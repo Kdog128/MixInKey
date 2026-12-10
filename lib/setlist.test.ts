@@ -3,9 +3,12 @@ import type { CamelotKey } from "@/lib/camelot";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import {
   addTrackToSetlist,
+  applyBpmChange,
   buildSetlistTrack,
   getSetlistTracks,
   normalizeSetlistTrack,
+  pacingUndoRows,
+  setlistSavePayload,
   type SetlistTrack,
 } from "@/lib/setlist";
 import type { TrackAnalysis, TrackResult } from "@/lib/track";
@@ -267,5 +270,66 @@ describe("the working set's gig link", async () => {
     expect(parseSetlistGig(JSON.stringify({ id: "not-a-uuid", name: "x" }))).toBeNull();
     expect(parseSetlistGig("{")).toBeNull();
     expect(parseSetlistGig(null)).toBeNull();
+  });
+});
+
+describe("saving and editing the working set", () => {
+  const row = (spotify_id: string, position: number, extra: Partial<SetlistTrack> = {}): SetlistTrack => ({
+    spotify_id,
+    position,
+    name: spotify_id.toUpperCase(),
+    artist: "Artist",
+    album: "",
+    image: null,
+    bpm: 124,
+    original_bpm: 124,
+    musical_key: "A minor",
+    camelot_label: "8A",
+    duration_ms: 300_000,
+    ...extra,
+  });
+  const ids = (rows: SetlistTrack[]) => rows.map((r) => r.spotify_id);
+
+  it("saves positions in the order the planner shows, not the rows' own positions", () => {
+    // A fit inserted as #2 arrives with position 0; a peak-hour reorder keeps each row's old position.
+    expect(setlistSavePayload([row("a", 1), row("x", 0), row("b", 2)])).toEqual([
+      { spotify_id: "a", position: 1 },
+      { spotify_id: "x", position: 2 },
+      { spotify_id: "b", position: 3 },
+    ]);
+    expect(setlistSavePayload([row("c", 3), row("a", 1), row("b", 2)]).map((t) => t.position)).toEqual([1, 2, 3]);
+  });
+
+  it("applies an Energy Arc BPM drag to the current rows by index, keeping edits made in place since the chart drew", () => {
+    // Since the drag began, b's analysis came back (an in-place edit: same generation).
+    const current = [row("a", 1), row("b", 2, { bpm: 126 })];
+    const next = applyBpmChange({ rows: current, generation: 4 }, { generation: 4, index: 0, bpm: 127.6 });
+    expect(ids(next!)).toEqual(["a", "b"]);
+    expect(next![0]).toMatchObject({ bpm: 128, original_bpm: 124 });
+    expect(next![1]).toMatchObject({ bpm: 126, musical_key: "A minor" });
+  });
+
+  it("changes only the dragged copy of a track that's in the set twice", () => {
+    const current = [row("a", 1), row("b", 2), row("a", 3), row("c", 4)];
+    expect(applyBpmChange({ rows: current, generation: 1 }, { generation: 1, index: 2, bpm: 130 })!.map((t) => t.bpm)).toEqual([124, 124, 130, 124]);
+    expect(applyBpmChange({ rows: current, generation: 1 }, { generation: 1, index: 0, bpm: 118 })!.map((t) => t.bpm)).toEqual([118, 124, 124, 124]);
+  });
+
+  it("drops a drag the chart drew before the set was replaced or reordered", () => {
+    // [a, b, a'] was reordered to [a', a, b]: the two copies crossed, so no id or occurrence count finds a' again.
+    const reordered = [row("a", 1, { bpm: 100 }), row("a", 2), row("b", 3)];
+    expect(applyBpmChange({ rows: reordered, generation: 2 }, { generation: 1, index: 2, bpm: 130 })).toBeNull();
+    // A track added since (a new generation) or a row that no longer exists.
+    expect(applyBpmChange({ rows: [row("a", 1)], generation: 3 }, { generation: 3, index: 5, bpm: 130 })).toBeNull();
+  });
+
+  it("offers the pacing undo only for the generation the fix produced", () => {
+    const before = [row("a", 1), row("b", 2), row("c", 3)];
+    const undo = { before, generation: 7 };
+    // A BPM tweak since the fix is an in-place edit: same generation, still undoable.
+    expect(pacingUndoRows(undo, 7)).toEqual(before);
+    // Another set loaded (even one with the very same order), a new set, an import or a reorder: set B must not get set A's tracks.
+    expect(pacingUndoRows(undo, 8)).toBeNull();
+    expect(pacingUndoRows(null, 7)).toBeNull();
   });
 });

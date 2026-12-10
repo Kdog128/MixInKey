@@ -103,6 +103,22 @@ export function rollIntoDrop(dropBar: number): EditOp[] {
   ];
 }
 
+export type Deck = "a" | "b";
+
+/** Each deck's re-edits, kept under that deck's file hash so loading, replacing or clearing one track never touches the other's edits. */
+export type DeckEdits = Partial<Record<Deck, { hash: string; ops: EditOp[] }>>;
+
+/** The edits that apply now: a deck's list counts only while the same file is loaded on it. */
+export function editsFor(state: DeckEdits, hashes: Record<Deck, string | undefined>): Record<Deck, EditOp[]> {
+  const current = (deck: Deck) => (hashes[deck] != null && state[deck]?.hash === hashes[deck] ? state[deck].ops : []);
+  return { a: current("a"), b: current("b") };
+}
+
+/** `state` with `deck`'s edits replaced (unchanged when the deck has no file). */
+export function withEdits(state: DeckEdits, deck: Deck, hash: string | undefined, ops: EditOp[]): DeckEdits {
+  return hash == null ? state : { ...state, [deck]: { hash, ops } };
+}
+
 const BEAT_LABEL: Record<RollBeats, string> = { 1: "1 beat", 0.5: "½ beat", 0.25: "¼ beat" };
 
 /** Radio edit to extended: a 16-bar drum intro to mix in on, and 16 more bars of outro to mix out of. */
@@ -214,4 +230,15 @@ export function renderArrangement(
     at += length;
   }
   return { left, right };
+}
+
+/** Re-edits that play a separated stem (a drum-only intro): without the stems they'd render the full mix instead. */
+export const editNeedsStems = (op: EditOp): boolean => op.kind === "drum-intro";
+
+/**
+ * Why a re-edit can't be applied to a deck yet, or null when it can: a
+ * stem-dependent edit needs that deck's stems split first.
+ */
+export function editBlockedReason(op: EditOp, deck: Deck, hasStems: boolean): string | null {
+  return editNeedsStems(op) && !hasStems ? `Split Track ${deck.toUpperCase()}'s stems first.` : null;
 }

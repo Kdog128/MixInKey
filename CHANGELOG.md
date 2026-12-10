@@ -17,6 +17,14 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Native date pickers, select menus and scrollbars use their dark versions.
 - On a gig's Public feed card, **Show this gig on my public feed** is locked while a save is in flight. Unchecking it mid-save used to be undone when the save came back (from the review agent's `venues-3`).
 
+### Guest and crowd pages (release)
+
+#### Fixed
+
+- A guest page whose link was turned off or has expired stops asking the server every 5 seconds.
+- The request and party pages a guest opens from a QR, and the crowd screens, no longer load the app's artwork wall behind the page. On a guest's phone that's about 60 cover images nobody could see.
+- Keyboard users on those pages no longer tab through the app's hidden navigation first.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added
@@ -42,6 +50,20 @@ Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `m
 - **Save idea:** saves a match to a gig or a saved set, with a note. Ideas show as one card with both tracks, on the Mashups page and on the gig's page, with **Open in Studio** to build it.
 - Your cache's tracks are held to What's Next's bar too, so radio-stream uploads, untagged uploads and other genres don't show up.
 - Saving ideas needs the `20261209070000_mashup_ideas.sql` database update. Until it's applied, the finder works and the ideas cards say so.
+
+#### Fixed (after #37)
+
+- Removing two ideas quickly could bring the first one back. Both now stay removed.
+- Changing the mode or the track while a search was running could show results for the old one. The old search's results are dropped now.
+- An idea card showed the instrumental's key as where the shifted vocal lands. It now shows the vocal's actual key after the shift (e.g. 3B −1 → 8B over an 8A beat).
+- If Saved ideas failed to load, saving a new idea still left the error showing. The list now appears.
+- On a large cache, the finder asked Last.fm about tracks that could never match. It now looks up only tracks within 3 BPM and a fitting key, four at a time.
+- After you removed a saved idea, its match still said "Saved to …" and couldn't be saved again. It offers **Save idea** again.
+- An idea saved while Saved ideas was still loading could vanish when the list arrived. It stays.
+- Linking or unlinking a set on a gig now updates the gig's Mashup ideas right away, without a reload.
+- Cached tracks with a musical key but no Camelot label were never offered. Their key is read now.
+- A recommended track that's also in your cache gets the cache's genres, so it scores the shared-genre points it should.
+- With more than 39 candidates, the finder asked ReccoBeats for too many tracks at once and lost every energy reading, so known instrumentals could slip into vocal results. It asks 40 at a time now.
 
 ### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
 
