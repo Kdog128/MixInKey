@@ -14,7 +14,8 @@
  * Requests stay open across a reload: remembered per session in this
  * browser and picked up again once the session is on the server. Closing
  * forgets the link only once the server confirms it's revoked
- * (`lib/share-link.ts`).
+ * (`lib/share-link.ts`). A restarted set is a new session with its own
+ * link: requests that were open reopen for it once it's on the server.
  *
  * Key exports: `useGuestRequests`, `GuestRequests`, `RequestsStatus`.
  */
@@ -44,35 +45,49 @@ interface Link {
   status: RequestsStatus;
   token: string | null;
   error: string | null;
+  /** The session the link is for. */
+  session: string;
+  /** Requests were open before the set restarted: open them for this session once it's on the server. */
+  reopen: boolean;
 }
 
-const OFF: Link = { status: "off", token: null, error: null };
+const off = (session: string, reopen = false): Link => ({ status: "off", token: null, error: null, session, reopen });
 
 export function useGuestRequests({ sessionId, ready, now, playingRequest = null }: { sessionId: string; ready: boolean; now: NowPlaying | null; playingRequest?: string | null }) {
-  const [link, setLink] = useState<Link>(OFF);
+  const [link, setLink] = useState(() => off(sessionId));
   const [pending, setPending] = useState<GuestRequest[]>([]);
   const [reactions, setReactions] = useState<ReactionCounts>(EMPTY_COUNTS);
   /** The server's clock minus this device's (request ages are server times). */
   const [skewMs, setSkewMs] = useState(0);
+  // A restarted set is a new session: the old link would send guests to the ended set, and its queue and taps aren't this set's.
+  if (link.session !== sessionId) {
+    setLink(off(sessionId, link.status === "live" || link.status === "starting"));
+    setPending([]);
+    setReactions(EMPTY_COUNTS);
+    setSkewMs(0);
+  }
   const base = `/api/perform/sessions/${sessionId}/requests`;
-  const { token } = link;
+  const { status, token, error } = link;
   // Open, new link and close run one at a time, so a slow answer can't undo a newer change on screen.
   const [queue] = useState(linkQueue);
+  // An answer that lands after a restart is for the old session's link: it's dropped.
+  const update = useCallback((change: (l: Link) => Link) => setLink((l) => (l.session === sessionId ? change(l) : l)), [sessionId]);
 
   const open = useCallback(
     (rotate = false) =>
       queue(async () => {
-        setLink((l) => ({ ...l, status: l.token ? l.status : "starting", error: null }));
+        update((l) => ({ ...l, status: l.token ? l.status : "starting", error: null, reopen: false }));
         const res = await visitorFetch(base, { method: "POST", ...json({ rotate }) }).catch(() => null);
         const body = (await res?.json().catch(() => null)) as { token?: string; code?: string; error?: string } | null;
         if (res?.ok && body?.token) {
+          const token = body.token;
           remember(sessionId, true);
-          return setLink({ status: "live", token: body.token, error: null });
+          return update(() => ({ ...off(sessionId), status: "live", token }));
         }
         const status: RequestsStatus = body?.code === "needs_migration" ? "needs-migration" : res?.status === 404 ? "unavailable" : "error";
-        setLink({ ...OFF, status, error: body?.error ?? "Couldn't reach MixInKey." });
+        update(() => ({ ...off(sessionId), status, error: body?.error ?? "Couldn't reach MixInKey." }));
       }),
-    [base, sessionId, queue]
+    [base, sessionId, queue, update]
   );
 
   const close = useCallback(
@@ -81,27 +96,26 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
         turnOffShareLink(() => visitorFetch(base, { method: "DELETE" }), {
           onRevoked: () => {
             remember(sessionId, false);
-            setLink(OFF);
-            setPending([]);
+            update(() => off(sessionId));
           },
-          onFailed: (error) => setLink((l) => ({ ...l, error })),
+          onFailed: (error) => update((l) => ({ ...l, error })),
         })
       ),
-    [base, sessionId, queue]
+    [base, sessionId, queue, update]
   );
 
-  // Pick requests up again after a reload, once the session is on the server.
+  // Pick requests up again after a reload or a restart, once the session is on the server.
   useEffect(() => {
-    let remembered = false;
+    let remembered = link.reopen;
     try {
-      remembered = localStorage.getItem(OPEN_KEY(sessionId)) === "1";
+      remembered ||= localStorage.getItem(OPEN_KEY(sessionId)) === "1";
     } catch {
       // Storage blocked.
     }
-    if (!ready || !remembered || link.status !== "off") return;
+    if (!ready || !remembered || status !== "off") return;
     const resume = window.setTimeout(() => void open(), 0);
     return () => window.clearTimeout(resume);
-  }, [ready, sessionId, link.status, open]);
+  }, [ready, sessionId, status, link.reopen, open]);
 
   // What guests see playing: on every change, and now and then in case another write (the crowd link) raced it.
   const nowKey = now ? `${now.position}|${now.track.spotify_id}|${now.show}` : "none";
@@ -159,7 +173,8 @@ export function useGuestRequests({ sessionId, ready, now, playingRequest = null 
   );
 
   const url = token && typeof window !== "undefined" ? `${window.location.origin}/request/${token}` : null;
-  return { ...link, url, pending, reactions, skewMs, open, close, decide };
+  // Requests waiting on a link that's been turned off aren't shown.
+  return { status, token, error, url, pending: token ? pending : [], reactions, skewMs, open, close, decide };
 }
 
 export type GuestRequests = ReturnType<typeof useGuestRequests>;
