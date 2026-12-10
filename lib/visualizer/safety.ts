@@ -10,9 +10,10 @@
  *
  * A flash is a pair of opposing changes of at least `FLASH_DELTA` in either
  * of WCAG 2.x's two measures: relative luminance (the general flash
- * threshold, 10% of the maximum), or, where a saturated red is involved,
- * `(R − G − B) × 320` changing by more than 20 (the red flash threshold),
- * scaled here to meet `FLASH_DELTA` the same way. `FlashLimiter` follows one
+ * threshold, 10% of the maximum), or `(R − G − B) × 320` changing by more
+ * than 20 where either end is a saturated red (the red flash threshold),
+ * scaled here to meet `FLASH_DELTA` the same way; the limiter marks which
+ * values are saturated reds. `FlashLimiter` follows one
  * such signal: a fall once it drops `FLASH_DELTA` below the highest point
  * since the last rise, a rise once it climbs `FLASH_DELTA` above the lowest
  * point since the last fall. A rise is allowed only while the last second
@@ -28,7 +29,9 @@
  * whole frame. A region's mean can hide a flash whose parts change in
  * opposite directions at once (inverting stripes, a spinning spoked wheel),
  * so every probe pixel has its own limiters too, and a region also counts as
- * flashing when more than `FLASH_AREA_SHARE` of its pixels do.
+ * flashing when more than `FLASH_AREA_SHARE` of its pixels do, counting
+ * every pixel that has gone past the limit in the last second, not just
+ * those changing now (so groups of pixels can't take turns).
  *
  * The overlay scales the frame's sRGB values, and the guard works out what
  * that shows exactly (`relativeLuminance` of the scaled pixels, not a gamma
@@ -68,12 +71,18 @@ export function relativeLuminance(r: number, g: number, b: number): number {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
-/** The red signal of linear-light channels: (R − G − B) for a saturated red, else 0, scaled so WCAG's threshold is `FLASH_DELTA`. */
-const red = (R: number, G: number, B: number) => (R > 0 && R / (R + G + B) >= SATURATED_RED ? Math.max(0, R - G - B) * RED_SCALE : 0);
+/** WCAG's saturated red, in linear light: red is at least 80% of R + G + B. */
+const saturatedRed = (R: number, G: number, B: number) => R > 0 && R / (R + G + B) >= SATURATED_RED;
 
-/** The red flash signal of an sRGB colour (0–255 channels). */
-export function redFlashSignal(r: number, g: number, b: number): number {
-  return red(linear(r), linear(g), linear(b));
+/**
+ * The red flash signal of an sRGB colour (0–255 channels): (R − G − B) in
+ * linear light, scaled so WCAG's threshold of 20 in (R − G − B) × 320 is
+ * `FLASH_DELTA`, and whether it's a saturated red. A change in the signal is
+ * a red flash when either end is a saturated red.
+ */
+export function redFlashSignal(r: number, g: number, b: number): { value: number; saturated: boolean } {
+  const [R, G, B] = [linear(r), linear(g), linear(b)];
+  return { value: (R - G - B) * RED_SCALE, saturated: saturatedRed(R, G, B) };
 }
 
 /** One region's flash limiter: `peek` what may show, then `commit` what did. */
@@ -81,6 +90,8 @@ export class FlashLimiter {
   private direction: "up" | "down" | null = null;
   private low = Number.POSITIVE_INFINITY;
   private high = Number.NEGATIVE_INFINITY;
+  private lowMarked = true;
+  private highMarked = true;
   private changes: number[] = [];
 
   constructor(private readonly options: { perSecond?: number; delta?: number } = {}) {}
@@ -97,28 +108,43 @@ export class FlashLimiter {
     return this.changes.filter((t) => at - t < WINDOW_MS);
   }
 
-  /** The brightest this region may be at `at`, given it wants `wanted`. */
-  peek(wanted: number, at: number): number {
-    if (this.direction === "up" || wanted < this.low + this.delta) return wanted;
-    if (this.recent(at).length <= 2 * this.budget - 2) return wanted;
+  /**
+   * The most this signal may show at `at` if it wants `wanted`: Infinity when
+   * anything goes, else just under a rise. `marked` says whether a change
+   * to this value can count (for red, whether it's a saturated red; a change
+   * counts when either end is), so a rise counts only if it or the low is.
+   */
+  ceiling(wanted: number, at: number, marked = true): number {
+    if (this.direction === "up" || wanted < this.low + this.delta || !(marked || this.lowMarked)) return Number.POSITIVE_INFINITY;
+    if (this.recent(at).length <= 2 * this.budget - 2) return Number.POSITIVE_INFINITY;
     return this.low + this.delta * HOLD;
   }
 
-  /** Records what the region showed at `at` (at most what `peek` allowed). */
-  commit(shown: number, at: number): void {
+  /** The brightest this region may be at `at`, given it wants `wanted`. */
+  peek(wanted: number, at: number): number {
+    return Math.min(wanted, this.ceiling(wanted, at));
+  }
+
+  /** Records what was shown at `at` (at most what `ceiling` allowed), `marked` as for `ceiling`. */
+  commit(shown: number, at: number, marked = true): void {
     this.changes = this.recent(at);
-    if (this.direction !== "up" && shown >= this.low + this.delta) {
+    if (this.direction !== "up" && shown >= this.low + this.delta && (marked || this.lowMarked)) {
       this.direction = "up";
-      this.high = shown;
+      [this.high, this.highMarked] = [shown, marked];
       this.changes.push(at);
-    } else if (this.direction !== "down" && shown <= this.high - this.delta) {
+    } else if (this.direction !== "down" && shown <= this.high - this.delta && (marked || this.highMarked)) {
       this.direction = "down";
-      this.low = shown;
+      [this.low, this.lowMarked] = [shown, marked];
       this.changes.push(at);
     } else {
-      if (this.direction !== "up") this.low = Math.min(this.low, shown);
-      if (this.direction !== "down") this.high = Math.max(this.high, shown);
+      if (this.direction !== "up" && shown < this.low) [this.low, this.lowMarked] = [shown, marked];
+      if (this.direction !== "down" && shown > this.high) [this.high, this.highMarked] = [shown, marked];
     }
+  }
+
+  /** More than the allowed flashes in the 1 s up to `at`. */
+  over(at: number): boolean {
+    return this.flashesIn(at) > this.budget;
   }
 
   /** Flashes (pairs of changes, a half one counted whole) in the 1 s up to `at`. */
@@ -171,32 +197,45 @@ export class FlashGuard {
     /** What every pixel and region shows with the sRGB values scaled by `k`. */
     const shown = (k: number) => {
       const lum = new Array<number>(count);
-      const reds = new Array<number>(count);
+      const red = new Array<number>(count);
+      const saturated = new Array<boolean>(count);
       for (let p = 0; p < count; p++) {
         const [R, G, B] = [linear(rgba[p * 4] * k), linear(rgba[p * 4 + 1] * k), linear(rgba[p * 4 + 2] * k)];
         lum[p] = 0.2126 * R + 0.7152 * G + 0.0722 * B;
-        reds[p] = red(R, G, B);
+        red[p] = (R - G - B) * RED_SCALE;
+        saturated[p] = saturatedRed(R, G, B);
       }
       const mean = (values: number[], of: number[]) => (of.length ? of.reduce((sum, p) => sum + values[p], 0) / of.length : 0);
-      return { lum, red: reds, regionLum: members.map((of) => mean(lum, of)), regionRed: members.map((of) => mean(reds, of)) };
+      return {
+        lum,
+        red,
+        saturated,
+        regionLum: members.map((of) => mean(lum, of)),
+        regionRed: members.map((of) => mean(red, of)),
+        // A region's red counts as saturated when any of its pixels is: stricter than its mean colour.
+        regionSaturated: members.map((of) => of.some((p) => saturated[p])),
+      };
     };
 
     const full = shown(1);
-    const allowed = {
-      lum: full.lum.map((v, p) => this.pixels[p].lum.peek(v, at)),
-      red: full.red.map((v, p) => this.pixels[p].red.peek(v, at)),
-      regionLum: full.regionLum.map((v, i) => this.regions[i].lum.peek(v, at)),
-      regionRed: full.regionRed.map((v, i) => this.regions[i].red.peek(v, at)),
+    const ceiling = {
+      lum: full.lum.map((v, p) => this.pixels[p].lum.ceiling(v, at)),
+      red: full.red.map((v, p) => this.pixels[p].red.ceiling(v, at, full.saturated[p])),
+      regionLum: full.regionLum.map((v, i) => this.regions[i].lum.ceiling(v, at)),
+      regionRed: full.regionRed.map((v, i) => this.regions[i].red.ceiling(v, at, full.regionSaturated[i])),
     };
+    // Pixels already past the limit in the last second count against their region's area allowance until they drop out of it.
+    const over = Array.from({ length: count }, (_, p) => this.pixels[p].lum.over(at) || this.pixels[p].red.over(at));
     const EPSILON = 1e-9;
     const fits = (s: ReturnType<typeof shown>) =>
       members.every((of, i) => {
-        if (s.regionLum[i] > allowed.regionLum[i] + EPSILON || s.regionRed[i] > allowed.regionRed[i] + EPSILON) return false;
-        const over = of.filter((p) => s.lum[p] > allowed.lum[p] + EPSILON || s.red[p] > allowed.red[p] + EPSILON).length;
-        return over <= Math.floor(FLASH_AREA_SHARE * of.length);
+        if (s.regionLum[i] > ceiling.regionLum[i] + EPSILON || s.regionRed[i] > ceiling.regionRed[i] + EPSILON) return false;
+        const flashing = of.filter((p) => over[p] || s.lum[p] > ceiling.lum[p] + EPSILON || s.red[p] > ceiling.red[p] + EPSILON).length;
+        return flashing <= Math.floor(FLASH_AREA_SHARE * of.length);
       });
 
-    // The faintest dimming that fits: what's shown only grows with k, so halve the interval until it's tight.
+    // The faintest dimming that fits: what's limited only grows with k, so halve the interval until it's tight.
+    // If even black doesn't fit (a red appearing straight after green is a red flash at any brightness), black it is.
     let k = 1;
     let result = full;
     if (!fits(full)) {
@@ -213,14 +252,14 @@ export class FlashGuard {
     let maxFlashes = 0;
     this.regions.slice(0, members.length).forEach((limiters, i) => {
       limiters.lum.commit(result.regionLum[i], at);
-      limiters.red.commit(result.regionRed[i], at);
+      limiters.red.commit(result.regionRed[i], at, result.regionSaturated[i]);
       maxFlashes = Math.max(maxFlashes, limiters.lum.flashesIn(at), limiters.red.flashesIn(at));
     });
     const pixelFlashes = new Array<number>(count);
     for (let p = 0; p < count; p++) {
       const { lum, red } = this.pixels[p];
       lum.commit(result.lum[p], at);
-      red.commit(result.red[p], at);
+      red.commit(result.red[p], at, result.saturated[p]);
       pixelFlashes[p] = Math.max(lum.flashesIn(at), red.flashesIn(at));
     }
     // A region's pixel flashes count once more than the allowed share of it makes them.
