@@ -10,7 +10,7 @@ import { RmxTaskBanner, type TaskAction } from "@/components/studio/rmx-task-ban
 import { TrackSlot } from "@/components/studio/track-slot";
 import { ruleBasedSuggestions, type AssistInput, type AssistSuggestion, type AssistTrack } from "@/lib/studio/assist";
 import { parseStudioTask } from "@/lib/rmx/moments";
-import { radioToExtended, type EditOp } from "@/lib/studio/edits";
+import { editBlockedReason, editsFor, radioToExtended, withEdits, type DeckEdits, type EditOp } from "@/lib/studio/edits";
 import type { Placement } from "@/lib/studio/mashup";
 import { usePreview } from "@/lib/studio/use-preview";
 import { useStudioTrack, type StudioTrack } from "@/lib/studio/use-studio-track";
@@ -44,9 +44,11 @@ export default function StudioPage() {
   const analysisB = useTrackAnalysis(b);
 
   const pairKey = `${a?.hash}:${b?.hash}`;
+  const hashes = { a: a?.hash, b: b?.hash };
   const [placement, setPlacement] = useState<{ key: string; value: Placement } | null>(null);
-  const [ops, setOps] = useState<{ key: string; value: Record<"a" | "b", EditOp[]> } | null>(null);
-  const editOps = ops?.key === pairKey ? ops.value : { a: [], b: [] };
+  // Each deck's edits live under its own file, so changing Track B never wipes Track A's.
+  const [edits, setEdits] = useState<DeckEdits>({});
+  const editOps = editsFor(edits, hashes);
 
   const assistInput = useMemo<AssistInput | null>(() => {
     const ta = a && analysisA ? assistTrack(a, analysisA) : null;
@@ -104,10 +106,10 @@ export default function StudioPage() {
     return {
       label,
       blocked,
-      applied: taskApplied === pairKey,
+      applied: a != null && taskApplied === a.hash,
       onApply: () => {
-        setOps({ key: pairKey, value: { ...editOps, a: [...editOps.a, ...ops] } });
-        setTaskApplied(pairKey);
+        setEdits(withEdits(edits, "a", hashes.a, [...editOps.a, ...ops]));
+        setTaskApplied(hashes.a ?? null);
       },
     };
   })();
@@ -121,7 +123,7 @@ export default function StudioPage() {
     if (s.kind === "pair") {
       setPlacement({ key: pairKey, value: { vocalStart: s.vocalStart, bars: s.bars, landing: s.landing, nudgeMs: 0 } });
     } else {
-      setOps({ key: pairKey, value: { ...editOps, [s.track]: [...editOps[s.track], s.edit] } });
+      setEdits(withEdits(edits, s.track, hashes[s.track], [...editOps[s.track], s.edit]));
     }
   }
 
@@ -141,7 +143,13 @@ export default function StudioPage() {
           <TrackSlot deck={deckB} label="Track B" role="the instrumental" color={COLORS.b} preview={preview} analysis={analysisB} />
         </div>
 
-        {assistInput && <AssistPanel input={assistInput} onApply={apply} />}
+        {assistInput && (
+          <AssistPanel
+            input={assistInput}
+            onApply={apply}
+            blockedReason={(s) => (s.kind === "edit" ? editBlockedReason(s.edit, s.track, Boolean((s.track === "a" ? a : b)?.stems)) : null)}
+          />
+        )}
 
         {mashupReady ? (
           <MashupEditor
@@ -166,7 +174,7 @@ export default function StudioPage() {
           <ReEditPanel
             decks={editDecks}
             ops={editOps}
-            onOpsChange={(key, value) => setOps({ key: pairKey, value: { ...editOps, [key]: value } })}
+            onOpsChange={(key, value) => setEdits(withEdits(edits, key, hashes[key], value))}
             preview={preview}
           />
         )}

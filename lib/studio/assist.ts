@@ -186,3 +186,14 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
   }
   return out.slice(0, 5);
 }
+
+/** Which structure suggestions were made for: they only apply to that exact input (bars, sections, tempo, key). */
+export const assistInputKey = (input: AssistInput): string => JSON.stringify(input);
+
+/**
+ * The suggestions to show and apply now: the response made for the current
+ * input, or none once either track's structure changed (their bar ranges
+ * belong to the old grid).
+ */
+export const currentSuggestions = (made: { key: string | null; response: AssistResponse | null }, key: string): AssistResponse | null =>
+  made.key === key ? made.response : null;
