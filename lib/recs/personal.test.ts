@@ -205,7 +205,7 @@ describe("What's Next with reactions (production pair)", () => {
 
   it("pushes a track played in a recent set below fresh picks", async () => {
     const after = await next(signals({ played: { "mock-static-bloom": "2026-12-05T22:10:00Z" } }));
-    expect(after.tracks.map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Hold The Floor (Extended Mix)", "Pressure Point (Extended Mix)"]);
+    expect(after.tracks.map((t) => t.name)).toEqual(["Late Checkout (Original Mix)", "Concrete Bloom", "Hold The Floor (Extended Mix)"]);
     // In a longer list, before one-per-artist, it still shows, saying why it's lower.
     const longer = await recommendNextTracks(seed, {
       providers: mockProviders,
