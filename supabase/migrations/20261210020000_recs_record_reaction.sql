@@ -1,32 +1,39 @@
--- Recommendation engine: one 🔥/🧊 change, saved as one transaction.
--- Add-only: one new function and one new column (taste_profiles.recs_overflow).
+-- Recommendation engine: one 🔥/🧊 change, saved as one transaction, and
+-- learned taste that undoes exactly.
+-- Add-only: one new function and two new columns on taste_profiles
+-- (learned_overflow, learned_reset_at).
 --
 -- lib/recs/personal.ts (recordReaction) works out a change from what it read:
 -- the track's standing recs reactions in track_reactions and the visitor's
 -- learned taste in taste_profiles. This saves it all or nothing: the old rows
--- out, the new row in (with what it taught, in track.applied, so an undo is
--- exact) and the learned taste. If what it was worked out from is no longer
--- current (a double tap, another tab, a Dig reaction in between), it saves
--- nothing and returns false, and the app reads again and retries. So each
+-- out, the new row in and the learned taste. If what it was worked out from is
+-- no longer current (a double tap, another tab, a Dig reaction in between), it
+-- saves nothing and returns false, and the app reads again and retries. So each
 -- reaction is learned once, and a request that dies half way leaves nothing.
 --
 -- Learned scores stay within ±5, so a plain −1 undo isn't the inverse of a
--- 🔥 the cap held back. recs_overflow keeps, per artist and style, what the
--- cap is holding back from the uncapped total of the visitor's reactions;
--- the app moves the total and re-clamps, so taking reactions back in any
--- order lands where the remaining ones put it. Dig doesn't read or write it.
+-- 🔥 the cap held back. learned_overflow keeps, per artist and style, what the
+-- cap is holding back from the uncapped total of the visitor's reactions. Both
+-- writers of learned (What's Next here, and Dig's lib/dig/pool.ts) move the
+-- total and re-clamp (lib/dig/taste.ts relearn), so taking reactions back in
+-- any order lands where the remaining ones put it. learned_reset_at is when
+-- the Taste page last cleared learned taste: reactions from before it no longer
+-- count, so taking one back takes nothing.
 --
--- Only the server calls it, with the secret key (service_role); anon and
--- authenticated can't execute it. Security invoker: it writes the same rows the
--- server already writes. The new column inherits taste_profiles' RLS (each
+-- Only the server calls the function, with the secret key (service_role); anon
+-- and authenticated can't execute it. Security invoker: it writes the same rows
+-- the server already writes. The new columns inherit taste_profiles' RLS (each
 -- visitor's own row). Without this migration the app saves the same change in
--- separate writes, as before, and doesn't keep the overflow.
+-- separate writes, as before, and keeps only the capped scores.
 
 alter table public.taste_profiles
-  add column if not exists recs_overflow jsonb not null default '{"artists": {}, "styles": {}}'::jsonb;
+  add column if not exists learned_overflow jsonb not null default '{"artists": {}, "styles": {}}'::jsonb,
+  add column if not exists learned_reset_at timestamptz;
 
-comment on column public.taste_profiles.recs_overflow is
-  'Recommendation engine: per artist and style, what the ±5 cap on learned holds back from the uncapped total of 🔥/🧊 (lib/recs/personal.ts).';
+comment on column public.taste_profiles.learned_overflow is
+  'Per artist and style, what the ±5 cap on learned holds back from the uncapped total of 🔥/🧊 (lib/dig/taste.ts relearn).';
+comment on column public.taste_profiles.learned_reset_at is
+  'When learned taste was last cleared: 🔥/🧊 made before it no longer count, so undoing one takes nothing back.';
 
 create or replace function public.recs_record_reaction(
   p_client_id text,
@@ -34,7 +41,7 @@ create or replace function public.recs_record_reaction(
   p_standing uuid[],              -- ids of the track's standing recs reactions the change was worked out from
   p_row jsonb,                    -- the new reaction: {reaction, track_key, title, artist, track}; null takes it back
   p_learned jsonb,                -- the learned taste after it; null leaves the taste alone
-  p_overflow jsonb,               -- recs_overflow after it, saved with p_learned
+  p_overflow jsonb,               -- learned_overflow after it, saved with p_learned
   p_taste_updated_at timestamptz  -- taste_profiles.updated_at it was worked out from; null if there was no profile
 )
 returns boolean
@@ -69,10 +76,10 @@ begin
     -- if a quiz answer, export setting or Dig 🔥 creates it meanwhile, this inserts nothing and the app retries.
     if v_found then
       update public.taste_profiles
-         set learned = p_learned, recs_overflow = coalesce(p_overflow, recs_overflow)
+         set learned = p_learned, learned_overflow = coalesce(p_overflow, learned_overflow)
        where client_id = p_client_id;
     else
-      insert into public.taste_profiles (client_id, learned, recs_overflow)
+      insert into public.taste_profiles (client_id, learned, learned_overflow)
       values (p_client_id, p_learned, coalesce(p_overflow, '{"artists": {}, "styles": {}}'::jsonb))
       on conflict (client_id) do nothing;
       if not found then
