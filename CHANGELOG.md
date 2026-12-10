@@ -4,6 +4,20 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### AI picks and MCP review fixes (release)
+
+#### Fixed
+
+- Asking for AI picks again, when every pick is already listed in What's Next, now looks past those tracks. Before, it got the same cached answer and nothing new ever showed.
+- AI picks with a Track 2 key MixInKey can't read are refused up front. Before, the run went ahead, used one of the visitor's daily runs, and then failed with a server error.
+- AI picks stop at their time limit even when a source stalls while the picks are checked, and a failed check shows "AI picks failed" instead of a server error.
+- When Claude's list of picks has a mistake in it, Claude now gets the error and fixes the list, instead of the run ending with "Claude didn't submit any picks".
+- A track with its BPM in MixInKey's cache and its key from a lookup (or the other way round) is no longer dropped from AI picks, and the MCP `recommend_next_tracks` tool no longer says it has no BPM and key.
+- AI picks find tracks in MixInKey's cache that mix on tempo, instead of sometimes getting only tracks at the wrong BPM.
+- Cached AI picks are kept apart by Track 1's name, artist and album, so picks checked without them (which could include a song mashed into Track 1) aren't reused for a request that has them.
+- A visitor who has used today's AI picks no longer sees "AI picks aren't set up on this server" when another request hits a database error at the same moment.
+- The MCP server refuses an `Authorization` header with extra text after the token (401). Before, such a request skipped the per-minute and daily limits.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added
