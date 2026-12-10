@@ -75,6 +75,13 @@ copyStretchPublicAsset();
 /** @type {import('next').NextConfig} */
 // DJ Track Compatibility Tool
 const nextConfig = {
+  async redirects() {
+    // The Dig stage lives under /gigs; old links and bookmarks still say /dig.
+    return [
+      { source: "/dig", destination: "/gigs", permanent: false },
+      { source: "/dig/:path*", destination: "/gigs/:path*", permanent: false },
+    ];
+  },
   typescript: {
     ignoreBuildErrors: true,
   },

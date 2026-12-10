@@ -5,11 +5,11 @@
  * labels while hovered or holding keyboard focus (the `sidebar-open:` variant
  * in app/globals.css). Icons stay put as it widens.
  *
- * Two groups from `lib/nav-items.ts`: the cycle stages, then the tools. Tools
- * collapses (open by default, remembered per browser); a collapsed group still
- * shows the current page. Both groups fit a laptop screen without scrolling —
- * short viewports (`short:`) get smaller items — and anything that still
- * doesn't fit scrolls with the scrollbar hidden.
+ * One block per group in `NAV_GROUPS` (`lib/nav-items.ts`). Each group
+ * collapses from its label (open by default, remembered per browser); a
+ * collapsed group still shows the current page. Every group fits a laptop
+ * screen without scrolling — short viewports (`short:`) get smaller items —
+ * and anything that still doesn't fit scrolls with the scrollbar hidden.
  *
  * Phones get `components/app-mobile-nav.tsx` instead.
  */
@@ -19,33 +19,26 @@ import { usePathname } from "next/navigation";
 import { ChevronDown, Ellipsis } from "lucide-react";
 import { MixInKeyLogo } from "@/components/mixinkey-logo";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
-import {
-  CYCLE_NAV_ITEMS,
-  getActiveNavHref,
-  handleNavClick,
-  TOOL_NAV_ITEMS,
-  type NavItem,
-} from "@/lib/nav-items";
+import { getActiveNavHref, handleNavClick, NAV_GROUPS, type NavGroup as NavGroupDef } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
 import { useStoredChoice } from "@/lib/stored-choice";
 import { getVisitorClientId } from "@/lib/visitor-id";
 import { COHESIVE_PANEL_CLASS } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-const TOOLS_KEY = "mixinkey:sidebar-tools";
-const TOOLS_STATES = ["open", "closed"] as const;
+const GROUP_STATES = ["open", "closed"] as const;
 
 /** Active nav items use the same purple ring + glow as page headers. */
 const NAV_ICON_WRAPPER_CLASS =
-  "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-300 ease-in-out short:size-8";
+  "flex size-8 shrink-0 items-center justify-center rounded-xl border transition-colors duration-300 ease-in-out short:size-7";
 
 const NAV_ICON_ACTIVE_CLASS = cn("border-[#a855f7]/60 nav-icon-active-surface", COHESIVE_PANEL_CLASS);
 
 const NAV_ICON_INACTIVE_CLASS =
   "border-transparent text-muted-foreground group-hover/nav:text-foreground sidebar-open:group-hover/nav:border-[#a855f7]/20 sidebar-open:group-hover/nav:bg-[#a855f7]/10";
 
-/** Horizontal inset that centres a bubble (or the logo icon) in the 64 px rail, so nothing moves as it widens. */
-const RAIL_INSET_CLASS = "px-1.5 short:px-2";
+/** Horizontal inset that centres a bubble in the 64 px rail, so nothing moves as it widens. */
+const RAIL_INSET_CLASS = "px-2 short:px-2.5";
 
 const revealClass =
   "max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-300 ease-in-out sidebar-open:opacity-100";
@@ -60,7 +53,6 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
   const clientPathname = usePathname();
   const pathname = resolveNavPathname(clientPathname, initialPathname);
   const activeHref = getActiveNavHref(pathname);
-  const [tools, setTools] = useStoredChoice(TOOLS_KEY, TOOLS_STATES, "open");
 
   useEffect(() => {
     getVisitorClientId();
@@ -72,7 +64,7 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
         "app-sidebar fixed left-0 top-0 z-30 hidden h-dvh w-16 flex-col overflow-hidden md:flex",
         "border-r border-transparent bg-transparent",
         "transition-[width,background-color,border-color,box-shadow] duration-300 ease-in-out",
-        "sidebar-open:w-60 sidebar-open:border-sidebar-border sidebar-open:bg-sidebar sidebar-open:shadow-[4px_0_24px_rgba(0,0,0,0.35)]"
+        "sidebar-open:w-64 sidebar-open:border-sidebar-border sidebar-open:bg-sidebar sidebar-open:shadow-[4px_0_24px_rgba(0,0,0,0.35)]"
       )}
       aria-label="Main navigation"
     >
@@ -97,16 +89,10 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
           />
         </Link>
 
-        <nav className="scrollbar-hide mt-2 flex w-full flex-1 flex-col gap-2 overflow-y-auto overflow-x-clip overscroll-contain">
-          <NavGroup label="Cycle" items={CYCLE_NAV_ITEMS} activeHref={activeHref} pathname={pathname} />
-          <NavGroup
-            label="Tools"
-            items={TOOL_NAV_ITEMS}
-            activeHref={activeHref}
-            pathname={pathname}
-            open={tools === "open"}
-            onToggle={() => setTools(tools === "open" ? "closed" : "open")}
-          />
+        <nav className="scrollbar-hide mt-2 flex w-full flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-clip overscroll-contain short:gap-1">
+          {NAV_GROUPS.map((group, index) => (
+            <NavGroup key={group.id} group={group} activeHref={activeHref} pathname={pathname} divider={index > 0} />
+          ))}
         </nav>
       </div>
     </aside>
@@ -114,74 +100,61 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
 }
 
 /**
- * A labelled group. The label row keeps its height in the rail, so nothing
- * shifts as the sidebar widens. With `onToggle` the label is a disclosure
- * button: the rail shows a divider while the group is open (an ellipsis while
- * it's closed), and a closed group still lists the current page.
+ * A labelled group whose label is a disclosure button. The label row keeps
+ * its height in the rail, so nothing shifts as the sidebar widens: there it
+ * shows a divider (except above the first group) while open and an ellipsis
+ * while closed. A closed group still lists the current page.
  */
 function NavGroup({
-  label,
-  items,
+  group,
   activeHref,
   pathname,
-  open = true,
-  onToggle,
+  divider,
 }: {
-  label: string;
-  items: readonly NavItem[];
+  group: NavGroupDef;
   activeHref: string | null;
   pathname: string;
-  open?: boolean;
-  onToggle?: () => void;
+  divider: boolean;
 }) {
+  const [state, setState] = useStoredChoice(`mixinkey:sidebar-group:${group.id}`, GROUP_STATES, "open");
+  const open = state === "open";
   const labelId = useId();
   const listId = useId();
-  const shown = open ? items : items.filter((item) => item.href === activeHref);
-  const labelClass =
-    "whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70 opacity-0 transition-opacity duration-300 sidebar-open:opacity-100";
+  const shown = open ? group.items : group.items.filter((item) => item.href === activeHref);
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex w-full flex-col gap-0.5">
       <div className="relative flex h-6 w-full shrink-0 items-center short:h-5">
-        {onToggle && (
+        <span
+          className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center text-muted-foreground transition-opacity duration-300 sidebar-open:opacity-0"
+          aria-hidden="true"
+        >
+          {!open ? <Ellipsis className="size-4" /> : divider && <span className="h-px w-6 bg-border" />}
+        </span>
+        <button
+          type="button"
+          onClick={() => setState(open ? "closed" : "open")}
+          aria-expanded={open}
+          aria-controls={listId}
+          className={cn("group/toggle flex h-full w-full items-center justify-between rounded-md", RAIL_INSET_CLASS, FOCUS_RING)}
+        >
           <span
-            className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center text-muted-foreground transition-opacity duration-300 sidebar-open:opacity-0"
+            id={labelId}
+            className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70 opacity-0 transition-opacity duration-300 group-hover/toggle:text-foreground sidebar-open:opacity-100"
+          >
+            {group.label}
+          </span>
+          <ChevronDown
             aria-hidden="true"
-          >
-            {open ? <span className="h-px w-6 bg-border" /> : <Ellipsis className="size-4" />}
-          </span>
-        )}
-        {onToggle ? (
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-expanded={open}
-            aria-controls={listId}
             className={cn(
-              "group/toggle flex h-full w-full items-center justify-between rounded-md",
-              RAIL_INSET_CLASS,
-              FOCUS_RING
+              "size-3.5 text-muted-foreground opacity-0 transition-[transform,opacity,color] duration-200 group-hover/toggle:text-foreground sidebar-open:opacity-100",
+              !open && "-rotate-90"
             )}
-          >
-            <span id={labelId} className={cn(labelClass, "group-hover/toggle:text-foreground")}>
-              {label}
-            </span>
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                "size-3.5 text-muted-foreground opacity-0 transition-[transform,opacity,color] duration-200 group-hover/toggle:text-foreground sidebar-open:opacity-100",
-                !open && "-rotate-90"
-              )}
-            />
-          </button>
-        ) : (
-          <span id={labelId} className={cn(labelClass, RAIL_INSET_CLASS)}>
-            {label}
-          </span>
-        )}
+          />
+        </button>
       </div>
       <div id={listId} className="flex w-full flex-col gap-0.5">
-        {shown.map(({ href, label: itemLabel, icon }) => {
+        {shown.map(({ href, label, icon }) => {
           const active = activeHref === href;
 
           return (
@@ -189,10 +162,10 @@ function NavGroup({
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              title={itemLabel}
+              title={label}
               onClick={() => handleNavClick(href, pathname)}
               className={cn(
-                "group/nav flex w-full shrink-0 items-center gap-0 rounded-lg py-1 transition-[gap,background-color] duration-300 ease-in-out sidebar-open:gap-3 short:py-0.5",
+                "group/nav flex w-full shrink-0 items-center gap-0 rounded-lg py-1.5 transition-[gap,background-color] duration-300 ease-in-out sidebar-open:gap-3 short:py-1",
                 RAIL_INSET_CLASS,
                 FOCUS_RING,
                 !active && "sidebar-open:hover:bg-[#a855f7]/10"
@@ -208,7 +181,7 @@ function NavGroup({
                   active ? "text-[#c084fc]" : "text-muted-foreground group-hover/nav:text-foreground"
                 )}
               >
-                {itemLabel}
+                {label}
               </span>
             </Link>
           );

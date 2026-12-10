@@ -16,8 +16,8 @@
   }
 }
 
-/* Viewports too short for full-size sidebar items: a laptop screen once the browser's own chrome is taken off. */
-@custom-variant short (@media (max-height: 760px));
+/* Viewports too short for full-size sidebar items: a laptop screen once the browser's own chrome is taken off (1440×900 → ~790 px). */
+@custom-variant short (@media (max-height: 820px));
 
 @theme inline {
   --font-heading: var(--font-geist-sans), 'Geist Fallback';
@@ -395,4 +395,15 @@
   background:
     radial-gradient(140% 110% at 50% 35%, transparent 50%, rgba(0, 0, 0, 0.5) 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.82 0 0 0 0 0.78 0 0 0 0 1 0 0 0 0.055 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}
+
+/* Number inputs (BPM ranges etc.) — no native spinners; every field matches. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
