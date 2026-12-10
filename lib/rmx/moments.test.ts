@@ -130,8 +130,23 @@ describe("Studio task links", () => {
   });
 
   it("rejects missing or malformed tasks", () => {
-    for (const raw of [null, "", "{", "{}", JSON.stringify({ mode: "x", a: { title: "t" }, note: "" }), JSON.stringify({ mode: "edit", a: {}, note: "" })]) {
+    for (const raw of [null, "", "{", "{}", "null", "42", JSON.stringify({ mode: "x", a: { title: "t" }, note: "" }), JSON.stringify({ mode: "edit", a: {}, note: "" })]) {
       expect(parseStudioTask(raw)).toBeNull();
     }
+  });
+
+  it("rejects a crafted link whose fields the Studio would render with the wrong type", () => {
+    const track = { title: "T", artist: "A", bpm: 124, key: "8A" };
+    const crafted = [
+      { mode: "edit", a: { ...track, bpm: { evil: true } }, note: "" },
+      { mode: "edit", a: { ...track, key: ["8A"] }, note: "" },
+      { mode: "edit", a: { title: "T", bpm: 124, key: "8A" }, note: "" },
+      { mode: "mashup", a: track, b: { ...track, artist: 7 }, note: "" },
+      { mode: "edit", a: track, preset: "delete-everything", note: "" },
+      { mode: "edit", a: track, source: { x: 1 }, note: "" },
+    ];
+    for (const task of crafted) expect(parseStudioTask(JSON.stringify(task)), JSON.stringify(task)).toBeNull();
+    // Unknown BPM and key are fine.
+    expect(parseStudioTask(JSON.stringify({ mode: "edit", a: { ...track, bpm: null, key: null }, note: "" }))).not.toBeNull();
   });
 });

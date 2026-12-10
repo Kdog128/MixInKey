@@ -41,6 +41,8 @@ export interface TaskTrack {
   key: string | null;
 }
 
+const TASK_PRESETS: readonly NonNullable<StudioTask["preset"]>[] = ["radio-to-extended", "trim-breakdown", "drum-intro"];
+
 /** What the Studio should help with: which track goes on which deck, and the preset to offer. */
 export interface StudioTask {
   mode: "mashup" | "edit";
@@ -236,9 +238,22 @@ export function studioTaskHref(t: StudioTask): string {
 export function parseStudioTask(raw: string | null): StudioTask | null {
   if (!raw) return null;
   try {
+    // The task comes from a URL anyone can craft: every field the Studio renders must have its declared type.
     const t = JSON.parse(raw) as StudioTask;
-    const ok = (x: unknown): x is TaskTrack => typeof x === "object" && x != null && typeof (x as TaskTrack).title === "string";
-    return (t.mode === "mashup" || t.mode === "edit") && ok(t.a) && (t.b == null || ok(t.b)) && typeof t.note === "string"
+    if (typeof t !== "object" || t == null) return null;
+    const ok = (x: unknown): x is TaskTrack => {
+      if (typeof x !== "object" || x == null) return false;
+      const track = x as TaskTrack;
+      return (
+        typeof track.title === "string" &&
+        typeof track.artist === "string" &&
+        (track.bpm === null || (typeof track.bpm === "number" && Number.isFinite(track.bpm))) &&
+        (track.key === null || typeof track.key === "string")
+      );
+    };
+    const preset = t.preset === undefined || TASK_PRESETS.includes(t.preset);
+    const source = t.source === undefined || t.source === "rmx" || t.source === "mashups";
+    return (t.mode === "mashup" || t.mode === "edit") && ok(t.a) && (t.b == null || ok(t.b)) && typeof t.note === "string" && preset && source
       ? t
       : null;
   } catch {
