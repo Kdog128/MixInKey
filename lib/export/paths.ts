@@ -26,7 +26,8 @@
 import { camelotKeyOf, mixCredit, type ExportSettings, type ExportTrack } from "@/lib/export/model";
 import type { Track } from "@/lib/track";
 
-const AUDIO_EXTENSION = /\.(mp3|wav|aiff?|m4a|mp4|aac|alac|flac|ogg)$/i;
+/** The extensions the library scan reads (`AUDIO_EXTENSIONS` in `lib/library/scan.ts`; a test keeps them in step). */
+const AUDIO_EXTENSION = /\.(mp3|wav|aiff?|aifc|m4a|mp4|aac|alac|flac|ogg|opus)$/i;
 const TOKEN = /\{(artist|title|mix|bpm|key)\}/g;
 
 export function fileNameFor(track: Track, pattern: string): string {

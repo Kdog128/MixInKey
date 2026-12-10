@@ -32,12 +32,34 @@ const MIXED_SUFFIX = /\s[-–—]\s*mixed\s*$|[([]\s*mixed\s*[)\]]\s*$/i;
 const DJ_MIX_ALBUM = /\(\s*(?:dj|continuous)\s*mix\s*\)|\[\s*(?:dj|continuous)\s*mix\s*\]/i;
 const REMIXER = /[([]\s*([^)\]]+?)\s+(?:remix|rework|re-?edit|edit|bootleg|flip)\s*[)\]]/i;
 
-/** "A / B" always; "A/B" only when both sides are multi-word, so "24/7" and "AC/DC" pass. */
+/** `title` split at each "/" outside brackets that `spaced` ("A / B") or not ("A/B") describes. */
+function splitAtSlashes(title: string, spaced: boolean): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < title.length; i++) {
+    const c = title[i];
+    if (c === "(" || c === "[") depth++;
+    else if ((c === ")" || c === "]") && depth > 0) depth--;
+    else if (c === "/" && depth === 0 && (/\s/.test(title[i - 1] ?? "") && /\s/.test(title[i + 1] ?? "")) === spaced) {
+      parts.push(title.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return [...parts, title.slice(start)];
+}
+
+/**
+ * "A / B" always; "A/B" only when both sides are multi-word, so "24/7" and
+ * "AC/DC" pass. A slash in brackets ("(feat. A / B)", "(A/B Remix)") is part
+ * of a credit, and the split comes before cleaning, so an unbracketed
+ * "feat. X" in one part can't swallow the next.
+ */
 function splitMashup(title: string): string[] {
-  const spaced = title.split(/\s+\/\s+/);
+  const spaced = splitAtSlashes(title, true);
   if (spaced.length > 1) return spaced;
-  const tight = title.split("/");
-  return tight.length > 1 && tight.every((part) => part.trim().includes(" ")) ? tight : [title];
+  const tight = splitAtSlashes(title, false);
+  return tight.length > 1 && tight.every((part) => cleanTitle(part).includes(" ")) ? tight : [title];
 }
 
 export function detectMixSegment(track: {
@@ -47,7 +69,7 @@ export function detectMixSegment(track: {
 }): MixSegmentInfo {
   const name = straightenQuotes(track.name);
   const isMixSegment = MIXED_SUFFIX.test(name) || DJ_MIX_ALBUM.test(track.album ?? "");
-  const parts = splitMashup(cleanTitle(name)).map((part) => part.trim()).filter(Boolean);
+  const parts = splitMashup(name).map((part) => cleanTitle(part)).filter(Boolean);
   const isMashup = parts.length > 1;
 
   return {

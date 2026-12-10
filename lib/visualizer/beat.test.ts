@@ -122,6 +122,16 @@ describe("BeatTracker", () => {
     for (const b of late) expect(nearest(b.at, times)).toBeLessThan(60);
   });
 
+  it("locks onto kicks at the clock's own tempo that fall between its beats", () => {
+    // The clock was started half a beat off the kick (Next pressed between kicks): the tempo agrees, the phase doesn't.
+    const { samples, times } = kicks(124, 12, { offsetMs: 30_000 / 124 });
+    const { beats, last } = track(samples, { bpm: 124, origin: 0 });
+    expect(last.source).toBe("audio");
+    const late = beats.filter((b) => b.at > 8000);
+    expect(late.length).toBeGreaterThanOrEqual(7);
+    for (const b of late) expect(nearest(b.at, times)).toBeLessThan(60);
+  });
+
   it("falls back to the clock when the kicks stop, without dropping a beat", () => {
     const { samples } = kicks(124, 16, { offsetMs: 137, until: 9000 });
     const { beats, frames } = track(samples, { bpm: 124, origin: 137 });
@@ -149,6 +159,17 @@ describe("BeatTracker", () => {
       expect(at - grid).toBeGreaterThanOrEqual(0);
       expect(at - grid).toBeLessThan(1000 / 60 + 1e-9);
     });
+  });
+
+  it("a new track's clock isn't pulled back to the last track's tempo by its onsets", () => {
+    const tracker = new BeatTracker({ bpm: 124, origin: 0 }, 0);
+    // Steady onsets at the last track's 124 BPM, but off its beat, so the clock still leads.
+    const period = beatPeriodMs(124);
+    for (let n = 0; n < 8; n++) tracker.update(n * period + period / 2, true);
+    expect(tracker.update(8 * period, false).source).toBe("clock");
+    tracker.setClock({ bpm: 132, origin: 4000 }, 4000);
+    tracker.update(4000 + beatPeriodMs(132) / 3, true);
+    expect(tracker.clock.bpm).toBe(132);
   });
 
   it("a tap (force) re-phases at once; a new track's clock is taken while the clock leads", () => {

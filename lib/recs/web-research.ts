@@ -13,7 +13,7 @@ import { aiConfig, createClaudeClient } from "@/lib/recs/ai/config";
 import { runResearch } from "@/lib/recs/ai/research";
 import { takeDailyRun } from "@/lib/recs/ai/usage";
 import type { BeatportChart, BeatportRelease } from "@/lib/recs/beatport";
-import { primaryArtist, trackKey } from "@/lib/recs/normalize";
+import { cleanTitle, foldText, primaryArtist, trackKey } from "@/lib/recs/normalize";
 import { cachedResearch, peekResearch } from "@/lib/recs/scan-cache";
 import { saveSets } from "@/lib/recs/set-store";
 import { songKeys, type DjSet, type SetTrack } from "@/lib/recs/sets";
@@ -113,7 +113,12 @@ export async function researchDjSets(title: string, artist: string): Promise<num
 }
 
 const chartsKey = (title: string, artist: string) => `beatport:charts:v1:${trackKey(title, artist)}`;
-const releaseKey = (t: SetTrack) => `beatport:release:v1:${trackKey(t.title, t.artist)}`;
+/**
+ * A track's recording (`trackKey` with the remix credit kept), so each mix of a song has its own
+ * release. For a title without a remix credit it equals `trackKey`, so earlier `v1` rows still hit.
+ */
+const recordingKey = (t: SetTrack) => `${foldText(cleanTitle(t.title))}::${foldText(primaryArtist(t.artist))}`;
+const releaseKey = (t: SetTrack) => `beatport:release:v1:${recordingKey(t)}`;
 
 export interface BeatportFindings {
   release: BeatportRelease | null;
@@ -163,7 +168,7 @@ export async function researchBeatportReleases(tracks: SetTrack[]): Promise<void
   if (!report) return;
   await Promise.all(
     missing.slice(0, 6).map((t) => {
-      const hit = report.releases.find((r) => trackKey(r.query.title, r.query.artist) === trackKey(t.title, t.artist));
+      const hit = report.releases.find((r) => recordingKey(r.query) === recordingKey(t));
       const { query: _query, ...found } = hit ?? { query: t };
       // Cache misses too (as false) so we don't search again for a month.
       return cachedResearch("beatport_release", releaseKey(t), { ttlMs: 30 * DAY_MS }, async () => (hit ? found : false));

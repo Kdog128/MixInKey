@@ -25,7 +25,9 @@ export function createLimiter(concurrency: number): Limiter {
   return (task) =>
     new Promise((resolve, reject) => {
       queue.push(() => {
-        task()
+        // Started from a promise, so a task that throws before returning one still frees its slot.
+        Promise.resolve()
+          .then(task)
           .then(resolve, reject)
           .finally(() => {
             active--;

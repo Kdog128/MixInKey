@@ -17,7 +17,7 @@
  *
  * Unknown, garbage or truncated data gives an empty result (`format: null`
  * when the container isn't recognised); the only rejection is the blob
- * itself failing to read (e.g. the file was moved). `key` is kept as written
+ * itself failing to read (e.g. the file was moved), at any point. `key` is kept as written
  * ("Am", "8A", "A minor"); parse it with `parseMusicalKeyString`.
  *
  * Used by `scan.ts`. Key exports: `readTags`, `AudioTags`, `AudioFormat`.
@@ -38,11 +38,23 @@ export interface AudioTags extends TagFields {
 const isMpegSync = (b: Uint8Array) => b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
 
 export async function readTags(blob: Blob): Promise<AudioTags> {
-  const src = blobSource(blob);
+  const file = blobSource(blob);
+  // A read that fails (the file moved, a disk error) is passed on, so the scan counts the file as failed and retries it
+  // next time; only data that doesn't parse gives an empty result, which the scan keeps.
+  const failed: { error?: unknown } = {};
+  const src: Source = {
+    size: file.size,
+    read: (offset, length) =>
+      file.read(offset, length).catch((error: unknown) => {
+        failed.error ??= error;
+        throw error;
+      }),
+  };
   const head = await src.read(0, 12);
   try {
     return await parse(src, head);
   } catch {
+    if ("error" in failed) throw failed.error;
     return { format: null, ...emptyFields() };
   }
 }
