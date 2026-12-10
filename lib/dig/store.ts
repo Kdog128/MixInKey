@@ -14,7 +14,7 @@
  * Key exports: `Db`, `DigError`, `fail`, `loadGig`, `loadDigView`, `digSummaries`,
  * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
  * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
- * `saveTaste`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
+ * `saveTaste`, `updateLearned`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
  * `TRACK_SELECT`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -210,6 +210,31 @@ export async function getTaste(db: Db, clientId: string): Promise<TasteProfile> 
     learned: data ? readLearned(row.learned) : emptyLearned(),
     quiz_completed_at: typeof row.quiz_completed_at === "string" ? row.quiz_completed_at : null,
   };
+}
+
+/** Tries at a learned-taste change before giving up on a visitor whose taste keeps changing underneath. */
+const LEARN_ATTEMPTS = 5;
+
+/**
+ * `change` applied to the visitor's learned taste as a compare-and-swap on
+ * `updated_at` (the trigger's column). If another write lands between the
+ * read and the write (What's Next's `recs_record_reaction`, a 🔥 in another
+ * tab), it reads again and re-applies the change, so neither is lost.
+ */
+export async function updateLearned(db: Db, clientId: string, change: (learned: LearnedSignals) => LearnedSignals): Promise<LearnedSignals> {
+  for (let attempt = 0; attempt < LEARN_ATTEMPTS; attempt++) {
+    const read = await db.from("taste_profiles").select("learned, updated_at").eq("client_id", clientId).maybeSingle();
+    if (read.error) fail(read.error, "load taste");
+    const row = read.data as { learned: unknown; updated_at: string } | null;
+    const learned = change(row ? readLearned(row.learned) : emptyLearned());
+    const write = row
+      ? await db.from("taste_profiles").update({ learned }).eq("client_id", clientId).eq("updated_at", row.updated_at).select("client_id")
+      : await db.from("taste_profiles").insert({ client_id: clientId, learned }).select("client_id");
+    if (!write.error && (write.data ?? []).length > 0) return learned;
+    // No row matched, or another request created the profile first: the taste moved on.
+    if (write.error && write.error.code !== "23505") fail(write.error, "save taste");
+  }
+  throw new Error("save taste: it kept changing; try again");
 }
 
 export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answers: QuizAnswers; learned: LearnedSignals; quiz_completed_at: string | null }>): Promise<TasteProfile> {
