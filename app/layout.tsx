@@ -1,10 +1,11 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { AppMobileNav } from '@/components/app-mobile-nav'
 import { AppShell } from '@/components/app-shell'
 import { AppSidebar } from '@/components/app-sidebar'
+import { NAV_TOOLS_COOKIE, navToolsOpen } from '@/lib/nav-tools'
 import { Toaster } from '@/components/ui/toast'
 import './globals.css'
 
@@ -50,11 +51,12 @@ export default async function RootLayout({
 }>) {
   const headersList = await headers()
   const initialPathname = headersList.get('x-pathname') ?? '/'
+  const initialToolsOpen = navToolsOpen((await cookies()).get(NAV_TOOLS_COOKIE)?.value)
 
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} bg-background`}>
       <body className="font-sans antialiased">
-        <AppSidebar initialPathname={initialPathname} />
+        <AppSidebar initialPathname={initialPathname} initialToolsOpen={initialToolsOpen} />
         <AppMobileNav initialPathname={initialPathname} />
         <AppShell>{children}</AppShell>
         <Toaster />

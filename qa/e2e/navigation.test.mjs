@@ -56,6 +56,45 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
   }
 });
 
+test("desktop sidebar fits a 1280×720 laptop without a scrollbar, and Tools folds away (remembered)", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, baseURL: BASE_URL, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  try {
+    await page.goto("/");
+    const sidebar = page.getByRole("complementary", { name: "Main navigation" });
+    const tools = sidebar.getByRole("group", { name: "Tools" });
+    await tools.getByRole("link", { name: "Compatibility" }).waitFor();
+    const toolCount = await tools.getByRole("link").count();
+
+    const nav = await sidebar.locator("nav").evaluate((el) => ({
+      clientHeight: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      scrollbarWidth: getComputedStyle(el).scrollbarWidth,
+    }));
+    assert.ok(nav.scrollHeight <= nav.clientHeight, `nav scrolls at 1280×720 (${nav.scrollHeight} > ${nav.clientHeight})`);
+    assert.equal(nav.scrollbarWidth, "none", "no native scrollbar if it ever has to scroll");
+
+    const toggle = tools.getByRole("button", { name: "Tools" });
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true", "open by default");
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    // Folded, only the current page's tool stays.
+    assert.deepEqual(await tools.getByRole("link").evaluateAll((els) => els.map((el) => el.getAttribute("title"))), ["Compatibility"]);
+
+    await page.reload();
+    await tools.getByRole("link", { name: "Compatibility" }).waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false", "remembered across reloads");
+    await page.goto("/gigs");
+    await sidebar.getByRole("group", { name: "Cycle" }).getByRole("link", { name: "Dig" }).waitFor();
+    assert.equal(await tools.getByRole("link").count(), 0, "no tool is current on Dig");
+
+    await toggle.click();
+    assert.equal(await tools.getByRole("link").count(), toolCount);
+  } finally {
+    await context.close();
+  }
+});
+
 test("phone bar: Dig, Plan, Prep, Perform and a Tools sheet with every tool", async () => {
   const { context, page } = await open("mobile", "bar");
   try {

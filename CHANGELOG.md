@@ -4,6 +4,16 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Sidebar fits laptop screens (release)
+
+#### Fixed
+
+- The desktop sidebar no longer runs off a laptop screen. Rows and gaps are tighter, the icon bubbles are smaller on short windows, and every Cycle and Tools item fits at 1280×720 with room for Review. If it ever has to scroll, there's no gray scrollbar.
+
+#### Added
+
+- **Tools folds away:** click the Tools label to hide the tools. When folded, the current page's tool stays in the list. The sidebar remembers your choice, and Tools is open by default.
+
 ### Phase 16 — Mashup and acapella finder
 
 Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `main`).
