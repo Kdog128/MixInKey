@@ -114,20 +114,24 @@ async function bounded<T>(work: Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-/** Run slow research later if we can, otherwise in the background of this request. */
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Up to 20 Spotify tracks for a search, or none. */
+/**
+ * Up to 10 Spotify tracks for a search, or none. 10 is the most a
+ * Personal-tier app may ask for (`qa/SPOTIFY_ACCESS.md`); one page is enough
+ * for the label graph, which takes at most 30 candidates from every edge.
+ */
 async function spotifyTracks(q: string): Promise<SpotifyTrackResult[]> {
   const res = await spotifyGet<{ tracks?: { items?: SpotifyApiTrack[] } }>("/search", {
     q,
     type: "track",
-    limit: "20",
+    limit: "10",
     market: process.env.SPOTIFY_MARKET ?? "US",
   });
   return res.ok ? (res.data.tracks?.items ?? []).filter((item) => item?.id).map(mapSpotifyTrack) : [];
 }
 
+/** Run slow research later if we can, otherwise in the background of this request. */
 function schedule(defer: Defer | undefined, task: () => Promise<unknown>): void {
   const run = () => task().catch((err) => console.warn("[recs] Background research failed:", err));
   if (defer) defer(run);
@@ -202,7 +206,9 @@ export const liveProviders: RecsProviders = {
     return spotifyTracks(`label:"${label.replaceAll('"', "")}"`);
   },
   async remixesBy(artist) {
-    const credit = new RegExp(`[([]\\s*${escapeRegExp(artist)}\\s+(?:remix|edit|rework|re-?edit)\\s*[)\\]]`, "i");
+    // "Song (Artist Remix)", "Song [Artist Remix Edit]" or "Song - Artist Remix".
+    const name = escapeRegExp(artist);
+    const credit = new RegExp(`(?:[([]\\s*${name}\\s+(?:remix|rework|re-?edit|edit)\\b[^)\\]]*[)\\]]|\\s[-–—]\\s+${name}\\s+(?:remix|rework|re-?edit|edit)\\b)`, "i");
     return (await spotifyTracks(`"${artist.replaceAll('"', "")}" remix`)).filter((track) => credit.test(track.name));
   },
   async newReleases(artists) {

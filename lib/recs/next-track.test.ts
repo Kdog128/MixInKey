@@ -637,6 +637,16 @@ describe("DJ sets and Beatport (production pair)", () => {
     expect((newReleases.mock.calls[0] as unknown as [string[]])[0]).toEqual(expect.arrayContaining(["John Summit", "Nova Rae"]));
   });
 
+  it("label & remixer graph: reads the remixer from a dash credit, but not from a version name", async () => {
+    const artistTopTracks = vi.fn(async () => []);
+    const p = providers({ ...noPlaylists, similarTracks: vi.fn(async () => []), similarArtists: vi.fn(async () => []), artistTopTracks });
+    await run(seedOf(TRACK_2, { name: "DON'T BELIEVE IT - Kilo Harbor Remix" }), p, { pairedWith: PAIR });
+    expect(artistTopTracks).toHaveBeenCalledWith("Kilo Harbor", 10);
+    artistTopTracks.mockClear();
+    await run(seedOf(TRACK_2, { name: "DON'T BELIEVE IT (Radio Edit)" }), p, { pairedWith: PAIR });
+    expect(artistTopTracks).not.toHaveBeenCalledWith("Radio", 10);
+  });
+
   it("in a bridge, holds picks to Track 1's style: Track 2's artist alone doesn't pass", async () => {
     // Track 2 is by an artist with nothing in common with the seed; so is a candidate that mixes 8A → 9A → 10A.
     const target: NextTrackSeed = { spotify_id: "far-shore", camelot: "10A", bpm: 126, name: "Far Shore", artist: "Unrelated Band" };
