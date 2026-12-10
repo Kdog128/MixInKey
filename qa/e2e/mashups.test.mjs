@@ -95,3 +95,65 @@ test("finds instrumentals for a vocal: tools and instrumentals first, the vocal 
     await context.close();
   }
 });
+
+test("a search still running when the mode changes never fills in the results", async () => {
+  const { context, page } = await open("desktop", "stale-search");
+  try {
+    let searches = 0;
+    await page.route("**/api/mashups", async (route) => {
+      if (searches++ === 0) await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.goto("/mashups");
+    await pick(page, "Backroom Ritual");
+    await page.getByRole("button", { name: "Find vocals" }).click();
+    await page.getByRole("radio", { name: /Find instrumentals/ }).check();
+    const find = page.getByRole("button", { name: "Find instrumentals" });
+    assert.equal(await find.isEnabled(), true, "the old search no longer holds the button");
+    await page.waitForResponse("**/api/mashups");
+    await page.waitForTimeout(300);
+    assert.equal(await page.getByRole("region", { name: /^Vocals for/ }).count(), 0, "the vocals answer came back after the switch and is dropped");
+    await find.click();
+    await page.getByRole("region", { name: "Instrumentals for Backroom Ritual" }).getByRole("listitem").first().waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+test("two removals that finish out of order both stick", async () => {
+  const { context, page } = await open("desktop", "removals");
+  try {
+    await page.goto("/mashups");
+    await pick(page, "Backroom Ritual");
+    await page.getByRole("button", { name: "Find vocals" }).click();
+    const rows = page.getByRole("region", { name: "Vocals for Backroom Ritual" }).getByRole("listitem");
+    for (const title of ["Concrete Bloom", "Night Bus Theory"]) {
+      const row = rows.filter({ hasText: title });
+      await row.getByRole("button", { name: "Save idea" }).click();
+      const form = row.getByRole("form");
+      await form.getByLabel("Save to").selectOption({ index: 1 });
+      await form.getByRole("button", { name: "Save", exact: true }).click();
+      await row.getByRole("status").filter({ hasText: /^Saved to/ }).waitFor();
+    }
+    const saved = page.getByRole("region", { name: "Saved ideas" }).getByRole("listitem");
+    assert.equal(await saved.count(), 2);
+
+    // The first removal answers last.
+    let removals = 0;
+    await page.route("**/api/mashup-ideas/*", async (route) => {
+      if (route.request().method() === "DELETE" && removals++ === 0) await new Promise((r) => setTimeout(r, 1000));
+      await route.continue();
+    });
+    const done = new Promise((resolve) => {
+      let answered = 0;
+      page.on("response", (res) => res.request().method() === "DELETE" && ++answered === 2 && resolve());
+    });
+    await saved.nth(0).getByRole("button", { name: /Remove the idea/ }).click();
+    await saved.nth(1).getByRole("button", { name: /Remove the idea/ }).click();
+    await done;
+    await page.waitForTimeout(300);
+    assert.equal(await saved.count(), 0, "the slow removal doesn't bring back the other idea");
+  } finally {
+    await context.close();
+  }
+});
