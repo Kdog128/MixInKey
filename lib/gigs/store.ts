@@ -123,6 +123,15 @@ async function setGigOfSet(db: Db, clientId: string, setId: string, gigId: strin
   if (!data?.length) throw notFound("Saved set");
 }
 
+/** Throws not_found unless `setId` is the visitor's saved set (and on gig `onGig`, when given). */
+async function checkSet(db: Db, clientId: string, setId: string, onGig?: string) {
+  let query = db.from("setlists").select("id").eq("id", setId).eq("client_id", clientId);
+  if (onGig) query = query.eq("gig_id", onGig);
+  const { data, error } = await query.maybeSingle();
+  if (error) fail(error, "load set");
+  if (!data) throw notFound("Saved set");
+}
+
 /** Times a prep save re-reads and re-merges after another save changed the gig first. */
 const PREP_RETRIES = 5;
 
@@ -131,6 +140,8 @@ export async function updateGig(db: Db, clientId: string, id: string, patch: Upd
   let current = await gigRow(db, clientId, id);
   const fields: Record<string, unknown> = { ...rest };
 
+  // Linking one set and unlinking another: check both first, so a bad id leaves neither changed.
+  if (link_set_id && unlink_set_id) await Promise.all([checkSet(db, clientId, link_set_id), checkSet(db, clientId, unlink_set_id, id)]);
   if (link_set_id) {
     await setGigOfSet(db, clientId, link_set_id, id);
     if (!fields.status && current.status === "digging") fields.status = "planned";

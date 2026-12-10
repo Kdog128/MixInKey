@@ -90,6 +90,14 @@ describe("gig store (mock DB)", () => {
     expect(await rejection(updateGig(db, A, mine.id, { unlink_set_id: mySet }))).toBe("not_found");
   });
 
+  it("a PATCH that links one set and unlinks one that isn't on the gig changes nothing", async () => {
+    const mine = await createGig(db, A, { name: "Swap" });
+    const setId = await setIdByName(A, "Friday Warm-up — Deep & Afro");
+    const notOnIt = await setIdByName(A, "UKG Peak Hour");
+    expect(await rejection(updateGig(db, A, mine.id, { link_set_id: setId, unlink_set_id: notOnIt }))).toBe("not_found");
+    expect(await getGig(db, A, mine.id)).toMatchObject({ status: "digging", sets: [] });
+  });
+
   it("merges Prep state key by key, so saves from different parts of the page don't clobber each other", async () => {
     const gig = await createGig(db, A, { name: "Prep me" });
     expect(gig.prep).toEqual({ acknowledged: [], owned: [], scanned: null, exported: null });
@@ -103,7 +111,9 @@ describe("gig store (mock DB)", () => {
     const gig = await createGig(db, A, { name: "Racing saves" });
     // Each query on `gigs` runs a millisecond after the last, like real saves, so updated_at moves on every write.
     vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-09T21:30:00.000Z") });
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const racing = {
       from: (table: string) => {
         if (table === "gigs") vi.setSystemTime(Date.now() + 1);
