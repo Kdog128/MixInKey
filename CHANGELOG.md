@@ -18,6 +18,12 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 
 - `getRecommendations({ seeds, context, mode, count, sources })` in `lib/recs/engine.ts` with `next`, `bridge`, `set` and `bench` modes. The context takes an energy direction (`up`, `down`, `steady`) and a popularity slider; the What's Next API accepts both as `energy` and `popularity`.
 
+#### Fixed
+
+- When Beatport rules a pick out (its key or BPM no longer mixes), the next best pick takes its place, so What's Next no longer comes back with fewer picks.
+- A pick takes Beatport's title, BPM and key only from a release of the same recording. A remix no longer shows the original mix's BPM and key, or the other way round.
+- Beatport's BPM and key re-rank the pick, and its tempo must stay within the same ±10% as the analysed one (±16% on a re-roll).
+
 ### AI picks and MCP server (recs part 3)
 
 Kdog128/MixInKey#50 (first merged as Kdog128/MixInKey#28, which never reached `main`).

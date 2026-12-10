@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseMusicalKeyString, getKeyCompatibility } from "@/lib/camelot";
 import { keysClash } from "@/lib/key-shift";
+import type { BeatportRelease } from "@/lib/recs/beatport";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
 import {
@@ -546,6 +547,43 @@ describe("DJ sets and Beatport (production pair)", () => {
       const key = parseMusicalKeyString(t.camelot)!;
       expect(keysClash(from, key) || keysClash(key, to)).toBe(false);
     }
+  });
+
+  const staticBloom = (release: Partial<BeatportRelease>) =>
+    vi.fn(async () =>
+      new Map([["static bloom::kilo harbor", { url: "u", title: "Static Bloom", mix: null, artists: ["Kilo Harbor"], label: null, bpm: 126, key: null, release_date: null, ...release }]])
+    );
+
+  it("fills in from the next best pick when Beatport rules one out", async () => {
+    const before = await run(seedOf(TRACK_2), withResearch({ beatportReleases: vi.fn(async () => new Map()) }));
+    expect(before.tracks.map((t) => t.spotify_id)).toContain("mock-static-bloom");
+    const outcome = await run(seedOf(TRACK_2), withResearch({ beatportReleases: staticBloom({ key: "F# Major" }) }));
+    expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain("mock-static-bloom");
+    expect(outcome.tracks).toHaveLength(before.tracks.length);
+  });
+
+  it("holds Beatport's tempo to the same ±10% as the analysed one", async () => {
+    // 140 BPM is 11% from the 126 BPM seed: inside the re-roll window, outside the normal one.
+    const outcome = await run(seedOf(TRACK_2), withResearch({ beatportReleases: staticBloom({ bpm: 140 }) }));
+    expect(outcome.tracks.map((t) => t.spotify_id)).not.toContain("mock-static-bloom");
+    expect(outcome.notes).toContain("Left out “Static Bloom”: Beatport lists it at 140 BPM in 9A.");
+  });
+
+  it("regrades a pick with Beatport's key", async () => {
+    const score = async (p: RecsProviders) => (await run(seedOf(TRACK_2), p)).tracks.find((t) => t.spotify_id === "mock-static-bloom");
+    const analysed = await score(withResearch({ beatportReleases: vi.fn(async () => new Map()) }));
+    // Analysed in 9A, a step from the 8A seed; Beatport has it in 8A itself.
+    const released = await score(withResearch({ beatportReleases: staticBloom({ key: "A Minor" }) }));
+    expect(released).toMatchObject({ camelot: "8A", compatibility: { type: "perfect" } });
+    expect(released!.score).toBeGreaterThan(analysed!.score!);
+  });
+
+  it("keeps a pick as Spotify has it when Beatport's release is another mix of the song", async () => {
+    const outcome = await run(seedOf(TRACK_2), withResearch({ beatportReleases: staticBloom({ mix: "Duskline Remix", key: "F# Major", label: "Remix Label" }) }));
+    const pick = outcome.tracks.find((t) => t.spotify_id === "mock-static-bloom");
+    expect(pick).toMatchObject({ name: "Static Bloom", camelot: "9A" });
+    expect(pick?.label).toBeUndefined();
+    expect(pick?.links?.beatport).toBeUndefined();
   });
 
   it("passes the defer hook to research-backed providers", async () => {

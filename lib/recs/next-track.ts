@@ -16,7 +16,9 @@
  * blended score (`blendScore`) are returned.
  * A track sharing a Beatport chart with the seed gets a boost whatever its
  * source, and every pick is matched to its canonical Beatport release (title
- * with mix, label, BPM, key, link) when one is known.
+ * with mix, label, BPM, key, link) when one is known for that recording, and
+ * regraded with Beatport's BPM and key; a pick that then no longer mixes or
+ * clears the bar gives way to the next best.
  * A candidate is only returned once it exists on Spotify, is a real release
  * (not a radio rip, stream upload or DJ-mix cut), isn't either track of the
  * pair or part of a mashup in it, has a known BPM and Camelot key that mix
@@ -284,6 +286,8 @@ export const MAX_SEARCHES_PER_REQUEST = 30;
 /** Pitch range a DJ can cover: ±10% (±16% on a re-roll), or half/double time. */
 export const MAX_BPM_GAP = 0.1;
 const MAX_BPM_GAP_WIDE = 0.16;
+/** The tempo window out of the seed for this run. */
+const seedGap = (run: Run) => (run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP);
 /** Spotify searches per verification round. */
 const SEARCH_CHUNK = 8;
 const ANALYSIS_BATCH = 3;
@@ -367,7 +371,19 @@ function fitReason(source: NextTrackSource, candidate: Candidate, style: StyleMa
 }
 
 interface Graded extends NextTrackPick {
+  /** The ranking order: the blend plus the source's lift. */
   quality: number;
+  /** `quality` at another key and BPM (Beatport's), or null when that falls under the bar. */
+  regrade(key: CamelotKey, bpm: number): number | null;
+}
+
+/** The ranking fields of a graded pick: what's left is the pick itself. */
+const shown = ({ quality: _quality, regrade: _regrade, ...pick }: Graded): NextTrackPick => pick;
+
+/** Camelot relation, 0–1: from the seed, and in bridge mode the weaker of that and into the target. */
+function keyScore(run: Run, key: CamelotKey): number {
+  const from = getKeyCompatibility(run.seedKey, key).score / 100;
+  return run.target ? Math.min(from, getKeyCompatibility(key, run.target.key).score / 100) : from;
 }
 
 type TrackRef = Pick<SpotifyTrackResult, "id" | "name" | "artist" | "image"> & { album: string | null; popularity?: number };
@@ -398,13 +414,8 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
   if (!isRelease(track)) {
     return "not a release (radio rip, stream upload or DJ-mix cut)";
   }
-  const problem = mixProblem(run, analysis.camelot, analysis.bpm, run.widen ? MAX_BPM_GAP_WIDE : MAX_BPM_GAP);
+  const problem = mixProblem(run, analysis.camelot, analysis.bpm, seedGap(run));
   if (problem) return problem;
-  const compatibility = getKeyCompatibility(run.seedKey, analysis.camelot);
-  const keyScore = Math.min(
-    compatibility.score / 100,
-    run.target ? getKeyCompatibility(analysis.camelot, run.target.key).score / 100 : 1
-  );
 
   const genres = candidate.genres ?? (await run.providers.trackGenres([track.id])).get(track.id) ?? [];
   const tags = genres.length > 0 ? genres : await run.providers.artistGenres(primaryArtist(track.artist)).catch(() => []);
@@ -412,22 +423,21 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
   const style = Math.max(match.score, STYLE_FLOOR[source] ?? 0);
   const chart = source === "beatport_chart" ? undefined : run.chartBoost.get(trackKey(track.name, track.artist));
   const alsoFrom = candidate.alsoFrom ?? [];
-  const quality = blendScore(
-    {
-      style,
-      key: keyScore,
-      bpm: bpmFit(run.seedBpm, analysis.bpm, compatibility.type, run.context.energy),
-      // Chart and multi-source bonuses share one cap, so they can't outweigh the source's own evidence.
-      evidence: Math.min(1, (candidate.weight ?? 0) + Math.min(CHART_BOOST, (chart ? CHART_BOOST : 0) + MULTI_SOURCE_BONUS * alsoFrom.length)),
-      popularity:
-        run.context.popularity == null ? null : 1 - Math.abs((track.popularity ?? 50) - run.context.popularity) / 100,
-    },
-    source
-  );
+  // Chart and multi-source bonuses share one cap, so they can't outweigh the source's own evidence.
+  const evidence = Math.min(1, (candidate.weight ?? 0) + Math.min(CHART_BOOST, (chart ? CHART_BOOST : 0) + MULTI_SOURCE_BONUS * alsoFrom.length));
+  const popularity = run.context.popularity == null ? null : 1 - Math.abs((track.popularity ?? 50) - run.context.popularity) / 100;
+  const blend = (key: CamelotKey, bpm: number) =>
+    blendScore(
+      { style, key: keyScore(run, key), bpm: bpmFit(run.seedBpm, bpm, getKeyCompatibility(run.seedKey, key).type, run.context.energy), evidence, popularity },
+      source
+    );
+  const quality = blend(analysis.camelot, analysis.bpm);
   if (style < MIN_STYLE || quality < MIN_QUALITY) {
     run.rejected++;
     return style < MIN_STYLE ? "doesn't match the seed's style" : "below the quality bar";
   }
+  const lift = SOURCE_LIFT[source] ?? 0;
+  const compatibility = getKeyCompatibility(run.seedKey, analysis.camelot);
 
   return {
     spotify_id: track.id,
@@ -440,9 +450,13 @@ async function grade(run: Run, candidate: Candidate, track: TrackRef, analysis: 
     source,
     reason: chart ? `${fitReason(source, candidate, match)} · on ${chart}` : fitReason(source, candidate, match),
     ...(candidate.links ? { links: candidate.links } : {}),
-    score: Math.round(Math.min(1, quality + (SOURCE_LIFT[source] ?? 0)) * 1000) / 1000,
+    score: Math.round(Math.min(1, quality + lift) * 1000) / 1000,
     sources: [source, ...alsoFrom],
-    quality: quality + (SOURCE_LIFT[source] ?? 0),
+    quality: quality + lift,
+    regrade: (key, bpm) => {
+      const q = blend(key, bpm);
+      return q < MIN_QUALITY ? null : q + lift;
+    },
   };
 }
 
@@ -609,40 +623,56 @@ function fromCharts(run: Run, neighbours: ChartNeighbour[]): Candidate[] {
     .map((n) => ({ source: "beatport_chart", name: n.title, artist: n.artist, weight: n.strength, reason: chartReason(n) }));
 }
 
+/** Same recording: same song and the same remix (or none), whatever the edit ("Extended Mix", "Radio Edit"). */
+const sameRecording = (a: string, b: string) => foldText(cleanTitle(a)) === foldText(cleanTitle(b));
+
 /**
- * Swap each pick for its canonical Beatport release when known: title with
- * mix, label, link, and Beatport's BPM/key — dropping a pick whose Beatport
- * key or BPM no longer mixes (in bridge mode, cleanly on both hops).
+ * `pick` as its canonical Beatport release: title with mix, label, link, and
+ * Beatport's BPM/key, regraded. Null, with a note, when Beatport's key or BPM
+ * no longer mixes (in bridge mode, cleanly on both hops) or under the bar.
  */
-async function applyBeatportReleases(run: Run, notes: string[], defer?: Defer): Promise<void> {
-  if (run.picks.length === 0) return;
-  const releases = await run.providers
-    .beatportReleases(run.picks.map((p) => ({ title: p.name, artist: p.artist })), { defer })
-    .catch(() => new Map<string, BeatportRelease>());
-  run.picks = run.picks.flatMap((pick) => {
-    const release = releases.get(trackKey(pick.name, pick.artist));
-    if (!release) return [pick];
-    const key = beatportKey(release.key) ?? parseMusicalKeyString(pick.camelot);
-    const bpm = release.bpm ?? pick.bpm;
-    // Beatport's tempo may differ a little from the analysed one, so the seed hop gets the wide
-    // window, except in a bridge, whose tempo window is part of what it promises.
-    if (!key || mixProblem(run, key, bpm, run.target ? MAX_BPM_GAP : MAX_BPM_GAP_WIDE)) {
-      notes.push(`Left out “${pick.name}”: Beatport lists it at ${bpm} BPM in ${key?.label ?? pick.camelot}.`);
-      return [];
+function asRelease(run: Run, pick: Graded, release: BeatportRelease, notes: string[]): Graded | null {
+  const key = beatportKey(release.key) ?? parseMusicalKeyString(pick.camelot);
+  const bpm = release.bpm ?? pick.bpm;
+  const quality = key && !mixProblem(run, key, bpm, seedGap(run)) ? pick.regrade(key, bpm) : null;
+  if (!key || quality == null) {
+    notes.push(`Left out “${pick.name}”: Beatport lists it at ${bpm} BPM in ${key?.label ?? pick.camelot}.`);
+    return null;
+  }
+  return {
+    ...pick,
+    name: releaseTitle(release),
+    artist: release.artists.join(", "),
+    bpm,
+    camelot: key.label,
+    compatibility: getKeyCompatibility(run.seedKey, key),
+    label: release.label,
+    links: { ...pick.links, beatport: release.url },
+    score: Math.round(Math.min(1, quality) * 1000) / 1000,
+    quality,
+  };
+}
+
+/**
+ * The best `want` passing picks, each as its Beatport release when one is
+ * known for that recording (`asRelease`). Releases are looked up only for
+ * picks about to be shown; one Beatport rules out gives way to the next best.
+ */
+async function releasedPicks(run: Run, want: number, notes: string[], defer?: Defer): Promise<NextTrackPick[]> {
+  const ranked = [...run.passing].sort((a, b) => b.quality - a.quality);
+  const kept: Graded[] = [];
+  for (let next = 0; kept.length < want && next < ranked.length; ) {
+    const batch = ranked.slice(next, (next += want - kept.length));
+    const releases = await run.providers
+      .beatportReleases(batch.map((p) => ({ title: p.name, artist: p.artist })), { defer })
+      .catch(() => new Map<string, BeatportRelease>());
+    for (const pick of batch) {
+      const release = releases.get(trackKey(pick.name, pick.artist));
+      const swapped = release && sameRecording(pick.name, releaseTitle(release)) ? asRelease(run, pick, release, notes) : pick;
+      if (swapped) kept.push(swapped);
     }
-    return [
-      {
-        ...pick,
-        name: releaseTitle(release),
-        artist: release.artists.join(", "),
-        bpm,
-        camelot: key.label,
-        compatibility: getKeyCompatibility(run.seedKey, key),
-        label: release.label,
-        links: { ...pick.links, beatport: release.url },
-      },
-    ];
-  });
+  }
+  return kept.sort((a, b) => b.quality - a.quality).map(shown);
 }
 
 function fromPlaylists(
@@ -974,11 +1004,7 @@ export async function recommendNextTracks(seed: NextTrackSeed, options: NextTrac
   }
 
   await verify(run, interleave(mergeCandidates(lists)));
-  run.picks = run.passing
-    .sort((a, b) => b.quality - a.quality)
-    .slice(0, count)
-    .map(({ quality: _quality, ...pick }) => pick);
-  await applyBeatportReleases(run, notes, defer);
+  run.picks = await releasedPicks(run, count, notes, defer);
   await fillArtwork(run);
   if (run.picks.length > 0 && run.picks.length < count && run.rejected > 0) {
     notes.push(`Only ${run.picks.length} track${run.picks.length === 1 ? "" : "s"} met the bar for style, key and BPM.`);
@@ -1040,6 +1066,6 @@ export async function gradeTracks(
   const picks = graded
     .sort((a, b) => b.quality - a.quality)
     .slice(0, run.count)
-    .map(({ quality: _quality, ...pick }) => pick);
+    .map(shown);
   return { picks, dropped };
 }
