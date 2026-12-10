@@ -274,6 +274,17 @@ describe("app call chains", () => {
     expect(bad.error?.code).toBe("42P10");
   });
 
+  it("upserts check NOT NULL on the proposed row before ON CONFLICT, like Postgres", async () => {
+    const gig = ok(await db.from("gigs").insert({ client_id: A, name: "Gig" }).select("id").single()) as { id: string };
+    const row = ok(
+      await db.from("gig_pool_tracks").insert({ client_id: A, gig_id: gig.id, spotify_id: "sp-a", title: "a", artist: "Artist", position: 0 }).select("id").single()
+    ) as { id: string };
+    // The row exists, but the proposed row leaves out gig_id, title and artist: Postgres refuses before it looks for the conflict.
+    const partial = await db.from("gig_pool_tracks").upsert({ id: row.id, client_id: A, position: 5 });
+    expect(partial.error).toMatchObject({ code: "23502" });
+    expect(ok(await db.from("gig_pool_tracks").select("position").eq("id", row.id).single())).toEqual({ position: 0 });
+  });
+
   it("features route: ilike + not(match) + not(is) + limit", async () => {
     await db
       .from("tracks_cache")

@@ -1,6 +1,6 @@
 # Release plan: open PRs, merge order, migrations and env vars
 
-Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `180000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
+Written 2026-12-10 00:05 UTC, updated 2026-12-10 for migrations `100000` – `180000`, and `main`'s `20261210000000`. Use it top to bottom. Each merge to `main` deploys to production, and the code on `main` expects its migrations, so **apply a PR's migrations in Supabase before merging that PR**. Every DB-backed feature shows a "needs the database update" state instead of failing when its tables are missing.
 
 ## Where things stand
 
@@ -52,6 +52,7 @@ Never touch `sf7x7_*` tables; none of these files do.
 7. `20261209030500_dig_research_state.sql`
 8. `20261209050000_gig_feed.sql` (phases 10–18, #18)
 9. `20261209060000_venues.sql` (phases 10–18, #19)
+9a. `20261210000000_dig_renumber.sql` (Kdog128/MixInKey#91, on `main` since 2026-12-10). Adds `dig_renumber()`, so a pool or bench reorder is one statement. Until it's applied, reorders fall back to one update per row.
 
 **B. Before merging Kdog128/MixInKey#31:**
 
@@ -101,9 +102,9 @@ Results:
 
 | Run | Result |
 | --- | --- |
-| Version order (empty DB + inferred production schema) | **409 / 409 passed** (25 files, re-run after the 180000 change) |
-| The real apply order: A, then C (already on `main`), then B | **409 / 409 passed** |
-| Re-run: the same, then all 15 of #31's files a second time (owner rule: every migration must be safe to run again) | **409 / 409 passed**; the release agent's #100 guards the files already on `main` |
+| Version order (empty DB + inferred production schema) | **417 / 417 passed** (26 files, incl. `main`'s `dig_renumber`) |
+| The real apply order: A, then C (already on `main`), then B | **417 / 417 passed** |
+| Re-run: the same, then all 15 of #31's files and `dig_renumber` a second time (owner rule: every migration must be safe to run again) | **417 / 417 passed**; the release agent's #100 guards the files already on `main` |
 | On a completely empty database (no production tables) | Fails at `020000_cycle_gigs` (`setlists` doesn't exist), as expected: these migrations extend production's existing tables. |
 
 **Not verified against the real production schema.** The VM has no Supabase credentials, and the live site doesn't ship the anon key, so I couldn't introspect production. To run the same check against the real schema (read-only, nothing applied to production):

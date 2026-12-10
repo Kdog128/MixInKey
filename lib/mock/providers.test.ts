@@ -74,6 +74,14 @@ describe("BPM/key providers agree with the catalog, including deliberate disagre
     expect(result.get(unknown.id)?.analysis).toBeNull();
   });
 
+  it("ReccoBeats splits more than 40 ids into batches the API accepts", async () => {
+    const ids = MOCK_TRACKS.filter((t) => !t.missing.has("reccobeats")).slice(0, 45).map((t) => t.id);
+    expect(ids).toHaveLength(45);
+    const result = await fetchReccoBeatsBySpotifyIds(ids);
+    expect(result.size).toBe(45);
+    for (const id of ids) expect(result.get(id)?.popularity).toBe(MOCK_TRACKS.find((t) => t.id === id)!.popularity);
+  });
+
   it("GetSongBPM parses ♯ keys and half-time tempos", async () => {
     const sharp = await fetchGetSongBpmData(input(track("Moss & Marble")));
     expect(sharp.analysis).toMatchObject({ bpm: 119, camelot: { label: "11A" } });
