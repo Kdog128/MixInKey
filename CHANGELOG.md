@@ -26,6 +26,8 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - 🔥/🧊 now move AI picks too, not just the engine's, by the styles you lean into or away from as well as by song and artist.
 - A 🧊 on one release of a song (say the Extended Mix) is no longer outranked by an older 🔥 on another release of it.
 - If a 🔥/🧊 can't be fully saved, none of it is, so trying again saves it properly instead of leaving your taste out of step with your reactions.
+- Taking back 🔥/🧊 leaves your taste where it was, even for an artist you'd already 🔥'd past the maximum. Six 🔥 and six take-backs used to leave the artist marked down.
+- 🔥 (or 🧊) again on a release whose other release you reacted to differently since now counts as your latest word on the song. It used to keep the newer reaction on the other release.
 - A 🔥 sent twice at once (a double tap, two tabs) counts once, so taking it back leaves nothing behind. Changes to one track's reaction now save one at a time. Needs the new `recs_reaction_locks` migration; without it, reactions save as before.
 
 ### Recs lab and golden set (recs part 5)

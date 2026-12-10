@@ -16,7 +16,7 @@
  * Used by `/api/taste`, the research prompts (`prompts.ts`), ranking
  * (`rank.ts`) and the brief cache (`tasteFingerprint`). Key exports: `QUIZ`,
  * `QuizAnswers`, `quizAnswersSchema`, `LearnedSignals`, `emptyLearned`,
- * `readLearned`, `learnFromReaction`, `tasteFragments`, `tasteWeights`,
+ * `readLearned`, `learnFromReaction`, `MAX_SCORE`, `tasteFragments`, `tasteWeights`,
  * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`,
  * `tasteBody`.
  */
@@ -62,7 +62,8 @@ export interface LearnedSignals {
 
 export const emptyLearned = (): LearnedSignals => ({ artists: {}, styles: {}, notes: [] });
 
-const MAX_SCORE = 5;
+/** Learned scores stay within ± this. */
+export const MAX_SCORE = 5;
 const MAX_NOTES = 30;
 const STYLES_PER_REACTION = 3;
 
