@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerformLogEvent } from "@/lib/perform/model";
-import { enqueue, flushOutbox, OUTBOX_KEY, pendingCount, readOutbox, writeOutbox, type Outbox, type Send, type SendResult } from "@/lib/perform/outbox";
+import { browserOutboxStore, enqueue, flushOutbox, OUTBOX_KEY, pendingCount, readOutbox, writeOutbox, type Outbox, type Send, type SendResult } from "@/lib/perform/outbox";
 
 const SESSION = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -178,5 +178,32 @@ describe("outbox", () => {
     });
     expect(await flushOutbox(store, send)).toBe("saved");
     expect(calls).toEqual([`POST /api/perform/sessions/${SESSION}/events ×1`, `POST /api/perform/sessions/${SESSION}/events ×1`]);
+  });
+});
+
+describe("browserOutboxStore", () => {
+  const blocked = () => {
+    throw new DOMException("The operation is insecure.", "SecurityError");
+  };
+
+  it("keeps the log in memory when the browser blocks storage, so Perform mode still logs and uploads it", async () => {
+    const store = browserOutboxStore(blocked);
+    expect(store.read()).toEqual({});
+    store.write(enqueue(store.read(), SESSION, { create, events: [event(1)] }));
+    expect(pendingCount(store.read())).toBe(2);
+
+    const { calls, send } = api();
+    expect(await flushOutbox(store, send)).toBe("saved");
+    expect(calls).toEqual(["POST /api/perform/sessions", `POST /api/perform/sessions/${SESSION}/events ×1`]);
+    expect(store.read()).toEqual({});
+  });
+
+  it("uses the browser's storage when it's there", () => {
+    const stored = new Map<string, string>();
+    const storage = { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v), removeItem: (k: string) => void stored.delete(k) };
+    const store = browserOutboxStore(() => storage);
+    store.write(enqueue({}, SESSION, { events: [event(1)] }));
+    expect(readOutbox(storage)[SESSION].events).toHaveLength(1);
+    expect(stored.has(OUTBOX_KEY)).toBe(true);
   });
 });
