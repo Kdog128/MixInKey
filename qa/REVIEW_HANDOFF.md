@@ -21,10 +21,10 @@ How to pick up the Dec 8–9 correctness review if this agent stops. Log: `qa/RE
 
 ## Next action
 
-All 26 fix PRs are marked ready to merge; nothing is waiting on this agent. If the owner merges and new CI or review comments arrive on a fix PR, fix them on its branch (new commit, never force-push) and re-post "ready to merge" once Macroscope is clean (`/home/murmur/review-tools/ready.py <n>` refuses unless the check passed).
+All 39 open fix PRs (`murmur/review-fix-*`; none merged yet) are marked ready to merge; nothing is waiting on this agent. If the owner merges and new CI or review comments arrive on a fix PR, fix them on its branch (new commit, never force-push) and re-post "ready to merge" once Macroscope is clean (`/home/murmur/review-tools/ready.py <n>` refuses unless the check passed).
 
 Backlog, by priority:
 1. The account/OAuth findings on Kdog128/MixInKey#31 (`pr31-*`) must be fixed before that rescue merges.
 2. `plan-3-3` (unmatched Rekordbox rows lost on Save) needs a `setlist_tracks` migration; it's on #31.
-3. The 3 follow-ups (`api-own-2-f1`, `perform-5-4-f1`, `-f2`) and the 32 deferred Mediums in `qa/CODE_REVIEW.md`; the races among them need unique or partial indexes (migrations).
+3. The 3 follow-ups (`api-own-2-f1`, `perform-5-4-f1`, `-f2`) and the 18 open Mediums in `qa/CODE_REVIEW.md`; the races among them need unique or partial indexes (migrations).
 4. Tests and mock fixtures were never sent to Macroscope (about 20k lines); review them if wanted (about $25 more at $0.05/KB).
