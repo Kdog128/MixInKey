@@ -150,6 +150,8 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
         ...best,
         ...(Object.keys(links).length > 0 ? { links } : {}),
         ...(best.label == null && same && other.label ? { label: other.label } : {}),
+        // "New this week" is about a release: it carries over only from a copy of the same Spotify release.
+        ...(other.new_this_week && best.spotify_id === other.spotify_id ? { new_this_week: true } : {}),
         sources: credit(best.source, [...known.sources, ...pick.sources]),
         repeats: known.repeats + 1,
       };

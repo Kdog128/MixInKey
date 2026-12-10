@@ -16,6 +16,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 #### Fixed
 
+- A new release that the AI also picked keeps its **New this week** chip. AI picks get the chip themselves too, when their tools saw the release date.
 - **New this week** finds new releases on Spotify's Personal tier too. Spotify's new-releases feed isn't available there, so What's Next now searches Track 2's artists (and a few similar ones) for albums released in the last two weeks instead.
 
 ### Variety in What's Next (recs part 10)

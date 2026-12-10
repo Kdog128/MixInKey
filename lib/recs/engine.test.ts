@@ -376,6 +376,28 @@ describe("getRecommendations", () => {
     expect(result.tracks.map((t) => t.spotify_id)).not.toContain("ai-hold-the-floor");
   });
 
+  it("next: an AI copy of a new release that outscores the engine's keeps its New this week chip", async () => {
+    const seed = seedOf(TRACK_2.id);
+    const plain = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR } }, options);
+    const fresh = plain.tracks.find((t) => t.new_this_week)!;
+    expect(fresh).toBeDefined();
+    // The AI found the same release with no release date, and scored it higher.
+    const { new_this_week: _flag, ...unflagged } = fresh;
+    const pick = { ...unflagged, source: "agent" as const, sources: ["agent" as const], reason: "Claude likes it", score: 1, confidence: 0.9 };
+    const request = {
+      seeds: [{ spotify_id: seed.spotify_id, name: seed.name!, artist: seed.artist!, camelot: seed.camelot, bpm: seed.bpm }],
+      paired_with: PAIR,
+      count: 3,
+    };
+    const config = agentConfig();
+    await writeCachedResult(agentCacheKey(request, config.model), { status: "ok", picks: [pick], dropped: [], tool_calls: 0, tokens: { input: 0, output: 0 }, model: config.model }, config.cacheTtlMs);
+    const merged = (await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR } }, options)).tracks.find(
+      (t) => t.spotify_id === fresh.spotify_id
+    )!;
+    expect(merged).toMatchObject({ source: "agent", new_this_week: true });
+    expect(merged.sources).toContain(fresh.source);
+  });
+
   it("bench: never offers another release of one of the seeds", async () => {
     const radioEdit = { spotify_id: "static-bloom-radio", name: "Static Bloom (Radio Edit)", artist: "Kilo Harbor", camelot: "9A", bpm: 126, album: "Static Bloom", release_date: "2026-01-01" };
     const result = await getRecommendations({ mode: "bench", seeds: [radioEdit, seedOf(TRACK_2.id)], count: 6 }, options);

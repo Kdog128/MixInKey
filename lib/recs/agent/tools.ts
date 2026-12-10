@@ -25,6 +25,8 @@ export interface LedgerTrack {
   album: string | null;
   /** Spotify's 0–100, when the tool saw it: the popularity slider scores by it. */
   popularity?: number;
+  /** Spotify's release date, when the tool saw it: "New this week" goes by it. */
+  release_date?: string | null;
 }
 
 /** What the tools returned during one run. */
@@ -33,9 +35,14 @@ export class ToolLedger {
   readonly analyses = new Map<string, { bpm: number; camelot: CamelotKey }>();
 
   noteTrack(track: LedgerTrack): void {
-    // A tool that didn't see the album or popularity keeps what an earlier one did.
+    // A tool that didn't see the album, popularity or release date keeps what an earlier one did.
     const known = this.tracks.get(track.spotify_id);
-    this.tracks.set(track.spotify_id, { ...track, album: track.album ?? known?.album ?? null, popularity: track.popularity ?? known?.popularity });
+    this.tracks.set(track.spotify_id, {
+      ...track,
+      album: track.album ?? known?.album ?? null,
+      popularity: track.popularity ?? known?.popularity,
+      release_date: track.release_date ?? known?.release_date,
+    });
   }
 
   noteAnalysis(spotifyId: string, analysis: TrackAnalysis): void {
@@ -151,7 +158,8 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
         results: tracks.map((query, i) => {
           const track = found[i];
           if (!track) return { query, found: false };
-          ledger.noteTrack({ spotify_id: track.id, name: track.name, artist: track.artist, image: track.image, album: track.album, popularity: track.popularity });
+          const { id, name, artist, image, album, popularity, release_date } = track;
+          ledger.noteTrack({ spotify_id: id, name, artist, image, album, popularity, release_date });
           return {
             query,
             found: true,
@@ -209,8 +217,8 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
       const ranked = rankCooccurrence(playlists, [{ title, artist }]).slice(0, limit);
       for (const t of ranked) {
         if (t.spotify) {
-          const { id, name, artist, image, album, popularity } = t.spotify;
-          ledger.noteTrack({ spotify_id: id, name, artist, image, album, popularity });
+          const { id, name, artist, image, album, popularity, release_date } = t.spotify;
+          ledger.noteTrack({ spotify_id: id, name, artist, image, album, popularity, release_date });
         }
       }
       return {

@@ -149,7 +149,15 @@ export async function verifyPicks(
     confidence.set(pick.spotify_id, pick.confidence);
     return [
       {
-        track: { id: track.spotify_id, name: track.name, artist: track.artist, image: track.image, album: track.album, popularity: track.popularity },
+        track: {
+          id: track.spotify_id,
+          name: track.name,
+          artist: track.artist,
+          image: track.image,
+          album: track.album,
+          popularity: track.popularity,
+          release_date: track.release_date,
+        },
         analysis,
         reason: pick.reason.trim().slice(0, 140),
         weight: pick.confidence,

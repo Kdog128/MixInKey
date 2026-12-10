@@ -93,6 +93,21 @@ describe("runAgent (scripted Claude, real tools and verification)", () => {
     expect(shared.some((id) => big.get(id)! > deep.get(id)!)).toBe(true);
   });
 
+  it("flags a pick released this week, from the release date the tools saw", async () => {
+    const lastWeek = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+    const providers = {
+      ...mockProviders,
+      searchTrack: async (title: string, artist: string) => {
+        const track = await mockProviders.searchTrack(title, artist);
+        return track && { ...track, release_date: lastWeek };
+      },
+    };
+    const outcome = await runAgent({ ...REQUEST, count: 10 }, { providers });
+    expect(outcome.picks.some((p) => p.new_this_week)).toBe(true);
+    const plain = await runAgent({ ...REQUEST, count: 10 }, { providers: mockProviders });
+    expect(plain.picks.some((p) => p.new_this_week)).toBe(false);
+  });
+
   it("stops calling tools at the budget and still submits", async () => {
     const config = { ...agentConfig(), maxToolCalls: 2 };
     const outcome = await runAgent(REQUEST, { providers: mockProviders, config });
