@@ -1,6 +1,6 @@
 # Code review report: Dec 8–9 merges
 
-About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 243 are real and 5 are not. Every real Critical and High is either fixed in one of 26 small PRs into `main` or handed to the agent whose PR changes that code. **Macroscope spend: $123.75** ($106.06 for the area reviews, $17.69 for reviewing the fixes).
+About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 243 are real and 5 are not. Every real Critical and High is either fixed in one of 26 small PRs into `main`, all now marked ready to merge, or handed to the agent whose PR changes that code. **Macroscope spend: $133.82** ($106.06 for the area reviews, $21.02 for reviewing the fixes, $6.74 for the report PR).
 
 Triage of every finding: `qa/CODE_REVIEW.md`. How the review was run: `qa/REVIEW_LOG.md`. How to pick it up: `qa/REVIEW_HANDOFF.md`.
 
@@ -18,15 +18,16 @@ Triage of every finding: `qa/CODE_REVIEW.md`. How the review was run: `qa/REVIEW
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Macroscope's own rating | 4 | 59 | 97 | 32 | 40 | 232 |
 | Our rating, real | 2 | 14 | 74 | 153 | — | 243 |
+| Follow-ups Macroscope found in the fix PRs | — | — | — | 3 | — | 3 |
 | Our rating, dismissed | — | — | — | 5 | — | 5 |
 
 "No severity given": Macroscope found 40 issues it never posted as comments. Kdog128/MixInKey#39 and #43 hit "failed to post", #48 hit its comment limit, and #42 marked one "out of scope". They sit only in the check runs' details. I parsed them from there instead of paying for a second review.
 
-Our ratings run lower than Macroscope's. It called many narrow races and UI edge cases High; we keep High for lost data, a broken main flow, a cost leak or a security weakness. Our "real" counts include the 16 findings from reading the code: 10 on `main` and 6 in Kdog128/MixInKey#31.
+Our ratings run lower than Macroscope's. It called many narrow races and UI edge cases High; we keep High for lost data, a broken main flow, a cost leak or a security weakness. Our "real" counts include the 16 findings from reading the code: 10 on `main` and 6 in Kdog128/MixInKey#31. The 3 follow-ups are narrow races that Macroscope found in the new code of #79 and #80, after two review rounds each. They're narrower than what `main` does today, so they're listed as open (`*-f1`, `-f2`) rather than blocking those fixes.
 
 ## What was fixed
 
-26 PRs into `main` fix 48 findings: both Criticals, 12 Highs and 34 Mediums. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. "Ready to merge" means its latest review came back clean.
+26 PRs into `main` fix 48 findings: both Criticals, 12 Highs and 34 Mediums. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the 3 narrower follow-ups above, answered on the PR. All 26 are marked ready to merge. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
 
 | PR | Fixes | What |
 | --- | --- | --- |
@@ -95,14 +96,15 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 2. **The visitor id is the only credential.** `x-client-id` is a self-minted UUID with no secret behind it. RLS checks the same header, and `readVisitorClientId` also accepts `?client_id=` in URLs, where ids end up in logs and referrers. Anyone who learns an id has that visitor's data. Accounts (#31) are meant to fix this, which is why risk 1 matters.
 3. **Shared data anyone can write.** `/api/tracks/essentia` (older than this run) lets any caller store a BPM/key for any Spotify id in the shared cache that every visitor reads. #79 stops metadata overwrites but not readings. Pasted tracklists (#75) are also still shared by everyone, by design. Whether they should be is a product call.
 4. **Concurrency the database doesn't enforce.** Nothing stops two active research runs per gig (`dig-1-9`), and pool capacity (`dig-2-*`) and guest-request dedupe and caps (`perform-3-h8`, `h9`) are all check-then-write. Most of the review's race fixes use `updated_at` compare-and-swap in app code. The remaining ones need unique or partial indexes, which are migrations. They're deferred and listed in `qa/CODE_REVIEW.md`.
-5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 169 real findings remain open (32 Medium, 137 Low), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
+5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 172 real findings remain open (32 Medium, 140 Low, including the 3 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
 
 ## Spend
 
 | What | Reviews | KB billed | $ |
 | --- | ---: | ---: | ---: |
 | 22 area review PRs | 22 | 2,120.4 | 106.06 |
-| 26 fix PRs, every push re-reviewed | 36 | 353.8 | 17.69 |
-| **Total** | **58** | **2,474.2** | **123.75** |
+| 26 fix PRs, every push re-reviewed | 41 | 420.5 | 21.02 |
+| Report PR Kdog128/MixInKey#99 (first review) | 1 | 134.7 | 6.74 |
+| **Total** | **64** | **2,675.6** | **133.82** |
 
-All reviews ran in Balanced mode at $0.05/KB, with a $0.50 minimum per review. Each check run's "Billed Total" line gives the actual figure. Macroscope reviewed every PR on its own once the limit was raised, so I posted no `@macroscope-app review this PR` comments: on a PR it had already reviewed, a manual trigger would have billed a second review. Fix PRs that are still being revised after review comments will add about $0.50 per push.
+All reviews ran in Balanced mode at $0.05/KB, with a $0.50 minimum per review. Each check run's "Billed Total" line gives the actual figure. Macroscope reviewed every PR on its own once the limit was raised, so I posted no `@macroscope-app review this PR` comments: on a PR it had already reviewed, a manual trigger would have billed a second review. Further pushes are billed only on the change since the last review, with the same $0.50 minimum.

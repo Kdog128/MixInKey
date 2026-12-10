@@ -5,9 +5,9 @@ How to pick up the Dec 8–9 correctness review if this agent stops. Log: `qa/RE
 ## State
 
 - Base: `review/base` = `7b8a93d`. Reviewed `main`: `525930c`.
-- Review PRs (draft, review-only, never merge): Kdog128/MixInKey#36, #38–#49, #51–#59. One per area part; the part → files mapping is in the log's scope entry. Triage is done; they're closed at the end of the run.
+- Review PRs (draft, review-only, never merged): Kdog128/MixInKey#36, #38–#49, #51–#59. One per area part; the part → files mapping is in the log's scope entry. **Closed** at 01:05Z; their branches `review/*` and `review/base` are left in place, since the triage links point at their comments.
 - Macroscope reviews each PR automatically. Don't comment `@macroscope-app review this PR` on a PR it has already reviewed: that bills again.
-- Triage: `qa/CODE_REVIEW.md` (248 rows, generated). Report: `qa/CODE_REVIEW_REPORT.md`.
+- Triage: `qa/CODE_REVIEW.md` (251 rows, generated from `/home/murmur/review-tools/triage-*.jsonl` by `gen_review.py`). Report: `qa/CODE_REVIEW_REPORT.md`. Both are in the report PR Kdog128/MixInKey#99.
 - Fix PRs into `main` (branches `murmur/review-fix-*`): Kdog128/MixInKey#62, #63, #70–#89, #91, #92, #94, #95. "Ready to merge" is posted once the latest Macroscope review is clean. #88 is stacked on #73: merge #73 first. #62 and Kdog128/MixInKey#64 are the same fix: merge one.
 - Sent elsewhere: account/OAuth + `plan-3-3` → Kdog128/MixInKey#31; `lib/recs` ranking → Kdog128/MixInKey#65.
 - Migrations for the owner (never apply them yourself): `20261210000000_dig_renumber.sql` (Kdog128/MixInKey#91). #63 and #71 rely on the existing `20261209030000_recs_research.sql` being applied (fail safe without it).
@@ -21,6 +21,10 @@ How to pick up the Dec 8–9 correctness review if this agent stops. Log: `qa/RE
 
 ## Next action
 
-1. For fix PRs still in a Macroscope round (#75, #79, #80, #83, #85, #88, #91, #92, #94, #95): when the latest review is clean, post "ready to merge" (`/home/murmur/review-tools/ready.py <n>` does it and refuses unless the check passed). If it only finds narrower edge cases than `main`'s behaviour, reply on the comment and post ready anyway, saying so.
-2. Re-run the spend total over all review and fix PRs (`spend.py <prs…>`) and update the report's Spend section.
-3. The deferred rows in `qa/CODE_REVIEW.md` (32 Medium, 137 Low) are the backlog; the report's top-5 risks are the ones to schedule.
+All 26 fix PRs are marked ready to merge; nothing is waiting on this agent. If the owner merges and new CI or review comments arrive on a fix PR, fix them on its branch (new commit, never force-push) and re-post "ready to merge" once Macroscope is clean (`/home/murmur/review-tools/ready.py <n>` refuses unless the check passed).
+
+Backlog, by priority:
+1. The account/OAuth findings on Kdog128/MixInKey#31 (`pr31-*`) must be fixed before that rescue merges.
+2. `plan-3-3` (unmatched Rekordbox rows lost on Save) needs a `setlist_tracks` migration; it's on #31.
+3. The 3 follow-ups (`api-own-2-f1`, `perform-5-4-f1`, `-f2`) and the 32 deferred Mediums in `qa/CODE_REVIEW.md`; the races among them need unique or partial indexes (migrations).
+4. Tests and mock fixtures were never sent to Macroscope (about 20k lines); review them if wanted (about $25 more at $0.05/KB).
