@@ -41,6 +41,12 @@ async function performWith(key, visuals) {
   await context.addInitScript((v) => {
     if (!localStorage.getItem("mixinkey:perform-visuals")) localStorage.setItem("mixinkey:perform-visuals", JSON.stringify(v));
   }, { placement: "panel", preset: "wheel", source: "clock", safe: true, showTrack: false, ...visuals });
+  // Count microphone opens.
+  await context.addInitScript(() => {
+    window.__micOpens = 0;
+    const open = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+    if (open) navigator.mediaDevices.getUserMedia = (c) => (window.__micOpens++, open(c));
+  });
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto("/perform");
@@ -147,6 +153,13 @@ test("microphone / line-in (Chromium's fake capture playing a 122 BPM groove): l
     await page.getByRole("combobox", { name: "Input" }).waitFor();
     // The groove is 122 BPM; the track is listed at 130 — the audio wins, in tempo too (steady kicks re-tempo the clock).
     await stats(page, { audio: "true", beatSource: "audio", bpm: "~122" }, 30000);
+
+    // The next track doesn't reopen the microphone (only a preview source follows the track).
+    const opens = await page.evaluate(() => window.__micOpens);
+    await page.getByRole("button", { name: "Close the panel" }).click();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1500)));
+    assert.equal(await page.evaluate(() => window.__micOpens), opens);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
