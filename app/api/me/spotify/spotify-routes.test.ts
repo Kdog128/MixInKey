@@ -102,7 +102,7 @@ describe("Spotify sign-in (PKCE, mock mode)", () => {
     expect(evil.status).toBe(400);
   });
 
-  it("refreshes an expiring token and rewrites the cookie; a revoked refresh token disconnects", async () => {
+  it("refreshes an expiring token and rewrites the cookie; a refused refresh leaves the cookie alone and reads as not connected", async () => {
     await connect();
     const before = session();
     jar.set("mik_spotify", seal({ ...before, tokens: { ...before.tokens, expires_at: Date.now() + 10_000 } }, SECRET));
@@ -110,9 +110,15 @@ describe("Spotify sign-in (PKCE, mock mode)", () => {
     expect(token).toMatch(/^mock-user-/);
     expect(token).not.toBe(before.tokens.access_token);
     expect(session().tokens.expires_at).toBeGreaterThan(Date.now() + 3_000_000);
-    jar.set("mik_spotify", seal({ ...before, tokens: { ...before.tokens, refresh_token: "revoked", expires_at: 0 } }, SECRET));
+    // Refused (rotated by a parallel refresh on another instance, or revoked): no token for this request,
+    // and no Set-Cookie that could overwrite the winner's fresh cookie.
+    const stale = seal({ ...before, tokens: { ...before.tokens, refresh_token: "revoked", expires_at: 0 } }, SECRET);
+    jar.set("mik_spotify", stale);
     expect(await getUserAccessToken()).toBeNull();
-    expect(jar.has("mik_spotify")).toBe(false);
+    expect(jar.get("mik_spotify")).toBe(stale);
+    expect((await (await status()).json()).connected).toBe(false);
+    await connect(); // reconnecting replaces it
+    expect((await (await status()).json()).connected).toBe(true);
   });
 
   it("disconnects", async () => {

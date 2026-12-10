@@ -11,7 +11,8 @@
  * `/api/auth` for 10 minutes. The session cookie lives 180 days (Spotify's
  * refresh tokens expire 6 months after the first authorization); the access
  * token inside is refreshed a minute before it runs out. Concurrent refreshes
- * on one server instance share one request.
+ * on one server instance share one request; one refused across instances
+ * never clears the cookie (see `userAccess`).
  *
  * Used by the auth routes, `lib/spotify-user.ts` and the recs engine's What's
  * Next (`getUserAccessToken`). Key exports: `beginLogin`, `completeLogin`,
@@ -130,25 +131,35 @@ function sharedRefresh(tokens: SpotifyTokens, clientId: string): Promise<Spotify
   return pending;
 }
 
+type Access = { status: "ok"; token: string } | { status: "none" | "rejected" | "unreachable" };
+
 /**
- * A live user access token, refreshed (and the cookie rewritten) when it's
- * within a minute of expiring; null when not connected. A refresh token
- * Spotify rejects ends the session; any other failure keeps it for a retry.
+ * The session's access token, refreshed (and the cookie rewritten) when it's
+ * within a minute of expiring. A refresh token Spotify rejects answers
+ * `rejected` but leaves the cookie alone: Spotify rotates refresh tokens, so
+ * when two requests refresh on different server instances one of them is
+ * refused, and clearing the cookie from that response could overwrite the
+ * one the winner just wrote. A session that's really revoked reads as not
+ * connected (`spotifyStatus`) until the DJ reconnects or disconnects.
  */
-export async function getUserAccessToken(): Promise<string | null> {
-  const config = spotifyOAuthConfig();
-  const session = await readSpotifySession(config);
-  if (!session) return null;
-  if (!needsRefresh(session.tokens)) return session.tokens.access_token;
+async function userAccess(config: SpotifyOAuthConfig, session: SpotifySession | null): Promise<Access> {
+  if (!session) return { status: "none" };
+  if (!needsRefresh(session.tokens)) return { status: "ok", token: session.tokens.access_token };
   try {
     const tokens = await sharedRefresh(session.tokens, config.clientId);
     await writeSession({ ...session, tokens }, config);
-    return tokens.access_token;
+    return { status: "ok", token: tokens.access_token };
   } catch (err) {
     console.warn("[spotify] Token refresh failed:", err instanceof Error ? err.message : String(err));
-    if (err instanceof SpotifyAuthError && err.code === "invalid_grant") await clearSpotifySession();
-    return null;
+    return { status: err instanceof SpotifyAuthError && err.code === "invalid_grant" ? "rejected" : "unreachable" };
   }
+}
+
+/** A live user access token (see `userAccess`), or null when not connected or the refresh failed. */
+export async function getUserAccessToken(): Promise<string | null> {
+  const config = spotifyOAuthConfig();
+  const access = await userAccess(config, await readSpotifySession(config));
+  return access.status === "ok" ? access.token : null;
 }
 
 /** Disconnect: forgets the session here (the DJ can also remove MixInKey at spotify.com/account/apps). */
@@ -173,10 +184,12 @@ export interface SpotifyStatus {
 export async function spotifyStatus(): Promise<SpotifyStatus> {
   const config = spotifyOAuthConfig();
   const session = await readSpotifySession(config);
+  // A refresh token Spotify rejected means it's no longer connected (the cookie stays; Connect replaces it).
+  const rejected = session != null && needsRefresh(session.tokens) && (await userAccess(config, session)).status === "rejected";
   return {
     enabled: config.enabled,
     missing: config.enabled ? config.missing : [],
-    connected: session != null,
+    connected: session != null && !rejected,
     user: session?.user ?? null,
     missing_scopes: session ? missingScopes(session.tokens.scope) : [],
     mock: config.enabled && config.mock,
