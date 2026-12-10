@@ -37,7 +37,7 @@ const BROAD = new Set([
 const FAMILIES: Array<[string, RegExp]> = [
   ["house", /\bhouse\b|\bchicago\b/],
   ["techno", /techno|\bminimal\b/],
-  ["garage", /garage|\bukg\b|2[ -]?step|bassline/],
+  ["garage", /garage(?! rock| punk)|\bukg\b|2[ -]?step|bassline/],
   ["afro", /\bafro/],
   ["disco", /disco|\bfunk/],
   ["trance", /trance/],
@@ -87,7 +87,9 @@ export function styleMatch(profile: StyleProfile, candidate: { artist: string; g
   const shared = credits.find((a) => seedArtists.has(foldText(a)));
   if (shared) return { score: 1, evidence: `Also by ${shared}`, label: `also by ${shared}` };
 
-  const similar = profile.similar.find((s) => credits.some((a) => foldText(a) === foldText(s.name)));
+  const similar = profile.similar
+    .filter((s) => credits.some((a) => foldText(a) === foldText(s.name)))
+    .reduce<StyleProfile["similar"][number] | undefined>((best, s) => (!best || (s.match ?? 0.5) > (best.match ?? 0.5) ? s : best), undefined);
   const artistScore = similar ? 0.5 + 0.5 * (similar.match ?? 0.5) : 0;
 
   const seedTags = specific(profile.genres);

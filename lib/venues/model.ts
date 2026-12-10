@@ -180,6 +180,11 @@ const overridesSchema = z
   })
   .partial()
   .strict()
+  // effectiveProfile uses a peak BPM override only as a pair, so one bound alone would be saved and then ignored.
+  .refine((p) => (p.peak_bpm_min == null) === (p.peak_bpm_max == null), {
+    message: "Set both ends of the peak BPM range, or neither",
+    path: ["peak_bpm_max"],
+  })
   .refine(
     (p) => p.peak_bpm_min == null || p.peak_bpm_max == null || p.peak_bpm_min <= p.peak_bpm_max,
     { message: "The peak BPM range runs low to high", path: ["peak_bpm_max"] }

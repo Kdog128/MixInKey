@@ -39,6 +39,13 @@ describe("frame governor", () => {
     expect(governor.level).toBe(0);
   });
 
+  it("steps down when every frame is slow, even a few a second", () => {
+    const governor = new FrameGovernor();
+    for (let i = 0; i < 10; i++) governor.push(300);
+    expect(governor.level).toBeGreaterThan(0);
+    expect(governor.stats().fps).toBeGreaterThan(0);
+  });
+
   it("ignores hidden-tab gaps", () => {
     const governor = new FrameGovernor();
     for (let i = 0; i < 20; i++) governor.push(2000);

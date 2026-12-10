@@ -74,6 +74,27 @@ describe("artists", () => {
 });
 
 describe("trackKey / foldText", () => {
+  it("drops a bracketed remix credit with a dash inside it whole", () => {
+    expect(cleanTitle("Song (Artist - Club Remix)", { dropRemix: true })).toBe("Song");
+    expect(trackKey("Static Bloom [Duskline - Club Remix]", "Kilo Harbor")).toBe(trackKey("Static Bloom", "Kilo Harbor"));
+    expect(cleanTitle("Song (Artist - Club Remix)")).toBe("Song (Artist - Club Remix)");
+  });
+
+  it("drops a remix credit wherever the remix word sits in it", () => {
+    // From the cache builder's panel: Padam Padam's own remix came back as a pick for Padam Padam.
+    expect(trackKey("Padam Padam (ABSOLUTE. Padam All Weekend Remix Edit)", "Kylie Minogue, ABSOLUTE.")).toBe(trackKey("Padam Padam", "Kylie Minogue"));
+    expect(trackKey("Static Bloom - Duskline Remix Edit", "Kilo Harbor")).toBe(trackKey("Static Bloom", "Kilo Harbor"));
+    expect(trackKey("Static Bloom [Duskline Remix Extended]", "Kilo Harbor")).toBe(trackKey("Static Bloom", "Kilo Harbor"));
+    // Kept when asked to, and words that only contain a remix word aren't credits.
+    expect(cleanTitle("Padam Padam (ABSOLUTE. Padam All Weekend Remix Edit)")).toBe("Padam Padam (ABSOLUTE. Padam All Weekend Remix Edit)");
+    expect(cleanTitle("Remixed Feelings (Live)", { dropRemix: true })).toBe("Remixed Feelings (Live)");
+  });
+
+  it("drops a dash-separated remix credit with a hyphen in the remixer's name", () => {
+    expect(trackKey("Static Bloom - Kilo-Harbor Remix", "Mara Vey")).toBe(trackKey("Static Bloom", "Mara Vey"));
+    expect(cleanTitle("Static Bloom - Kilo-Harbor Remix")).toBe("Static Bloom - Kilo-Harbor Remix");
+  });
+
   it("ignores case, quotes, accents and versions", () => {
     expect(trackKey("DON’T BELIEVE IT", "John Summit, Absolutely")).toBe(
       trackKey("Don't Believe It (Extended Mix)", "john summit")
