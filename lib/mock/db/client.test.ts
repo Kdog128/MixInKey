@@ -468,6 +468,11 @@ describe("DJ set cycle tables", () => {
       );
       expect(retaken).toMatchObject({ answers: { q1: "b" }, created_at: "2026-12-09T12:00:00.000Z", updated_at: "2026-12-09T13:00:00.000Z" });
 
+      // Two updates in the same millisecond still move it on, so a compare-and-swap on it sees both.
+      const again = ok(await db.from("taste_profiles").update({ answers: { q1: "a" } }).eq("client_id", A).select("updated_at").single());
+      const thrice = ok(await db.from("taste_profiles").update({ answers: { q1: "b" } }).eq("client_id", A).select("updated_at").single());
+      expect([again.updated_at, thrice.updated_at]).toEqual(["2026-12-09T13:00:00.001Z", "2026-12-09T13:00:00.002Z"]);
+
       const event = ok(await db.from("favorites").insert({ client_id: A, spotify_id: "f" }).select("*").single());
       const touched = ok(await db.from("favorites").update({ name: "n" }).eq("id", event.id).select("*").single());
       expect(touched).not.toHaveProperty("updated_at");
@@ -755,26 +760,33 @@ describe("rpc (research run claims)", () => {
 
   it("recs_record_reaction: saves a reaction and the taste together, only from a current read, like the migration", async () => {
     const save = (args: Record<string, unknown>) =>
-      db.rpc("recs_record_reaction", { p_client_id: A, p_spotify_id: "sp1", p_standing: [], p_row: null, p_learned: null, p_taste_updated_at: null, ...args });
-    const fire = { reaction: "fire", track_key: "t::a", title: "T", artist: "A", track: { applied: { artists: { a: 1 }, styles: {} } } };
+      db.rpc("recs_record_reaction", { p_client_id: A, p_spotify_id: "sp1", p_standing: [], p_row: null, p_learned: null, p_overflow: null, p_taste_updated_at: null, ...args });
+    const fire = { reaction: "fire", track_key: "t::a", title: "T", artist: "A", track: { genres: ["house"] } };
     const learned = { artists: { a: 1 }, styles: {}, notes: [] };
     const standing = async () => ok(await db.from("track_reactions").select("id, reaction, context, track").eq("client_id", A).eq("spotify_id", "sp1"));
-    const taste = async () => (await db.from("taste_profiles").select("learned, recs_overflow, updated_at").eq("client_id", A).maybeSingle()).data as Record<string, unknown> | null;
+    const taste = async () =>
+      (await db.from("taste_profiles").select("learned, recs_overflow, updated_at").eq("client_id", A).maybeSingle()).data as Record<string, unknown> | null;
 
     expect(ok(await save({ p_row: fire, p_learned: learned, p_overflow: { artists: { a: 2 }, styles: {} } }))).toBe(true);
     const [first] = await standing();
     expect(first).toMatchObject({ reaction: "fire", context: "recs", track: fire.track });
     const profile = (await taste())!;
-    expect(profile.learned).toEqual(learned);
-    expect(profile.recs_overflow).toEqual({ artists: { a: 2 }, styles: {} });
+    expect(profile).toMatchObject({ learned, recs_overflow: { artists: { a: 2 }, styles: {} } });
 
     // Worked out from a stale read: the rows or the taste moved on. Nothing changes.
     expect(await save({ p_row: fire, p_learned: learned })).toMatchObject({ data: false });
     expect(await save({ p_standing: [first.id], p_learned: {}, p_taste_updated_at: "2000-01-01T00:00:00.000Z" })).toMatchObject({ data: false });
     expect(await standing()).toHaveLength(1);
 
-    // Taking it back from a current read.
-    expect(ok(await save({ p_standing: [first.id], p_learned: { artists: {}, styles: {}, notes: [] }, p_taste_updated_at: profile.updated_at }))).toBe(true);
+    // Two saves from one read, in the same millisecond: the first moves the taste on, so the second is refused.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(String(profile.updated_at)) });
+    try {
+      expect(ok(await save({ p_standing: [first.id], p_learned: { artists: {}, styles: {}, notes: [] }, p_taste_updated_at: profile.updated_at }))).toBe(true);
+      // Another track's 🔥, worked out from the same taste: its rows are current, the taste isn't.
+      expect(await save({ p_learned: { artists: { a: 2 }, styles: {}, notes: [] }, p_taste_updated_at: profile.updated_at })).toMatchObject({ data: false });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(await standing()).toEqual([]);
     expect((await taste())!.learned).toEqual({ artists: {}, styles: {}, notes: [] });
   });
