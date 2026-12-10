@@ -54,6 +54,18 @@ describe("tieBreak", () => {
     expect([...tried]).toEqual(["getsongbpm"]);
   });
 
+  it("saves the SoundNet reservation before the paid call", async () => {
+    keys.soundnet = true;
+    const r = run();
+    let savedWith = -1;
+    r.opts.save = () => {
+      savedWith = r.state.usage.soundnet;
+    };
+    await tieBreak(r, track, split(), "house", 2026, new Set());
+    expect(savedWith).toBe(1);
+    expect(r.state.usage.paid).toHaveLength(1);
+  });
+
   it("leaves SoundNet untried once today's cap is spent", async () => {
     keys.soundnet = true;
     const r = run({ soundnetPerDay: 0 });

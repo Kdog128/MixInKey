@@ -56,7 +56,8 @@ export async function applyStaged(db: SupabaseClient, state: BuilderState, log: 
       if ((row[field] == null || (Array.isArray(row[field]) && !row[field]!.length)) && track[field] != null) Object.assign(patch, { [field]: track[field] });
     }
     if (withQuality && row.spotify_id === track.spotify_id) {
-      for (const column of QUALITY_COLUMNS) if (column !== "canonical_id") Object.assign(patch, { [column]: track[column] ?? null });
+      // Only replacement values: a missing reading leaves the production column as it is.
+      for (const column of QUALITY_COLUMNS) if (column !== "canonical_id" && track[column] != null) Object.assign(patch, { [column]: track[column] });
     }
     await patchTrack(db, row.spotify_id, patch);
     track.written = true;

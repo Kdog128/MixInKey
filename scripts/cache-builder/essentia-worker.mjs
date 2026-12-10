@@ -47,8 +47,8 @@ async function analyze({ url, profile }) {
 
 parentPort.on("message", async (job) => {
   try {
-    parentPort.postMessage({ id: job.id, ...(await analyze(job)) });
+    parentPort.postMessage(await analyze(job));
   } catch (err) {
-    parentPort.postMessage({ id: job.id, error: err instanceof Error ? err.message : "failed" });
+    parentPort.postMessage({ error: err instanceof Error ? err.message : "failed" });
   }
 });

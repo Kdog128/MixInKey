@@ -34,5 +34,7 @@ describe("ownRecord", () => {
     expect(ownRecord({ title: "Holidays (feat. Earth, Wind & Fire)", artists: ["Meghan Trainor", "Earth, Wind & Fire"] }, "Earth, Wind & Fire")).toBe(false);
     expect(ownRecord({ title: "Let's Go Dumb Crasy", artists: ["Big Boogie", "Earth, Wind & Fire"] }, "Earth, Wind & Fire")).toBe(false);
     expect(ownRecord({ title: "Bad Dreams - HUGEL Remix", artists: ["Teddy Swims", "HUGEL"] }, "HUGEL")).toBe(true);
+    expect(ownRecord({ title: "Despair", artists: ["Someone", "Air"] }, "Air")).toBe(false);
+    expect(ownRecord({ title: "Playground Love (Air Remix)", artists: ["Someone", "Air"] }, "Air")).toBe(true);
   });
 });

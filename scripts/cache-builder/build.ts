@@ -107,7 +107,12 @@ export async function tieBreak(run: Run, track: CatalogTrack, votes: Vote[], lan
     ["getsongbpm", has.getsongbpm, () => getSongBpmVote(track.title, artist)],
     [
       "soundnet",
-      () => !run.opts.dryRun && has.soundnet() && takeSoundNet(run.state, run.opts.caps, `${track.title} — ${artist}`),
+      () => {
+        if (run.opts.dryRun || !has.soundnet() || !takeSoundNet(run.state, run.opts.caps, `${track.title} — ${artist}`)) return false;
+        // Persist the reservation before the paid call, so a crash mid-request can't lose it and overrun the cap.
+        run.opts.save();
+        return true;
+      },
       () => soundNetVote(track.spotifyId),
     ],
   ];
@@ -151,7 +156,8 @@ async function analyzeTrack(
  */
 export function ownRecord(track: { title: string; artists: string[] }, artist: string): boolean {
   const name = foldText(artist);
-  return foldText(track.artists[0] ?? "") === name || foldText(cleanTitle(track.title)).includes(name);
+  // Whole words only: "Despair" isn't an "Air" remix.
+  return foldText(track.artists[0] ?? "") === name || ` ${foldText(cleanTitle(track.title))} `.includes(` ${name} `);
 }
 
 async function stageArtistTracks(run: Run, seed: SeedArtist, lane: LaneName, tags: string[], catalog: CatalogTrack[]): Promise<number> {
@@ -344,14 +350,16 @@ async function recheckSnapshot(run: Run): Promise<void> {
         bpm: c.confidence === "high" ? c.bpm : (row.bpm != null ? (foldBpm(row.bpm, lane) ?? row.bpm) : c.bpm),
         camelot_label: c.confidence === "high" ? c.camelot!.label : (row.camelot_label ?? c.camelot?.label ?? null),
         musical_key: c.confidence === "high" ? c.camelot!.musicalKey : (row.musical_key ?? c.camelot?.musicalKey ?? null),
+        source: c.confidence === "high" ? appSource(c) : row.source,
         artwork_url: row.artwork_url ?? deezer?.cover ?? null,
         release_date: row.release_date ?? deezer?.releaseDate ?? null,
-        isrc: track.isrc,
-        duration_ms: track.durationMs,
-        energy: f?.energy ?? null,
-        danceability: f?.danceability ?? null,
-        instrumental: f?.instrumentalness != null ? f.instrumentalness >= 0.5 : null,
-        deezer_id: deezer?.id ?? null,
+        // A provider with no answer this time (outage, rate limit) mustn't erase what production already has.
+        isrc: track.isrc ?? row.isrc ?? null,
+        duration_ms: track.durationMs ?? row.duration_ms ?? null,
+        energy: f?.energy ?? row.energy ?? null,
+        danceability: f?.danceability ?? row.danceability ?? null,
+        instrumental: f?.instrumentalness != null ? f.instrumentalness >= 0.5 : (row.instrumental ?? null),
+        deezer_id: deezer?.id ?? row.deezer_id ?? null,
         confidence: c.confidence,
         sources: readings(votes),
         tried,

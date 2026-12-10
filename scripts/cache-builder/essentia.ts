@@ -13,7 +13,6 @@ export interface EssentiaReading {
 }
 
 interface Reply {
-  id: number;
   bpm?: number;
   key?: string;
   strength?: number;
@@ -26,35 +25,67 @@ interface Reply {
  */
 export const ESSENTIA_PROFILE = process.env.CACHE_BUILDER_ESSENTIA_PROFILE?.trim() || "shaath";
 
-export function createEssentiaPool(size: number) {
-  const workers = Array.from({ length: size }, () => new Worker(new URL("./essentia-worker.mjs", import.meta.url)));
-  const idle = [...workers];
+const essentiaWorker = () => new Worker(new URL("./essentia-worker.mjs", import.meta.url));
+
+/**
+ * `size` workers, one job each at a time. A worker that throws or exits fails
+ * only its own job (`analyze` returns null) and is replaced.
+ */
+export function createEssentiaPool(size: number, spawnWorker: () => Worker = essentiaWorker) {
+  let closing = false;
+  const live = new Set<Worker>();
+  const idle: Worker[] = [];
   const waiting: Array<() => void> = [];
-  const pending = new Map<number, (reply: Reply) => void>();
-  let nextId = 0;
-  for (const worker of workers) {
-    worker.on("message", (reply: Reply) => {
-      pending.get(reply.id)?.(reply);
-      pending.delete(reply.id);
-    });
+  const jobs = new Map<Worker, (reply: Reply) => void>();
+
+  const release = (worker: Worker) => {
+    idle.push(worker);
+    waiting.shift()?.();
+  };
+
+  function spawn(): Worker {
+    const worker = spawnWorker();
+    live.add(worker);
+    const settle = (reply: Reply) => {
+      const job = jobs.get(worker);
+      jobs.delete(worker);
+      job?.(reply);
+    };
+    const die = (error: string) => {
+      if (!live.delete(worker)) return; // "error" is followed by "exit"
+      const i = idle.indexOf(worker);
+      if (i >= 0) idle.splice(i, 1);
+      settle({ error });
+      if (!closing) release(spawn());
+    };
+    worker.on("message", settle);
+    worker.on("error", (err) => die(err.message));
+    worker.on("exit", (code) => die(`exited ${code}`));
+    return worker;
   }
 
+  for (let i = 0; i < size; i++) release(spawn());
+
   async function analyze(url: string): Promise<EssentiaReading | null> {
-    if (idle.length === 0) await new Promise<void>((resolve) => waiting.push(resolve));
+    while (idle.length === 0) await new Promise<void>((resolve) => waiting.push(resolve));
     const worker = idle.pop()!;
-    const id = nextId++;
     try {
       const reply = await new Promise<Reply>((resolve) => {
-        pending.set(id, resolve);
-        worker.postMessage({ id, url, profile: ESSENTIA_PROFILE });
+        jobs.set(worker, resolve);
+        worker.postMessage({ url, profile: ESSENTIA_PROFILE });
       });
       const key = reply.key ? parseMusicalKeyString(reply.key) : null;
       return reply.bpm && key ? { bpm: Math.round(reply.bpm * 10) / 10, camelot: key.label, strength: reply.strength ?? 0 } : null;
     } finally {
-      idle.push(worker);
-      waiting.shift()?.();
+      // A worker that died was already replaced.
+      if (live.has(worker)) release(worker);
     }
   }
 
-  return { analyze, close: () => Promise.all(workers.map((w) => w.terminate())) };
+  async function close(): Promise<void> {
+    closing = true;
+    await Promise.all([...live].map((w) => w.terminate()));
+  }
+
+  return { analyze, close };
 }
