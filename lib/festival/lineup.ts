@@ -19,8 +19,9 @@
  *   numbering are stripped;
  * - header lines set the day and stage of the acts below them instead of
  *   becoming acts: weekdays and dates ("FRIDAY", "Sat 12 July", "12/07/2026",
- *   "2026-07-12"), "Day 1",
- *   stage names ("Main Stage", "Stage 2", "The Arena", "Garden Tent"), and
+ *   "2026-07-12", "13.07."), "Day 1",
+ *   stage names ("Main Stage", "Stage 2", "The Arena", "Garden Tent"), a
+ *   date and a stage together ("12/07/2026 — Main Stage"), and
  *   "Main Stage: A, B" carries its acts on the same line; filler ("Line-up",
  *   "Festival 2026", "+ many more", "TBA", "Phase 2") is dropped;
  * - acts are deduped by folded name (case, accents, punctuation), first
@@ -120,10 +121,28 @@ function isDay(part: string): boolean {
 
 const isStage = (part: string) => STAGE_RE.test(part);
 
+/**
+ * A dated header split only on spaced dashes and pipes, so the date's own
+ * "/", "." or "-" stay whole ("12/07/2026 — Main Stage", "Main Stage | 12.07."):
+ * one day, the rest stages or filler. Null otherwise.
+ */
+function datedHeader(line: string): { day: string; stage: string | null } | null {
+  const parts = line.split(/\s+[-–—]\s+|\s*[|·]\s*/).map(clean).filter(Boolean);
+  const days = parts.filter(isDay);
+  if (parts.length < 2 || days.length !== 1) return null;
+  const rest = parts.filter((part) => part !== days[0]);
+  if (!rest.every((part) => isStage(part) || FILLER_RE.test(part))) return null;
+  return { day: titleCase(days[0]), stage: rest.filter(isStage).map(titleCase)[0] ?? null };
+}
+
+/** A whole-line date, or a date with a stage. */
+const datedLine = (line: string) => (!line ? null : isDay(line) ? { day: titleCase(line), stage: null } : datedHeader(line));
+
 /** A header line's day and stage ("FRIDAY — Main Stage"), or null when the line holds acts. */
 function header(line: string): { day: string | null; stage: string | null } | null {
-  // A whole-line date ("12/07/2026", "Sat 12.07.") before the separators below split it apart.
-  if (isDay(line)) return { day: titleCase(line), stage: null };
+  // A whole-line date ("12/07/2026", "Sat 12.07.") or a dated stage, before the separators below split the date apart.
+  const dated = datedLine(line);
+  if (dated) return dated;
   const parts = line.split(/\s+[-–—]\s+|\s*[|/:,·]\s*/).map(clean).filter(Boolean);
   if (parts.length === 0) return null;
   let day: string | null = null;
@@ -171,9 +190,11 @@ export function parseLineup(text: string): Lineup {
 
   for (const rawLine of text.slice(0, MAX_LINEUP_CHARS).split(/\r?\n/)) {
     const bare = clean(rawLine.replace(BULLET_RE, ""));
-    // A date line, checked before set times are stripped ("12.07." reads like 12:07).
-    if (bare && isDay(bare)) {
-      [day, stage] = [titleCase(bare), null];
+    // A date line, or a date with a stage, checked before set times are stripped ("12.07." reads like 12:07),
+    // and as typed before the bullet (a leading "13.07." is a date, not item 13).
+    const dated = datedLine(clean(rawLine)) ?? datedLine(bare);
+    if (dated) {
+      [day, stage] = [dated.day, dated.stage];
       continue;
     }
     let line = clean(stripTimes(bare));

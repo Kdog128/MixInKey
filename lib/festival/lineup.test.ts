@@ -73,6 +73,26 @@ TBA`);
     ]);
   });
 
+  it("reads a numeric date with a stage on one line as a header, in either order and with dotted dates", () => {
+    const acts = parseLineup(
+      "Friday\nMain Stage\nDex Carrow\n12/07/2026 — Main Stage\nKayla Strand\n13.07. – Garden\nNova Reyes\nArena | 14/07\nEzra Holm\n15/07/2026 — Garden: Rina Okoro, Amani Sol"
+    ).acts;
+    expect(acts.map((a) => [a.name, a.day, a.stage])).toEqual([
+      ["Dex Carrow", "Friday", "Main Stage"],
+      ["Kayla Strand", "12/07/2026", "Main Stage"],
+      ["Nova Reyes", "13.07.", "Garden"],
+      ["Ezra Holm", "14/07", "Arena"],
+      ["Rina Okoro", "15/07/2026", "Garden"],
+      ["Amani Sol", "15/07/2026", "Garden"],
+    ]);
+    expect(parseLineup("Garden\nDex Carrow\n13.07.\nKayla Strand").acts.map((a) => [a.name, a.day, a.stage])).toEqual([
+      ["Dex Carrow", null, "Garden"],
+      ["Kayla Strand", "13.07.", null],
+    ]);
+    // An act with a dash and a date-like number stays an act.
+    expect(parseLineup("Dex Carrow — 2 Step Sessions").acts.map((a) => a.name)).toEqual(["Dex Carrow", "2 Step Sessions"]);
+  });
+
   it("strips a bare trailing 'live' like ' - live' and '(live)'", () => {
     expect(parseLineup("Bicep live\nKayla Strand LIVE\nDex Carrow (live)").acts.map((a) => a.name)).toEqual(["Bicep", "Kayla Strand", "Dex Carrow"]);
   });
