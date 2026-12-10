@@ -68,6 +68,34 @@ describe("rankSetCooccurrence", () => {
     expect(ranked.map((n) => [n.title, n.after, n.sets.length])).toEqual([["Repeat", 1, 1]]);
   });
 
+  it("doesn't count the track after an unknown ID as played right after the seed", () => {
+    const set: DjSet = {
+      url: "s",
+      title: "s",
+      dj: null,
+      date: null,
+      notability: 0.5,
+      origin: "pasted",
+      tracks: parseTracklistText(`John Summit - DON'T BELIEVE IT\nID - ID\nKilo Harbor - Static Bloom`),
+    };
+    const [static_] = rankSetCooccurrence([set], [SEED], NOW);
+    expect(static_).toMatchObject({ title: "Static Bloom", after: 0, before: 0 });
+  });
+
+  it("counts one collaboration credited in two artist orders as one neighbour", () => {
+    const set = (url: string, artist: string): DjSet => ({
+      url,
+      title: url,
+      dj: null,
+      date: null,
+      notability: 0.5,
+      origin: "pasted",
+      tracks: [SEED, { title: "Fever Logic", artist }],
+    });
+    const ranked = rankSetCooccurrence([set("a", "Mara Vey & Duskline"), set("b", "Duskline & Mara Vey")], [SEED], NOW);
+    expect(ranked.map((n) => [n.title, n.after])).toEqual([["Fever Logic", 2]]);
+  });
+
   it("names a set where the relation actually happened", () => {
     const base = { title: "T", artist: "A", score: 1, strength: 0.3, after: 0, before: 1 };
     const sets = [
@@ -96,8 +124,8 @@ describe("parsing tracklists", () => {
     expect(parseTracklistLine(line)).toEqual(track);
   });
 
-  it("skips IDs, headers and chatter", () => {
-    expect(parseTracklistLine("ID - ID")).toBeNull();
+  it("keeps ID rows as placeholders, and skips headers and chatter", () => {
+    expect(parseTracklistLine("ID - ID")).toEqual({ artist: "ID", title: "ID" });
     expect(parseTracklistLine("Tracklist:")).toBeNull();
     expect(parseTracklistLine("Follow me on Instagram")).toBeNull();
   });
@@ -106,6 +134,7 @@ describe("parsing tracklists", () => {
     const text = "Live from Ibiza!\n\nTracklist:\n00:00 A - One\n03:10 ID - ID\n06:20 B - Two\n";
     expect(parseTracklistText(text)).toEqual([
       { artist: "A", title: "One" },
+      { artist: "ID", title: "ID" },
       { artist: "B", title: "Two" },
     ]);
   });
@@ -129,6 +158,18 @@ describe("extractTracklist", () => {
     expect(set.tracks).toEqual([
       { artist: "Oto Ferro", title: "Pressure Point" },
       { artist: "John Summit & Absolutely", title: "DON'T BELIEVE IT" },
+    ]);
+  });
+
+  it("keeps an apostrophe inside a double-quoted 1001Tracklists row", () => {
+    const html = `<meta property="og:title" content="Don't Stop Sessions">
+      <meta itemprop="name" content="Oto Ferro - Don't Stop">
+      <meta itemprop="name" content='Mara Vey - The "Big" One'>`;
+    const set = extractTracklist(new URL("https://www.1001tracklists.com/tracklist/abc"), html);
+    expect(set.title).toBe("Don't Stop Sessions");
+    expect(set.tracks).toEqual([
+      { artist: "Oto Ferro", title: "Don't Stop" },
+      { artist: "Mara Vey", title: 'The "Big" One' },
     ]);
   });
 

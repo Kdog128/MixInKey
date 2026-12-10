@@ -25,7 +25,7 @@ const BRACKET_VERSION = new RegExp(`\\s*[([]\\s*(?:${VERSION_WORDS})\\s*[)\\]]`,
 const BRACKET_NOISE =
   /\s*[([][^)\]]*\b(?:rip|free\s*(?:dl|download)|official\s*(?:audio|video|visuali[sz]er)|lyrics?|hq|hd|premiere|out now)\b[^)\]]*[)\]]/gi;
 const PREFIX_NOISE = /^\s*(?:premiere|exclusive|free\s*(?:dl|download))\s*[:|-]\s*/i;
-const DASH_REMIX = /\s+[-–—]\s+[^-–—]*\b(?:remix|rework|re-?edit|bootleg|flip|version)\s*$/i;
+const DASH_REMIX = /\s+[-–—]\s+(?:(?!\s[-–—]\s)[^–—])*?\b(?:remix|rework|re-?edit|bootleg|flip|version)\s*$/i;
 const BRACKET_REMIX = /\s*[([][^)\]]*\b(?:remix|rework|re-?edit|bootleg|flip|version)\s*[)\]]/gi;
 
 export function straightenQuotes(value: string): string {

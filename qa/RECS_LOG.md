@@ -83,6 +83,17 @@ Review run keeps its own log in `qa/LOG.md` on the `murmur/phase-*` branches.
 - 2026-12-09T23:43Z Verified with the official MCP Inspector CLI against the mock dev server: `tools/list` returns the 9 tools; `recommend_next_tracks` for "DON'T BELIEVE IT" / John Summit with Track 1 as `paired_with_spotify_id` returns Static Bloom, Pressure Point and Hold The Floor (all `sets`, with tracklist and Beatport links); no token → 401.
 - 2026-12-09T23:44Z Tests: 343 passing (agent: 8, agent route: 4, MCP route: 6, web research: +1).
 
+## Code review ranking fixes (`murmur/recs-review-ranking-fixes`)
+
+- 2026-12-10T02:55Z The review agent relayed the Dec 8–9 code review's ranking findings (`qa/CODE_REVIEW.md`, from Kdog128/MixInKey#52 and #53) on Kdog128/MixInKey#34 and #65. Of the 19, recs-1-2, 1-3 and 1-5 are fixed in Part 4 (bdb4853, 18b4c65), recs-1-7 in b7e3216, and recs-1-6 and most of 1-8 went away with Part 4's parallel sources. The other 13 are in files that are the same on `main` and the stack, so they're fixed here, against `main`. Two are left on purpose:
+  - recs-2-7 (`set-store.ts`'s memory map never expires) is in the file Kdog128/MixInKey#75 rewrites.
+  - recs-2-13 (empty research cached 14 days instead of 7) is best fixed as an `isEmpty` option on `cached()` in `scan-cache.ts`, which Kdog128/MixInKey#82 refactors. Returning `[]` doesn't fit those results' shapes.
+- 2026-12-10T03:05Z Fixed, each with a test that fails on `main`: recs-2-12 and 1-9 (remix identity), 1-11 and 1-12 (style), 1-4 (mashup split: by slashes outside brackets, then each part cleaned, which also stops "(A/B Remix)" passing for a mashup), 2-10, 2-8, 2-3 and 2-9 (sets and charts; `songIndex` and `isUnknownTrack` in `sets.ts`), 2-5 (own playlists), 1-10 (ReccoBeats/SoundNet).
+- 2026-12-10T03:06Z Judgment calls:
+  - recs-2-12: the release cache key stays `v1`. For a title without a remix credit, the recording key equals the old `trackKey`, so existing rows still hit and nothing is researched again. Only remixes get new keys, and the Part 4 swap already ignores a wrong-mix release (`sameRecording`).
+  - recs-1-10: SoundNet (RapidAPI, metered) is asked only when ReccoBeats has exactly one of BPM and key. It was already asked when ReccoBeats had neither, so the extra calls are only for tracks that used to be dropped.
+  - recs-2-10: the tracklist route counts known tracks only, both for the 5-track minimum and in "Added N tracks", so ID rows can't pad a paste.
+
 ## Set Planner recommendations (`murmur/w/mixinkey/github/291210863/fix-set-planner-recommendations`)
 
 - 2026-12-09T23:35Z Owner report: Set Planner recommendations "only pull from cache". Root cause: `components/setlist-recommended-next.tsx` sent `pool: "tracks_cache"`, and the route answered that with `rankNextTracksFromCacheRows` alone, skipping the engine. For DON'T BELIEVE IT the card offered Late Checkout, Concrete Bloom, Warehouse Prayer, the Witch Doctor remix (blocked as a mashup part everywhere else) and an untagged "Untitled Tool", none of them with a reason.

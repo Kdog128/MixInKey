@@ -8,7 +8,10 @@
  *   notable it is.
  * - `parseTracklistText` / `extractTracklist` turn a pasted tracklist or a
  *   1001Tracklists / YouTube / SoundCloud / MixesDB page into an ordered list.
- * - `songKeys` gives the lookup keys a set is stored under (`set-store.ts`).
+ * - `songKeys` gives the lookup keys a set is stored under (`set-store.ts`);
+ *   `songIndex` files ranking entries under all of them, so one song credited
+ *   two ways is one neighbour. `isUnknownTrack` spots "ID" rows, which keep
+ *   their slot in a set but are never picks.
  */
 import { cleanTitle, foldText, straightenQuotes } from "@/lib/recs/normalize";
 
@@ -57,6 +60,23 @@ export function songKeys(title: string, artist: string): string[] {
   return [...new Set(titles.flatMap((t) => artists.map((a) => `${t}::${a}`)))];
 }
 
+/** An "ID" row: an unreleased or unknown track. It holds its slot in the set but is never a pick. */
+export const isUnknownTrack = (t: SetTrack) => /^id$/i.test(t.title.trim()) || /^id$/i.test(t.artist.trim());
+
+/**
+ * Entries keyed by song: a track finds its entry under any of its `songKeys`
+ * (one collaboration credited in two artist orders is one entry), and the
+ * entry is then filed under all of them.
+ */
+export function songIndex<T extends object>() {
+  const byKey = new Map<string, T>();
+  return {
+    get: (keys: string[]) => keys.map((k) => byKey.get(k)).find((e): e is T => e !== undefined),
+    set: (keys: string[], entry: T) => keys.forEach((k) => byKey.set(k, entry)),
+    values: () => [...new Set(byKey.values())],
+  };
+}
+
 export function sameSong(a: SetTrack, b: SetTrack): boolean {
   const keys = new Set(songKeys(a.title, a.artist));
   return songKeys(b.title, b.artist).some((key) => keys.has(key));
@@ -76,35 +96,37 @@ function setWeight(set: DjSet, now: number): number {
 
 export function rankSetCooccurrence(sets: DjSet[], seeds: SetTrack[], now = Date.now()): SetNeighbour[] {
   const isSeed = (t: SetTrack) => seeds.some((s) => sameSong(s, t));
-  const byKey = new Map<string, SetNeighbour & { weights: number[] }>();
+  const index = songIndex<SetNeighbour & { weights: number[] }>();
 
   for (const set of [...new Map(sets.map((s) => [s.url, s])).values()]) {
     const anchors = set.tracks.flatMap((t, i) => (isSeed(t) ? [i] : []));
     if (anchors.length === 0) continue;
     const weight = setWeight(set, now);
-    const seen = new Set<string>();
+    const seen = new Set<object>();
 
     set.tracks.forEach((track, i) => {
-      if (anchors.includes(i) || /^id$/i.test(track.title.trim())) return;
-      const key = songKeys(track.title, track.artist)[0];
-      if (!key || seen.has(key)) return;
-      seen.add(key);
+      if (anchors.includes(i) || isUnknownTrack(track)) return;
+      const keys = songKeys(track.title, track.artist);
+      if (keys.length === 0) return;
+      const entry = index.get(keys) ?? { ...track, score: 0, strength: 0, after: 0, before: 0, sets: [], weights: [] };
+      index.set(keys, entry);
+      if (seen.has(entry)) return;
+      seen.add(entry);
       const after = anchors.includes(i - 1);
       const before = anchors.includes(i + 1);
       const distance = Math.min(...anchors.map((a) => Math.abs(a - i)));
       const points = after ? AFTER : before ? BEFORE : distance <= 5 ? NEAR : FAR;
 
-      const entry = byKey.get(key) ?? { ...track, score: 0, strength: 0, after: 0, before: 0, sets: [], weights: [] };
       entry.score += points * weight;
       if (after) entry.after++;
       if (before) entry.before++;
       entry.sets.push({ title: set.title, url: set.url, dj: set.dj, date: set.date, relation: after ? "after" : before ? "before" : "same" });
       entry.weights.push(points * weight);
-      byKey.set(key, entry);
     });
   }
 
-  return [...byKey.values()]
+  return index
+    .values()
     .map(({ weights, ...n }) => ({
       ...n,
       strength: 1 - Math.exp(-n.score / 3),
@@ -129,7 +151,7 @@ export function setReason(n: SetNeighbour): string {
 const LINE_PREFIX = /^\s*(?:\[?\(?\d{1,2}(?::\d{2}){1,2}\)?\]?|\d{1,3}\s*[.)\]:-]|#\d{1,3}|[-•*▶►]+)\s*/;
 const SEPARATOR = /\s+[-–—]\s+/;
 
-/** One "Artist - Title" line, or null for headers, IDs and chatter. */
+/** One "Artist - Title" line (an "ID - ID" row too, so the tracks around it keep their places), or null for headers and chatter. */
 export function parseTracklistLine(raw: string): SetTrack | null {
   let line = straightenQuotes(raw).replace(/\s+/g, " ").trim();
   for (let previous = ""; previous !== line; ) {
@@ -141,7 +163,7 @@ export function parseTracklistLine(raw: string): SetTrack | null {
   if (parts.length < 2) return null;
   const artist = parts[0].trim();
   const title = parts.slice(1).join(" - ").trim();
-  if (!artist || !title || /^id$/i.test(title) || /^id$/i.test(artist) || title.length > 160) return null;
+  if (!artist || !title || title.length > 160) return null;
   return { artist, title };
 }
 
@@ -171,9 +193,9 @@ const decodeEntities = (s: string) =>
 
 function meta(html: string, property: string): string | null {
   const match =
-    html.match(new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${property}["'][^>]*content=["']([^"']*)["']`, "i")) ??
-    html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name|itemprop)=["']${property}["']`, "i"));
-  return match ? decodeEntities(match[1]).trim() : null;
+    html.match(new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${property}["'][^>]*content=(["'])((?:(?!\\1)[^>])*)\\1`, "i")) ??
+    html.match(new RegExp(`<meta[^>]+content=(["'])((?:(?!\\1)[^>])*)\\1[^>]*(?:property|name|itemprop)=["']${property}["']`, "i"));
+  return match ? decodeEntities(match[2]).trim() : null;
 }
 
 /** First JSON string value for `key` in embedded page data, unescaped. */
@@ -198,8 +220,8 @@ export function extractTracklist(url: URL, html: string): Omit<DjSet, "notabilit
 
   if (host === "1001tracklists.com") {
     // Each track row carries <meta itemprop="name" content="Artist - Title">.
-    tracks = [...html.matchAll(/itemprop=["']name["'][^>]*content=["']([^"']+)["']/gi)]
-      .map((m) => parseTracklistLine(decodeEntities(m[1])))
+    tracks = [...html.matchAll(/itemprop=["']name["'][^>]*content=(["'])((?:(?!\1)[^>])+)\1/gi)]
+      .map((m) => parseTracklistLine(decodeEntities(m[2])))
       .filter((t): t is SetTrack => t != null);
     date = dateIn(title) ?? dateIn(html.match(/datePublished["']?\s*[:=]\s*["']([^"']+)/)?.[1] ?? null);
   } else if (host === "youtube.com" || host === "youtu.be") {

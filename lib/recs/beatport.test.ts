@@ -27,6 +27,20 @@ describe("rankChartNeighbours", () => {
     expect(chartReason(ranked[0])).toBe("On Mara Vey's April chart with it");
   });
 
+  it("counts an original and its remix on one chart as one appearance", () => {
+    const chart = {
+      url: "c",
+      name: "April Picks",
+      curator: "Mara Vey",
+      genre: null,
+      date: "2026-04-28",
+      tracks: [SEED, { title: "Static Bloom", artist: "Kilo Harbor" }, { title: "Static Bloom (Duskline Remix)", artist: "Kilo Harbor" }],
+    };
+    const [static_] = rankChartNeighbours([chart], [SEED]);
+    expect(static_.charts).toHaveLength(1);
+    expect(chartReason(static_)).toBe("On Mara Vey's April chart with it");
+  });
+
   it("ignores charts that don't contain the seed", () => {
     expect(rankChartNeighbours(BEATPORT_CHARTS, [{ title: "Unknown", artist: "Nobody" }])).toEqual([]);
   });

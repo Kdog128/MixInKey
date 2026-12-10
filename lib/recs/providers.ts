@@ -117,12 +117,14 @@ const NO_ANALYSIS: TrackAnalysis = { bpm: null, camelot: null };
 
 const hasKeyData = (analysis: TrackAnalysis) => analysis.camelot != null || analysis.bpm != null;
 
+/** BPM and key from ReccoBeats, with SoundNet (metered) asked only for what ReccoBeats lacks. */
 async function lookupExternal(spotifyId: string): Promise<TrackAnalysis> {
   const recco = (await fetchReccoBeatsBySpotifyIds([spotifyId])).get(spotifyId)?.analysis;
-  if (recco && hasKeyData(recco)) return { bpm: recco.bpm, camelot: recco.camelot };
+  if (recco?.bpm != null && recco.camelot != null) return { bpm: recco.bpm, camelot: recco.camelot };
 
   const soundnet = await fetchSoundNetAnalysis(spotifyId);
-  return hasKeyData(soundnet) ? { bpm: soundnet.bpm, camelot: soundnet.camelot } : NO_ANALYSIS;
+  const merged = { bpm: recco?.bpm ?? soundnet.bpm, camelot: recco?.camelot ?? soundnet.camelot };
+  return hasKeyData(merged) ? merged : NO_ANALYSIS;
 }
 
 export const liveProviders: RecsProviders = {

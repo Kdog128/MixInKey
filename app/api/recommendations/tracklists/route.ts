@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { hashKey, takeDailyRun } from "@/lib/recs/ai/usage";
 import { saveSets } from "@/lib/recs/set-store";
-import { extractTracklist, isTracklistHost, parseTracklistText, type DjSet } from "@/lib/recs/sets";
+import { extractTracklist, isTracklistHost, isUnknownTrack, parseTracklistText, type DjSet } from "@/lib/recs/sets";
 import { readVisitorClientId } from "@/lib/visitor-id";
 
 /**
@@ -84,9 +84,11 @@ export async function POST(request: NextRequest) {
     parsed = { url: rawUrl || `pasted:${digest}`, title: "", dj: null, date: null, tracks: parseTracklistText(pasted) };
   }
 
-  if (parsed.tracks.length < MIN_TRACKS) {
+  // "ID - ID" rows keep their places in the set, but only known tracks count.
+  const known = parsed.tracks.filter((t) => !isUnknownTrack(t)).length;
+  if (known < MIN_TRACKS) {
     return NextResponse.json(
-      { error: `Found ${parsed.tracks.length} tracks; a tracklist needs at least ${MIN_TRACKS} “Artist - Title” lines.` },
+      { error: `Found ${known} tracks; a tracklist needs at least ${MIN_TRACKS} “Artist - Title” lines.` },
       { status: 422 }
     );
   }
@@ -95,7 +97,7 @@ export async function POST(request: NextRequest) {
   const set: DjSet = { ...parsed, title, dj: text(body.dj, 120) || parsed.dj, notability: 0.5, origin: "pasted" };
   await saveSets([set]);
   return NextResponse.json({
-    set: { url: set.url, title: set.title, date: set.date, tracks: set.tracks.length },
-    message: `Added ${set.tracks.length} tracks from “${set.title}”.`,
+    set: { url: set.url, title: set.title, date: set.date, tracks: known },
+    message: `Added ${known} tracks from “${set.title}”.`,
   });
 }

@@ -8,7 +8,7 @@
  *   radio-stream uploads, with a Beatport link for the buy list.
  */
 import { parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
-import { sameSong, songKeys, type SetTrack } from "@/lib/recs/sets";
+import { sameSong, songIndex, songKeys, type SetTrack } from "@/lib/recs/sets";
 
 export interface BeatportRelease {
   url: string;
@@ -53,21 +53,26 @@ const DJ_CHART = 1;
 const GENRE_CHART = 0.6;
 
 export function rankChartNeighbours(charts: BeatportChart[], seeds: SetTrack[]): ChartNeighbour[] {
-  const byKey = new Map<string, ChartNeighbour>();
+  const index = songIndex<ChartNeighbour>();
   for (const chart of [...new Map(charts.map((c) => [c.url, c])).values()]) {
     if (!chart.tracks.some((t) => seeds.some((s) => sameSong(s, t)))) continue;
     const weight = chart.curator ? DJ_CHART : GENRE_CHART;
+    // An original and its remix on one chart are one appearance.
+    const seen = new Set<ChartNeighbour>();
     for (const track of chart.tracks) {
       if (seeds.some((s) => sameSong(s, track))) continue;
-      const key = songKeys(track.title, track.artist)[0];
-      if (!key) continue;
-      const entry = byKey.get(key) ?? { title: track.title, artist: track.artist, score: 0, strength: 0, charts: [] };
+      const keys = songKeys(track.title, track.artist);
+      if (keys.length === 0) continue;
+      const entry = index.get(keys) ?? { title: track.title, artist: track.artist, score: 0, strength: 0, charts: [] };
+      index.set(keys, entry);
+      if (seen.has(entry)) continue;
+      seen.add(entry);
       entry.score += weight;
       entry.charts.push({ name: chart.name, url: chart.url, curator: chart.curator, date: chart.date });
-      byKey.set(key, entry);
     }
   }
-  return [...byKey.values()]
+  return index
+    .values()
     .map((n) => ({
       ...n,
       strength: 1 - Math.exp(-n.score),

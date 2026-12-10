@@ -74,6 +74,11 @@ describe("artists", () => {
 });
 
 describe("trackKey / foldText", () => {
+  it("drops a dash-separated remix credit with a hyphen in the remixer's name", () => {
+    expect(trackKey("Static Bloom - Kilo-Harbor Remix", "Mara Vey")).toBe(trackKey("Static Bloom", "Mara Vey"));
+    expect(cleanTitle("Static Bloom - Kilo-Harbor Remix")).toBe("Static Bloom - Kilo-Harbor Remix");
+  });
+
   it("ignores case, quotes, accents and versions", () => {
     expect(trackKey("DON’T BELIEVE IT", "John Summit, Absolutely")).toBe(
       trackKey("Don't Believe It (Extended Mix)", "john summit")

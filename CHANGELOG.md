@@ -4,6 +4,22 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Ranking fixes from the code review
+
+Kdog128/MixInKey#PRNUM, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/MixInKey#52 and #53).
+
+#### Fixed
+
+- A track played after an unreleased "ID" in a set is no longer described as played right after the seed: ID rows keep their place in pasted and fetched tracklists.
+- A collaboration credited in a different artist order in another set, or a song's original and remix on one Beatport chart, now counts once, so its reason no longer shows a split score or a phantom extra chart.
+- A UK garage seed no longer matches garage rock, and a similar artist is credited at its strongest match.
+- Mashups with an unbracketed "feat." in the first title ("Song feat. X / Other Song") are recognised. A slash inside a credit ("(A/B Remix)") is no longer taken for one.
+- A remix is no longer given the original mix's Beatport release (title, BPM, key, link), or the other way round.
+- "Song - Artist-X Remix" is recognised as a remix of "Song".
+- A track whose ReccoBeats data has only its BPM or only its key gets the other half from SoundNet, instead of being dropped.
+- Own-playlist picks no longer lose playlists for half an hour after one failed to load.
+- A 1001Tracklists row with an apostrophe in a double-quoted title ("Don't Stop") is no longer cut short.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added
