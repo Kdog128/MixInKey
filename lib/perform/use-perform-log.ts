@@ -16,16 +16,14 @@
  * `PerformLogState`.
  */
 import { useSyncExternalStore } from "react";
-import { enqueue, flushOutbox, pendingCount, readOutbox, writeOutbox, type LogStatus, type OutboxEntry, type OutboxStore, type Send } from "@/lib/perform/outbox";
+import { browserOutboxStore, enqueue, flushOutbox, pendingCount, type LogStatus, type OutboxEntry, type Send } from "@/lib/perform/outbox";
 import { visitorFetch } from "@/lib/visitor-id";
 
 const FLUSH_DELAY_MS = 250;
 const RETRY_MS = 15_000;
 
-const store: OutboxStore = {
-  read: () => (typeof window === "undefined" ? {} : readOutbox(localStorage)),
-  write: (outbox) => writeOutbox(localStorage, outbox),
-};
+// localStorage throws where the browser blocks storage (and doesn't exist on the server): then the outbox lives in memory.
+const store = browserOutboxStore(() => localStorage);
 
 const send: Send = async (method, path, body) => {
   const res = await visitorFetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

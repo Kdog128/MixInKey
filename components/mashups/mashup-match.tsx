@@ -82,15 +82,19 @@ export function MashupMatchRow({
   match,
   result,
   targets,
+  savedIds,
   onSaved,
 }: {
   match: MashupMatch;
   result: FindResult;
   targets: SaveTargets;
+  /** Ideas that exist now; a removed idea turns this row back into "Save idea". */
+  savedIds: ReadonlySet<string>;
   onSaved: (idea: MashupIdea) => void;
 }) {
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<MashupIdea | null>(null);
+  const [lastSaved, setLastSaved] = useState<MashupIdea | null>(null);
+  const saved = lastSaved && savedIds.has(lastSaved.id) ? lastSaved : null;
 
   return (
     <li className={cn(COHESIVE_INNER_CARD_CLASS, "flex flex-col gap-3 px-4 py-3")} style={cohesiveSurfaceStyle()}>
@@ -159,7 +163,8 @@ export function MashupMatchRow({
           onCancel={() => setSaving(false)}
           onSave={async (target, note) => {
             const idea = await saveIdea({ ...ideaFor(match, result), ...target, note });
-            setSaved(idea);
+            setSaving(false);
+            setLastSaved(idea);
             onSaved(idea);
           }}
         />

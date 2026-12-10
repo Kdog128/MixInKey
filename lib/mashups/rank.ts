@@ -11,12 +11,12 @@
  * Score = 45 × key + 25 × BPM + 15 × genre + 15 × energy (0–100); an unknown
  * genre or energy scores half.
  *
- * Used by `lib/mashups/find.ts`. Key exports: `MAX_BPM_GAP`, `WEIGHTS`,
- * `vocalKeyFit`, `sharedGenres`, `scoreMatch`.
+ * Used by `lib/mashups/find.ts` and the idea card. Key exports: `MAX_BPM_GAP`,
+ * `WEIGHTS`, `vocalKeyFit`, `shiftedVocalKey`, `sharedGenres`, `scoreMatch`.
  */
 import type { CamelotKey } from "@/lib/camelot";
-import { getKeyCompatibility } from "@/lib/camelot";
-import { MIXABLE_KEY_SCORE, suggestKeyShift } from "@/lib/key-shift";
+import { getKeyCompatibility, parseMusicalKeyString } from "@/lib/camelot";
+import { MIXABLE_KEY_SCORE, shiftKey, suggestKeyShift } from "@/lib/key-shift";
 import type { KeyFit } from "@/lib/mashups/model";
 
 export const MAX_BPM_GAP = 3;
@@ -37,6 +37,12 @@ export function vocalKeyFit(instrumental: CamelotKey, vocal: CamelotKey, vocalBp
     score: shift.compat.score - SHIFT_COST * Math.abs(shift.semitones),
     shift: { semitones: shift.semitones, key: shift.key.label },
   };
+}
+
+/** Where a saved shift takes the vocal (e.g. 3B −1 → 8B), or null when its key is unknown. */
+export function shiftedVocalKey(vocalCamelot: string | null, semitones: number): string | null {
+  const key = vocalCamelot ? parseMusicalKeyString(vocalCamelot) : null;
+  return key ? shiftKey(key, semitones).label : null;
 }
 
 const fold = (genre: string) => genre.trim().toLowerCase();

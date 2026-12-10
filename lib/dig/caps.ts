@@ -24,7 +24,7 @@
  * is web research output, not anyone's gig), so the many visitors who try
  * the same example brief cost one search. Re-digs always research afresh.
  *
- * Key exports: `digLimits`, `digStatus`, `researchUsage`, `checkCaps`, `briefHash`,
+ * Key exports: `digLimits`, `digStatus`, `researchUsage`, `checkCaps`, `overCaps`, `briefHash`,
  * `findCachedRun`, `DigStatus`, `utcDayStart`.
  */
 import { createHash } from "node:crypto";
@@ -120,6 +120,19 @@ export async function digStatus(db: Db, clientId: string | null, now = Date.now(
 export async function checkCaps(db: Db, clientId: string, now = Date.now()): Promise<"cap_visitor" | "cap_global" | null> {
   const status = await digStatus(db, clientId, now);
   return status.code === "cap_global" || status.code === "cap_visitor" ? status.code : null;
+}
+
+/**
+ * For a run that has already saved its searches, so it counts itself: the cap
+ * it goes over by spending, or null. Runs that start together each count the
+ * others, so they can't all slip under a cap they reach together (`checkCaps`
+ * at start can't see runs that haven't searched yet).
+ */
+export async function overCaps(db: Db, clientId: string, now = Date.now()): Promise<"cap_visitor" | "cap_global" | null> {
+  const { perVisitor, global } = digLimits();
+  const since = utcDayStart(now).toISOString();
+  const [mine, all] = await Promise.all([spentToday(db, clientId, since), spentToday(db, null, since)]);
+  return all > global ? "cap_global" : mine > perVisitor ? "cap_visitor" : null;
 }
 
 function stable(value: unknown): unknown {

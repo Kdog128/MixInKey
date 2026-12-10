@@ -17,7 +17,7 @@ import { rankBench, topUpPool } from "@/lib/dig/bench";
 import { readBriefSettings } from "@/lib/dig/brief";
 import { checkCaps } from "@/lib/dig/caps";
 import type { Candidate } from "@/lib/dig/candidates";
-import { BENCH_MAX, gigState, Job, activeRun, line, runSearches, verifyFromCursor } from "@/lib/dig/job";
+import { BENCH_MAX, CapReached, gigState, Job, activeRun, line, runSearches, verifyFromCursor } from "@/lib/dig/job";
 import { BENCH_TARGET, POOL_SIZE, toRunView, trackLine, type ResearchRunView } from "@/lib/dig/model";
 import { hasPerplexityKey } from "@/lib/dig/perplexity";
 import { buildRefillSearch } from "@/lib/dig/prompts";
@@ -135,9 +135,14 @@ async function gatherRefill(job: Job, deadline: number): Promise<boolean> {
         count: Math.min(12, stillNeed + 4),
       });
       job.note("info", "Not enough from the engine; running one small web search.");
-      const [found] = await runSearches(job, [search]);
-      if (found.candidates) job.candidates = found.candidates;
-      else job.note("warn", `Refill search failed: ${found.error?.message}`);
+      try {
+        const [found] = await runSearches(job, [search]);
+        if (found.candidates) job.candidates = found.candidates;
+        else job.note("warn", `Refill search failed: ${found.error?.message}`);
+      } catch (err) {
+        if (!(err instanceof CapReached)) throw err;
+        job.note("warn", `No web search: ${err.message}`);
+      }
     } else {
       job.note("warn", "No leftovers, and research is paused or out of time, so no web search.");
     }

@@ -3,6 +3,7 @@ import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import { installMockMode } from "@/lib/mock/install";
 import { MAX_POOL_WILDCARDS, POOL_SIZE } from "@/lib/dig/model";
+import { Job, LeaseLost } from "@/lib/dig/job";
 import { isStalled, startResearch, stepRun } from "@/lib/dig/research";
 import { getRun, loadDigView, poolRows, type Db } from "@/lib/dig/store";
 
@@ -119,7 +120,8 @@ describe("research run (mock mode, end to end)", () => {
     expect(new Set(view.pool.map((t) => t.spotify_id)).size).toBe(POOL_SIZE);
     const final = await getRun(db, A, run.id);
     expect(final).toMatchObject({ status: "succeeded", searches: 3 });
-    expect(Number(final.attempts)).toBeGreaterThanOrEqual(4);
+    // Steps that made progress reset the count to 1; the crashed claim and the finishing one each add one.
+    expect(Number(final.attempts)).toBe(3);
   }, 30_000);
 
   it("returns the active run instead of starting a second one", async () => {
@@ -187,6 +189,66 @@ describe("research run (mock mode, end to end)", () => {
     const failed = await getRun(db, A, again.run.id);
     expect(failed).toMatchObject({ status: "failed", error_code: "nothing_verified", error: "Nothing verified. Check the research log, then re-dig.", stage: "Nothing verified" });
   }, 30_000);
+
+  it("a re-dig where nothing verifies keeps the old pool and bench", async () => {
+    const gigId = await gig();
+    await runToEnd(gigId, (await startResearch(db, A, gigId)).run.id);
+    const before = await loadDigView(db, A, gigId);
+    expect(before.pool).toHaveLength(POOL_SIZE);
+
+    vi.stubEnv("MOCK_FAIL", "spotify:500");
+    const redig = await startResearch(db, A, gigId);
+    expect(redig.run.kind).toBe("redig");
+    await runToEnd(gigId, redig.run.id);
+    expect(await getRun(db, A, redig.run.id)).toMatchObject({ status: "failed", error_code: "nothing_verified" });
+
+    const after = await loadDigView(db, A, gigId);
+    expect(after.pool.map((t) => t.id)).toEqual(before.pool.map((t) => t.id));
+    expect(after.bench.map((t) => t.id).sort()).toEqual(before.bench.map((t) => t.id).sort());
+  }, 30_000);
+
+  it("a re-dig keeps tracks locked or 🔥'd while it was searching", async () => {
+    const gigId = await gig();
+    await runToEnd(gigId, (await startResearch(db, A, gigId)).run.id);
+    const redig = await startResearch(db, A, gigId);
+    // After the re-dig was queued (its keep list is empty), the DJ locks one track and 🔥s another.
+    const [locked, fired] = await poolRows(db, A, gigId);
+    await db.from("gig_pool_tracks").update({ locked: true }).eq("id", String(locked.id));
+    await db.from("track_reactions").insert({ client_id: A, gig_id: gigId, context: "dig", reaction: "fire", spotify_id: fired.spotify_id, title: fired.title, artist: fired.artist });
+    await runToEnd(gigId, redig.run.id);
+
+    expect(await getRun(db, A, redig.run.id)).toMatchObject({ status: "succeeded" });
+    const ids = (await poolRows(db, A, gigId)).map((row) => String(row.id));
+    expect(ids).toContain(String(locked.id));
+    expect(ids).toContain(String(fired.id));
+  }, 30_000);
+
+  it("a slow dig that needs many steps still finishes: only steps that make no progress count as attempts", async () => {
+    const gigId = await gig();
+    const { run } = await startResearch(db, A, gigId);
+    // A 1 ms budget: the search, then one chunk of 8 candidates per step, so well over 7 steps.
+    let steps = 0;
+    for (; steps < 50; steps++) if ((await stepRun(db, A, run.id, `slow-${steps}`, { budgetMs: 1 })) === "done") break;
+    expect(steps).toBeGreaterThan(7);
+    const final = await getRun(db, A, run.id);
+    expect(final).toMatchObject({ status: "succeeded" });
+    expect((await poolRows(db, A, gigId)).length).toBe(POOL_SIZE);
+    expect((final.log as { message: string }[]).filter((l) => l.message === "Research started.")).toHaveLength(1);
+  }, 30_000);
+
+  it("a worker that lost its lease runs none of its queued writes", async () => {
+    const job = new Job(db, { id: "run", client_id: A, gig_id: "gig", kind: "redig" }, "lapsed");
+    const ran: string[] = [];
+    const first = job.serial(async () => {
+      throw new LeaseLost();
+    });
+    const second = job.serial(async () => {
+      ran.push("delete or insert");
+    });
+    await expect(first).rejects.toBeInstanceOf(LeaseLost);
+    await expect(second).rejects.toBeInstanceOf(LeaseLost);
+    expect(ran).toEqual([]);
+  });
 
   it("a provider timing out degrades the track, it doesn't stop the run", async () => {
     vi.stubEnv("MOCK_FAIL", "reccobeats:500,soundnet:503");

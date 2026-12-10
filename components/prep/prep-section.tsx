@@ -19,25 +19,30 @@ import { performHref } from "@/lib/perform-pick";
 import { plannerHref } from "@/lib/planner-link";
 import type { HardTransition, PrepItem, PrepItemId } from "@/lib/prep/checklist";
 import type { PrepTrack } from "@/lib/prep/model";
-import { REKORDBOX_ID_PREFIX } from "@/lib/rekordbox/enrich";
+import { saveConfirmedReading } from "@/lib/prep/reading";
 import type { RmxMoment } from "@/lib/rmx/moments";
 import { ACCENT_BUTTON_CLASS, COHESIVE_INNER_CARD_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const PROMOTE_FROM = new Set<Gig["status"]>(["digging", "planned"]);
 
-/** Saves a reading the DJ confirmed: the track cache (so the set and every later lookup get it) and the pool row. */
-async function saveReading(gigId: string, track: PrepTrack, result: FileAnalysis) {
-  if (track.spotify_id && !track.spotify_id.startsWith(REKORDBOX_ID_PREFIX)) {
-    const res = await fetch("/api/tracks/essentia", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ spotify_id: track.spotify_id, artist: track.artist, title: track.title, artwork_url: track.artwork_url, bpm: result.bpm, musical_key: result.key }),
-    });
-    if (!res.ok) throw new Error("Couldn't save the reading.");
-  }
-  if (track.poolRowId) await saveTrackReading(gigId, track.poolRowId, { bpm: result.bpm, musical_key: result.key });
-}
+/** Saves a reading the DJ confirmed: the track cache (so the set and every later lookup get it) and the pool row; fails when neither exists. */
+const saveReading = (gigId: string, track: PrepTrack, result: FileAnalysis) =>
+  saveConfirmedReading(
+    track,
+    { bpm: result.bpm, musical_key: result.key },
+    {
+      cache: async (t, reading) => {
+        const res = await fetch("/api/tracks/essentia", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ spotify_id: t.spotify_id, artist: t.artist, title: t.title, artwork_url: t.artwork_url, ...reading }),
+        });
+        if (!res.ok) throw new Error("Couldn't save the reading.");
+      },
+      poolRow: async (rowId, reading) => void (await saveTrackReading(gigId, rowId, reading)),
+    }
+  );
 
 /**
  * The gig page's Prep stage: the four-item checklist (every track owned, no

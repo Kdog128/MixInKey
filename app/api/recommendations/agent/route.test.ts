@@ -61,4 +61,10 @@ describe("POST /api/recommendations/agent", () => {
   it("rejects a request without seeds", async () => {
     expect((await post({ seeds: [] })).status).toBe(400);
   });
+
+  it("rejects a seed without a real Camelot key before spending a run", async () => {
+    vi.stubEnv("RECS_AGENT_VISITOR_DAILY_CAP", "1");
+    expect((await post({ ...BODY, seeds: [{ ...BODY.seeds[0], camelot: "unknown" }] })).status).toBe(400);
+    expect((await (await post(BODY)).json()).status).toBe("ok");
+  });
 });
