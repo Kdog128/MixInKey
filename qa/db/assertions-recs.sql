@@ -36,9 +36,9 @@ select qa.ok(
 
 select qa.ok(
   'recs structure: recs_record_reaction runs for the server only',
-  has_function_privilege('service_role', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, timestamptz)', 'execute')
-  and not has_function_privilege('anon', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, timestamptz)', 'execute')
-  and not has_function_privilege('authenticated', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, timestamptz)', 'execute')
+  has_function_privilege('service_role', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
+  and not has_function_privilege('anon', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
+  and not has_function_privilege('authenticated', 'public.recs_record_reaction(text, text, uuid[], jsonb, jsonb, jsonb, timestamptz)', 'execute')
 );
 
 -- ─── 2. The server (service_role) reads and writes ──────────────────────────
@@ -81,8 +81,13 @@ select qa.scalar_is(
   'recs server: saves a 🔥 and its learning together',
   $$select public.recs_record_reaction('qa-client', 'qa-track', '{}',
       '{"reaction": "fire", "track_key": "t::a", "title": "T", "artist": "A", "track": {"applied": {"artists": {"a": 1}, "styles": {}}}}',
-      '{"artists": {"a": 1}, "styles": {}, "notes": []}', null)::text$$,
+      '{"artists": {"a": 1}, "styles": {}, "notes": []}', '{"artists": {"a": 2}, "styles": {}}', null)::text$$,
   'true'
+);
+select qa.scalar_is(
+  'recs server: keeps what the cap holds back with the learned taste',
+  $$select recs_overflow->'artists'->>'a' from public.taste_profiles where client_id = 'qa-client'$$,
+  '2'
 );
 select qa.scalar_is(
   'recs server: the row (with what it taught) and the taste are both saved',
@@ -95,14 +100,14 @@ select qa.scalar_is(
   'recs server: a 🔥 worked out from a stale read (a double tap) saves nothing',
   $$select public.recs_record_reaction('qa-client', 'qa-track', '{}',
       '{"reaction": "fire", "track_key": "t::a", "title": "T", "artist": "A", "track": {}}',
-      '{"artists": {"a": 2}, "styles": {}, "notes": []}', null)::text$$,
+      '{"artists": {"a": 2}, "styles": {}, "notes": []}', null, null)::text$$,
   'false'
 );
 select qa.scalar_is(
   'recs server: a take-back from a stale taste saves nothing',
   $$select public.recs_record_reaction('qa-client', 'qa-track',
       (select array_agg(id) from public.track_reactions where client_id = 'qa-client'),
-      null, '{"artists": {}, "styles": {}, "notes": []}', '2000-01-01T00:00:00Z')::text$$,
+      null, '{"artists": {}, "styles": {}, "notes": []}', null, '2000-01-01T00:00:00Z')::text$$,
   'false'
 );
 select qa.scalar_is(
@@ -115,7 +120,7 @@ select qa.scalar_is(
   'recs server: a take-back from a current read removes the row and its learning',
   $$select public.recs_record_reaction('qa-client', 'qa-track',
       (select array_agg(id) from public.track_reactions where client_id = 'qa-client'),
-      null, '{"artists": {}, "styles": {}, "notes": []}',
+      null, '{"artists": {}, "styles": {}, "notes": []}', '{"artists": {}, "styles": {}}',
       (select updated_at from public.taste_profiles where client_id = 'qa-client'))::text$$,
   'true'
 );
@@ -149,7 +154,7 @@ select qa.row_count('recs anon: deleting ratings changes 0 rows', $$delete from 
 select qa.denied('recs anon: can''t take an AI run', $$select public.recs_ai_take_run('qa-scope', 100)$$);
 select qa.denied(
   'recs anon: can''t save a reaction through the server''s function',
-  $$select public.recs_record_reaction('qa-client', 'x', '{}', null, null, null)$$
+  $$select public.recs_record_reaction('qa-client', 'x', '{}', null, null, null, null)$$
 );
 
 reset role;
