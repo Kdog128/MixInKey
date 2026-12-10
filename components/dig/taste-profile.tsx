@@ -209,10 +209,10 @@ function ProfileView({
 
 /**
  * `/taste`: the 10-question quiz until it's complete (or while retaking),
- * then "What MixInKey knows about you" — the answers, the learned 🔥/🧊
- * signals, what reviewed sets taught ("From your sets") and the top artists
- * and genres from Spotify / Last.fm ("From your listening", each removable),
- * with Retake and Reset.
+ * then "Taste profile" — the answers, the learned 🔥/🧊 signals, what
+ * reviewed sets taught ("From your sets") and the top artists and genres from
+ * Spotify / Last.fm ("From your listening", each removable), with Retake and
+ * Reset.
  */
 export function TasteProfile() {
   const [taste, setTaste] = useState<TasteResponse | null>(null);
@@ -269,8 +269,7 @@ export function TasteProfile() {
     <>
       <PageHeader
         icon="sliders-horizontal"
-        title={quizMode ? "Taste quiz" : "What MixInKey knows about you"}
-        description={quizMode ? "Ten calls that shape every dig's research and how the bench is ranked." : "Your quiz answers and what your reactions taught it. Every new dig is tuned to both."}
+        title={quizMode ? "Taste quiz" : "Taste profile"}
       />
       {error && (
         <p className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()}>

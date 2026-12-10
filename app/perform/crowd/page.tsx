@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ChannelCrowdScreen } from "@/components/crowd/crowd-screen";
 
-export const metadata: Metadata = { title: "Crowd screen · MixInKey" };
+export const metadata: Metadata = { title: "Crowd screen" };
 
 /**
  * The crowd screen on the DJ's own device: Perform mode opens it as a popup

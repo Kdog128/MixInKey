@@ -61,6 +61,20 @@ Kdog128/MixInKey#24, branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey
 - New in 6b: `lib/graveyard/` (+ README), `lib/review/share.ts` + `share-store.ts`, `lib/mix-embed.ts`, `lib/backup/` (+ README); routes `/api/graveyard`, `/api/graveyard/archive`, `/api/gigs/[id]/share`, `/api/share/[token]`, `/api/backup`, `/api/backup/import`, `/api/backup/token`, `/api/backup/pull/[token]`; pages `/review/graveyard`, `/t/[token]`, `/s/[token]`, `/settings`.
 - New: `lib/review/` (`log.ts`, `review.ts`, `patterns.ts`, `feed.ts`, `store.ts`, `patterns-store.ts`, `client.ts`), routes `GET/PUT /api/gigs/[id]/review` and `GET /api/review`, `components/review/`, `flushPerformLog` in `lib/perform/use-perform-log.ts`, `CamelotWheel`'s `legend` / `children` props and `camelotWheelPoint`. Mock mode seeds five past nights with perform logs, reactions and ratings.
 
+### AI picks and MCP server (recs part 3)
+
+#### Added
+
+- **Ask AI for picks** under What's Next. Claude looks for candidates with MixInKey's own tools (DJ sets, Beatport charts, playlists, Last.fm, the cache) and checks each one. It must be on Spotify, have a real BPM and key that mix from Track 2, and be a real release in Track 2's style. Anything it can't verify is dropped. The picks show with an **AI pick** badge and a one-line reason, and repeat visits show the same picks from the cache.
+- Cost limits for AI picks:
+  - 5 runs per visitor and 100 in total per day (`RECS_AGENT_VISITOR_DAILY_CAP`, `RECS_AGENT_GLOBAL_DAILY_CAP`).
+  - Up to 20 tool calls and 45 s per run.
+  - Results cached for 24 h per seed and context.
+  - When a cap is hit, the card says "AI picks paused" instead of failing.
+  - On Vercel, AI picks stay off until the `recs_ai_usage` migration is applied.
+- **MCP server** at `/api/mcp`, so Claude apps and other MCP clients can ask MixInKey for tracks that mix out of a song. It offers `recommend_next_tracks` plus the read-only lookup tools. It needs a token (`MCP_TOKEN`) and is rate-limited. `docs/MCP.md` explains how to connect Claude Code, Claude.ai, Claude Desktop, Cursor and the MCP Inspector.
+- In mock mode, scripted Claude responses run AI picks end to end with no keys.
+
 ### Phase 16 — Mashup and acapella finder
 
 Kdog128/MixInKey#37 (first merged as Kdog128/MixInKey#20, which never reached `main`).

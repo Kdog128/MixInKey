@@ -25,6 +25,8 @@ export type GradientFlowIconName =
   | "audio-waveform"
   | "tent"
   | "settings"
+  | "map-pin"
+  | "calendar"
   | "blend";
 
 export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
@@ -71,5 +73,11 @@ export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
     '<path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/>'
   ),
   tent: lucideIconMaskUrl('<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>'),
+  "map-pin": lucideIconMaskUrl(
+    '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'
+  ),
+  calendar: lucideIconMaskUrl(
+    '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'
+  ),
   blend: lucideIconMaskUrl('<circle cx="9" cy="9" r="7"/><circle cx="15" cy="15" r="7"/>'),
 };

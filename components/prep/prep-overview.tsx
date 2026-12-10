@@ -40,7 +40,6 @@ export function PrepOverview() {
         <PageHeader
           icon="package-check"
           title="Prep"
-          description="Get each set ready for the decks: own every track, fill in BPM and key, settle the hard transitions, and export for Rekordbox."
         />
         {unavailable ? (
           <GigsUnavailable error={unavailable} />

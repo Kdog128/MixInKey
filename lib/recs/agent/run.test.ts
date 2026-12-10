@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { agentConfig, resetAgentCache } from "@/lib/recs/agent/guardrails";
+import { MOCK_UNVERIFIED_ID } from "@/lib/recs/agent/mock-claude";
+import { agentRecommend, runAgent, type AgentRequest } from "@/lib/recs/agent/run";
+import { resetUsage } from "@/lib/recs/ai/usage";
+import { TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
+import { mockProviders } from "@/lib/recs/mock/providers";
+
+const REQUEST: AgentRequest = {
+  seeds: [{ spotify_id: TRACK_2.id, name: TRACK_2.name, artist: TRACK_2.artists.join(", "), camelot: "8A", bpm: 126 }],
+  paired_with: { spotify_id: TRACK_1.id, name: TRACK_1.name, artist: TRACK_1.artists.join(", "), album: TRACK_1.album },
+  count: 3,
+};
+
+beforeEach(() => {
+  vi.stubEnv("MOCK_APIS", "1");
+  resetUsage();
+  resetAgentCache();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("runAgent (scripted Claude, real tools and verification)", () => {
+  it("returns 3 verified AI picks for the production pair", async () => {
+    const outcome = await runAgent(REQUEST, { providers: mockProviders });
+    expect(outcome.status).toBe("ok");
+    expect(outcome.picks).toHaveLength(3);
+    for (const pick of outcome.picks) {
+      expect(pick.source).toBe("agent");
+      expect(pick.reason.length).toBeGreaterThan(0);
+      expect(pick.bpm).toBeGreaterThan(0);
+      expect(pick.confidence).toBeGreaterThan(0);
+    }
+    expect(outcome.tool_calls).toBeGreaterThan(4);
+  });
+
+  it("never passes on a track the tools didn't verify", async () => {
+    const outcome = await runAgent(REQUEST, { providers: mockProviders });
+    const ids = outcome.picks.map((p) => p.spotify_id);
+    expect(ids).not.toContain(MOCK_UNVERIFIED_ID);
+    expect(outcome.dropped).toContainEqual({ spotify_id: MOCK_UNVERIFIED_ID, why: "not found on Spotify by the tools" });
+  });
+
+  it("holds AI picks to the engine's bar: no pair, no radio rips, no off-style tracks", async () => {
+    const outcome = await runAgent({ ...REQUEST, count: 10 }, { providers: mockProviders });
+    const names = outcome.picks.map((p) => `${p.name} — ${p.artist}`).join("\n");
+    expect(names).not.toMatch(/Radiohead|Armada Stream|Witch Doctor|DON.T BELIEVE IT/i);
+  });
+
+  it("stops calling tools at the budget and still submits", async () => {
+    const config = { ...agentConfig(), maxToolCalls: 2 };
+    const outcome = await runAgent(REQUEST, { providers: mockProviders, config });
+    expect(outcome.tool_calls).toBeGreaterThan(2);
+    expect(outcome.picks.every((p) => p.source === "agent")).toBe(true);
+  });
+
+  it("times out cleanly", async () => {
+    const slow = { ...mockProviders, publicPlaylists: () => new Promise<never>(() => {}) };
+    const outcome = await runAgent(REQUEST, { providers: slow, config: { ...agentConfig(), timeoutMs: 50 } });
+    expect(outcome.status).toBe("timeout");
+    expect(outcome.picks).toEqual([]);
+    expect(outcome.message).toMatch(/longer than/);
+  });
+});
+
+describe("agentRecommend guardrails", () => {
+  it("serves the same seed and context from cache without another run", async () => {
+    const first = await agentRecommend(REQUEST, { visitorKey: "a", providers: mockProviders });
+    const second = await agentRecommend(REQUEST, { visitorKey: "a", providers: mockProviders });
+    expect(first.cached).toBeUndefined();
+    expect(second.cached).toBe(true);
+    expect(second.picks).toEqual(first.picks);
+  });
+
+  it("pauses at the per-visitor cap, then at the global cap", async () => {
+    vi.stubEnv("RECS_AGENT_VISITOR_DAILY_CAP", "1");
+    vi.stubEnv("RECS_AGENT_GLOBAL_DAILY_CAP", "2");
+    const ask = (visitor: string, bpm: number) =>
+      agentRecommend({ ...REQUEST, seeds: [{ ...REQUEST.seeds[0], bpm }] }, { visitorKey: visitor, providers: mockProviders });
+    expect((await ask("a", 126)).status).toBe("ok");
+    const capped = await ask("a", 125);
+    expect(capped).toMatchObject({ status: "paused", paused_reason: "visitor_cap" });
+    expect(capped.message).toMatch(/AI picks paused/);
+    expect((await ask("b", 124)).status).toBe("ok");
+    expect(await ask("c", 123)).toMatchObject({ status: "paused", paused_reason: "global_cap" });
+  });
+
+  it("is unavailable without a provider, and stays off on Vercel without the usage table", async () => {
+    vi.stubEnv("MOCK_APIS", "");
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("AI_GATEWAY_API_KEY", "");
+    expect(await agentRecommend(REQUEST, { visitorKey: "a", providers: mockProviders })).toMatchObject({
+      status: "paused",
+      paused_reason: "unavailable",
+    });
+    vi.stubEnv("ANTHROPIC_API_KEY", "test");
+    vi.stubEnv("VERCEL", "1");
+    expect(await agentRecommend(REQUEST, { visitorKey: "a", providers: mockProviders, client: null })).toMatchObject({
+      status: "paused",
+      paused_reason: "unavailable",
+    });
+  });
+});
