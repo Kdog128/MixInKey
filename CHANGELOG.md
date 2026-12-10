@@ -13,6 +13,14 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Icons no longer slide sideways when the sidebar opens, and it opens for keyboard users too.
 - Only the page you're on keeps the purple-to-blue gradient in the sidebar and the phone bar.
 
+### Guest and crowd pages (release)
+
+#### Fixed
+
+- A guest page whose link was turned off or has expired stops asking the server every 5 seconds.
+- The request and party pages a guest opens from a QR, and the crowd screens, no longer load the app's artwork wall behind the page. On a guest's phone that's about 60 cover images nobody could see.
+- Keyboard users on those pages no longer tab through the app's hidden navigation first.
+
 ### AI picks and MCP server (recs part 3)
 
 #### Added
