@@ -202,9 +202,17 @@ function ReadOfTheRoom({ detail, onSave }: { detail: Detail; onSave: (patch: Upd
   };
   const [form, setForm] = useState(initial);
   const { saving, saved, error, run } = useSave(onSave);
-  const changed = (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k].trim() !== initial[k].trim());
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const bpm = (value: string) => (value.trim() ? Number(value) : null);
+  const toProfile = (f: typeof form) => ({
+    peak_bpm_min: bpm(f.min),
+    peak_bpm_max: bpm(f.max),
+    genres: f.genres.split(",").map((g) => g.trim()).filter(Boolean),
+    works: f.works.trim(),
+    avoid: f.avoid.trim(),
+  });
+  // Compares what would be saved, so "house,garage" matches the stored "house, garage" once it's saved.
+  const changed = JSON.stringify(toProfile(form)) !== JSON.stringify(toProfile(initial));
 
   return (
     <form
@@ -213,15 +221,7 @@ function ReadOfTheRoom({ detail, onSave }: { detail: Detail; onSave: (patch: Upd
       aria-labelledby="venue-read-title"
       onSubmit={(e) => {
         e.preventDefault();
-        void run({
-          profile: {
-            peak_bpm_min: bpm(form.min),
-            peak_bpm_max: bpm(form.max),
-            genres: form.genres.split(",").map((g) => g.trim()).filter(Boolean),
-            works: form.works.trim(),
-            avoid: form.avoid.trim(),
-          },
-        });
+        void run({ profile: toProfile(form) });
       }}
     >
       <div>
@@ -303,8 +303,17 @@ function VenueDetailsForm({ venue, onSave }: { venue: Venue; onSave: (patch: Upd
   const [form, setForm] = useState(initial);
   const [residency, setResidency] = useState(venue.residency);
   const { saving, saved, error, run } = useSave(onSave);
-  const changed = residency !== venue.residency || (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k].trim() !== initial[k].trim());
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const toDetails = (f: typeof form) => ({
+    name: f.name.trim(),
+    city: f.city.trim() || null,
+    room_size: f.room_size.trim() ? Number(f.room_size) : null,
+    typical_crowd: f.typical_crowd.trim(),
+    usual_start: f.usual_start || null,
+    usual_end: f.usual_end || null,
+  });
+  // Compares what would be saved, so "090" matches the stored 90 once it's saved.
+  const changed = residency !== venue.residency || JSON.stringify(toDetails(form)) !== JSON.stringify(toDetails(initial));
 
   return (
     <form
@@ -314,15 +323,7 @@ function VenueDetailsForm({ venue, onSave }: { venue: Venue; onSave: (patch: Upd
       onSubmit={(e) => {
         e.preventDefault();
         if (!form.name.trim()) return;
-        void run({
-          name: form.name.trim(),
-          city: form.city.trim() || null,
-          room_size: form.room_size.trim() ? Number(form.room_size) : null,
-          typical_crowd: form.typical_crowd.trim(),
-          usual_start: form.usual_start || null,
-          usual_end: form.usual_end || null,
-          residency,
-        });
+        void run({ ...toDetails(form), residency });
       }}
     >
       <h2 id="venue-details-title" className="text-sm font-semibold tracking-wide text-foreground">

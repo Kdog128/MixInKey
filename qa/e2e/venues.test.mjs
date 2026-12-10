@@ -58,10 +58,13 @@ test("a residency's profile is learned from its reviewed gig, and the DJ's read 
     const read = page.getByRole("form", { name: "Your read of the room" });
     await read.getByLabel("Peak BPM from").fill("126");
     await read.getByLabel("Peak BPM to").fill("130");
-    await read.getByLabel("Genres that work").fill("UK garage, 2-step");
+    // No space after the comma: once saved it reads back as "UK garage, 2-step" and still counts as saved.
+    await read.getByLabel("Genres that work").fill("UK garage,2-step");
     await read.getByRole("button", { name: "Save read" }).click();
     await room.getByText("126–130 BPM").waitFor();
     await room.getByText("UK garage, 2-step").waitFor();
+    await read.getByRole("status").filter({ hasText: "Saved" }).waitFor();
+    assert.equal(await read.getByRole("button", { name: "Save read" }).isDisabled(), true);
   } finally {
     await context.close();
   }
