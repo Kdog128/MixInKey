@@ -114,7 +114,9 @@ export function SetlistRecommendedNext({
     }
     if (!request) return;
     void load(request, async () => {
-      const shown = [...seenRef.current];
+      // The set this re-roll is for: a later set gets a new one, which a late answer mustn't clear.
+      const seen = seenRef.current;
+      const shown = [...seen];
       const widened = { ...request, widen: true };
       const next = await fetchNextTracks({
         ...widened,
@@ -122,7 +124,7 @@ export function SetlistRecommendedNext({
       });
       if (next.tracks.length > 0 || shown.length === 0) return next;
       // Every verified pick has been shown: start the cycle again.
-      seenRef.current.clear();
+      seen.clear();
       return fetchNextTracks(widened);
     });
   }
