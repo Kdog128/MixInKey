@@ -84,7 +84,7 @@ export function VenueDetail({ id }: { id: string }) {
 
         {load.kind === "ready" && detail && (
           <>
-            <PageHeader icon="shovel" title={detail.venue.name} description={venueLine(detail.venue) || "Venue"} />
+            <PageHeader icon="map-pin" title={detail.venue.name} description={venueLine(detail.venue) || "Venue"} />
             {detail.venue.archived && <p className="text-xs text-amber-300">Archived: hidden from venue lists. Its gigs keep it.</p>}
             <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="venue-profile-title">
               <div className="flex items-center gap-2.5">

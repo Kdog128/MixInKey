@@ -17,6 +17,7 @@ export type GradientFlowIconName =
   | "sparkles"
   | "clock"
   | "shovel"
+  | "map-pin"
   | "audio-lines"
   | "package-check"
   | "star"
@@ -45,6 +46,9 @@ export const GRADIENT_FLOW_ICON_MASKS: Record<GradientFlowIconName, string> = {
   ),
   shovel: lucideIconMaskUrl(
     '<path d="M21.56 4.56a1.5 1.5 0 0 1 0 2.122l-.47.47a3 3 0 0 1-4.212-.03 3 3 0 0 1 0-4.243l.44-.44a1.5 1.5 0 0 1 2.121 0z"/><path d="M3 22a1 1 0 0 1-1-1v-3.586a1 1 0 0 1 .293-.707l3.355-3.355a1.205 1.205 0 0 1 1.704 0l3.296 3.296a1.205 1.205 0 0 1 0 1.704l-3.355 3.355a1 1 0 0 1-.707.293z"/><path d="m9 15 7.879-7.878"/>'
+  ),
+  "map-pin": lucideIconMaskUrl(
+    '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'
   ),
   "audio-lines": lucideIconMaskUrl(
     '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>'

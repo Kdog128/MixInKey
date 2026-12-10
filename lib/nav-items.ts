@@ -1,16 +1,17 @@
 /**
- * App navigation, organised around the DJ set cycle (`lib/cycle.ts`): the
- * cycle stages that are built, in cycle order, then the tools (Compatibility,
- * Studio, Favorites, Recommendations, History, Taste).
+ * App navigation, in four groups: Core (the everyday tools, led by
+ * Compatibility), Gigs (the gig list; a gig's Dig → Review cycle lives in
+ * tabs on its page, `lib/cycle.ts`), Create (the Studio, with RMX inside) and
+ * You (taste profile and venues).
  *
- * Used by `components/app-sidebar.tsx` (desktop: two groups) and
- * `components/app-mobile-nav.tsx` (phone: `mobileNavLayout()` — a bottom bar
- * plus a Tools sheet).
+ * Used by `components/app-sidebar.tsx` (desktop: the groups top to bottom,
+ * You pinned to the bottom), `components/app-mobile-nav.tsx` (phone:
+ * `mobileNavLayout()` — Core and Gigs in a bottom bar, the rest in a More
+ * sheet) and the 404 page (`NAV_ITEMS`).
  *
- * Key exports: `NavItem`, `CYCLE_NAV_ITEMS`, `TOOL_NAV_ITEMS`, `NAV_ITEMS`,
+ * Key exports: `NavItem`, `NavGroup`, `NAV_GROUPS`, `NAV_ITEMS`,
  * `getActiveNavHref`, `mobileNavLayout`, `handleNavClick`.
  */
-import { CYCLE_STAGES } from "@/lib/cycle";
 import { dispatchCompatibilityNavReset } from "@/lib/compatibility-nav-reset";
 import type { GradientFlowIconName } from "@/lib/gradient-flow-masks";
 import { normalizePathname } from "@/lib/nav-active";
@@ -20,79 +21,122 @@ export interface NavItem {
   label: string;
   mobileLabel: string;
   icon: GradientFlowIconName;
-  /** One line for the phone Tools sheet. */
+  /** One line for the phone's More sheet and the 404 page. */
   description: string;
   match: (path: string) => boolean;
 }
 
-export const CYCLE_NAV_ITEMS: readonly NavItem[] = CYCLE_STAGES.flatMap((stage) =>
-  stage.href
-    ? [
-        {
-          href: stage.href,
-          label: stage.label,
-          mobileLabel: stage.label,
-          icon: stage.icon,
-          description: stage.summary,
-          match: stage.match ?? ((path: string) => path.startsWith(stage.href!)),
-        },
-      ]
-    : []
-);
+export interface NavGroup {
+  id: "core" | "gigs" | "create" | "you";
+  label: string;
+  items: readonly NavItem[];
+}
 
-export const TOOL_NAV_ITEMS: readonly NavItem[] = [
+const under = (href: string) => (path: string) => path === href || path.startsWith(`${href}/`);
+
+export const NAV_GROUPS: readonly NavGroup[] = [
   {
-    href: "/",
-    label: "Compatibility",
-    mobileLabel: "Mix",
-    icon: "disc-3",
-    description: "Score two tracks on key and BPM",
-    match: (path) => path === "/",
+    id: "core",
+    label: "Core",
+    items: [
+      {
+        href: "/",
+        label: "Compatibility",
+        mobileLabel: "Mix",
+        icon: "disc-3",
+        description: "Score two tracks on key and BPM",
+        match: (path) => path === "/",
+      },
+      {
+        href: "/setlist",
+        label: "Set Planner",
+        mobileLabel: "Planner",
+        icon: "list-music",
+        description: "Order a set and see every mix",
+        match: under("/setlist"),
+      },
+      {
+        href: "/recommendations",
+        label: "Recommendations",
+        mobileLabel: "Recs",
+        icon: "sparkles",
+        description: "Tracks that mix with your favorites",
+        match: under("/recommendations"),
+      },
+      {
+        href: "/favorites",
+        label: "Favorites",
+        mobileLabel: "Favs",
+        icon: "heart",
+        description: "Tracks you've hearted",
+        match: under("/favorites"),
+      },
+      {
+        href: "/history",
+        label: "History",
+        mobileLabel: "History",
+        icon: "clock",
+        description: "Pairs you've compared",
+        match: under("/history"),
+      },
+    ],
   },
   {
-    href: "/studio",
-    label: "Studio",
-    mobileLabel: "Studio",
-    icon: "audio-waveform",
-    description: "Stems, mashups and re-edits, in the browser",
-    match: (path) => path.startsWith("/studio"),
+    id: "gigs",
+    label: "Gigs",
+    items: [
+      {
+        href: "/gigs",
+        label: "Gigs",
+        mobileLabel: "Gigs",
+        icon: "shovel",
+        description: "Each gig from Dig to Review",
+        // `/dig`, `/prep` and `/perform` are the old stage pages: they open a gig's tab (or Perform mode).
+        match: (path) => ["/gigs", "/dig", "/prep", "/perform"].some((href) => under(href)(path)),
+      },
+    ],
   },
   {
-    href: "/favorites",
-    label: "Favorites",
-    mobileLabel: "Favs",
-    icon: "heart",
-    description: "Tracks you've hearted",
-    match: (path) => path.startsWith("/favorites"),
+    id: "create",
+    label: "Create",
+    items: [
+      {
+        href: "/studio",
+        label: "Studio",
+        mobileLabel: "Studio",
+        icon: "audio-waveform",
+        description: "Stems, mashups, re-edits and RMX",
+        match: under("/studio"),
+      },
+    ],
   },
   {
-    href: "/recommendations",
-    label: "Recommendations",
-    mobileLabel: "Recs",
-    icon: "sparkles",
-    description: "Tracks that mix with your favorites",
-    match: (path) => path.startsWith("/recommendations"),
-  },
-  {
-    href: "/history",
-    label: "History",
-    mobileLabel: "History",
-    icon: "clock",
-    description: "Pairs you've compared",
-    match: (path) => path.startsWith("/history"),
-  },
-  {
-    href: "/taste",
-    label: "Taste",
-    mobileLabel: "Taste",
-    icon: "sliders-horizontal",
-    description: "What MixInKey knows about your taste",
-    match: (path) => path.startsWith("/taste"),
+    id: "you",
+    label: "You",
+    items: [
+      {
+        href: "/taste",
+        label: "Taste profile",
+        mobileLabel: "Taste",
+        icon: "sliders-horizontal",
+        description: "What MixInKey knows about your taste",
+        match: under("/taste"),
+      },
+      {
+        href: "/gigs/venues",
+        label: "Venues",
+        mobileLabel: "Venues",
+        icon: "map-pin",
+        description: "Every room you play, and what it taught you",
+        match: under("/gigs/venues"),
+      },
+    ],
   },
 ];
 
-export const NAV_ITEMS: readonly NavItem[] = [...CYCLE_NAV_ITEMS, ...TOOL_NAV_ITEMS];
+export const NAV_ITEMS: readonly NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
 
+/** The most specific item for a path (`/gigs/venues` is Venues, not Gigs). */
 export function getActiveNavHref(pathname: string): string | null {
   const path = normalizePathname(pathname);
   let best: NavItem | null = null;
@@ -107,22 +151,14 @@ export function getActiveNavHref(pathname: string): string | null {
   return best?.href ?? null;
 }
 
-/** Bar slots before the Tools button; the stages always get a slot. */
-const MOBILE_BAR_SLOTS = 4;
+const MOBILE_BAR_GROUPS: readonly NavGroup["id"][] = ["core", "gigs"];
 
-/**
- * Phone layout: every built cycle stage in the bar, then tools in their order
- * until the bar holds four items, then a Tools button whose sheet lists the
- * rest. Today that's Dig · Plan · Prep · Perform · Tools (Compatibility is
- * first in the sheet); with all five stages built it becomes the five stages
- * + Tools.
- */
-export function mobileNavLayout(
-  stages: readonly NavItem[] = CYCLE_NAV_ITEMS,
-  tools: readonly NavItem[] = TOOL_NAV_ITEMS
-): { bar: NavItem[]; sheet: NavItem[] } {
-  const pinned = Math.max(0, MOBILE_BAR_SLOTS - stages.length);
-  return { bar: [...stages, ...tools.slice(0, pinned)], sheet: tools.slice(pinned) };
+/** Phone layout: Core and Gigs in the bottom bar, then a More button whose sheet lists the other groups. */
+export function mobileNavLayout(): { bar: NavItem[]; sheet: NavGroup[] } {
+  return {
+    bar: NAV_GROUPS.filter((group) => MOBILE_BAR_GROUPS.includes(group.id)).flatMap((group) => group.items),
+    sheet: NAV_GROUPS.filter((group) => !MOBILE_BAR_GROUPS.includes(group.id)),
+  };
 }
 
 export function handleNavClick(href: string, pathname: string) {

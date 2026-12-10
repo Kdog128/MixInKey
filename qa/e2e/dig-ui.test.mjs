@@ -198,6 +198,7 @@ test("phone: one-thumb pool — big reaction targets, bench sheet with + Pool", 
     await page.goto("/gigs");
     await page.getByRole("link", { name: /Blue Light Friday/ }).getByText(/50\s+in pool/).waitFor();
     await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+    await page.getByRole("navigation", { name: "Gig stages" }).getByRole("link", { name: /^Dig\b/ }).click();
     await poolRows(page).first().waitFor();
     for (const name of [/^Fire:/, /^Keep:/, /^Skip:/, /^Ice:/]) {
       const box = await poolRows(page).nth(1).getByRole("button", { name }).boundingBox();
@@ -270,8 +271,9 @@ test("Dig's migration missing: the gig page still loads and says Dig needs a dat
     await page.goto("/gigs");
     await page.getByRole("link", { name: /Blue Light Friday/ }).click();
     await page.getByRole("heading", { level: 1, name: "Blue Light Friday" }).waitFor();
+    await page.getByRole("region", { name: "Set" }).waitFor(); // a planned gig opens on its Plan tab
+    await page.getByRole("navigation", { name: "Gig stages" }).getByRole("link", { name: /^Dig\b/ }).click();
     await page.getByRole("heading", { name: "Dig needs a database update" }).waitFor();
-    await page.getByRole("region", { name: "Set" }).waitFor();
     assert.equal(await page.getByRole("list", { name: "Track pool" }).count(), 0);
   } finally {
     await context.close();

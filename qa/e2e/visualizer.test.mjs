@@ -43,7 +43,7 @@ async function performWith(key, visuals) {
   }, { placement: "panel", preset: "wheel", source: "clock", safe: true, showTrack: false, ...visuals });
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
-  await page.goto("/perform");
+  await page.goto("/perform?set=local");
   await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
   await page.getByRole("button", { name: "Start Perform mode" }).click();
   await page.getByRole("dialog", { name: "Perform mode: UKG Peak Hour" }).waitFor();

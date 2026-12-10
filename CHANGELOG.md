@@ -4,6 +4,19 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Navigation: Core, Gigs, Create, You — and a gig's stages as tabs
+
+#### Changed
+
+- **The sidebar has four groups.** **Core** first: Compatibility, Set Planner, Recommendations, Favorites, History. **Gigs**: one link to the gig list. **Create**: the Studio, where RMX tasks open. **You**, at the bottom: Taste profile and Venues. Dig, Prep and Perform are no longer separate sidebar entries.
+- **A gig's stages are tabs on its page.** Dig, Plan, Prep and Perform are tabs on the cycle indicator, which still shows the gig's own stage. Review stays dimmed until it's built. Opening a gig from the list lands on its current stage. Dig (`/gigs/<id>`) has the pool, the party playlist, the details, the venue, the public listing and Delete. Plan (`/gigs/<id>/plan`) has the set builder and the linked set. Prep (`/gigs/<id>/prep`) has the checklist. Perform (`/gigs/<id>/perform`) opens the gig's set in Perform mode.
+- **The old URLs still work.** `/dig`, `/prep` and `/perform` open that tab on your current gig (the next one you play, otherwise the most recent), or the gig list if you have no gigs. `/perform?set=…` and `/perform?gig=…` still open the Perform launcher. The `/prep` overview of every upcoming gig is gone. Each gig's Prep tab replaces it.
+- **On phones**, the bottom bar has Compatibility, Set Planner, Recommendations, Favorites, History and Gigs. **More** opens Studio, Taste profile and Venues.
+
+#### Fixed
+
+- The open sidebar is now wider (`w-64`), so no label gets cut off, including "Recommendations". The icons stay in place when it opens. Every link fits without scrolling at 1440×900, 1280×800 and 1280×720. On shorter windows the list scrolls, with the scrollbar hidden.
+
 ### Set Planner: Recommended Next from the recommendation engine — Kdog128/MixInKey#30
 
 #### Fixed

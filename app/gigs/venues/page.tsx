@@ -50,7 +50,7 @@ export default function VenuesPage() {
           <ArrowLeft className="size-3.5" />
           All gigs
         </Link>
-        <PageHeader icon="shovel" title="Venues" description="Every room you play, and what it has taught you. Briefs and recommendations start from here." />
+        <PageHeader icon="map-pin" title="Venues" description="Every room you play, and what it has taught you. Briefs and recommendations start from here." />
 
         {unavailable ? (
           <GigsUnavailable error={unavailable} />

@@ -203,13 +203,12 @@ const STEPS = [
   },
   {
     id: "prep",
-    title: "Prep — /prep → Blue Light Friday's checklist: scan a music folder (synthetic tagged files), export Rekordbox XML",
+    title: "Prep — /prep opens Blue Light Friday's Prep tab: scan a music folder (synthetic tagged files), export Rekordbox XML",
     addedIn: "Phase 4 (Prep)",
     path: "/prep",
-    landmark: "Prep",
+    landmark: "Blue Light Friday",
     fullPage: true,
     async run(page) {
-      await page.getByRole("link", { name: /Blue Light Friday/ }).click();
       const prep = page.locator("#prep");
       await prep.locator('[aria-label="Prep checklist"][aria-busy=false]').waitFor();
       const music = musicFolder();

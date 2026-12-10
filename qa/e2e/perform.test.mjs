@@ -50,7 +50,7 @@ test("Set Planner: Live sync has moved out; 'Perform this set →' opens /perfor
 test("picks a gig's set or a saved set; gigs without a set can't be picked", async () => {
   const { context, page } = await open("mobile", "picker");
   try {
-    await page.goto("/perform");
+    await page.goto("/perform?set=local");
     const picker = page.getByRole("radiogroup", { name: "Set to perform" });
     assert.equal(await picker.getByRole("radio", { name: /Working set/ }).isDisabled(), true);
     assert.equal(await picker.getByRole("radio", { name: /Rooftop Day Party/ }).isDisabled(), true);
@@ -78,7 +78,7 @@ test("Live sync follows the picked set and marks it in the running order", async
   const { context, page } = await open("desktop", "live");
   try {
     await installFakeMidi(context);
-    await page.goto("/perform");
+    await page.goto("/perform?set=local");
     await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
     await page.getByRole("button", { name: "Connect controller" }).click();
     await page.getByText("DDJ-400 mapping").waitFor();

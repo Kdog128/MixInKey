@@ -41,7 +41,7 @@ async function open(key, { viewport = "desktop", midi = false } = {}) {
 
 /** The launcher on the demo gig, then Perform mode. */
 async function startPerformMode(page) {
-  await page.goto("/perform");
+  await page.goto("/perform?set=local");
   await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
   await page.getByRole("button", { name: "Start Perform mode" }).click();
   const mode = page.getByRole("dialog", { name: "Perform mode: UKG Peak Hour" });

@@ -57,7 +57,7 @@ async function withSet(key, viewport = "desktop") {
 }
 
 async function openPrep(page, gig) {
-  await page.goto(`/gigs/${gig.id}#prep`);
+  await page.goto(`/gigs/${gig.id}/prep`);
   await page.mouse.move(700, 5);
   const prep = page.locator("#prep");
   await prep.getByRole("list", { name: "Prep checklist" }).and(page.locator("[aria-busy=false]")).waitFor();
@@ -271,25 +271,13 @@ test("the Set Planner exports the working set, and an export of a gig's set tick
   }
 });
 
-test("/prep lists upcoming gigs with their checklist and opens a gig's Prep", async () => {
+test("/prep opens the Prep tab of the next gig", async () => {
   const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport: "mobile", clientId: visitor("overview") });
   try {
     await page.goto("/prep");
-    const friday = page.getByRole("link", { name: /Blue Light Friday/ });
-    await friday.getByText("2 of 4 ready").waitFor();
-    await friday.getByText("the set, 8 tracks").waitFor();
-    const rooftop = page.getByRole("link", { name: /Rooftop Day Party/ });
-    await rooftop.getByText("0 of 4 ready").waitFor();
-    await rooftop.getByText("nothing to check yet").waitFor();
-    await friday.click();
-    await page.waitForURL(/\/gigs\/[^/]+#prep$/);
-    const prep = page.locator("#prep");
-    await prep.getByText("Checking the set “UKG Peak Hour”, 8 tracks.").waitFor();
-    // Scrolled to Prep once the set loads.
-    await page.waitForFunction(() => {
-      const top = document.getElementById("prep")?.getBoundingClientRect().top;
-      return top != null && top >= 0 && top < 200;
-    });
+    await page.waitForURL(/\/gigs\/[0-9a-f-]{36}\/prep$/);
+    await page.getByRole("heading", { level: 1, name: "Blue Light Friday" }).waitFor();
+    await page.locator("#prep").getByText("Checking the set “UKG Peak Hour”, 8 tracks.").waitFor();
   } finally {
     await context.close();
   }

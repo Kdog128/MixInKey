@@ -5,7 +5,7 @@
  *
  * Key exports: `Gig`, `GigSet`, `GIG_COLUMNS`, `createGigSchema`,
  * `updateGigSchema`, `CreateGigInput`, `UpdateGigInput`, `toGig`,
- * `splitGigsByDate`, `formatGigDate`, `formatGigTimes`, `localIsoDate`.
+ * `splitGigsByDate`, `currentGig`, `formatGigDate`, `formatGigTimes`, `localIsoDate`.
  */
 import { z } from "zod";
 import { GIG_STATUSES, type GigStatus } from "@/lib/cycle";
@@ -141,6 +141,12 @@ export function splitGigsByDate(gigs: Gig[], today: string): { upcoming: Gig[]; 
     .filter((gig) => gig.gig_date && gig.gig_date < today)
     .sort((a, b) => b.gig_date!.localeCompare(a.gig_date!));
   return { upcoming, past };
+}
+
+/** The gig to open when none is named: the next one to play, else the one played most recently. */
+export function currentGig(gigs: Gig[], today: string): Gig | null {
+  const { upcoming, past } = splitGigsByDate(gigs, today);
+  return upcoming[0] ?? past[0] ?? null;
 }
 
 /** "Fri, Dec 11, 2026" (the viewer's locale); the date is shown as written, with no zone shift. */

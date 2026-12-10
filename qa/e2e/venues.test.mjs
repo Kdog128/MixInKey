@@ -24,7 +24,7 @@ test("a residency's profile is learned from its reviewed gig, and the DJ's read 
   const { context, page } = await open("desktop", "profile");
   try {
     await page.goto("/gigs");
-    await page.getByRole("link", { name: "Venues", exact: true }).click();
+    await page.getByRole("main").getByRole("link", { name: "Venues", exact: true }).click();
     const list = page.getByRole("list", { name: "Your venues" });
     await list.getByRole("link", { name: /The Blue Light/ }).waitFor();
     assert.deepEqual((await list.getByRole("link").allInnerTexts()).map((t) => t.split("\n")[0]), ["Question Mark Tavern", "The Blue Light"]);

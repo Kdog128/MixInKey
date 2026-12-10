@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
-import { PrepOverview } from "@/components/prep/prep-overview";
-
-export const metadata: Metadata = { title: "Prep | MixInKey" };
+import { GigTabRedirect } from "@/components/gigs/gig-tab-redirect";
 
 export default function PrepPage() {
-  return <PrepOverview />;
+  return <GigTabRedirect stage="prep" />;
 }

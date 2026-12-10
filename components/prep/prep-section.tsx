@@ -40,7 +40,7 @@ async function saveReading(gigId: string, track: PrepTrack, result: FileAnalysis
 }
 
 /**
- * The gig page's Prep stage: the four-item checklist (every track owned, no
+ * The gig page's Prep tab: the four-item checklist (every track owned, no
  * missing BPM/key, no red transitions left or each acknowledged, an export
  * downloaded), each with its fix underneath — the library scan and buy list,
  * file analysis and tap tempo, acknowledgements and a way into the planner,
@@ -63,14 +63,6 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
     ...(subject.kind === "set" ? [{ id: "set", label: "Set", tracks: toExportTracks(subject.tracks, library.lookup) }] : []),
     ...(pool && pool.length > 0 ? [{ id: "pool", label: "Pool", tracks: toExportTracks(pool, library.lookup) }] : []),
   ];
-
-  // `/prep` links here as `/gigs/<id>#prep`; the section renders after the gig loads, so scroll once it's checked.
-  const scrolled = useRef(false);
-  useEffect(() => {
-    if (prep.loading || scrolled.current || window.location.hash !== "#prep") return;
-    scrolled.current = true;
-    document.getElementById("prep")?.scrollIntoView({ block: "start" });
-  }, [prep.loading]);
 
   const promoted = useRef(false);
   useEffect(() => {
@@ -120,7 +112,7 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
   };
 
   return (
-    <section id="prep" className={cn(PAGE_SECTION_CARD_CLASS, "flex scroll-mt-20 flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-prep-title">
+    <section id="prep" className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-prep-title">
       <div className="flex flex-wrap items-start gap-3">
         <PackageCheck className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
         <div className="min-w-0 flex-1">
