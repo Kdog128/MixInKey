@@ -7,7 +7,7 @@ import { resetUsage } from "@/lib/recs/ai/usage";
 import { getRecommendations } from "@/lib/recs/engine";
 import { FIXTURE_TRACKS, TRACK_1, TRACK_2 } from "@/lib/recs/mock/fixtures";
 import { mockProviders } from "@/lib/recs/mock/providers";
-import { blendScore, bpmFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, type NextTrackSeed } from "@/lib/recs/next-track";
+import { blendScore, bpmFit, POPULARITY_WEIGHT, QUALITY_WEIGHTS, SOURCE_PRIORITY, type NextTrackSeed } from "@/lib/recs/next-track";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 const seedOf = (id: string): NextTrackSeed => {
@@ -108,6 +108,13 @@ describe("getRecommendations", () => {
     );
     const result = await getRecommendations({ mode: "next", seeds: [seed], context: { pairedWith: PAIR }, count: 10 }, options);
     expect(result.tracks.some((t) => t.sources.includes("agent"))).toBe(true);
+    // The pick's own source first (its reason is about that one), then the rest strongest first, so the
+    // two badges What's Next shows are the strongest evidence.
+    for (const t of result.tracks) {
+      expect(t.sources[0]).toBe(t.source);
+      const rest = t.sources.slice(1);
+      expect(rest).toEqual([...rest].sort((a, b) => SOURCE_PRIORITY.indexOf(a) - SOURCE_PRIORITY.indexOf(b)));
+    }
   });
 
   it("agent only: says why when there are no AI picks (switched off, capped, timed out)", async () => {

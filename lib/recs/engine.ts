@@ -98,10 +98,19 @@ const AI_COUNT = 3;
 const BENCH_MULTI_SEED_BONUS = 0.05;
 const BENCH_SEEDS = 3;
 
+/**
+ * A pick's own source first (its reason is about that one), then the rest strongest first, so
+ * What's Next's two badges are its best evidence.
+ */
+const credit = (source: RecsSource, sources: readonly RecsSource[]): RecsSource[] => [
+  source,
+  ...SOURCE_PRIORITY.filter((s) => s !== source && sources.includes(s)),
+];
+
 const ranked = (pick: NextTrackPick): RankedTrack => ({
   ...pick,
   score: pick.score ?? 0,
-  sources: pick.sources ?? [pick.source],
+  sources: credit(pick.source, pick.sources ?? []),
 });
 
 /**
@@ -117,7 +126,7 @@ function merge(lists: RankedTrack[][], bonusPerRepeat = 0): RankedTrack[] {
     const known = merged[at];
     if (known) {
       const best = pick.score > known.score ? pick : known;
-      merged[at] = { ...best, sources: [...new Set([...best.sources, ...known.sources, ...pick.sources])], repeats: known.repeats + 1 };
+      merged[at] = { ...best, sources: credit(best.source, [...known.sources, ...pick.sources]), repeats: known.repeats + 1 };
     } else {
       merged.push({ ...pick, repeats: 0 });
     }
