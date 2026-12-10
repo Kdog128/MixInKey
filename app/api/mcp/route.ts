@@ -49,9 +49,16 @@ const rpcError = (status: number, message: string, headers?: HeadersInit) =>
 
 async function handler(request: Request): Promise<Response> {
   if (!process.env.MCP_TOKEN?.trim()) return rpcError(503, "MixInKey's MCP server isn't switched on here (MCP_TOKEN is not set).");
-  const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-  if (bearer && verifyToken(request, bearer)) {
-    const key = `mcp:${hashKey(bearer)}`;
+  const header = request.headers.get("authorization");
+  const bearer = header?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  const verified = bearer ? verifyToken(request, bearer) : undefined;
+  // `authed` reads only the first word after "Bearer", so a header that fails this check
+  // (e.g. "Bearer <token> extra") must stop here, or it would skip the limits below.
+  if (header && !verified) {
+    return rpcError(401, "Invalid bearer token.", { "WWW-Authenticate": 'Bearer error="invalid_token"' });
+  }
+  if (verified) {
+    const key = `mcp:${hashKey(verified.token)}`;
     if (overMinuteLimit(key, int(process.env.MCP_RATE_PER_MINUTE, 60))) {
       return rpcError(429, "Rate limit exceeded. Try again in a minute.", { "Retry-After": "60" });
     }
