@@ -102,6 +102,21 @@ describe("saveStems", () => {
   });
 });
 
+describe("loadStems", () => {
+  it("answers 'not cached' instead of waiting while another tab holds the cache's upgrade", async () => {
+    const { loadStems } = await import("@/lib/studio/stems-cache");
+    vi.stubGlobal("indexedDB", {
+      open: () => {
+        const request: { onblocked?: () => void } = {};
+        setTimeout(() => request.onblocked?.(), 0);
+        return request;
+      },
+    });
+    const stuck = new Promise((resolve) => setTimeout(() => resolve("stuck"), 200));
+    expect(await Promise.race([loadStems("abc"), stuck])).toBeNull();
+  });
+});
+
 describe("stretch", () => {
   it("starts the offline render only once the worklet has the schedule", async () => {
     vi.stubGlobal(

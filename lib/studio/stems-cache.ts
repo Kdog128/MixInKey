@@ -33,11 +33,23 @@ function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     // Version 2 adds the savedAt index; stems saved under version 1 are indexed as it's created.
     const request = indexedDB.open(DB_NAME, 2);
+    let blocked = false;
     request.onupgradeneeded = (event) => {
       const store = event.oldVersion < 1 ? request.result.createObjectStore(STORE, { keyPath: "hash" }) : request.transaction!.objectStore(STORE);
       if (!store.indexNames.contains(SAVED_AT)) store.createIndex(SAVED_AT, SAVED_AT);
     };
-    request.onsuccess = () => resolve(request.result);
+    // A tab still open on an older version holds the upgrade: work without the cache rather than wait for it.
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("The stems cache is being upgraded in another tab."));
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      if (blocked) return db.close();
+      // Let a later version's upgrade through instead of holding it the same way.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
 }
