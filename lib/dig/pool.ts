@@ -36,7 +36,7 @@ import type { Track } from "@/lib/track";
 import { check, moveToBench, moveToPool, rankBench, renumber } from "@/lib/dig/bench";
 import { queueRefill } from "@/lib/dig/refill";
 import { sortPool, type PoolSort } from "@/lib/dig/sort";
-import { benchRows, DigError, getTaste, gigReactions, loadDigView, loadGig, poolRows, saveTaste, type Db } from "@/lib/dig/store";
+import { benchRows, DigError, gigReactions, loadDigView, loadGig, poolRows, updateLearned, type Db } from "@/lib/dig/store";
 import { learnFromReaction, type LearnedSignals } from "@/lib/dig/taste";
 
 type Row = Record<string, unknown>;
@@ -75,13 +75,17 @@ export async function reactToTrack(db: Db, clientId: string, gigId: string, trac
   if ((reaction === "skip" || reaction === "ice") && row.locked === true) throw new DigError("locked");
   if (reaction === current) return { dig: await loadDigView(db, clientId, gigId), toast: null };
 
-  // Learned signals: undo a standing 🔥 when it changes, then apply 🔥/🧊.
-  const taste = await getTaste(db, clientId);
-  let learned: LearnedSignals = taste.learned;
-  if (current === "fire") learned = learnFromReaction(learned, track, "fire", { undo: true });
-  if (reaction === "fire" || reaction === "ice") learned = learnFromReaction(learned, track, reaction);
+  // Learned signals: undo a standing 🔥 when it changes, then apply 🔥/🧊, against the taste as it is when it's
+  // saved (What's Next learns into the same profile).
   const curated = current === "fire" || reaction === "fire" || reaction === "ice";
-  if (curated) await saveTaste(db, clientId, { learned });
+  if (curated) {
+    await updateLearned(db, clientId, (before) => {
+      let learned: LearnedSignals = before;
+      if (current === "fire") learned = learnFromReaction(learned, track, "fire", { undo: true });
+      if (reaction === "fire" || reaction === "ice") learned = learnFromReaction(learned, track, reaction);
+      return learned;
+    });
+  }
 
   if (current) {
     await check(
