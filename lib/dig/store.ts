@@ -239,7 +239,7 @@ export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answe
 
 /** What `patchLearned` changes: top-level keys of `learned` to replace, and artist / style scores to set (0 removes). */
 export interface LearnedPatch {
-  set?: Partial<Pick<LearnedSignals, "sets" | "listening" | "reset_at">>;
+  set?: Partial<Pick<LearnedSignals, "sets" | "listening" | "reset_at" | "notes">>;
   scores?: Partial<Record<"artists" | "styles", Record<string, number>>>;
 }
 

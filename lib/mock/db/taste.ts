@@ -6,15 +6,17 @@
  * creates the profile with its defaults when there's none. Answers the new
  * `learned`.
  *
- * `thawTrackRpc` emulates `thaw_track` (`20261209160000_thaw_track.sql`):
- * refuses a stale plan (40001: the profile was Reset, the Dig 🔥/🧊 since it
- * aren't exactly the snapshot the plan replayed, or the 🧊 rows aren't all
- * there), else deletes the 🧊 rows and sets the scores, all or nothing.
+ * `changeDigReactionsRpc` emulates `change_dig_reactions`
+ * (`20261209160000_change_dig_reactions.sql`): refuses a stale plan (40001:
+ * the profile was Reset, the Dig 🔥/🧊 since it aren't exactly the snapshot
+ * the plan replayed, or the rows to remove aren't all there), else removes
+ * and adds the reactions and sets the scores and notes, all or nothing.
  *
  * Used by `lib/mock/db/client.ts` (`RPC`). Key exports: `updateTasteLearned`,
- * `thawTrackRpc`.
+ * `changeDigReactionsRpc`.
  */
 import { RpcError } from "@/lib/mock/db/claim";
+import type { MockQuery } from "@/lib/mock/db/client";
 import { MOCK_TABLES, materializeRow, type Row } from "@/lib/mock/db/schema";
 import { markDirty, mockDb } from "@/lib/mock/db/store";
 
@@ -52,20 +54,31 @@ export function updateTasteLearned({ p_client_id, p_set = {}, p_scores = {} }: R
   return learned;
 }
 
-export function thawTrackRpc({ p_client_id, p_reaction_ids, p_reset_at, p_snapshot, p_scores = {} }: Row): number {
+export function changeDigReactionsRpc(
+  from: (table: string) => MockQuery,
+  { p_client_id, p_remove_ids, p_add = null, p_reset_at, p_snapshot, p_scores = {}, p_set = {} }: Row
+): { removed: number; added_id: string | null } {
+  const fn = "change_dig_reactions";
   const clientId = typeof p_client_id === "string" ? p_client_id : "";
-  if (!UUID_RE.test(clientId)) throw new RpcError("22023", "thaw_track: a visitor id (uuid) is required");
-  const ids = new Set(Array.isArray(p_reaction_ids) ? p_reaction_ids.map(String) : []);
-  if (ids.size === 0 || !Array.isArray(p_snapshot)) throw new RpcError("22023", "thaw_track: the reactions to thaw and the ones the scores were replayed from are required");
+  if (!UUID_RE.test(clientId)) throw new RpcError("22023", `${fn}: a visitor id (uuid) is required`);
+  if (!Array.isArray(p_remove_ids) || !Array.isArray(p_snapshot) || (p_remove_ids.length === 0 && p_add == null)) {
+    throw new RpcError("22023", `${fn}: a change and the reactions its scores were replayed from are required`);
+  }
+  const add = p_add == null ? null : isObject(p_add) && (p_add.context ?? "dig") === "dig" ? p_add : null;
+  if (p_add != null && !add) throw new RpcError("22023", `${fn}: the reaction to add must be a Dig reaction`);
+  const db = mockDb();
+  if (typeof add?.gig_id === "string" && !db.tables.gigs.some((g) => g.id === add.gig_id && g.client_id === clientId)) {
+    throw new RpcError("23503", `${fn}: the gig is not this visitor's`);
+  }
+  const removing = new Set(p_remove_ids.map(String));
   const snapshot = new Set(p_snapshot.map(String));
 
-  const db = mockDb();
   const before = db.tables;
   try {
     const profile = db.tables.taste_profiles.find((row) => row.client_id === clientId);
     const learned = isObject(profile?.learned) ? profile.learned : {};
     if ((typeof learned.reset_at === "string" ? learned.reset_at : "") !== (typeof p_reset_at === "string" ? p_reset_at : "")) {
-      throw new RpcError("40001", "thaw_track: the taste profile was reset meanwhile");
+      throw new RpcError("40001", `${fn}: the taste profile was reset meanwhile`);
     }
     const mine = (row: Row) => row.client_id === clientId && row.context === "dig";
     const resetAt = typeof p_reset_at === "string" ? Date.parse(p_reset_at) : null;
@@ -73,15 +86,22 @@ export function thawTrackRpc({ p_client_id, p_reaction_ids, p_reset_at, p_snapsh
       (row) => mine(row) && (row.reaction === "fire" || row.reaction === "ice") && (resetAt == null || Date.parse(String(row.created_at)) > resetAt)
     );
     if (replayable.length !== snapshot.size || replayable.some((row) => !snapshot.has(String(row.id)))) {
-      throw new RpcError("40001", "thaw_track: the reactions changed meanwhile");
+      throw new RpcError("40001", `${fn}: the reactions changed meanwhile`);
     }
-    const doomed = (row: Row) => mine(row) && row.reaction === "ice" && ids.has(String(row.id));
-    const count = db.tables.track_reactions.filter(doomed).length;
-    if (count !== ids.size) throw new RpcError("40001", "thaw_track: the track's reactions changed meanwhile");
+    const doomed = (row: Row) => mine(row) && removing.has(String(row.id));
+    const removed = db.tables.track_reactions.filter(doomed).length;
+    if (removed !== removing.size) throw new RpcError("40001", `${fn}: the reactions to remove changed meanwhile`);
     db.tables = { ...db.tables, track_reactions: db.tables.track_reactions.filter((row) => !doomed(row)) };
-    updateTasteLearned({ p_client_id: clientId, p_set: {}, p_scores });
+    let addedId: string | null = null;
+    if (add) {
+      const { id: _id, created_at: _at, ...values } = add;
+      const { data, error } = from("track_reactions").insert({ ...values, client_id: clientId, context: "dig" }).select("id").single().now();
+      if (error) throw new RpcError(error.code, error.message);
+      addedId = String((data as Row).id);
+    }
+    updateTasteLearned({ p_client_id: clientId, p_set, p_scores });
     markDirty();
-    return count;
+    return { removed, added_id: addedId };
   } catch (err) {
     db.tables = before;
     markDirty();

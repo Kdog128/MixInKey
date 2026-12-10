@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTaste, patchLearned, saveTaste, type Db } from "@/lib/dig/store";
 import { emptyLearned, learnFromReaction, type LearnedSignals } from "@/lib/dig/taste";
+import { reactToTrack } from "@/lib/dig/pool";
 import { thawTrack } from "@/lib/graveyard/archive-store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
@@ -70,7 +71,7 @@ describe("thawTrack, atomically", () => {
     };
     return {
       rpc: async (fn: string, args: object) => {
-        if (fn === "thaw_track" || fn === "update_taste_learned") await fire();
+        if (fn === "change_dig_reactions" || fn === "update_taste_learned") await fire();
         return db.rpc(fn, args);
       },
       from: (table: string) => {
@@ -129,8 +130,8 @@ describe("thawTrack, two at once", () => {
     const meeting = {
       from: db.from.bind(db),
       rpc: async (fn: string, args: object) => {
-        if (fn === "thaw_track" && ++arrived === 2) release();
-        if (fn === "thaw_track" && arrived <= 2) await together;
+        if (fn === "change_dig_reactions" && ++arrived === 2) release();
+        if (fn === "change_dig_reactions" && arrived <= 2) await together;
         return db.rpc(fn, args);
       },
     } as unknown as Db;
@@ -141,14 +142,57 @@ describe("thawTrack, two at once", () => {
   });
 });
 
+describe("a 🧊 in Dig and a thaw at the same moment", () => {
+  it("a thaw landing right after a 🧊 is saved keeps that 🧊's penalty", async () => {
+    // One standing 🧊 for the artist (-1), and a pool track by them to ice.
+    await db.from("track_reactions").insert(ice("sp-old", "Old", times(1, 0)[0]));
+    await saveTaste(db, A, { learned: iceTimes(emptyLearned(), 1) });
+    const { data: gig } = await db.from("gigs").insert({ client_id: A, name: "Friday" }).select("id").single();
+    const gigId = String((gig as { id: string }).id);
+    const { data: pooled } = await db
+      .from("gig_pool_tracks")
+      .insert({ client_id: A, gig_id: gigId, position: 0, spotify_id: "sp-new", title: "New Drop", artist: bro.artist, genres: bro.genres })
+      .select("id")
+      .single();
+    // Another request thaws the old 🧊 as soon as the reaction's first write has landed.
+    let thawed = false;
+    const thawAfter = async <T>(result: T) => {
+      if (!thawed) {
+        thawed = true;
+        await thawTrack(db, A, "sp-old");
+      }
+      return result;
+    };
+    const racing = {
+      rpc: async (fn: string, args: object) => (fn === "change_dig_reactions" ? thawAfter(await db.rpc(fn, args)) : db.rpc(fn, args)),
+      from: (table: string) => {
+        const query = db.from(table);
+        if (table !== "taste_profiles") return query;
+        return new Proxy(query, {
+          get: (target, key) =>
+            key === "upsert" ? async (...args: unknown[]) => thawAfter(await (target.upsert as (...a: unknown[]) => unknown)(...args)) : Reflect.get(target, key, target),
+        });
+      },
+    } as unknown as Db;
+    await reactToTrack(racing, A, gigId, String((pooled as { id: string }).id), "ice");
+    expect(thawed).toBe(true);
+    // Left: the new 🧊 only, and the profile says so.
+    const ices = ((await db.from("track_reactions").select("spotify_id").eq("client_id", A).eq("reaction", "ice")).data ?? []) as { spotify_id: string }[];
+    expect(ices.map((r) => r.spotify_id)).toEqual(["sp-new"]);
+    const { learned } = await getTaste(db, A);
+    expect(learned.artists["big room bro"]).toBe(-1);
+    expect(learned.notes[0]).toMatch(/^🧊 Less like Big Room Bro — New Drop/);
+  });
+});
+
 describe("thawTrack before the database update", () => {
-  it("still thaws without thaw_track (delete, then patch)", async () => {
+  it("still thaws without change_dig_reactions (delete, then patch)", async () => {
     await db.from("track_reactions").insert(times(2, 0).map((at) => ice("sp-drop", "Drop", at)));
     await saveTaste(db, A, { learned: iceTimes(emptyLearned(), 2) });
     const old = {
       from: db.from.bind(db),
       rpc: (fn: string, args: object) =>
-        fn === "thaw_track" ? Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function public.thaw_track" } }) : db.rpc(fn, args),
+        fn === "change_dig_reactions" ? Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function public.change_dig_reactions" } }) : db.rpc(fn, args),
     } as unknown as Db;
     expect(await thawTrack(old, A, "sp-drop")).toBe(2);
     expect((await getTaste(db, A)).learned.artists["big room bro"]).toBeUndefined();

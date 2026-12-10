@@ -22,6 +22,7 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `job.ts` | server | The worker's machinery: claimed-run state with lease-checked saves, verification into pool/bench, searches with heartbeats, mock pacing | `Job`, `verifyFromCursor`, `runSearches` |
 | `refill.ts` | server | Bench refills: recommendation engine → leftovers → one small search; pool top-up | `queueRefill`, `stepRefill` |
 | `pool.ts` | server | Reactions, lock, promote, reorder/sort | `reactToTrack`, `setLocked`, `promoteFromBench`, `reorderPool` |
+| `reaction-change.ts` | server | Dig 🔥/🧊 rows and the learned scores they add up to, changed together in one transaction (`change_dig_reactions`, 20261209160000); used by reacting and by the graveyard's thaw | `changeDigReactions`, `DigReactionChange` |
 | `bench.ts` | server | Pool stays at 50, bench stays ranked | `topUpPool`, `rankBench` |
 | `caps.ts` | server | Daily caps, `GET /api/dig/status`, brief cache | `digStatus`, `checkCaps`, `briefHash`, `findCachedRun` |
 | `store.ts` | server | Data access, always scoped by client_id; `needs_migration` errors | `loadDigView`, `getTaste`, `claimRun`, `digSummaries` |

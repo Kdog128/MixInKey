@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { TOASTS } from "@/lib/dig/copy";
 import { withDigDb } from "@/lib/dig/http";
-import { getTaste, saveTaste } from "@/lib/dig/store";
+import { getTaste, patchLearned } from "@/lib/dig/store";
 import { applyListening, LASTFM_PERIODS, LISTENING_SOURCES, listeningSignals, tasteBody, type ListeningSignals } from "@/lib/dig/taste";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { fetchLastfmTopArtists } from "@/lib/lastfm-user";
@@ -63,8 +63,10 @@ export async function POST(request: NextRequest) {
   if ("response" in synced) return synced.response;
   const { signals } = synced;
   return withDigDb(async (db) => {
+    // Only `listening` is written (`patchLearned`), so a reaction or thaw landing meanwhile keeps its scores.
     const taste = await getTaste(db, clientId);
-    const profile = await saveTaste(db, clientId, { learned: applyListening(taste.learned, parsed.data.source, signals) });
+    await patchLearned(db, clientId, { set: { listening: applyListening(taste.learned, parsed.data.source, signals).listening } });
+    const profile = await getTaste(db, clientId);
     return NextResponse.json({ ...tasteBody(profile), toast: TOASTS.listeningSaved(signals.label, signals.artists.length) });
   });
 }
@@ -81,7 +83,8 @@ export async function DELETE(request: NextRequest) {
   return withDigDb(async (db) => {
     const taste = await getTaste(db, clientId);
     const removed = taste.learned.listening[source.data];
-    const profile = removed ? await saveTaste(db, clientId, { learned: applyListening(taste.learned, source.data, null) }) : taste;
+    if (removed) await patchLearned(db, clientId, { set: { listening: applyListening(taste.learned, source.data, null).listening } });
+    const profile = removed ? await getTaste(db, clientId) : taste;
     return NextResponse.json({ ...tasteBody(profile), toast: removed ? TOASTS.listeningRemoved(removed.label) : null });
   });
 }

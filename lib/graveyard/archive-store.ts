@@ -22,9 +22,9 @@
  */
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { importToPool } from "@/lib/dig/pool";
-import { DigError, fail, getTaste, patchLearned, type Db } from "@/lib/dig/store";
+import { changeDigReactions } from "@/lib/dig/reaction-change";
+import { DigError, fail, type Db } from "@/lib/dig/store";
 import { REKORDBOX_ID_PREFIX } from "@/lib/rekordbox/enrich";
-import { emptyLearned, learnFromReaction } from "@/lib/dig/taste";
 import { buildArchive, type GraveTrack, type GraveyardArchive } from "@/lib/graveyard/archive";
 import { loadGraveyard } from "@/lib/graveyard/store";
 import { listGigs } from "@/lib/gigs/store";
@@ -112,88 +112,27 @@ export async function loadArchive(db: ArchiveDb, clientId: string): Promise<Grav
   });
 }
 
-const reactedTrack = (row: Row) => ({
-  artist: String(row.artist),
-  title: String(row.title),
-  genres: Array.isArray((row.track as Row | null)?.genres) ? ((row.track as Row).genres as string[]) : [],
-});
-
-type Scores = Record<"artists" | "styles", Record<string, number>>;
-
 /**
- * What thawing `spotifyId` would do, read without writing: the Dig 🧊 rows to
- * delete, and the artist / style scores they touched worked out again from
- * the 🔥/🧊 that remain since the last Reset, in order. Scores are capped at
- * ±5 as reactions add up, so ten 🧊s can't be undone one by one (that would
- * swing −5 to +5). Null when the track has no Dig 🧊.
- */
-async function planThaw(db: Db, clientId: string, spotifyId: string) {
-  const { data, error } = await db
-    .from("track_reactions")
-    .select("id, title, artist, track, created_at")
-    .eq("client_id", clientId)
-    .eq("context", "dig")
-    .eq("reaction", "ice")
-    .eq("spotify_id", spotifyId);
-  if (error) fail(error, "thaw the track");
-  const thawed = (data ?? []) as Row[];
-  if (thawed.length === 0) return null;
-  const ids = new Set(thawed.map((row) => String(row.id)));
-
-  const { learned } = await getTaste(db, clientId);
-  let query = db
-    .from("track_reactions")
-    .select("id, title, artist, track, reaction, created_at")
-    .eq("client_id", clientId)
-    .eq("context", "dig")
-    .in("reaction", ["fire", "ice"]);
-  if (learned.reset_at) query = query.gt("created_at", learned.reset_at);
-  const { data: all, error: readError } = await query.order("created_at", { ascending: true });
-  if (readError) fail(readError, "thaw the track");
-  const replayable = (all ?? []) as Row[];
-  const remaining = replayable.filter((row) => !ids.has(String(row.id)));
-
-  const touched = thawed.reduce((acc, row) => learnFromReaction(acc, reactedTrack(row), "ice"), emptyLearned());
-  const replayed = remaining.reduce((acc, row) => learnFromReaction(acc, reactedTrack(row), row.reaction === "fire" ? "fire" : "ice"), emptyLearned());
-  const scores = (kind: "artists" | "styles") => Object.fromEntries(Object.keys(touched[kind]).map((key) => [key, replayed[kind][key] ?? 0]));
-  // Every reaction the scores were replayed from: one added or removed since (another thaw, a new 🔥/🧊) makes the plan stale.
-  const snapshot = replayable.map((row) => String(row.id));
-  return { ids: [...ids], resetAt: learned.reset_at ?? null, snapshot, scores: { artists: scores("artists"), styles: scores("styles") } satisfies Scores };
-}
-
-/** Plans that went stale (a Reset or a new reaction landed between the read and the write) are planned again this many times. */
-const THAW_ATTEMPTS = 3;
-
-/**
- * Deletes the track's Dig 🧊s and undoes what they taught the taste profile
- * (`planThaw`); answers how many it thawed. The deletion and the score update
- * are one transaction (`thaw_track`, 20261209160000) that first checks
- * nothing changed since the plan was read — the profile wasn't Reset, and
- * the 🔥/🧊 the scores were replayed from are exactly the ones still there
- * (none added, none removed by another thaw) — so a failure changes nothing
- * (a retry starts over) and a concurrent Reset or thaw is never undone. Before that migration: delete, then
- * patch, as it used to.
+ * Deletes the track's Dig 🧊s and undoes what they taught the taste profile;
+ * answers how many it thawed. Through `changeDigReactions`: the scores they
+ * touched are replayed from the 🔥/🧊 left since the last Reset (they're
+ * capped at ±5, so ten 🧊s can't be undone one by one), all in one
+ * transaction that a concurrent Reset, reaction or thaw can't race.
  */
 export async function thawTrack(db: Db, clientId: string, spotifyId: string): Promise<number> {
-  for (let attempt = 1; ; attempt++) {
-    const plan = await planThaw(db, clientId, spotifyId);
-    if (!plan) return 0;
-    const { error } = await db.rpc("thaw_track", {
-      p_client_id: clientId,
-      p_reaction_ids: plan.ids,
-      p_reset_at: plan.resetAt,
-      p_snapshot: plan.snapshot,
-      p_scores: plan.scores,
-    });
-    if (!error) return plan.ids.length;
-    if (error.code === "40001" && attempt < THAW_ATTEMPTS) continue;
-    if (!isMissingSchemaError(error)) fail(error, "thaw the track");
-    warnMissingSchemaOnce("dig", error);
-    const { error: deleteError } = await db.from("track_reactions").delete().eq("client_id", clientId).in("id", plan.ids);
-    if (deleteError) fail(deleteError, "thaw the track");
-    await patchLearned(db, clientId, { scores: plan.scores });
-    return plan.ids.length;
-  }
+  const done = await changeDigReactions(db, clientId, async () => {
+    const { data, error } = await db
+      .from("track_reactions")
+      .select("id, reaction, title, artist, track")
+      .eq("client_id", clientId)
+      .eq("context", "dig")
+      .eq("reaction", "ice")
+      .eq("spotify_id", spotifyId);
+    if (error) fail(error, "thaw the track");
+    const ices = (data ?? []) as Row[];
+    return ices.length ? { remove: ices, add: null } : null;
+  });
+  return done?.removed ?? 0;
 }
 
 /** Adds the track to an upcoming gig's pool (or bench when the pool is full). A track with no Spotify match (`rekordbox:…`) can't join a pool. */
