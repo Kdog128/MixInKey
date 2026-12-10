@@ -32,6 +32,15 @@ describe("set store", () => {
     expect(found).toMatchObject({ url: URL, origin: "research", tracks: tracks(19, 0) });
   });
 
+  it("windows that hold different plays of a repeated song aren't spliced together", async () => {
+    const t = (name: string): SetTrack => ({ title: name, artist: "Marta Spins" });
+    const first = [t("A"), t("S"), t("B"), t("C"), t("D")];
+    await saveSets([set("research", first)]);
+    await saveSets([set("research", [t("B"), t("C"), t("D"), t("S"), t("E"), t("F")])]);
+    // S then B…D in one window, B…D then S in the other: two different plays of S, so one window comes back intact.
+    expect(await findSetsWithSong("S", "Marta Spins")).toMatchObject([{ url: URL, tracks: first }]);
+  });
+
   it("windows from the same page around different songs are all kept", async () => {
     await saveSets([set("research", tracks(13, 0))]);
     await saveSets([set("research", tracks(13, 40))]);

@@ -11,11 +11,13 @@
  * never replaces another window of the same set, nor a tracklist someone
  * pasted from that page. Reads return one set per page under the page's own
  * URL: the pasted one when there is one, else the windows that hold the song
- * joined at it (the longest run before it, then the longest after).
+ * joined at it (the longer run before it, then the longer run after) when
+ * they agree on the tracks around it; when they don't (a song played twice),
+ * the window with more tracks after the song, intact.
  */
 import { createHash } from "node:crypto";
 import { isMockMode } from "@/lib/recs/mock/providers";
-import { songKeys, type DjSet } from "@/lib/recs/sets";
+import { songKeys, type DjSet, type SetTrack } from "@/lib/recs/sets";
 import { createSupabaseServerClient } from "@/lib/supabase";
 
 const TABLE = "dj_sets";
@@ -40,12 +42,30 @@ const storageKey = (set: DjSet) =>
 /** Where the song (any of its `keys`) sits in `set`, or −1. */
 const indexOf = (set: DjSet, keys: string[]) => set.tracks.findIndex((t) => songKeys(t.title, t.artist).some((k) => keys.includes(k)));
 
-/** Two windows of one page that both hold the song, joined at it: the longer run before it, then the longer run after. */
+const sameSong = (x: SetTrack, y: SetTrack) => {
+  const keys = songKeys(y.title, y.artist);
+  return songKeys(x.title, x.artist).some((k) => keys.includes(k));
+};
+
+/** Whether `a` around `ia` and `b` around `ib` are the same stretch of the set: every track both windows have on either side matches. */
+function agree(a: DjSet, ia: number, b: DjSet, ib: number): boolean {
+  for (let d = 1; ia - d >= 0 && ib - d >= 0; d++) if (!sameSong(a.tracks[ia - d], b.tracks[ib - d])) return false;
+  for (let d = 1; ia + d < a.tracks.length && ib + d < b.tracks.length; d++) if (!sameSong(a.tracks[ia + d], b.tracks[ib + d])) return false;
+  return true;
+}
+
+/**
+ * Two windows of one page that both hold the song, joined at it (the longer
+ * run before it, then the longer run after) when they're the same stretch of
+ * the set; otherwise the one with more tracks after the song, intact.
+ */
 function joinAt(a: DjSet, b: DjSet, keys: string[]): DjSet {
   const [ia, ib] = [indexOf(a, keys), indexOf(b, keys)];
-  if (ia < 0 || ib < 0) return a;
+  if (ia < 0 || ib < 0) return ia < 0 ? b : a;
+  const [afterA, afterB] = [a.tracks.length - ia, b.tracks.length - ib];
+  if (!agree(a, ia, b, ib)) return afterB > afterA ? b : a;
   const before = ia >= ib ? a.tracks.slice(0, ia) : b.tracks.slice(0, ib);
-  const after = a.tracks.length - ia >= b.tracks.length - ib ? a.tracks.slice(ia) : b.tracks.slice(ib);
+  const after = afterA >= afterB ? a.tracks.slice(ia) : b.tracks.slice(ib);
   return { ...a, tracks: [...before, ...after] };
 }
 
