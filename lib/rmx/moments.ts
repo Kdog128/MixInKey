@@ -50,6 +50,8 @@ export interface StudioTask {
   b?: TaskTrack;
   preset?: "radio-to-extended" | "trim-breakdown" | "drum-intro";
   note: string;
+  /** Where the task came from, for the Studio's banner: RMX this set (default) or a saved mashup idea. */
+  source?: "rmx" | "mashups";
 }
 
 export interface RmxMoment {

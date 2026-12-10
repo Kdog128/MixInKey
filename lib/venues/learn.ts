@@ -20,8 +20,8 @@ export interface GigLog {
   gig: { id: string; timezone: string | null; peak_time: string | null };
   /** `track_started` events, in any order. */
   plays: { at: string; title: string; artist: string; spotify_id: string | null; bpm: number | null; camelot: string | null; genres: string[] }[];
-  /** `crowd_reaction` taps; each counts for the track playing at that moment. */
-  crowd: { at: string; reaction: CrowdReaction }[];
+  /** `crowd_reaction` taps; each counts for the track playing at that moment. `count` taps of one kind (Phase 5 logs a guest's batch as one event); 1 when absent. */
+  crowd: { at: string; reaction: CrowdReaction; count?: number }[];
   /** Review reactions on tracks of this gig (`track_reactions`). */
   reviews: { title: string; artist: string; reaction: string }[];
 }
@@ -60,8 +60,9 @@ function analyseGig(log: GigLog) {
     const ms = Date.parse(tap.at);
     const play = plays.findLast((p) => p.ms <= ms);
     if (!play) continue;
-    play.crowd += CROWD_SCORE[tap.reaction];
-    if (tap.reaction !== "ice") play.positive += CROWD_SCORE[tap.reaction];
+    const score = CROWD_SCORE[tap.reaction] * (tap.count ?? 1);
+    play.crowd += score;
+    if (tap.reaction !== "ice") play.positive += score;
   }
 
   let window: typeof plays = [];

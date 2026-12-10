@@ -17,6 +17,7 @@ const SOURCE_BADGES: Record<NextTrackSource, string> = {
   lastfm_track: "Last.fm",
   lastfm_artist: "Last.fm",
   cache: "Your cache",
+  agent: "AI pick",
 };
 
 const LINK_CLASS =
