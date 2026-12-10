@@ -11,7 +11,9 @@
  *   averages out the frame-rate quantization) set the tempo: a jump, with
  *   the phase on the latest onset, when it differs from the clock's by more
  *   than 1.5% (a pitched deck, or a track listed at the wrong BPM), else a
- *   quarter of the way per onset, keeping the phase.
+ *   quarter of the way per onset, keeping the phase, unless the last 5
+ *   onsets all missed: in tempo but off the beat (the clock started off the
+ *   kick), so the phase moves onto the latest onset.
  * - `confidence` is the share of the last 4 s of beats that had a hit; at
  *   `LOCK` or above (and at least 4 hits) the beat comes from the audio
  *   (`source: "audio"`), else from the clock (`"clock"`). The beat itself is
@@ -122,7 +124,15 @@ export class BeatTracker {
           this.lastIndex = beatIndex(this.tracked, at) - 1;
           this.since = at;
           this.onsets = [];
-        } else this.retempo(this.tracked.bpm + (bpm - this.tracked.bpm) * 0.25, at);
+        } else {
+          this.retempo(this.tracked.bpm + (bpm - this.tracked.bpm) * 0.25, at);
+          // In tempo but off the beat: hits alone move the phase, so onsets that all miss would never be heard.
+          const recent = this.onsets.slice(-MIN_INTERVALS);
+          if (recent.length === MIN_INTERVALS && recent.every((o) => !o.hit)) {
+            this.tracked = { ...this.tracked, origin: at };
+            this.lastIndex = beatIndex(this.tracked, at) - 1;
+          }
+        }
       }
     }
     const period = beatPeriodMs(this.tracked.bpm);
