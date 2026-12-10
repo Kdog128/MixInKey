@@ -6,11 +6,10 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ### AI picks and MCP review fixes (release)
 
-Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog128/MixInKey#102 didn't cover. #102 already fixed the deadline, the up-front key check, the refusal reason and the MCP header check.
+Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog128/MixInKey#102 and #65 (via #120) didn't cover. Those already fixed the deadline, the up-front key check, the refusal reason, the MCP header check and the re-ask `exclude`.
 
 #### Fixed
 
-- Asking for AI picks again, when every pick is already listed in What's Next, now looks past those tracks. Before, it got the same cached answer and nothing new ever showed.
 - When Claude's list of picks has a mistake in it, Claude now gets the error and fixes the list, instead of the run ending with "Claude didn't submit any picks".
 - The MCP `recommend_next_tracks` tool no longer says a track has no BPM and key when MixInKey's cache has one and a lookup finds the other. The AI picks tool uses the same helper, preferring cached values.
 - AI picks find tracks in MixInKey's cache that mix on tempo, instead of sometimes getting only tracks at the wrong BPM.
