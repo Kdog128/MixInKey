@@ -19,7 +19,7 @@ import {
   type LastFmSimilarArtist,
   type LastFmSimilarTrack,
 } from "@/lib/lastfm";
-import { fetchReccoBeatsBySpotifyIds } from "@/lib/reccobeats";
+import { fetchReccoBeatsBySpotifyIds, type ReccoBeatsTrackData } from "@/lib/reccobeats";
 import { foldText } from "@/lib/recs/normalize";
 import { isMockMode, mockProviders } from "@/lib/recs/mock/providers";
 import type { BeatportRelease } from "@/lib/recs/beatport";
@@ -93,13 +93,26 @@ export interface RecsProviders {
   remixesBy(artist: string): Promise<SpotifyTrackResult[]>;
   /** This week's new releases (Spotify's new-releases feed) by any of these artists, as tracks. */
   newReleases(artists: string[]): Promise<SpotifyTrackResult[]>;
-  /** Energy, 0–1, from audio features (ReccoBeats), by Spotify id; unknown ids are missing. */
+  /** Energy, 0–1, from audio features (ReccoBeats), by Spotify id; unknown ids (or a lookup past 6 s) are missing. */
   energies(spotifyIds: string[]): Promise<Map<string, number>>;
   /** True while Spotify is rate-limiting us and searches are being skipped. */
   rateLimited(): boolean;
 }
 
 const EXTERNAL_LOOKUP_TIMEOUT_MS = 6000;
+
+/** `work`'s result, or `fallback` if it fails or takes longer than `EXTERNAL_LOOKUP_TIMEOUT_MS` (the external APIs have no timeout of their own). */
+async function bounded<T>(work: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), EXTERNAL_LOOKUP_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([work.catch(() => fallback), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Run slow research later if we can, otherwise in the background of this request. */
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -183,17 +196,7 @@ export const liveProviders: RecsProviders = {
     const rows = await getCachedTracksAnalysis(spotifyIds);
     return new Map([...rows].map(([id, row]) => [id, { bpm: row.bpm, camelot: row.camelot }]));
   },
-  async lookupAnalysis(spotifyId) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<TrackAnalysis>((resolve) => {
-      timer = setTimeout(() => resolve(NO_ANALYSIS), EXTERNAL_LOOKUP_TIMEOUT_MS);
-    });
-    try {
-      return await Promise.race([lookupExternal(spotifyId).catch(() => NO_ANALYSIS), timeout]);
-    } finally {
-      clearTimeout(timer);
-    }
-  },
+  lookupAnalysis: (spotifyId) => bounded(lookupExternal(spotifyId), NO_ANALYSIS),
   cachePool: getCachedTracksWithBpmAndKey,
   async labelTracks(label) {
     return spotifyTracks(`label:"${label.replaceAll('"', "")}"`);
@@ -227,7 +230,7 @@ export const liveProviders: RecsProviders = {
     const ids = [...new Set(spotifyIds)];
     const batches = await Promise.all(
       Array.from({ length: Math.ceil(ids.length / 40) }, (_, i) =>
-        fetchReccoBeatsBySpotifyIds(ids.slice(i * 40, (i + 1) * 40)).catch(() => new Map())
+        bounded(fetchReccoBeatsBySpotifyIds(ids.slice(i * 40, (i + 1) * 40)), new Map<string, ReccoBeatsTrackData>())
       )
     );
     return new Map(
