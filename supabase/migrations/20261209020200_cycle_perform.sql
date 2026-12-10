@@ -52,16 +52,24 @@ create or replace trigger perform_sessions_set_updated_at
 
 alter table public.perform_sessions enable row level security;
 
-create policy perform_sessions_visitor on public.perform_sessions
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and (
-      gig_id is null
-      or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
-    )
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'perform_sessions' and policyname = 'perform_sessions_visitor'
+  ) then
+    create policy perform_sessions_visitor on public.perform_sessions
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and (
+          gig_id is null
+          or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
+        )
+      );
+  end if;
+end $$;
 
 create table if not exists public.perform_events (
   id uuid primary key default gen_random_uuid(),
@@ -95,16 +103,24 @@ create index if not exists perform_events_session_id_at_idx on public.perform_ev
 
 alter table public.perform_events enable row level security;
 
-create policy perform_events_visitor on public.perform_events
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and exists (
-      select 1 from public.perform_sessions s
-       where s.id = session_id and s.client_id = public.mixinkey_client_id()
-    )
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'perform_events' and policyname = 'perform_events_visitor'
+  ) then
+    create policy perform_events_visitor on public.perform_events
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and exists (
+          select 1 from public.perform_sessions s
+           where s.id = session_id and s.client_id = public.mixinkey_client_id()
+        )
+      );
+  end if;
+end $$;
 
 create table if not exists public.guest_requests (
   id uuid primary key default gen_random_uuid(),
@@ -142,20 +158,28 @@ create index if not exists guest_requests_gig_id_idx on public.guest_requests (g
 
 alter table public.guest_requests enable row level security;
 
-create policy guest_requests_visitor on public.guest_requests
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and (
-      session_id is null
-      or exists (
-        select 1 from public.perform_sessions s
-         where s.id = session_id and s.client_id = public.mixinkey_client_id()
-      )
-    )
-    and (
-      gig_id is null
-      or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
-    )
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'guest_requests' and policyname = 'guest_requests_visitor'
+  ) then
+    create policy guest_requests_visitor on public.guest_requests
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and (
+          session_id is null
+          or exists (
+            select 1 from public.perform_sessions s
+             where s.id = session_id and s.client_id = public.mixinkey_client_id()
+          )
+        )
+        and (
+          gig_id is null
+          or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id())
+        )
+      );
+  end if;
+end $$;
