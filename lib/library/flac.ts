@@ -42,7 +42,10 @@ function vorbisComments(b: Uint8Array): TagFields {
     const value = text(comment.slice(eq + 1));
     if (eq <= 0 || !value) continue;
     const name = comment.slice(0, eq).toUpperCase();
-    values.set(name, [...(values.get(name) ?? []), value]);
+    // Appended in place: copying the list per comment is quadratic in a block of many repeats.
+    const list = values.get(name);
+    if (list) list.push(value);
+    else values.set(name, [value]);
   }
   const first = (...names: string[]) => names.map((n) => values.get(n)?.[0]).find(Boolean) ?? null;
   return {

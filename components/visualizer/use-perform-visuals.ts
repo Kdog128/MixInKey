@@ -8,7 +8,8 @@
  *
  * Used by the launcher's `PerformSession`, which hands it to Perform mode
  * and the crowd link. Key exports: `usePerformVisuals`, `PerformVisuals`,
- * `VisualsPlacement`, `VISUALS_PLACEMENTS`.
+ * `VisualsPlacement`, `VISUALS_PLACEMENTS`, and the stored choice's
+ * `readVisuals` / `writeVisuals` (the hook's store, exported for tests).
  */
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import type { VisualizerScene } from "@/components/visualizer/visualizer";
@@ -38,7 +39,7 @@ const listeners = new Set<() => void>();
 let cached: { raw: string | null; choice: VisualsChoice } | null = null;
 
 /** The stored choice, the same object until it changes (`useSyncExternalStore` needs a stable snapshot). */
-function read(): VisualsChoice {
+export function readVisuals(): VisualsChoice {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(KEY);
@@ -72,10 +73,13 @@ function subscribe(listener: () => void) {
   };
 }
 
-function write(patch: Partial<VisualsChoice>) {
-  const next = { ...read(), ...patch };
+export function writeVisuals(patch: Partial<VisualsChoice>) {
+  const next = { ...readVisuals(), ...patch };
+  const raw = JSON.stringify(next);
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(KEY, raw);
+    // Set even when the stored text didn't change: after a failed write the cache holds that write's choice under the old text.
+    cached = { raw, choice: next };
   } catch {
     // Storage blocked: the choice holds in memory until the page reloads.
     cached = { raw: cached?.raw ?? null, choice: next };
@@ -84,8 +88,8 @@ function write(patch: Partial<VisualsChoice>) {
 }
 
 export function usePerformVisuals(state: PerformState) {
-  const choice = useSyncExternalStore(subscribe, read, () => DEFAULT_CHOICE);
-  const update = useCallback((patch: Partial<VisualsChoice>) => write(patch), []);
+  const choice = useSyncExternalStore(subscribe, readVisuals, () => DEFAULT_CHOICE);
+  const update = useCallback((patch: Partial<VisualsChoice>) => writeVisuals(patch), []);
 
   const playing = playingIndex(state);
   const track = playing != null && state.endedAt == null ? state.order[playing] : null;

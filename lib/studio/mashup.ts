@@ -73,3 +73,20 @@ export function placementSamples(
   const length = Math.round(placement.bars * barSeconds(gridB.bpm) * sampleRate);
   return { from, to, at, length };
 }
+
+/**
+ * How many of B's bars `vocalBars` of A's vocal fill once tempo-matched:
+ * counted at double time each A bar spans two of B's, at half time half of one.
+ */
+export const barsOnB = (vocalBars: number, mode: TempoMatch["mode"]): number => vocalBars * (mode === "double" ? 2 : mode === "half" ? 0.5 : 1);
+
+/**
+ * The bars of B the placed vocal plays over (the default preview region and
+ * the clip's width on the lane): from its landing bar to the end of the
+ * stretched vocal, a positive nudge included, within B's `totalBars`.
+ */
+export function vocalRegion(placement: Placement, mode: TempoMatch["mode"], gridB: BeatGrid, totalBars: number): { from: number; to: number } {
+  const nudgeBars = Math.max(0, placement.nudgeMs / 1000 / barSeconds(gridB.bpm));
+  const end = placement.landing + barsOnB(placement.bars, mode) + nudgeBars;
+  return { from: placement.landing, to: Math.min(totalBars, Math.ceil(end - 1e-9)) };
+}

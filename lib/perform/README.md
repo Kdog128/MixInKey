@@ -12,9 +12,10 @@ Full-screen Perform mode (Phase 5a of the DJ set cycle): the set at the decks, i
 | `model.ts` | The log's vocabulary, track snapshots, Zod schemas for the API, and the adapter from the phases 10–18 track's controller events. | `PERFORM_EVENT_TYPES`, `PerformLogEvent`, `controllerLogEvent`, `createSessionSchema`, `appendEventsSchema`, `updateSessionSchema` |
 | `store.ts` | Server data access for `perform_sessions` / `perform_events`, per `client_id`, gig **and** saved set ownership checked, idempotent on browser-made ids. | `createSession`, `listSessions`, `getSession`, `updateSession`, `appendEvents` |
 | `outbox.ts` | The browser's queue of session starts, events and ends (localStorage) and the flush that uploads them in order. | `flushOutbox`, `enqueue`, `pendingCount`, `LogStatus` |
+| `shortcuts.ts` | Which key presses are Perform and Chill mode's shortcuts: not typed into a field, not with a modifier, and not Space on a button reached with Tab (Space presses it). Clicked buttons keep Space as the shortcut. | `isShortcut`, `useTabFocus`, `tabFocusTracker` |
 | `use-perform-log.ts` | One log writer per tab: records into the outbox, flushes, retries, exposes the status. | `recordPerformLog`, `usePerformLog` |
 | `use-perform-session.ts` | One set at the decks: state + log + `useControllerSync` kept in step; the live state survives a reload. | `usePerformSession`, `PerformSessionApi` |
-| `use-screen.ts` | Screen Wake Lock (re-taken when the tab is shown again) and the Fullscreen API. | `useWakeLock`, `useFullscreen`, `enterFullscreen` |
+| `use-screen.ts` | Screen Wake Lock (re-taken when the tab is shown again, one request at a time) and the Fullscreen API. | `useWakeLock`, `holdWakeLock`, `useFullscreen`, `enterFullscreen` |
 
 ## The perform log
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dimAlpha, FLASH_DELTA, FlashGuard, FlashLimiter, frameRegions, relativeLuminance, SAFE_FLASHES_PER_SECOND } from "@/lib/visualizer/safety";
+import { FLASH_DELTA, FlashGuard, FlashLimiter, redFlashSignal, relativeLuminance, SAFE_FLASHES_PER_SECOND } from "@/lib/visualizer/safety";
 
 /** A seeded PRNG: the same adversary every run. */
 function rand(seed: number) {
@@ -19,27 +19,34 @@ function rand(seed: number) {
  * extreme in the other direction, and returns the most flashes — pairs of
  * opposing changes — that complete inside any 1 s window.
  */
-function maxFlashesPerSecond(series: { at: number; lum: number }[]): number {
+function transitionTimes(series: { at: number; lum: number; marked?: boolean }[], delta = FLASH_DELTA): number[] {
+  // `marked` (default true): a change counts only when either end is marked (WCAG's red flashes need a saturated red at one end).
+  // Extremes are kept over all values and over marked ones, so a change is measured from whichever end can count it.
   const transitions: number[] = [];
   let dir: "up" | "down" | null = null;
-  let lo = series[0]?.lum ?? 0;
-  let hi = lo;
-  for (const { at, lum } of series) {
-    if (dir !== "up" && lum - lo >= FLASH_DELTA - 1e-12) {
+  const fresh = () => ({ lo: Infinity, markedLo: Infinity, hi: -Infinity, markedHi: -Infinity });
+  let e = fresh();
+  for (const { at, lum, marked = true } of series) {
+    const rises = lum - (marked ? e.lo : e.markedLo) >= delta - 1e-12;
+    const falls = (marked ? e.hi : e.markedHi) - lum >= delta - 1e-12;
+    if (dir !== "up" && rises) {
       dir = "up";
-      hi = lum;
+      e = { ...e, hi: lum, markedHi: marked ? lum : -Infinity };
       transitions.push(at);
-    } else if (dir !== "down" && hi - lum >= FLASH_DELTA - 1e-12) {
+    } else if (dir !== "down" && falls) {
       dir = "down";
-      lo = lum;
+      e = { ...e, lo: lum, markedLo: marked ? lum : Infinity };
       transitions.push(at);
-    } else if (dir === "up") hi = Math.max(hi, lum);
-    else if (dir === "down") lo = Math.min(lo, lum);
-    else {
-      lo = Math.min(lo, lum);
-      hi = Math.max(hi, lum);
+    } else {
+      if (dir !== "up") e = { ...e, lo: Math.min(e.lo, lum), markedLo: marked ? Math.min(e.markedLo, lum) : e.markedLo };
+      if (dir !== "down") e = { ...e, hi: Math.max(e.hi, lum), markedHi: marked ? Math.max(e.markedHi, lum) : e.markedHi };
     }
   }
+  return transitions;
+}
+
+function maxFlashesPerSecond(series: { at: number; lum: number; marked?: boolean }[], delta = FLASH_DELTA): number {
+  const transitions = transitionTimes(series, delta);
   let best = 0;
   for (let i = 0; i < transitions.length; i++) {
     const inWindow = transitions.filter((t) => t >= transitions[i] && t - transitions[i] < 1000).length;
@@ -49,15 +56,36 @@ function maxFlashesPerSecond(series: { at: number; lum: number }[]): number {
   return best;
 }
 
-/** Runs `wanted(at)` through one guard region at a jittered frame rate; returns what was shown. */
+/** The sRGB grey (0–255, fractional) whose relative luminance is `lum`. */
+const greyFor = (lum: number) => 255 * (lum <= 0.0031308 ? lum * 12.92 : 1.055 * lum ** (1 / 2.4) - 0.055);
+
+/** WCAG's red flash measure of a shown colour, independently: (R − G − B) × 320 in linear light, marked when a saturated red. */
+function wcagRed({ at, rgb: [r, g, b] }: { at: number; rgb: readonly [number, number, number] }) {
+  const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+  const [R, G, B] = [lin(r), lin(g), lin(b)];
+  return { at, lum: (R - G - B) * 320, marked: R > 0 && R / (R + G + B) >= 0.8 };
+}
+
+/** A `width` × `height` probe, one RGBA colour per pixel. */
+function probe(width: number, height: number, colour: (x: number, y: number) => readonly [number, number, number]): number[] {
+  const rgba: number[] = [];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) rgba.push(...colour(x, y), 255);
+  return rgba;
+}
+
+/** What a pixel shows under the overlay `alpha` returned for its frame: its sRGB values scaled by 1 − alpha. */
+const scaled = ([r, g, b]: readonly [number, number, number], alpha: number) => [r * (1 - alpha), g * (1 - alpha), b * (1 - alpha)] as const;
+
+/** Runs `wanted(at)` as a uniform grey screen through a guard at a jittered frame rate; returns the luminance actually shown. */
 function run(wanted: (at: number, i: number) => number, { seconds = 30, seed = 1, minFps = 30, maxFps = 144 } = {}) {
   const guard = new FlashGuard();
   const r = rand(seed);
   const shown: { at: number; lum: number }[] = [];
   let i = 0;
   for (let at = 0; at < seconds * 1000; at += 1000 / (minFps + r() * (maxFps - minFps)), i++) {
-    const w = wanted(at, i);
-    shown.push({ at, lum: w * guard.gain([w], at) });
+    const v = greyFor(wanted(at, i));
+    const alpha = guard.dim(probe(4, 3, () => [v, v, v]), 4, 3, at);
+    shown.push({ at, lum: relativeLuminance(...scaled([v, v, v], alpha)) });
   }
   return { shown, stats: guard.stats };
 }
@@ -119,13 +147,86 @@ describe("photosensitivity limiter: never more than 3 flashes a second", () => {
 
   it("a flash in one region dims the whole frame", () => {
     const guard = new FlashGuard();
-    let gains: number[] = [];
+    let alphas: number[] = [];
     for (let i = 0; i < 60; i++) {
-      const corner = i % 2 ? 1 : 0;
-      gains = [...gains, guard.gain([corner, 0.3, 0.3, 0.3], i * (1000 / 60))];
+      const corner = i % 2 ? 255 : 0;
+      alphas = [...alphas, guard.dim(probe(4, 3, (x, y) => (x === 0 && y === 0 ? [corner, corner, corner] : [150, 150, 150])), 4, 3, i * (1000 / 60))];
     }
-    expect(Math.min(...gains)).toBeLessThan(1);
+    expect(Math.max(...alphas)).toBeGreaterThan(0);
     expect(guard.stats.maxFlashesPerSecond).toBeLessThanOrEqual(3);
+  });
+
+  /** Runs frames of a 16 × 9 probe through a guard at 60 fps; returns each pixel's shown colours over time. */
+  function runFrames(colour: (x: number, y: number, i: number) => readonly [number, number, number], seconds = 10) {
+    const guard = new FlashGuard();
+    const pixels: { at: number; rgb: readonly [number, number, number] }[][] = Array.from({ length: 16 * 9 }, () => []);
+    for (let i = 0; i < seconds * 60; i++) {
+      const at = i * (1000 / 60);
+      const alpha = guard.dim(probe(16, 9, (x, y) => colour(x, y, i)), 16, 9, at);
+      for (let y = 0; y < 9; y++) for (let x = 0; x < 16; x++) pixels[y * 16 + x].push({ at, rgb: scaled(colour(x, y, i), alpha) });
+    }
+    return { pixels, stats: guard.stats };
+  }
+
+  it("inverting stripes, whose region means never change, are limited too", () => {
+    // Every other column white, swapping every frame: each region's mean stays at half.
+    const { pixels, stats } = runFrames((x, _y, i) => ((x + i) % 2 ? [255, 255, 255] : [0, 0, 0]));
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(({ at, rgb }) => ({ at, lum: relativeLuminance(...rgb) })))).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+    expect(stats.maxFlashesPerSecond).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+  });
+
+  it("saturated red against green of the same luminance is limited by WCAG's red threshold", () => {
+    // #ff0000 and #009400: relative luminance 0.2126 and 0.2118, so the luminance limit alone never sees them.
+    expect(Math.abs(relativeLuminance(255, 0, 0) - relativeLuminance(0, 0x94, 0))).toBeLessThan(FLASH_DELTA);
+    const { pixels } = runFrames((_x, _y, i) => (i % 2 ? [255, 0, 0] : [0, 0x94, 0]));
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(wcagRed), 20)).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+  });
+
+  it("a red flash whose other end isn't a saturated red counts too: dark red against brown", () => {
+    // (70, 0, 0) is a saturated red, (124, 64, 0) isn't; (R − G − B) × 320 goes 19.6 ↔ 48.1, a change over 20.
+    const { pixels } = runFrames((_x, _y, i) => (i % 2 ? [70, 0, 0] : [124, 64, 0]));
+    expect(maxFlashesPerSecond(pixels[0].slice(0, 2).map(wcagRed), 20)).toBe(1);
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(wcagRed), 20)).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+  });
+
+  it("an unmarked peak doesn't hide the red flashes after it", () => {
+    // Dark red, then one frame of a non-saturated (170, 113, 0) above everything after it, then saturated red (124, 0, 0)
+    // against brown (124, 89, 0) every frame: the peak is within 20 of the red, so only the red ↔ brown changes are flashes.
+    const { pixels } = runFrames((_x, _y, i) => (i < 3 ? [70, 0, 0] : i === 3 ? [170, 113, 0] : i % 2 ? [124, 0, 0] : [124, 89, 0]));
+    expect(maxFlashesPerSecond(pixels[0].slice(0, 12).map(wcagRed), 20)).toBeGreaterThan(SAFE_FLASHES_PER_SECOND - 1);
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(wcagRed), 20)).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+  });
+
+  it("pixel groups taking turns to flash can't get past the area limit between them", () => {
+    // In every region, groups of a quarter of the pixels take 250 ms turns flashing black/white every frame:
+    // each frame only 25% change, but every pixel flashes about 7 times in its turn.
+    const turn = (x: number, y: number) => ((x % 4) + 4 * (y % 3)) % 4;
+    const { pixels, stats } = runFrames((x, y, i) => {
+      const active = Math.floor((i * 1000) / 60 / 250) % 4 === turn(x, y);
+      return active && i % 2 ? [255, 255, 255] : [0, 0, 0];
+    });
+    // At every moment, at most a quarter of each region's pixels has had more than 3 flashes in the last second.
+    const times = pixels.map((series) => transitionTimes(series.map(({ at, rgb }) => ({ at, lum: relativeLuminance(...rgb) }))));
+    for (let i = 0; i < 600; i++) {
+      const at = i * (1000 / 60);
+      for (let ry = 0; ry < 3; ry++)
+        for (let rx = 0; rx < 4; rx++) {
+          let flashing = 0;
+          for (let y = ry * 3; y < ry * 3 + 3; y++)
+            for (let x = rx * 4; x < rx * 4 + 4; x++) {
+              const inWindow = times[y * 16 + x].filter((t) => t <= at && at - t < 1000).length;
+              if (Math.ceil(inWindow / 2) > SAFE_FLASHES_PER_SECOND) flashing++;
+            }
+          expect(flashing).toBeLessThanOrEqual(3);
+        }
+    }
+    expect(stats.maxFlashesPerSecond).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+  });
+
+  it("counts what the overlay actually shows: white against #a9a9a9 stays within the limit", () => {
+    const { pixels, stats } = runFrames((_x, _y, i) => (i % 2 ? [255, 255, 255] : [169, 169, 169]));
+    for (const series of pixels) expect(maxFlashesPerSecond(series.map(({ at, rgb }) => ({ at, lum: relativeLuminance(...rgb) })))).toBeLessThanOrEqual(SAFE_FLASHES_PER_SECOND);
+    expect(stats.limited).toBeGreaterThan(0);
   });
 });
 
@@ -137,22 +238,13 @@ describe("luminance plumbing", () => {
     expect(relativeLuminance(128, 128, 128)).toBeCloseTo(0.2158, 3);
   });
 
-  it("averages a frame per region", () => {
-    // 8 × 3 image, left half white, right half black: 4 columns × 3 rows.
-    const w = 8;
-    const h = 3;
-    const rgba = new Uint8ClampedArray(w * h * 4);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w / 2; x++) rgba.set([255, 255, 255, 255], (y * w + x) * 4);
-    const regions = frameRegions(rgba, w, h);
-    expect(regions).toHaveLength(12);
-    for (let row = 0; row < 3; row++) {
-      expect(regions.slice(row * 4, row * 4 + 4).map((l) => Math.round(l))).toEqual([1, 1, 0, 0]);
-    }
-  });
-
-  it("overlay opacity for a gain undoes the 2.2 gamma", () => {
-    expect(dimAlpha(1)).toBe(0);
-    expect(dimAlpha(0)).toBe(1);
-    expect((1 - dimAlpha(0.25)) ** 2.2).toBeCloseTo(0.25);
+  it("the red flash signal is WCAG's (R − G − B) × 320, scaled so 20 meets the flash delta, with whether it's a saturated red", () => {
+    expect(redFlashSignal(255, 0, 0).value).toBeCloseTo((320 / 20) * FLASH_DELTA);
+    expect(redFlashSignal(255, 0, 0).saturated).toBe(true);
+    expect(redFlashSignal(0, 0x94, 0).value).toBeLessThan(0);
+    expect(redFlashSignal(0, 0x94, 0).saturated).toBe(false);
+    expect(redFlashSignal(124, 64, 0).saturated).toBe(false);
+    expect(redFlashSignal(255, 255, 255)).toEqual({ value: expect.closeTo(-1.6, 6), saturated: false });
+    expect(redFlashSignal(0, 0, 0)).toEqual({ value: 0, saturated: false });
   });
 });

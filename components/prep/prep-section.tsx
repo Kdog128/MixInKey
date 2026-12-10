@@ -125,7 +125,9 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
             Prep
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {subject.kind === "set" && set
+            {prep.setError && set
+              ? `The set “${set.name}” didn't load, so there's nothing to check yet.`
+              : subject.kind === "set" && set
               ? `Checking the set “${set.name}”, ${subject.tracks.length} tracks.`
               : subject.tracks.length > 0
                 ? `Checking the pool, ${subject.tracks.length} tracks. Link a set and Prep checks that instead.`
@@ -143,10 +145,13 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3" role="status">
           <Check className="size-4 flex-shrink-0 text-emerald-300" />
           <p className="min-w-0 flex-1 text-sm text-emerald-200">Prepped. Every track owned, analysed and exported.</p>
-          <Link href={performHref({ kind: "gig", id: gig.id })} className={ACCENT_BUTTON_CLASS}>
-            Perform this set
-            <ArrowRight className="size-4" />
-          </Link>
+          {/* Perform mode plays a linked set; a pool-only gig has none to open yet. */}
+          {set && (
+            <Link href={performHref({ kind: "gig", id: gig.id })} className={ACCENT_BUTTON_CLASS}>
+              Perform this set
+              <ArrowRight className="size-4" />
+            </Link>
+          )}
         </div>
       )}
 

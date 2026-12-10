@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Loader2, Pause, Play, SkipForward, Volume2 } from "lucide-react";
 import { Artwork } from "@/components/artwork";
 import { TransitionBadge } from "@/components/mix-badges";
-import type { PlaybackEngine, PlaybackStatus } from "@/lib/chill/playback";
+import type { ChillStatus } from "@/components/chill-mode/use-chill-playback";
+import type { PlaybackEngine } from "@/lib/chill/playback";
 import type { PerformTrack } from "@/lib/perform/state";
 import { formatDuration } from "@/lib/perform/timing";
 import { ACCENT_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from "@/lib/ui-surfaces";
@@ -13,7 +14,7 @@ import { cn } from "@/lib/utils";
 const GLASS = "rounded-2xl border border-white/10 bg-black/45 backdrop-blur-md";
 
 /** Where the playing track is, read off the engine four times a second while it plays. */
-function useProgress(engine: PlaybackEngine | null, status: PlaybackStatus, trackKey: string | null) {
+function useProgress(engine: PlaybackEngine | null, status: ChillStatus, trackKey: string | null) {
   const [progress, setProgress] = useState({ atMs: 0, durationMs: 0, key: trackKey });
   useEffect(() => {
     if (!engine) return;
@@ -28,10 +29,11 @@ function useProgress(engine: PlaybackEngine | null, status: PlaybackStatus, trac
   return progress.key === trackKey ? progress : { atMs: 0, durationMs: 0 };
 }
 
-const STATUS_TEXT: Partial<Record<PlaybackStatus, string>> = {
+const STATUS_TEXT: Partial<Record<ChillStatus, string>> = {
   loading: "Loading the preview…",
   unavailable: "No preview for this one · moving on",
   paused: "Paused",
+  ended: "Queue empty · the next track queued plays",
 };
 
 /**
@@ -51,7 +53,7 @@ export function ChillNowPlaying({
   track: PerformTrack;
   previous: PerformTrack | null;
   engine: PlaybackEngine | null;
-  status: PlaybackStatus;
+  status: ChillStatus;
   onToggle: () => void;
   onSkip: () => void;
   canSkip: boolean;
@@ -82,7 +84,7 @@ export function ChillNowPlaying({
         <button
           type="button"
           onClick={onToggle}
-          disabled={status === "loading" || status === "unavailable" || status === "idle"}
+          disabled={status === "loading" || status === "unavailable" || status === "idle" || status === "ended"}
           aria-label={playing ? "Pause" : "Play"}
           className={cn(ACCENT_BUTTON_CLASS, "size-12 flex-shrink-0 rounded-full p-0 md:size-14")}
         >
