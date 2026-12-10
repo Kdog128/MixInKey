@@ -17,6 +17,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Native date pickers, select menus and scrollbars use their dark versions.
 - On a gig's Public feed card, **Show this gig on my public feed** is locked while a save is in flight. Unchecking it mid-save used to be undone when the save came back (from the review agent's `venues-3`).
 
+### Migrations safe to re-run (release)
+
+#### For developers
+
+- Every file in `supabase/migrations/` can be run again. The 14 bare `create policy` statements are guarded with a `pg_policies` check. The three functions production hardened with `search_path = ''` pin it in their files too, so re-running a file can't undo it.
+- `pnpm test:db` applies every migration twice and runs `qa/db/check-schema.sql`. That's a new read-only check you can paste into the Supabase SQL editor to see which files production is missing. `docs/MIGRATIONS.md` covers how production is migrated and the rules for new files.
+
 ### New this week in What's Next (recs part 11)
 
 #### Added
