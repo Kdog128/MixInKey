@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { CrowdView } from "@/components/crowd/crowd-screen";
-import { crowdLink, INITIAL_CROWD_LINK, parseCrowdState, pollDelay, REMOTE_LOST_MS, type CrowdLink } from "@/lib/crowd/protocol";
+import { crowdLink, INITIAL_CROWD_LINK, parseCrowdState, pollDelay, REMOTE_LOST_MS, SERVER_DJ, type CrowdLink } from "@/lib/crowd/protocol";
 import { openCrowdRealtime } from "@/lib/crowd/realtime";
 
 type Gone = "revoked" | "ended" | null;
@@ -46,7 +46,7 @@ function useTokenLink(token: string): { link: CrowdLink; gone: Gone } {
         const state = parseCrowdState(body.state);
         const now = Date.now();
         // The DJ screen's heartbeat, in this device's time.
-        if (state && body.age_ms != null) dispatch({ type: "message", message: { type: "state", from: "dj", id: "server", at: now, state }, at: now - body.age_ms });
+        if (state && body.age_ms != null) dispatch({ type: "message", message: { type: "state", from: "dj", id: SERVER_DJ, at: now, state }, at: now - body.age_ms });
         setGone(body.ended ? "ended" : null);
         if (body.realtime && !realtime) {
           realtime = openCrowdRealtime(token, {
