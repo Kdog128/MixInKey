@@ -5,15 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Trash2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
+import { DigSection } from "@/components/dig/dig-section";
+import { useGigDig } from "@/components/dig/use-gig-dig";
 import { GigPublicationCard } from "@/components/gig-feed/gig-publication-card";
 import { GigMashupIdeasCard } from "@/components/mashups/mashup-ideas";
 import { GigVenueCard } from "@/components/venues/gig-venue-card";
 import { GigDetailsForm } from "@/components/gigs/gig-details-form";
 import { GigSetCard } from "@/components/gigs/gig-set-card";
+import { GigPlanCard } from "@/components/plan/gig-plan-card";
+import { PartySection } from "@/components/party/party-section";
+import { PrepSection } from "@/components/prep/prep-section";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { PageHeader } from "@/components/page-header";
 import { CYCLE_STAGES, type GigStatus } from "@/lib/cycle";
-import { deleteGig, fetchGig, GigsApiError, isGigsUnavailable, updateGig } from "@/lib/gigs/client";
+import { deleteGig, updateGig } from "@/lib/gigs/client";
 import { formatGigDate, formatGigTimes, type Gig, type UpdateGigInput } from "@/lib/gigs/model";
 import {
   COHESIVE_CARD_CLASS,
@@ -28,31 +33,15 @@ import { cn } from "@/lib/utils";
 
 const NEXT_STEP: Record<GigStatus, string> = {
   digging: "Link a saved set below and the gig moves to Plan.",
-  planned: "The set is linked. At the decks, open it in Perform.",
+  planned: "The set is linked. Get it ready for the decks in Prep below, then open it in Perform.",
   prepped: "Ready for the decks. Open the set in Perform.",
   played: "Played. Set the stage to Review once you've looked back on the night.",
   reviewed: "Reviewed. This gig has been through the whole cycle.",
 };
 
-type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "missing" } | { kind: "unavailable"; error: GigsApiError } | { kind: "error"; message: string };
-
-/** The gig page: where it is in the cycle, its set, its details, and delete. */
+/** The gig page: where it is in the cycle, building its set, its Prep checklist, its Dig pool and bench, its set, its details, and delete. */
 export function GigDetail({ id }: { id: string }) {
-  const [gig, setGig] = useState<Gig | null>(null);
-  const [load, setLoad] = useState<LoadState>({ kind: "loading" });
-
-  useEffect(() => {
-    fetchGig(id)
-      .then((next) => {
-        setGig(next);
-        setLoad({ kind: "ready" });
-      })
-      .catch((err: unknown) => {
-        if (isGigsUnavailable(err)) setLoad({ kind: "unavailable", error: err });
-        else if (err instanceof GigsApiError && err.status === 404) setLoad({ kind: "missing" });
-        else setLoad({ kind: "error", message: err instanceof Error ? err.message : "Couldn't load the gig" });
-      });
-  }, [id]);
+  const { gig, setGig, dig, digError, load, stale, busy, highlight, react, lock, promote, move, sort, research, refresh } = useGigDig(id);
 
   useEffect(() => {
     if (gig) document.title = `${gig.name} | Gigs`;
@@ -62,12 +51,12 @@ export function GigDetail({ id }: { id: string }) {
     async (patch: UpdateGigInput) => {
       setGig(await updateGig(id, patch));
     },
-    [id]
+    [id, setGig]
   );
 
   return (
     <main className="min-h-screen font-sans">
-      <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
+      <div className={cn(PAGE_CONTENT_CLASS, "max-w-7xl gap-4")}>
         <Link
           href="/gigs"
           className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]"
@@ -93,8 +82,21 @@ export function GigDetail({ id }: { id: string }) {
               description={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
             />
             <StageCard gig={gig} onChange={save} />
-            <GigSetCard gig={gig} onChange={save} />
-            <GigVenueCard gig={gig} onChange={save} />
+            {dig && <GigPlanCard gig={gig} pool={dig.pool} onImported={() => void refresh()} />}
+            <PrepSection gig={gig} pool={dig?.pool ?? null} onSave={save} onDigChanged={() => void refresh()} />
+            <PartySection gigId={gig.id} onPoolChanged={() => void refresh()} />
+            <DigSection
+              gig={gig}
+              dig={dig}
+              digError={digError}
+              stale={stale}
+              actions={{ busy, highlight, react, lock, promote, move, sort }}
+              onResearch={() => void research()}
+            />
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              <GigSetCard gig={gig} onChange={save} />
+              <GigVenueCard gig={gig} onChange={save} />
+            </div>
             {/* Keyed on the brief, so a brief started from the venue shows in the form. */}
             <GigDetailsForm key={gig.brief} gig={gig} onSave={save} />
             <GigMashupIdeasCard gigId={gig.id} />

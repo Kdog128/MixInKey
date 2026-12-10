@@ -1,7 +1,8 @@
 /**
- * Gigs (Phase 1): create a gig, edit it, link a saved set (which moves it
- * from Dig to Plan in the cycle indicator), change its stage, delete it, and
- * the "needs the database update" state when the gig tables are missing.
+ * Gigs (Phase 1): create a gig (from the Dig composer since Phase 2), edit
+ * it, link a saved set (which moves it from Dig to Plan in the cycle
+ * indicator), change its stage, delete it, and the "needs the database
+ * update" state when the gig tables are missing.
  * `pnpm test:e2e` starts the app in mock mode (or uses BASE_URL).
  */
 import assert from "node:assert/strict";
@@ -42,22 +43,23 @@ test("create → edit → link a set → change stage → delete", async () => {
   const { context, page } = await open("desktop", "lifecycle");
   try {
     await page.goto("/gigs");
-    const form = page.getByRole("form", { name: "New gig" });
-    await form.getByRole("button", { name: "Create gig" }).click();
-    await form.getByText("Give the gig a name").waitFor();
-
-    await form.getByLabel("Name").fill("Warehouse NYE");
+    await page.getByRole("navigation", { name: "Ways to start a gig" }).getByRole("link", { name: /Describe the night/ }).click();
+    await page.waitForURL("**/gigs/new");
+    const form = page.getByRole("form", { name: "Describe the night" });
+    assert.equal(await form.getByRole("button", { name: "Build the 50" }).isDisabled(), true);
+    await form.getByLabel("The brief").fill("New Year's Eve in a warehouse: peak-time house and UK garage for 400 people.");
+    await form.getByLabel("Gig name (optional)").fill("Warehouse NYE");
     await form.getByLabel("Date (optional)").fill("2026-12-31");
-    await form.getByRole("button", { name: "Create gig" }).click();
+    await form.getByRole("button", { name: "Build the 50" }).click();
     await page.waitForURL(GIG_URL);
     await page.getByRole("heading", { level: 1, name: "Warehouse NYE" }).waitFor();
     assert.equal(await stage(page).getAttribute("aria-label"), "Gig stage: Dig, 1 of 5");
     assert.match(await stage(page).locator('[aria-current="step"]').innerText(), /^Dig\b/);
 
     const details = page.getByRole("form", { name: "Details" });
-    await details.getByLabel("Start").fill("23:00");
-    await details.getByLabel("Peak").fill("01:30");
-    await details.getByLabel("End").fill("04:00");
+    await details.getByLabel("Start", { exact: true }).fill("23:00");
+    await details.getByLabel("Peak", { exact: true }).fill("01:30");
+    await details.getByLabel("End", { exact: true }).fill("04:00");
     await details.getByLabel("Venue notes").fill("Warehouse, 400 cap, two CDJ-3000s");
     await details.getByLabel("Name").fill("Warehouse New Year's Eve");
     await details.getByRole("button", { name: "Save changes" }).click();
@@ -66,7 +68,7 @@ test("create → edit → link a set → change stage → delete", async () => {
 
     await page.reload();
     await page.getByRole("heading", { level: 1, name: "Warehouse New Year's Eve" }).waitFor();
-    assert.equal(await details.getByLabel("Peak").inputValue(), "01:30");
+    assert.equal(await details.getByLabel("Peak", { exact: true }).inputValue(), "01:30");
     assert.equal(await details.getByLabel("Venue notes").inputValue(), "Warehouse, 400 cap, two CDJ-3000s");
     await page.getByText("Thu, Dec 31, 2026 · 23:00–04:00 · peak 01:30").waitFor();
 
@@ -113,7 +115,7 @@ test("missing gig tables: a clear notice, and /perform still works without gigs"
     );
     await page.goto("/gigs");
     await page.getByRole("heading", { name: "Gigs need a database update" }).waitFor();
-    assert.equal(await page.getByRole("form", { name: "New gig" }).count(), 0);
+    assert.equal(await page.getByRole("navigation", { name: "Ways to start a gig" }).count(), 0);
 
     await page.goto("/perform");
     await page.getByRole("radiogroup", { name: "Set to perform" }).waitFor();

@@ -37,6 +37,7 @@ describe("findMashups: vocals for an instrumental", () => {
       ["Night Bus Theory", "vocal_mix", -1, 1, 92],
       ["Concrete Bloom", "acapella", null, -2, 89],
       ["Warehouse Prayer", "vocal_track", null, 0, 75],
+      ["Witch Doctor (Hot Since 82 Remix)", null, null, -2, 75],
     ]);
     expect(result.matches.find((m) => m.track.title === "Night Bus Theory")).toMatchObject({
       from: "cache",
@@ -47,6 +48,14 @@ describe("findMashups: vocals for an instrumental", () => {
     expect(result.matches[0].genres).toEqual(["tech house"]);
     expect(result.seed).toMatchObject({ camelot: "8A", energy: 0.75, genres: ["tech house"] });
     expect(result.notes).toEqual([]);
+  });
+
+  it("holds cache tracks to the engine's bar: real releases in the seed's style", async () => {
+    const result = await findMashups({ want: "vocals", seed: SEED }, { providers: providers() });
+    const titles = result.matches.map((m) => m.track.title);
+    expect(titles).not.toContain("Reality (Armada Stream) [ANR039]"); // radio-stream upload
+    expect(titles).not.toContain("Everything In Its Right Place"); // art rock under a tech-house seed
+    expect(titles).not.toContain("Untitled Tool"); // no genre or artist evidence
   });
 
   it("drops anything over 3 BPM away or in a key no ±3 shift fixes", async () => {

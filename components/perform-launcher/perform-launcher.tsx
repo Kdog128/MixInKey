@@ -7,8 +7,8 @@ import { PerformSession, type PerformSet } from "@/components/perform-launcher/p
 import { SetPicker, type SavedSetOption } from "@/components/perform-launcher/set-picker";
 import { fetchGigs } from "@/lib/gigs/client";
 import { localIsoDate, splitGigsByDate, type Gig } from "@/lib/gigs/model";
-import { performHref, performPickKey, type PerformPick } from "@/lib/perform-pick";
-import { normalizeSetlistTrack, parseSetlistTracks, SETLIST_STORAGE_KEY, type SetlistTrack } from "@/lib/setlist";
+import { performHref, performPickKey, type LaunchMode, type PerformPick } from "@/lib/perform-pick";
+import { getSetlistGig, normalizeSetlistTrack, parseSetlistTracks, SETLIST_STORAGE_KEY, type SetlistTrack } from "@/lib/setlist";
 import { visitorFetch } from "@/lib/visitor-id";
 import { PAGE_CONTENT_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -34,12 +34,21 @@ async function fetchSavedSet(id: string): Promise<{ name: string; tracks: Setlis
 }
 
 /**
- * `/perform` until full-screen Perform mode exists: pick the working set, a
- * gig or a saved set, connect a controller, and follow the set live. The
- * choice lives in the URL (`lib/perform-pick.ts`) so the Set Planner and gig
- * pages can open it preselected.
+ * `/perform`, the launcher: pick the working set, a gig or a saved set,
+ * connect a controller, follow the set live, and open full-screen Perform
+ * mode or Chill mode on it. The choice lives in the URL
+ * (`lib/perform-pick.ts`) so the Set Planner and gig pages can open it
+ * preselected, and `mode=perform` / `mode=chill` reopens it after a reload.
  */
-export function PerformLauncher({ initialPick, workingSetName }: { initialPick: PerformPick | null; workingSetName: string | null }) {
+export function PerformLauncher({
+  initialPick,
+  startMode,
+  workingSetName,
+}: {
+  initialPick: PerformPick | null;
+  startMode: LaunchMode | null;
+  workingSetName: string | null;
+}) {
   const [pick, setPick] = useState(initialPick);
   const workingSet = useWorkingSet();
   const [gigs, setGigs] = useState<Gig[] | null>(null);
@@ -64,26 +73,31 @@ export function PerformLauncher({ initialPick, workingSetName }: { initialPick: 
   const key = pick ? performPickKey(pick) : null;
 
   useEffect(() => {
-    if (!pick || !key || workingSet == null) return;
-    if (pick.kind === "gig" && gigs == null) return;
+    // Gigs load first even for a set: a saved set or the working set may belong to one (its pool feeds off-plan picks).
+    if (!pick || !key || workingSet == null || gigs == null) return;
     let cancelled = false;
     const done = (result: { set: PerformSet } | { error: string }) => !cancelled && setLoaded({ key, ...result });
 
     (async () => {
+      const ofGig = (id: string | null | undefined) => (id ? (gigs.find((g) => g.id === id) ?? null) : null);
       if (pick.kind === "local") {
         if (workingSet.length === 0) return done({ error: "The Set Planner's working set is empty. Add tracks there first." });
-        return done({ set: { title: workingSetName ?? "Working set", source: "Set Planner · working set", tracks: workingSet, editable: true } });
+        const link = getSetlistGig();
+        return done({
+          set: { title: workingSetName ?? "Working set", source: "Set Planner · working set", tracks: workingSet, editable: true, gig: ofGig(link?.id), gigId: link?.id ?? null, setlistId: null },
+        });
       }
       if (pick.kind === "set") {
         const saved = await fetchSavedSet(pick.id);
-        return done({ set: { title: saved.name, source: "Saved set", tracks: saved.tracks, editable: false } });
+        const gig = gigs.find((g) => g.sets.some((s) => s.id === pick.id)) ?? null;
+        return done({ set: { title: saved.name, source: "Saved set", tracks: saved.tracks, editable: false, gig, gigId: gig?.id ?? null, setlistId: pick.id } });
       }
-      const gig = gigs?.find((g) => g.id === pick.id);
+      const gig = ofGig(pick.id);
       if (!gig) return done({ error: "That gig isn't in this browser's gigs." });
       const linked = gig.sets[0];
       if (!linked) return done({ error: `${gig.name} has no set linked yet. Link one on the gig page.` });
       const saved = await fetchSavedSet(linked.id);
-      done({ set: { title: saved.name, source: `Gig · ${gig.name}`, tracks: saved.tracks, editable: false } });
+      done({ set: { title: saved.name, source: `Gig · ${gig.name}`, tracks: saved.tracks, editable: false, gig, gigId: gig.id, setlistId: linked.id } });
     })().catch((err: unknown) => done({ error: err instanceof Error ? err.message : "Couldn't load the set" }));
 
     return () => {
@@ -134,7 +148,15 @@ export function PerformLauncher({ initialPick, workingSetName }: { initialPick: 
             {current.error}
           </p>
         )}
-        {current && "set" in current && <PerformSession key={current.key} set={current.set} />}
+        {current && "set" in current && pick && (
+          <PerformSession
+            key={current.key}
+            set={current.set}
+            pickKey={current.key}
+            startMode={initialPick != null && performPickKey(initialPick) === current.key ? startMode : null}
+            href={(mode) => performHref(pick, pick.kind === "local" ? workingSetName : null, { mode })}
+          />
+        )}
       </div>
     </main>
   );

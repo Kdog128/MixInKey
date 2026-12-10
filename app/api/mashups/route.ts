@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { parseJsonBody } from "@/lib/gigs/http";
 import { findMashups } from "@/lib/mashups/find";
 import { findSchema } from "@/lib/mashups/model";
@@ -13,7 +13,8 @@ export async function POST(request: NextRequest) {
   if ("response" in parsed) return parsed.response;
   try {
     const userToken = await getUserAccessToken().catch(() => null);
-    return NextResponse.json(await findMashups(parsed.data, { providers: getMashupProviders(), userToken }));
+    // The engine's DJ-set and Beatport research runs after the response, as on What's Next.
+    return NextResponse.json(await findMashups(parsed.data, { providers: getMashupProviders(), userToken, defer: (task) => after(task) }));
   } catch (err) {
     console.error("[mashups] find failed:", err);
     return NextResponse.json({ error: "Couldn't search for mashups right now" }, { status: 500 });

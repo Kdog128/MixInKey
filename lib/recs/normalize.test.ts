@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanTitle,
+  displayTitle,
   foldText,
+  isNonRelease,
+  versionRank,
   primaryArtist,
   splitArtists,
   straightenQuotes,
@@ -76,5 +79,38 @@ describe("trackKey / foldText", () => {
       trackKey("Don't Believe It (Extended Mix)", "john summit")
     );
     expect(foldText("Beyoncé")).toBe("beyonce");
+  });
+});
+
+describe("releases vs uploads", () => {
+  it.each([
+    ["Reality (Armada Stream) [ANR039]", null],
+    ["Track Name (ASOT 1200)", null],
+    ["Track Name #1", null],
+    ["Track Name **", null],
+    ["Witch Doctor (Hot Since 82 Remix) / U Won't C Me - Mixed", null],
+    ["Song (Mixed)", null],
+    ["Song", "Defected In The House Ibiza 2026 (DJ Mix)"],
+    ["Song", "A State Of Trance Episode 1200"],
+  ])("%s / %s is not a release", (title, album) => {
+    expect(isNonRelease(title, album)).toBe(true);
+  });
+
+  it.each(["Mixed Feelings", "Static Bloom (Extended Mix)", "Number One", "Song (Hot Since 82 Remix)"])("%s is a release", (title) => {
+    expect(isNonRelease(title)).toBe(false);
+  });
+
+  it("ranks the original or extended mix first", () => {
+    expect(["Song (Radio Edit)", "Song", "Song (Extended Mix)", "Song (Live)"].sort((a, b) => versionRank(a) - versionRank(b))).toEqual([
+      "Song (Extended Mix)",
+      "Song",
+      "Song (Radio Edit)",
+      "Song (Live)",
+    ]);
+  });
+
+  it("cleans titles for display but keeps the mix name", () => {
+    expect(displayTitle("PREMIERE: Static Bloom (Extended Mix) [FREE DL] [HSR012]")).toBe("Static Bloom (Extended Mix)");
+    expect(displayTitle("Pressure Point (BBC Radio 1 Rip) **")).toBe("Pressure Point");
   });
 });

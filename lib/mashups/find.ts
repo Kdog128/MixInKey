@@ -5,7 +5,10 @@
  *    (tracks that mix out of the pick, verified on Spotify) plus the engine's
  *    cache pool, which adds tracks in a key one Phase 11 shift away. The
  *    engine leaves those out because they clash as a transition, but a
- *    pitched vocal fixes them.
+ *    pitched vocal fixes them. Cache tracks are held to the engine's own
+ *    bar: real releases only (`isNonRelease`, `detectMixSegment`) and the
+ *    seed's style (`styleMatch` ≥ `MIN_STYLE`), so radio rips, untagged
+ *    uploads and other genres stay out.
  * 2. Kept when within ±3 BPM and the vocal fits the instrumental's key, as
  *    is or shifted (`lib/mashups/rank.ts`).
  * 3. Energy, instrumentalness and genres for each (`traits`), and versions
@@ -25,12 +28,17 @@ import type { FindInput, FindResult, MashupMatch, MashupTrack, Part, Version } f
 import type { MashupProviders } from "@/lib/mashups/providers";
 import { MAX_BPM_GAP, scoreMatch, sharedGenres, vocalKeyFit } from "@/lib/mashups/rank";
 import { WANTED_VERSIONS, beatportSearch, sameSong } from "@/lib/mashups/versions";
-import { recommendNextTracks } from "@/lib/recs/next-track";
+import { detectMixSegment } from "@/lib/recs/mix-segment";
+import { MIN_STYLE, recommendNextTracks } from "@/lib/recs/next-track";
+import { isNonRelease, primaryArtist } from "@/lib/recs/normalize";
+import type { Defer } from "@/lib/recs/providers";
+import { styleMatch, type StyleProfile } from "@/lib/recs/style";
 
 export const MATCH_LIMIT = 10;
 const ENGINE_PICKS = 12;
 const VERSION_LOOKUPS = 8;
 const INSTRUMENTAL = 0.5;
+const SIMILAR_ARTISTS = 20;
 
 interface Candidate extends MashupTrack {
   key: CamelotKey;
@@ -52,18 +60,42 @@ function partOf(versions: Version[], instrumentalness: number | null, want: Find
 
 export async function findMashups(
   { want, seed }: FindInput,
-  { providers, userToken = null }: { providers: MashupProviders; userToken?: string | null }
+  {
+    providers,
+    userToken = null,
+    defer,
+  }: {
+    providers: MashupProviders;
+    userToken?: string | null;
+    /** Runs the engine's slow web research after the response (the route passes `after`). */
+    defer?: Defer;
+  }
 ): Promise<FindResult> {
   const seedKey = parseMusicalKeyString(seed.camelot);
   if (!seedKey) throw new Error(`Invalid Camelot key: ${seed.camelot}`);
+  const lead = primaryArtist(seed.artist);
 
-  const [outcome, pool] = await Promise.all([
+  const [outcome, pool, profileGenres, similar] = await Promise.all([
     recommendNextTracks(
       { spotify_id: seed.spotify_id, camelot: seed.camelot, bpm: seed.bpm, name: seed.title, artist: seed.artist },
-      { providers: providers.recs, count: ENGINE_PICKS, exclude: [seed.spotify_id], userToken }
+      { providers: providers.recs, count: ENGINE_PICKS, exclude: [seed.spotify_id], userToken, defer }
     ),
     providers.recs.cachePool().catch(() => []),
+    seed.genres?.length ? seed.genres : providers.recs.artistGenres(lead).catch(() => [] as string[]),
+    providers.recs.similarArtists(lead, SIMILAR_ARTISTS).catch(() => []),
   ]);
+  const profile: StyleProfile = {
+    title: seed.title,
+    artists: seed.artist.split(/\s*,\s*/),
+    genres: profileGenres,
+    similar: similar.map((a) => ({ ...a, seed: lead })),
+  };
+  /** The engine's bar for its own cache picks: a real release in the seed's style. */
+  const fitsStyle = async (title: string, artist: string, genres: string[]) => {
+    if (isNonRelease(title) || detectMixSegment({ name: title, artist, album: "" }).lowConfidence) return false;
+    const tags = genres.length ? genres : await providers.recs.artistGenres(primaryArtist(artist)).catch(() => []);
+    return styleMatch(profile, { artist, genres: tags }).score >= MIN_STYLE;
+  };
 
   const candidates = new Map<string, Candidate>();
   const add = (c: Omit<Candidate, "key"> & { camelot: string | null }) => {
@@ -75,8 +107,11 @@ export async function findMashups(
   for (const p of outcome.tracks) {
     add({ spotify_id: p.spotify_id, title: p.name, artist: p.artist, bpm: p.bpm, camelot: p.camelot, image: p.image, genres: [], from: "recs", reason: p.reason });
   }
-  for (const row of pool) {
-    if (!row.title || !row.artist || row.bpm == null) continue;
+  const styled = await Promise.all(
+    pool.map(async (row) => (row.title && row.artist && row.bpm != null && (await fitsStyle(row.title, row.artist, row.genres ?? [])) ? row : null))
+  );
+  for (const row of styled) {
+    if (!row?.title || !row.artist || row.bpm == null) continue;
     add({
       spotify_id: row.spotify_id,
       title: row.title,
@@ -97,7 +132,7 @@ export async function findMashups(
 
   const traits = await providers.traits([seed.spotify_id, ...fits.map(({ c }) => c.spotify_id!)]).catch(() => new Map());
   const seedTraits = traits.get(seed.spotify_id);
-  const seedGenres = seed.genres?.length ? seed.genres : (seedTraits?.genres ?? []);
+  const seedGenres = profileGenres.length ? profileGenres : (seedTraits?.genres ?? []);
   const seedEnergy: number | null = seedTraits?.energy ?? null;
 
   const scored = fits.map(({ c, key }) => {

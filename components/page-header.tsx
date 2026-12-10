@@ -40,7 +40,7 @@ export function PageHeader({
           <div className="-ml-0.5 flex size-10 flex-shrink-0 items-center justify-center">
             <GradientFlowIcon name={icon} className="size-6" />
           </div>
-          <h1 className="gradient-flow-text ml-0.5 truncate text-xl font-bold tracking-tight md:text-2xl">
+          <h1 className="gradient-flow-text ml-0.5 line-clamp-2 text-xl font-bold tracking-tight break-words md:text-2xl">
             {title}
           </h1>
         </div>

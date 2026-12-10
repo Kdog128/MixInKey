@@ -1,0 +1,97 @@
+=== next start :3200 ===
+▲ Next.js 16.2.6
+- Local:         http://127.0.0.1:3200
+- Network:       http://127.0.0.1:3200
+✓ Ready in 74ms
+[mock] MOCK_APIS=1: 10 providers mocked (spotify-accounts, spotify, itunes, reccobeats, getsongbpm, soundnet, musicbrainz, acousticbrainz, lastfm, deezer), in-memory DB (MOCK_SEED=demo), other hosts blocked
+[getsongbpm] process.env.GETSONGBPM_API_KEY: mock-getsongbpm-key
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[spotify/search] Incoming query: house
+[spotify-auth] Requesting new access token...
+[spotify-auth] Token request succeeded: { expiresIn: 3600, tokenPreview: 'mock-app...' }
+[spotify/search] Calling Spotify API: https://api.spotify.com/v1/search?q=house&type=track&limit=8&market=US
+[spotify/search] Search succeeded: { trackCount: 8, tracksObject: { total: 70, limit: 8 } }
+[tracks-cache] Artwork wall Supabase result: {
+  rowsFetched: 64,
+  duplicateArtworkRowsSkipped: 1,
+  uniqueArtworkUrls: 63,
+  requestedLimit: 500
+}
+[artwork-wall] API response: { requestedLimit: 500, uniqueArtworkUrlsReturned: 63 }
+[tracks-cache] BPM/key catalog: 64

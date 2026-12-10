@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Disc3, Heart, ListPlus, Loader2 } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
 import { PageHeader } from "@/components/page-header";
+import { PopularitySlider } from "@/components/popularity-slider";
 import { SourceBadgesFooter } from "@/components/source-badges-footer";
-import { getTransitionAnalysis } from "@/lib/camelot";
 import { compatibilityPairHref } from "@/lib/compatibility-pair";
 import {
   enrichFavoritesWithAnalysis,
@@ -14,6 +14,7 @@ import {
   hydrateFavoritesFromServer,
   type FavoriteTrack,
 } from "@/lib/favorites";
+import { filterByPopularity } from "@/lib/popularity";
 import { addTrackToSetlist, buildSetlistTrack } from "@/lib/setlist";
 import {
   PAGE_CONTENT_CLASS,
@@ -32,7 +33,7 @@ interface RecommendationGroup {
     bpm: number;
     camelot: string;
   };
-  tracks: CacheNextTrackResult[];
+  tracks: (CacheNextTrackResult & { popularity?: number | null })[];
 }
 
 const ACTION_BUTTON_CLASS =
@@ -52,6 +53,7 @@ export default function RecommendationsPage() {
   const [groups, setGroups] = useState<RecommendationGroup[]>([]);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [popularity, setPopularity] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +115,12 @@ export default function RecommendationsPage() {
   }
 
   const readyFavorites = favorites.filter(favoriteHasMixData);
-  const visibleGroups = groups.filter((group) => group.tracks.length > 0);
+  const allTracks = groups.flatMap((group) => group.tracks);
+  const popularityFilter = filterByPopularity(allTracks, popularity);
+  const shown = new Set(popularityFilter.tracks);
+  const visibleGroups = groups
+    .map((group) => ({ ...group, tracks: group.tracks.filter((track) => shown.has(track)) }))
+    .filter((group) => group.tracks.length > 0);
 
   return (
     <main className="min-h-screen font-sans">
@@ -147,7 +154,7 @@ export default function RecommendationsPage() {
                 Favorites need BPM and key before we can recommend compatible tracks.
               </p>
             </div>
-          ) : visibleGroups.length === 0 ? (
+          ) : allTracks.length === 0 ? (
             <div className="px-6 py-16 text-center">
               <p className="text-sm text-muted-foreground">
                 No compatible tracks in the cache yet — analyze more tracks to grow the catalog.
@@ -155,14 +162,30 @@ export default function RecommendationsPage() {
             </div>
           ) : (
             <div className="flex flex-col gap-6 px-4 py-5 md:px-5">
-              <div>
-                <h2 className="text-sm font-semibold tracking-wide text-foreground">
-                  Based on your favorites
-                </h2>
-                <p className="mt-0.5 text-[11px] text-muted-foreground/80">
-                  Top mix matches from your track cache
-                </p>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h2 className="text-sm font-semibold tracking-wide text-foreground">
+                    Based on your favorites
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground/80">
+                    Top mix matches from your track cache
+                  </p>
+                </div>
+                {popularityFilter.available && (
+                  <div className="sm:w-72">
+                    <PopularitySlider value={popularity} onChange={setPopularity} clearable />
+                    {popularityFilter.hidden > 0 && (
+                      <p className="mt-0.5 text-[11px] text-muted-foreground" role="status">
+                        {popularityFilter.hidden} hidden by popularity
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {visibleGroups.length === 0 && (
+                <p className="py-8 text-center text-sm text-muted-foreground">Nothing at this popularity. Move the slider or clear it.</p>
+              )}
 
               {visibleGroups.map((group) => (
                 <div key={group.seed.spotify_id} className="flex flex-col gap-2">
@@ -170,54 +193,41 @@ export default function RecommendationsPage() {
                     <span className="font-semibold uppercase tracking-widest">After</span>{" "}
                     <span className="font-medium text-foreground">{group.seed.name}</span>
                   </p>
-                  {group.tracks.map((track) => {
-                    const transition = getTransitionAnalysis(
-                      {
-                        bpm: group.seed.bpm,
-                        camelot_label: group.seed.camelot,
-                      },
-                      {
-                        bpm: track.bpm,
-                        camelot_label: track.camelot,
+                  {group.tracks.map((track) => (
+                    <CompatibleTrackRow
+                      key={`${group.seed.spotify_id}-${track.spotify_id}`}
+                      track={track}
+                      from={group.seed}
+                      actions={
+                        <>
+                          <Link
+                            href={compatibilityPairHref(
+                              group.seed.spotify_id,
+                              track.spotify_id
+                            )}
+                            aria-label={`Open ${track.name} in Compatibility with ${group.seed.name}`}
+                            className={ACTION_BUTTON_CLASS}
+                          >
+                            <Disc3 className="size-3.5" />
+                            Mix
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleAddToSet(track)}
+                            disabled={addingId === track.spotify_id}
+                            className={ACTION_BUTTON_CLASS}
+                          >
+                            {addingId === track.spotify_id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <ListPlus className="size-3.5" />
+                            )}
+                            Add to Set
+                          </button>
+                        </>
                       }
-                    );
-
-                    return (
-                      <CompatibleTrackRow
-                        key={`${group.seed.spotify_id}-${track.spotify_id}`}
-                        track={track}
-                        transition={transition}
-                        actions={
-                          <>
-                            <Link
-                              href={compatibilityPairHref(
-                                group.seed.spotify_id,
-                                track.spotify_id
-                              )}
-                              aria-label={`Open ${track.name} in Compatibility with ${group.seed.name}`}
-                              className={ACTION_BUTTON_CLASS}
-                            >
-                              <Disc3 className="size-3.5" />
-                              Mix
-                            </Link>
-                            <button
-                              type="button"
-                              onClick={() => handleAddToSet(track)}
-                              disabled={addingId === track.spotify_id}
-                              className={ACTION_BUTTON_CLASS}
-                            >
-                              {addingId === track.spotify_id ? (
-                                <Loader2 className="size-3.5 animate-spin" />
-                              ) : (
-                                <ListPlus className="size-3.5" />
-                              )}
-                              Add to Set
-                            </button>
-                          </>
-                        }
-                      />
-                    );
-                  })}
+                    />
+                  ))}
                 </div>
               ))}
 

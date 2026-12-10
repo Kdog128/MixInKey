@@ -40,7 +40,7 @@ test("finds vocals for an instrumental and saves one to a gig, shown there as on
     const results = page.getByRole("region", { name: "Vocals for Backroom Ritual" });
     await results.getByRole("listitem").first().waitFor();
     const rows = results.getByRole("listitem");
-    assert.deepEqual((await rows.allInnerTexts()).map((t) => t.split("\n")[0]), ["DON’T BELIEVE IT", "Concrete Bloom", "Night Bus Theory", "Warehouse Prayer"]);
+    assert.deepEqual((await rows.allInnerTexts()).map((t) => t.split("\n")[0]), ["DON’T BELIEVE IT", "Concrete Bloom", "Night Bus Theory", "Warehouse Prayer", "Witch Doctor (Hot Since 82 Remix)"]);
     const nightBus = rows.filter({ hasText: "Night Bus Theory" });
     await nightBus.getByText("Vocal −1 → 8A").waitFor();
     await nightBus.getByRole("link", { name: /Vocal mix on Spotify/ }).waitFor();

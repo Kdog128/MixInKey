@@ -4,13 +4,13 @@
  *
  * - `demo` (default): `tracks_cache` from the fixture catalog, plus a lazy
  *   per-visitor seed — `DEMO_SEED`'s gigs, favorites, setlists and
- *   comparison history, and the two residencies with a reviewed past gig at
- *   Question Mark Tavern (`seed-venues.ts`) — given to each client_id the
- *   first time it touches a per-visitor table (`ensureClientSeeded` in
- *   `store.ts`). Any fresh browser therefore lands on populated Gigs,
- *   Favorites, Set Planner and History pages. Gig dates are local dates in
- *   the gig's time zone, counted from `mockNow()`; the "UKG Peak Hour" set is
- *   linked to "Blue Light Friday".
+ *   comparison history, a dug pool for the planned gig (`seed-dig.ts`), and
+ *   the two residencies with a reviewed past gig at Question Mark Tavern
+ *   (`seed-venues.ts`) — given to each client_id the first time it touches a
+ *   per-visitor table (`ensureClientSeeded` in `store.ts`). Any fresh browser
+ *   therefore lands on populated Gigs, Favorites, Set Planner and History
+ *   pages. Gig dates are local dates in the gig's time zone, counted from
+ *   `mockNow()`; the "UKG Peak Hour" set is linked to "Blue Light Friday".
  * - `cache`: `tracks_cache` only; per-visitor pages start empty.
  * - `none` (`MOCK_SEED=0`): every table starts empty.
  *
@@ -33,8 +33,9 @@ import {
 } from "@/lib/mock/catalog";
 import { MOCK_TABLES, materializeRow, type MockTables, type Row } from "@/lib/mock/db/schema";
 import { mockNow, mockSeed } from "@/lib/mock/env";
+import { seedDemoPool } from "@/lib/mock/db/seed-dig";
 import { computeOverallCompatibility } from "@/lib/compatibility-score";
-import { seedDemoVenues } from "@/lib/mock/db/seed-venues";
+import { DEMO_PAST_GIG, seedDemoVenues } from "@/lib/mock/db/seed-venues";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -54,6 +55,8 @@ export const DEMO_SEED = {
       venueNotes: "The Blue Light, Union St. Main room, about 150. XDJ-XZ, bring USB.",
       vibeNotes: "Starts deep, peaks with UKG around half past midnight, ends on vocal house.",
       setlist: "UKG Peak Hour",
+      /** Planned, so it was dug: a finished research run, pool and bench (`seed-dig.ts`). */
+      dug: true,
     },
     {
       name: "Rooftop Day Party",
@@ -67,6 +70,7 @@ export const DEMO_SEED = {
       venueNotes: null,
       vibeNotes: "Golden hour, dancing in sunglasses.",
       setlist: null,
+      dug: false,
     },
   ],
   favorites: [
@@ -150,6 +154,8 @@ function referencedTitles(): string[] {
     ...DEMO_SEED.favorites,
     ...DEMO_SEED.setlists.flatMap((s) => s.tracks),
     ...DEMO_SEED.comparisons.flatMap((c) => c.tracks),
+    // The reviewed gig's plays: the venue profile reads their genres from tracks_cache, as with Phase 5's logs.
+    ...DEMO_PAST_GIG.plays.map(([, title]) => title),
   ];
 }
 
@@ -216,6 +222,7 @@ export function seedClientTables(tables: MockTables, clientId: string): void {
       updated_at: created,
     });
     if (gig.setlist) gigIdForSetlist.set(gig.setlist, id);
+    if (gig.dug) seedDemoPool(tables, clientId, id, Date.parse(created) + HOUR);
   }
 
   seedDemoVenues(tables, clientId, now, gigIdForSetlist.get("UKG Peak Hour")!);

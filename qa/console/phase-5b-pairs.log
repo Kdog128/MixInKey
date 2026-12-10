@@ -1,0 +1,64 @@
+# pairs phase-5b — before http://127.0.0.1:3200, after http://127.0.0.1:3100
+# browser clock frozen at 2026-12-09T21:30:00-08:00; motion frozen; one client_id per scene
+
+== 01 launcher-crowd — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id b1db288f-181f-4f79-be7e-cfd00458d132
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5b/01-launcher-crowd-before.png
+
+== 01 launcher-crowd — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id b1db288f-181f-4f79-be7e-cfd00458d132
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5b/01-launcher-crowd-after.png
+
+== 02 perform-visuals [Warm-up, 2½ minutes in, a crowd screen connected: the Camelot ring (on the BPM clock, glowing on 4A) fills what up next leaves of the right column; the status row says Crowd screen connected] — before (http://127.0.0.1:3200) ==
+  [console.info] [mixinkey] visitor client_id 129ed90e-4300-4f01-a249-8a67b792b093
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5b/02-perform-visuals-1-before.png
+
+== 02 perform-visuals [Warm-up, 2½ minutes in, a crowd screen connected: the Camelot ring (on the BPM clock, glowing on 4A) fills what up next leaves of the right column; the status row says Crowd screen connected] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 129ed90e-4300-4f01-a249-8a67b792b093
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  steps: ok
+  shot: qa/screenshots/phase-5b/02-perform-visuals-1-after.png
+
+== 02 perform-visuals [The Visuals tab (header button or V): the crowd screen connected, now playing hidden by default, a read-only crowd link for another device with its QR; where the visualizer shows here; the four presets] — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 129ed90e-4300-4f01-a249-8a67b792b093
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  steps: ok
+  shot: qa/screenshots/phase-5b/02-perform-visuals-2-after.png
+
+== 03 crowd-phone — before (http://127.0.0.1:3200) ==
+  [http 404] GET http://127.0.0.1:3200/crowd/no-crowd-links-on-phase-5a-0000
+  [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console.info] [mixinkey] visitor client_id 1d15333a-894e-463d-ac5a-55b2f86f4463
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5b/03-crowd-phone-before.png
+
+== 03 crowd-phone — after (http://127.0.0.1:3100) ==
+  [console.info] [mixinkey] visitor client_id 1d15333a-894e-463d-ac5a-55b2f86f4463
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 6, maxRepeatCount: 2}
+  steps: ok
+  shot: qa/screenshots/phase-5b/03-crowd-phone-after.png
+
+== Summary ==
+pairs: 3
+console errors: 1, warnings: 3, page errors: 0, failed requests (network or HTTP >= 400): 1
+
+Distinct errors and failed requests:
+  1× [http 404] GET http://127.0.0.1:3200/crowd/no-crowd-links-on-phase-5a-0000
+  1× [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)

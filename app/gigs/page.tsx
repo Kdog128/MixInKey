@@ -2,24 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Loader2, MapPin, Plus } from "lucide-react";
+import { Loader2, MapPin } from "lucide-react";
+import { WaysIn } from "@/components/dig/ways-in";
 import { GigFeedCard } from "@/components/gig-feed/gig-feed-card";
 import { GigCard } from "@/components/gigs/gig-card";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
 import { PageHeader } from "@/components/page-header";
-import { createGig, fetchGigs, GigsApiError, isGigsUnavailable } from "@/lib/gigs/client";
+import { fetchGigs, GigsApiError, isGigsUnavailable } from "@/lib/gigs/client";
 import { localIsoDate, splitGigsByDate, type Gig } from "@/lib/gigs/model";
-import {
-  ACCENT_BUTTON_CLASS,
-  EYEBROW_CLASS,
-  FIELD_CLASS,
-  PAGE_CONTENT_CLASS,
-  PAGE_SECTION_CARD_CLASS,
-  cohesiveCardStyle,
-} from "@/lib/ui-surfaces";
+import { EYEBROW_CLASS, PAGE_CONTENT_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
+
+const LIST_POLL_MS = 3000;
 
 export default function GigsPage() {
   const [gigs, setGigs] = useState<Gig[] | null>(null);
@@ -37,6 +32,14 @@ export default function GigsPage() {
       });
   }, []);
 
+  // Krate polled the list every 3 s while any gig was researching, so pool sizes count up live.
+  const researching = gigs?.some((gig) => gig.dig?.researching) ?? false;
+  useEffect(() => {
+    if (!researching) return;
+    const timer = window.setInterval(() => void fetchGigs().then(setGigs, () => undefined), LIST_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [researching]);
+
   const { upcoming, past } = splitGigsByDate(gigs ?? [], localIsoDate());
 
   return (
@@ -45,7 +48,7 @@ export default function GigsPage() {
         <PageHeader
           icon="shovel"
           title="Gigs"
-          description="Every set starts with a gig. Name the night, brief it, and link the set you'll play."
+          description="Every set starts with a gig. Brief the night, dig its pool of 50, and link the set you'll play."
         />
         <Link href="/gigs/venues" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
           <MapPin className="size-3.5" />
@@ -56,7 +59,17 @@ export default function GigsPage() {
           <GigsUnavailable error={unavailable} />
         ) : (
           <>
-            <NewGigForm />
+            <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="new-gig-title">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="new-gig-title" className="text-sm font-semibold tracking-wide text-foreground">
+                  Dig a new gig
+                </h2>
+                <Link href="/taste" className="text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
+                  Your taste profile →
+                </Link>
+              </div>
+              <WaysIn />
+            </section>
 
             <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-5")} style={cohesiveCardStyle()}>
               {gigs == null ? (
@@ -68,7 +81,7 @@ export default function GigsPage() {
               ) : gigs.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 py-10 text-center">
                   <GradientFlowIcon name="shovel" className="size-8 opacity-50" />
-                  <p className="text-sm text-muted-foreground">No gigs yet. Name your next one above to start digging.</p>
+                  <p className="text-sm text-muted-foreground">No gigs yet. Brief your first one above, or seed it with one track.</p>
                 </div>
               ) : (
                 <>
@@ -102,68 +115,5 @@ function GigGroup({ title, gigs }: { title: string; gigs: Gig[] }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-function NewGigForm() {
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [date, setDate] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) {
-      setError("Give the gig a name");
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      const gig = await createGig({ name: name.trim(), gig_date: date || null });
-      router.push(`/gigs/${gig.id}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't create the gig");
-      setSaving(false);
-    }
-  }
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")}
-      style={cohesiveCardStyle()}
-      aria-labelledby="new-gig-title"
-    >
-      <h2 id="new-gig-title" className="text-sm font-semibold tracking-wide text-foreground">
-        New gig
-      </h2>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="text-xs text-muted-foreground">Name</span>
-          <input
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              setError(null);
-            }}
-            placeholder="e.g. Blue Light Friday"
-            maxLength={200}
-            disabled={saving}
-            className={FIELD_CLASS}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 sm:w-44">
-          <span className="text-xs text-muted-foreground">Date (optional)</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={saving} className={cn(FIELD_CLASS, "[color-scheme:dark]")} />
-        </label>
-        <button type="submit" disabled={saving} className={cn(ACCENT_BUTTON_CLASS, "sm:w-auto")}>
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-          Create gig
-        </button>
-      </div>
-      {error && <p className="text-sm text-red-400">{error}</p>}
-    </form>
   );
 }

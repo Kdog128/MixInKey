@@ -15,6 +15,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
+import { mergePrep } from "@/lib/prep/model";
 import {
   GIG_COLUMNS,
   toGig,
@@ -120,8 +121,9 @@ async function setGigOfSet(db: Db, clientId: string, setId: string, gigId: strin
 }
 
 export async function updateGig(db: Db, clientId: string, id: string, patch: UpdateGigInput): Promise<Gig> {
-  const { link_set_id, unlink_set_id, ...fields } = patch;
+  const { link_set_id, unlink_set_id, prep, ...rest } = patch;
   const current = await gigRow(db, clientId, id);
+  const fields: Record<string, unknown> = { ...rest, ...(prep && { prep: mergePrep(current.prep, prep) }) };
 
   if (link_set_id) {
     await setGigOfSet(db, clientId, link_set_id, id);

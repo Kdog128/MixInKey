@@ -256,3 +256,16 @@ describe("buildSetlistTrack from a recommendation", () => {
     });
   });
 });
+
+describe("the working set's gig link", async () => {
+  const { parseSetlistGig } = await import("@/lib/setlist");
+  const id = "5b0e8f0a-1c2d-4e3f-8a9b-0c1d2e3f4a5b";
+
+  it("reads a stored id + name and rejects anything else", () => {
+    expect(parseSetlistGig(JSON.stringify({ id, name: "Blue Light Friday" }))).toEqual({ id, name: "Blue Light Friday" });
+    expect(parseSetlistGig(JSON.stringify({ id }))).toEqual({ id, name: "" });
+    expect(parseSetlistGig(JSON.stringify({ id: "not-a-uuid", name: "x" }))).toBeNull();
+    expect(parseSetlistGig("{")).toBeNull();
+    expect(parseSetlistGig(null)).toBeNull();
+  });
+});

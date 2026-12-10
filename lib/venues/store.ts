@@ -5,7 +5,9 @@
  * - The two residencies in `SEED_VENUES` are seeded the first time a visitor
  *   lists venues (`venues.seed_key`, once each; archiving one keeps it gone).
  * - A venue's learned profile is computed on read from its reviewed gigs'
- *   perform logs and review reactions (`lib/venues/learn.ts`).
+ *   perform logs and review reactions (`lib/venues/learn.ts`). It reads
+ *   Phase 5's log as written: track snapshots (`name`, `camelot_label`; genres
+ *   from `tracks_cache`) and crowd taps batched as `payload.counts`.
  * - Venues are archived, not deleted, so past gigs keep theirs.
  *
  * Errors are `GigStoreError`s (`lib/gigs/store.ts`): `needs_migration` when
@@ -114,6 +116,32 @@ async function gigsAt(db: Db, clientId: string, venueId: string): Promise<GigRow
 }
 
 const CROWD: Record<string, CrowdReaction> = { fire: "fire", "🔥": "fire", hands: "hands", "🙌": "hands", ice: "ice", "❄️": "ice", "❄": "ice" };
+const KINDS: CrowdReaction[] = ["fire", "hands", "ice"];
+const tags = (value: unknown) => (Array.isArray(value) ? value.filter((g): g is string => typeof g === "string") : null);
+
+/**
+ * Taps in a `crowd_reaction` payload: Phase 5's batch (`{ counts: { fire, ice, hands } }`)
+ * or a single `{ reaction }` (a name or the emoji).
+ */
+function crowdTaps(at: string, payload: Row | null): GigLog["crowd"] {
+  const counts = payload?.counts as Row | undefined;
+  if (counts && typeof counts === "object") {
+    return KINDS.flatMap((reaction) => {
+      const count = typeof counts[reaction] === "number" ? Math.floor(counts[reaction] as number) : 0;
+      return count > 0 ? [{ at, reaction, count }] : [];
+    });
+  }
+  const reaction = CROWD[String(payload?.reaction ?? "")];
+  return reaction ? [{ at, reaction }] : [];
+}
+
+/** Genres of played tracks from `tracks_cache` (Phase 5's track snapshots carry none). Best effort. */
+async function cachedGenres(db: Db, spotifyIds: string[]): Promise<Map<string, string[]>> {
+  if (spotifyIds.length === 0) return new Map();
+  const { data, error } = await db.from("tracks_cache").select("spotify_id, genres").in("spotify_id", [...new Set(spotifyIds)]);
+  if (error) return new Map();
+  return new Map(((data ?? []) as Row[]).map((r) => [String(r.spotify_id), tags(r.genres) ?? []]));
+}
 
 /** Perform logs and review reactions of these gigs, for `learnVenueProfile`. */
 async function gigLogs(db: Db, clientId: string, gigs: GigRow[]): Promise<GigLog[]> {
@@ -143,30 +171,36 @@ async function gigLogs(db: Db, clientId: string, gigs: GigRow[]): Promise<GigLog
     .in("context", ["review", "perform"]);
   if (reviewError) fail(reviewError, "load review reactions");
 
+  // Phase 5's snapshot is { spotify_id, name, artist, image, bpm, camelot_label }; title/camelot/genres are accepted too.
+  const started = events.filter((e) => e.type === "track_started" && e.track && typeof e.track === "object");
+  const genres = await cachedGenres(
+    db,
+    started.flatMap((e) => {
+      const t = e.track as Row;
+      return !tags(t.genres) && typeof t.spotify_id === "string" ? [t.spotify_id] : [];
+    })
+  );
+
   return gigs.map((gig) => {
     const mine = events.filter((e) => gigOfSession.get(String(e.session_id)) === gig.id);
     return {
       gig: { id: gig.id, timezone: gig.timezone, peak_time: gig.peak_time },
-      plays: mine
-        .filter((e) => e.type === "track_started" && e.track && typeof e.track === "object")
+      plays: started
+        .filter((e) => gigOfSession.get(String(e.session_id)) === gig.id)
         .map((e) => {
           const t = e.track as Row;
+          const spotifyId = typeof t.spotify_id === "string" && t.spotify_id ? t.spotify_id : null;
           return {
             at: String(e.at),
-            title: String(t.title ?? ""),
+            title: String(t.title ?? t.name ?? ""),
             artist: String(t.artist ?? ""),
-            spotify_id: (t.spotify_id as string | null) ?? null,
+            spotify_id: spotifyId,
             bpm: typeof t.bpm === "number" ? t.bpm : null,
-            camelot: (t.camelot as string | null) ?? null,
-            genres: Array.isArray(t.genres) ? t.genres.filter((g): g is string => typeof g === "string") : [],
+            camelot: ((t.camelot ?? t.camelot_label) as string | null) ?? null,
+            genres: tags(t.genres) ?? (spotifyId ? (genres.get(spotifyId) ?? []) : []),
           };
         }),
-      crowd: mine
-        .filter((e) => e.type === "crowd_reaction")
-        .flatMap((e) => {
-          const reaction = CROWD[String((e.payload as Row | null)?.reaction ?? "")];
-          return reaction ? [{ at: String(e.at), reaction }] : [];
-        }),
+      crowd: mine.filter((e) => e.type === "crowd_reaction").flatMap((e) => crowdTaps(String(e.at), e.payload as Row | null)),
       reviews: ((reviews ?? []) as Row[])
         .filter((r) => String(r.gig_id) === gig.id)
         .map((r) => ({ title: String(r.title), artist: String(r.artist), reaction: String(r.reaction) })),

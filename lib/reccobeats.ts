@@ -1,6 +1,9 @@
 /**
  * ReccoBeats API — no API key required.
  * - Audio features: GET https://api.reccobeats.com/v1/audio-features?ids={spotifyIds}
+ *   (tempo/key/mode → BPM and Camelot; energy and danceability, 0–1, are
+ *   passed through for Dig's pool cards, and instrumentalness for the
+ *   mashup finder)
  * - Track metadata: GET https://api.reccobeats.com/v1/track?ids={spotifyIds}
  */
 import { getCamelotKey, type CamelotKey } from "@/lib/camelot";
@@ -17,6 +20,7 @@ interface ReccoBeatsFeature {
   mode?: number;
   popularity?: number;
   energy?: number;
+  danceability?: number;
   instrumentalness?: number;
 }
 
@@ -39,16 +43,18 @@ export interface ReccoBeatsTrackData {
   genres: string[];
   /** 0–1, from the audio features. */
   energy: number | null;
+  danceability: number | null;
   /** 0–1; above 0.5 the track is likely instrumental. */
   instrumentalness: number | null;
 }
+
+const unitInterval = (value: number | undefined) =>
+  value != null && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
 
 function spotifyIdFromHref(href: string): string | null {
   const match = href.match(/track\/([a-zA-Z0-9]+)/);
   return match?.[1] ?? null;
 }
-
-const unit = (value: number | undefined) => (value != null && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null);
 
 function parsePopularity(value: number | undefined): number | null {
   if (value == null || !Number.isFinite(value)) return null;
@@ -87,7 +93,7 @@ function extractGenres(track: ReccoBeatsTrack): string[] {
 }
 
 function emptyTrackData(): ReccoBeatsTrackData {
-  return { analysis: null, popularity: null, genres: [], energy: null, instrumentalness: null };
+  return { analysis: null, popularity: null, genres: [], energy: null, danceability: null, instrumentalness: null };
 }
 
 async function fetchReccoBeatsTrackMetadata(
@@ -169,8 +175,9 @@ export async function fetchReccoBeatsBySpotifyIds(
 
       const analysis = featureToAnalysis(feature);
       const entry = result.get(spotifyId) ?? emptyTrackData();
-      entry.energy = unit(feature.energy);
-      entry.instrumentalness = unit(feature.instrumentalness);
+      entry.energy = unitInterval(feature.energy);
+      entry.danceability = unitInterval(feature.danceability);
+      entry.instrumentalness = unitInterval(feature.instrumentalness);
 
       if (analysis.popularity == null && entry.popularity != null) {
         analysis.popularity = entry.popularity;
@@ -198,7 +205,7 @@ export async function fetchReccoBeatsBySpotifyIds(
     }
 
     const withData = [...result.values()].filter(
-      (entry) => entry.analysis != null || entry.popularity != null || entry.genres.length > 0
+      (entry) => entry.analysis != null || entry.popularity != null || entry.genres.length > 0 || entry.energy != null
     );
     if (withData.length === 0) {
       console.log("[reccobeats] No features returned for ids:", uniqueIds);

@@ -107,7 +107,8 @@ export async function openPage(browser, { baseURL, viewport = "desktop", clientI
 /**
  * Collects console messages, page errors and failed requests per step.
  * `attach(page)` wires a page; `step(name)` starts a new group; `format()`
- * renders the grouped log with totals and the distinct errors.
+ * renders the grouped log (a message repeated within a step is written once
+ * with its count) with totals and the distinct errors.
  */
 export class ConsoleLog {
   constructor(header) {
@@ -174,9 +175,17 @@ export class ConsoleLog {
     for (const group of this.groups) {
       if (group.lines.length === 0) continue;
       out.push(`== ${group.name} ==`);
+      const seen = new Map();
       for (const line of group.lines) {
-        out.push(line.kind === "note" ? `  ${line.text}` : `  [${line.kind}] ${line.text}`);
+        if (line.kind === "note") {
+          out.push(`  ${line.text}`);
+          continue;
+        }
+        const text = `  [${line.kind}] ${line.text}`;
+        if (seen.has(text)) out[seen.get(text)].count += 1;
+        else seen.set(text, out.push({ text, count: 1 }) - 1);
       }
+      for (const i of seen.values()) out[i] = out[i].count > 1 ? `${out[i].text} (×${out[i].count})` : out[i].text;
       out.push("");
     }
     const c = this.counts();

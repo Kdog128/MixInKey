@@ -30,6 +30,7 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
     assert.deepEqual(await links("Cycle"), [
       ["Dig", "/gigs"],
       ["Plan", "/setlist"],
+      ["Prep", "/prep"],
       ["Perform", "/perform"],
     ]);
     assert.deepEqual(await links("Tools"), [
@@ -39,6 +40,7 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
       ["Favorites", "/favorites"],
       ["Recommendations", "/recommendations"],
       ["History", "/history"],
+      ["Taste", "/taste"],
     ]);
     assert.equal(await sidebar.locator('[aria-current="page"]').getAttribute("title"), "Dig");
 
@@ -54,24 +56,26 @@ test("desktop sidebar: the cycle stages, then the tools", async () => {
   }
 });
 
-test("phone bar: Dig, Plan, Perform, Mix and a Tools sheet with the other tools", async () => {
+test("phone bar: Dig, Plan, Prep, Perform and a Tools sheet with every tool", async () => {
   const { context, page } = await open("mobile", "bar");
   try {
     await page.goto("/setlist");
     const nav = page.getByRole("navigation", { name: "Main navigation" }).filter({ visible: true });
     const barLinks = await nav.getByRole("link").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    assert.deepEqual(barLinks, ["Dig", "Plan", "Perform", "Compatibility"]);
+    assert.deepEqual(barLinks, ["Dig", "Plan", "Prep", "Perform"]);
     assert.equal(await nav.locator('[aria-current="page"]').getAttribute("aria-label"), "Plan");
 
     const tools = nav.getByRole("button", { name: "Tools", exact: true });
     await tools.click();
     const sheet = page.getByRole("dialog", { name: "Tools" });
     assert.deepEqual(await sheet.getByRole("link").allInnerTexts().then((t) => t.map((s) => s.split("\n")[0])), [
+      "Compatibility",
       "Studio",
       "Mashups",
       "Favorites",
       "Recommendations",
       "History",
+      "Taste",
     ]);
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
@@ -105,6 +109,10 @@ test("every page loads without page errors", async () => {
       ["/recommendations", "Recommendations"],
       ["/history", "History"],
       ["/gigs", "Gigs"],
+      ["/gigs/new", "New gig"],
+      ["/gigs/new?from=track", "New gig"],
+      ["/taste", /^(Taste quiz|What MixInKey knows about you)$/],
+      ["/prep", "Prep"],
       ["/perform", "Perform"],
       ["/mashups", "Mashups"],
     ]) {
