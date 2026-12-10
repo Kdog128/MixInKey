@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getArchive, POST as bringBack } from "@/app/api/graveyard/archive/route";
 import { GET as getLists, PUT as putMark } from "@/app/api/graveyard/route";
 import { DELETE as deleteGig } from "@/app/api/gigs/[id]/route";
+import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { mockDb, resetMockDb } from "@/lib/mock/db/store";
 import type { GraveyardArchive } from "@/lib/graveyard/archive";
 
@@ -85,6 +86,26 @@ describe("/api/graveyard/archive", () => {
     const thaw = await bringBack(request("/api/graveyard/archive", { clientId: A, method: "POST", body: { action: "thaw", spotify_id: iced.track.spotify_id } }));
     expect(thaw.status).toBe(200);
     expect((await archive()).graves.some((g) => g.reason === "iced" && g.track.spotify_id === iced.track.spotify_id)).toBe(false);
+  });
+
+  it("each deleted gig's ice counts on its own: not hidden by another deleted gig's later reaction, not merged into one", async () => {
+    const reaction = (reaction: string, at: string) => ({
+      client_id: A,
+      gig_id: null,
+      context: "dig",
+      reaction,
+      spotify_id: "sp-orphan",
+      title: "Orphan",
+      artist: "Lost Artist",
+      track: {},
+      created_at: at,
+    });
+    await archive();
+    await createMockSupabaseClient()
+      .from("track_reactions")
+      .insert([reaction("ice", "2026-11-01T00:00:00Z"), reaction("ice", "2026-11-02T00:00:00Z"), reaction("fire", "2026-11-03T00:00:00Z")]);
+    const grave = (await archive()).graves.find((g) => g.track.spotify_id === "sp-orphan");
+    expect(grave).toMatchObject({ reason: "iced", count: 2, gigs: ["A deleted gig"] });
   });
 
   it("scopes to the visitor and validates", async () => {

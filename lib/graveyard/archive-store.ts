@@ -84,8 +84,10 @@ export async function loadArchive(db: ArchiveDb, clientId: string): Promise<Grav
   const pools = new Map<string, GraveTrack[]>();
   for (const row of poolRows) pools.set(String(row.gig_id), [...(pools.get(String(row.gig_id)) ?? []), graveTrack(row)]);
 
+  // The newest reaction per gig and track stands. A deleted gig's reactions (gig_id null) can't be told
+  // apart by gig, and every 🧊 of theirs still counts in the taste profile, so each is kept on its own.
   const latest = new Map<string, Row>();
-  for (const row of reactionRows) if (row.spotify_id) latest.set(`${row.gig_id}\u0000${row.spotify_id}`, row);
+  for (const [index, row] of reactionRows.entries()) if (row.spotify_id) latest.set(`${row.gig_id ?? `deleted:${index}`}\u0000${row.spotify_id}`, row);
   const iced = [...latest.values()]
     .filter((row) => row.reaction === "ice")
     .map((row) => ({
