@@ -38,6 +38,7 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 - AI picks asked for with a set so far keep showing in the blend on the next request, instead of disappearing until asked for again.
 - What's Next shows at most one track per artist ("MEDUZA", "Meduza" and "MEDUZA, Becky Hill" count as one). The next-best track by another artist takes the slot, so the list stays full.
 - Neither track of the pair comes back as a suggestion under another Spotify release, even when only its id is known. The Set Planner also leaves out every track already in the set, in any release.
+- A DJ set's remix and the original song are no longer mixed up. When a set names "Late Checkout (Dub Remix)" and only the original is known, the original isn't shown as "Played right after it". A remix on Spotify is found as itself.
 - A big tempo change no longer comes with a loose key move. Picks a diagonal or two steps away on the wheel stay within ±6% of Track 2's BPM (±10% on a re-roll). Same-key, relative and ±1 moves keep the full ±10%.
 
 ### AI picks and MCP server (recs part 3)

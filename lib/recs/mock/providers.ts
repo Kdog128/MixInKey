@@ -148,7 +148,7 @@ export const mockProviders: RecsProviders = {
   async searchTrack(title, artist) {
     const wanted = trackKey(title, artist).split("::")[0];
     const items = FIXTURE_TRACKS.filter((track) => trackKey(track.name, "").split("::")[0] === wanted);
-    return pickSearchMatch(items.map(toSpotifyApiTrack), artist);
+    return pickSearchMatch(items.map(toSpotifyApiTrack), artist, title);
   },
   async cachedAnalysis(spotifyIds) {
     return new Map(
