@@ -1,9 +1,10 @@
 "use client";
 
 import { X } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { Artwork } from "@/components/artwork";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
-import type { WantedTrack } from "@/lib/dig/brief";
+import { cancelsBriefSubmit, type WantedTrack } from "@/lib/dig/brief";
 import { COHESIVE_INNER_CARD_CLASS, NEUTRAL_SURFACE_STYLE } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
@@ -27,24 +28,30 @@ export const toWanted = (track: TrackResult): WantedPick => ({
 export function WantedTracks({ tracks, onChange }: { tracks: WantedPick[]; onChange: (tracks: WantedPick[]) => void }) {
   const full = tracks.length >= MAX_WANTED;
   const key = (track: WantedPick) => track.spotify_id ?? `${track.artist}|${track.title}`;
+  // The search sits inside the brief's <form>: Enter picks a track there, and must not submit the brief (that starts paid research).
+  const keepEnterFromBrief = (e: KeyboardEvent) => {
+    if (cancelsBriefSubmit({ key: e.key, isComposing: e.nativeEvent.isComposing, inTextField: e.target instanceof HTMLInputElement })) e.preventDefault();
+  };
 
   return (
     <div className="flex flex-col gap-2">
       {full ? (
         <p className="text-xs text-muted-foreground">That&apos;s {MAX_WANTED}, the most a brief takes.</p>
       ) : (
-        <TrackSearch
-          label="Tracks I already want"
-          accentColor="purple"
-          compact
-          selectedTrack={null}
-          onSelect={(track) => {
-            const pick = toWanted(track);
-            if (!tracks.some((t) => key(t) === key(pick))) onChange([...tracks, pick]);
-          }}
-          onClear={() => undefined}
-          placeholder="Search for a track you want in the pool…"
-        />
+        <div onKeyDown={keepEnterFromBrief}>
+          <TrackSearch
+            label="Tracks I already want"
+            accentColor="purple"
+            compact
+            selectedTrack={null}
+            onSelect={(track) => {
+              const pick = toWanted(track);
+              if (!tracks.some((t) => key(t) === key(pick))) onChange([...tracks, pick]);
+            }}
+            onClear={() => undefined}
+            placeholder="Search for a track you want in the pool…"
+          />
+        </div>
       )}
       {tracks.length > 0 && (
         <ul aria-label="Tracks I already want" className="flex flex-col gap-1.5">

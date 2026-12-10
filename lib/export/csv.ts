@@ -5,10 +5,13 @@
  * quotes and line breaks, CRLF or LF records, and skips a leading
  * byte-order mark.
  *
- * Spreadsheet formula injection: a cell starting with `=`, `+`, `-`, `@`, a
- * tab or a CR gets a leading `'` so Excel, Numbers and Google Sheets show it
- * as text instead of running it (OWASP's advice); plain numbers ("-3",
- * "+4.5") are left alone. `parseCsv` keeps the `'`.
+ * Spreadsheet formula injection: a cell starting with `=`, `+`, `-`, `@`
+ * (or their full-width forms `＝＋－＠`, which spreadsheets also read as
+ * formula starts), with any of those after leading whitespace, or with a tab,
+ * CR or LF, gets a leading `'` so Excel, Numbers and Google Sheets show it as
+ * text instead of running it (OWASP's advice); plain numbers ("-3", "+4.5")
+ * are left alone. `parseCsv` keeps the `'`. Track names come from web
+ * research and from party-playlist guests, so they're never trusted.
  *
  * No value imports and only erasable TypeScript, so Node runs it straight
  * from the source (the e2e tests import it with type stripping).
@@ -17,7 +20,7 @@
  * the e2e tests. Key exports: `toCsv`, `parseCsv`.
  */
 
-const FORMULA = /^[=+\-@\t\r]/;
+const FORMULA = /^\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r\n]/;
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)$/;
 const NEEDS_QUOTES = /[",\r\n]|^\s|\s$/;
 
