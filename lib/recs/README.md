@@ -21,7 +21,9 @@ beat filler.
 ## Blended score
 
 All sources gather candidates in parallel; a source that misses the budget
-(`SOURCE_BUDGET_MS`, 8 s) is left out. Candidates are verified round-robin
+(`SOURCE_BUDGET_MS`, 8 s) is left out, and so is a slow part of the seed's
+style profile. Finding a mashup's original songs comes first and gets a
+quarter of the budget. Candidates are verified round-robin
 across sources (strongest first) until there are twice `count` passing, then
 ranked by `blendScore` (`next-track.ts`):
 
@@ -44,7 +46,7 @@ when `sources` includes `"agent"`. All weights are constants in
 | `engine.ts` | `getRecommendations`: the four modes over the engine and AI picks, merging duplicates and crediting every source. |
 | `next-track.ts` | `recommendNextTracks(seed, { providers, context, target, budgetMs, sources })`: DJ sets, Beatport charts, the DJ's own playlists, public playlist co-occurrence, Last.fm similar tracks and artists, and the `tracks_cache` pool, gathered in parallel and verified once; `target` makes it bridge mode. Picks become their Beatport release when one is known for that recording, regraded with its BPM and key; one that no longer mixes gives way to the next best. Returns picks with `score`, `source`, `sources` and `reason`, an `empty` reason code and message when there are none, and `notes` for the DJ. `blendScore`, `bpmFit` and the weights live here. |
 | `next-track.ts` (cont.) | `gradeTracks(seed, found, { providers, source })` holds tracks found elsewhere (the agent's picks) to the same bar and says why each dropped one failed. |
-| `agent/` | The Claude agent ("AI picks"). `tools.ts`: read-only tools (`search_tracks`, `get_bpm_key`, `check_compatibility`, `lastfm_similar`, `playlist_cooccurrence`, `dj_sets`, `beatport_charts`, `cache_pool`) that record what they returned in a `ToolLedger`. `run.ts`: `runAgent` (SDK tool runner, tool-call budget, timeout; picks must be in the ledger and pass `gradeTracks`) and `agentRecommend` (cache per seed + context, then caps). `guardrails.ts`: `agentConfig` (`RECS_AGENT_*`), per-visitor and global daily caps, result cache. `mock-claude.ts`: scripted Claude for `MOCK_APIS=1` and tests. |
+| `agent/` | The Claude agent ("AI picks"). `tools.ts`: read-only tools (`search_tracks`, `get_bpm_key`, `check_compatibility`, `lastfm_similar`, `playlist_cooccurrence`, `dj_sets`, `beatport_charts`, `cache_pool`) that record what they returned in a `ToolLedger`. `run.ts`: `runAgent` (SDK tool runner, tool-call budget, timeout; picks must be in the ledger and pass `gradeTracks`) and `agentRecommend` (cache per seed + context, then caps; the engine's cache-only reads look for the run the same request would make, then the plain answer). `guardrails.ts`: `agentConfig` (`RECS_AGENT_*`), per-visitor and global daily caps, result cache. `mock-claude.ts`: scripted Claude for `MOCK_APIS=1` and tests. |
 | `mcp-server.ts` | `registerRecsTools(server, providers)`: the agent's tools plus `recommend_next_tracks`, for the MCP route. |
 | `providers.ts` | `RecsProviders`, the engine's data-access interface. `getProviders()` returns the live implementation (Last.fm, Spotify, playlist scans, `tracks_cache`, ReccoBeats → SoundNet) or the mock one when `MOCK_APIS=1`. |
 | `playlists.ts` | `rankCooccurrence` ("people who played X also played Y": closeness, directly-after bonus, own playlists ×2, artist anchors ×0.35). `scanPublicPlaylists` (Spotify if the app may read playlist contents, else Deezer) and `scanOwnPlaylists` (the DJ's Spotify playlists). |

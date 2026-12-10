@@ -23,6 +23,8 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 - When Beatport rules a pick out (its key or BPM no longer mixes), the next best pick takes its place, so What's Next no longer comes back with fewer picks.
 - A pick takes Beatport's title, BPM and key only from a release of the same recording. A remix no longer shows the original mix's BPM and key, or the other way round.
 - Beatport's BPM and key re-rank the pick, and its tempo must stay within the same ±10% as the analysed one (±16% on a re-roll).
+- A slow Last.fm or Spotify lookup no longer leaves What's Next empty. That covers the lookup that finds a mashup's original songs and the seed's style profile: each is now cut off within the time budget, like the sources already were.
+- AI picks asked for with a set so far keep showing in the blend on the next request, instead of disappearing until asked for again.
 
 ### AI picks and MCP server (recs part 3)
 

@@ -162,9 +162,10 @@ async function aiPicks(
   { providers, defer }: RecsOptions
 ): Promise<{ picks: RankedTrack[]; message?: string }> {
   if (!seeds.every((s) => s.name && s.artist)) return { picks: [] };
-  // A fresh run steers clear of what was shown or played; cached picks are filtered by the caller instead.
-  const exclude = run ? [...(context.exclude ?? []), ...(context.setSoFar ?? []).map((t) => t.spotify_id)] : [];
-  const request: AgentRequest = {
+  // A fresh run steers clear of what was shown or played, and is cached under that list. So a cache read
+  // looks for the run this request would make first, then for the plain answer. The caller filters either.
+  const exclude = [...(context.exclude ?? []), ...(context.setSoFar ?? []).map((t) => t.spotify_id)];
+  const request = (exclude: string[]): AgentRequest => ({
     seeds: seeds.map((s) => ({ spotify_id: s.spotify_id, name: s.name!, artist: s.artist!, camelot: s.camelot, bpm: s.bpm })),
     paired_with: context.pairedWith ?? null,
     count: AI_COUNT,
@@ -172,10 +173,10 @@ async function aiPicks(
     ...(context.energy || context.popularity != null || context.taste
       ? { context: { energy: context.energy, popularity: context.popularity, taste: context.taste } }
       : {}),
-  };
+  });
   const outcome = run
-    ? await agentRecommend(request, { visitorKey: context.visitorKey ?? "anonymous", providers, defer })
-    : await cachedAgentPicks(request);
+    ? await agentRecommend(request(exclude), { visitorKey: context.visitorKey ?? "anonymous", providers, defer })
+    : ((await cachedAgentPicks(request(exclude))) ?? (exclude.length > 0 ? await cachedAgentPicks(request([])) : null));
   return { picks: (outcome?.picks ?? []).map(ranked), ...(outcome?.message && outcome.status !== "ok" ? { message: outcome.message } : {}) };
 }
 
