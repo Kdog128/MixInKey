@@ -5,10 +5,11 @@
  * into the pool and bench, the Perplexity searches with heartbeats, and the
  * mock-mode pacing that makes a dig stream in over ~20 s. Server only.
  *
- * Key exports: `Job`, `LeaseLost`, `RunInput`, `verifyFromCursor`,
+ * Key exports: `Job`, `LeaseLost`, `CapReached`, `RunInput`, `verifyFromCursor`,
  * `runSearches`, `gigState`, `activeRun`, `cancelRun`, `line`,
  * `LEASE_SECONDS`, `MOCK_POOL_FILL_MS`, `BENCH_MAX`.
  */
+import { overCaps } from "@/lib/dig/caps";
 import { CANDIDATES_JSON_SCHEMA, parseCandidates, type Candidate } from "@/lib/dig/candidates";
 import { DIG_ERRORS, type DigErrorCode } from "@/lib/dig/copy";
 import { readBriefSettings, type BriefSettings } from "@/lib/dig/brief";
@@ -56,6 +57,13 @@ export const line = (level: RunLogLine["level"], message: string): RunLogLine =>
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class LeaseLost extends Error {}
+
+/** Searching would take the visitor or the site past today's cap (see `overCaps`); nothing was spent. */
+export class CapReached extends Error {
+  constructor(readonly code: "cap_visitor" | "cap_global") {
+    super(DIG_ERRORS[code].message);
+  }
+}
 
 /** The gig's queued or running run (dig, re-dig or refill), if any. */
 export async function activeRun(db: Db, clientId: string, gigId: string): Promise<Row | null> {
@@ -272,10 +280,21 @@ export async function verifyFromCursor(job: Job, deadline: number, benchLimit: n
   return true;
 }
 
-/** Runs searches with heartbeats; returns each search's candidates (or its error). */
+/**
+ * Runs searches with heartbeats; returns each search's candidates (or its
+ * error). The searches are saved on the run before they're paid for, then the
+ * caps are checked with this run counted; over a cap it unsaves them and
+ * throws `CapReached`.
+ */
 export async function runSearches(job: Job, searches: ResearchSearch[]): Promise<{ search: ResearchSearch; candidates?: Candidate[]; notes?: string | null; error?: PerplexityError }[]> {
   job.searches += searches.length;
   await job.save();
+  const over = await overCaps(job.db, job.clientId);
+  if (over) {
+    job.searches -= searches.length;
+    await job.save();
+    throw new CapReached(over);
+  }
   const controller = new AbortController();
   const beat = setInterval(() => {
     heartbeatRun(job.db, job.id, job.worker, LEASE_SECONDS).then(

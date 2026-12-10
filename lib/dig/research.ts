@@ -39,7 +39,7 @@ import { readBriefSettings, type BriefSettings } from "@/lib/dig/brief";
 import { briefHash, checkCaps, findCachedRun } from "@/lib/dig/caps";
 import { candidateKey, dedupeCandidates, type Candidate } from "@/lib/dig/candidates";
 import type { DigErrorCode } from "@/lib/dig/copy";
-import { activeRun, cancelRun, Job, LeaseLost, LEASE_SECONDS, line, runSearches, verifyFromCursor, type RunInput } from "@/lib/dig/job";
+import { activeRun, cancelRun, CapReached, Job, LeaseLost, LEASE_SECONDS, line, runSearches, verifyFromCursor, type RunInput } from "@/lib/dig/job";
 import { BENCH_MIN, BENCH_TARGET, POOL_SIZE, toRunView, trackLine, type ResearchRunView } from "@/lib/dig/model";
 import { hasPerplexityKey, type PerplexityError } from "@/lib/dig/perplexity";
 import { buildSearches } from "@/lib/dig/prompts";
@@ -178,7 +178,14 @@ async function searchStep(job: Job): Promise<boolean> {
   const searches = buildSearches({ brief: input.brief, settings: input.settings, taste: input.taste ?? [], avoid: input.avoid ?? [] });
   job.stage = "Searching the web from 3 angles";
   job.note("info", `Searching the web from 3 angles: ${searches.map((s) => s.label.toLowerCase()).join("; ")}.`);
-  const results = await runSearches(job, searches);
+  let results: Awaited<ReturnType<typeof runSearches>>;
+  try {
+    results = await runSearches(job, searches);
+  } catch (err) {
+    if (!(err instanceof CapReached)) throw err;
+    await job.fail(err.code);
+    return false;
+  }
   for (const { search, error } of results) {
     if (error) job.note("warn", `${search.label}: ${error.message}. Carrying on with the other searches.`);
   }
@@ -194,9 +201,14 @@ async function searchStep(job: Job): Promise<boolean> {
   const merged = dedupeCandidates([wantedCandidates(input.settings), ...lists]).filter((c) => c.wanted || !avoidKeys.has(candidateKey(c)));
   job.candidates = orderCandidates(merged, job.rankContext());
   job.counts.candidates = job.candidates.length;
+  const notes = results.flatMap((r) => (r.notes ? [r.notes] : [])).join("\n") || null;
+  if (job.candidates.length === 0) {
+    await job.save({ notes });
+    await job.fail("nothing_verified", "The web searches found no tracks for this brief. Try a broader brief, then re-dig.");
+    return false;
+  }
   job.note("info", `${job.candidates.length} unique candidates from ${found} found. Checking each against Spotify and MixInKey's BPM/key providers.`);
   job.stage = `Checking BPM and key · 0/${POOL_SIZE} in the pool`;
-  const notes = results.flatMap((r) => (r.notes ? [r.notes] : [])).join("\n") || null;
   await job.save({ candidates: job.candidates, notes });
   return true;
 }
@@ -234,6 +246,11 @@ async function finishDig(job: Job): Promise<void> {
 
 async function stepDig(job: Job, deadline: number): Promise<boolean> {
   if (job.candidates.length === 0 && job.row.cached_from == null) {
+    // Searches are paid and a run buys them once: saved searches with no candidates mean a step died mid-search.
+    if (job.searches > 0) {
+      await job.fail("internal", "Research stopped during its web searches. Re-dig to try again.");
+      return true;
+    }
     if (!(await searchStep(job))) return true;
     if (Date.now() >= deadline - 5_000) return false;
   }
