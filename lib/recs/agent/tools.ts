@@ -173,7 +173,10 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
       const analyses = await Promise.all(
         ids.map(async (id) => {
           const hit = cached.get(id);
-          return hit?.camelot && hit.bpm != null ? hit : providers.lookupAnalysis(id);
+          if (hit?.camelot && hit.bpm != null) return hit;
+          // The cache may know one half and the lookup the other: keep both.
+          const found = await providers.lookupAnalysis(id);
+          return { bpm: found.bpm ?? hit?.bpm ?? null, camelot: found.camelot ?? hit?.camelot ?? null };
         })
       );
       return {
