@@ -16,8 +16,9 @@
  * preferences; (2) verify candidates in chunks of 8 (`verify.ts`): the pool
  * fills to 50 (at most 5 wildcards), the overflow goes to the bench (up to
  * 15); stop early when both are full; (3) rank the bench, finish. A re-dig
- * keeps locked and 🔥 tracks and replaces the rest when its search is done.
- * Zero verified → failed, `nothing_verified`.
+ * keeps the tracks locked or 🔥 when it clears, and clears the rest only once
+ * its first replacement has verified. Zero verified → failed,
+ * `nothing_verified`, with the old pool untouched.
  *
  * Refill: the recommendation engine (`lib/recs-client.ts`) seeded by the
  * gig's 🔥/locked tracks, Dig's filters (no 🧊 artists, nothing already in
@@ -39,7 +40,7 @@ import { readBriefSettings, type BriefSettings } from "@/lib/dig/brief";
 import { briefHash, checkCaps, findCachedRun } from "@/lib/dig/caps";
 import { candidateKey, dedupeCandidates, type Candidate } from "@/lib/dig/candidates";
 import type { DigErrorCode } from "@/lib/dig/copy";
-import { activeRun, cancelRun, CapReached, Job, LeaseLost, LEASE_SECONDS, line, runSearches, verifyFromCursor, type RunInput } from "@/lib/dig/job";
+import { activeRun, cancelRun, CapReached, gigState, Job, LeaseLost, LEASE_SECONDS, line, runSearches, verifyFromCursor, type GigState, type RunInput } from "@/lib/dig/job";
 import { BENCH_MIN, BENCH_TARGET, POOL_SIZE, toRunView, trackLine, type ResearchRunView } from "@/lib/dig/model";
 import { hasPerplexityKey, type PerplexityError } from "@/lib/dig/perplexity";
 import { buildSearches } from "@/lib/dig/prompts";
@@ -213,20 +214,29 @@ async function searchStep(job: Job): Promise<boolean> {
   return true;
 }
 
-/** Re-dig: drop the pool rows that aren't kept, and the bench, once the new research is in. */
-async function clearForRedig(job: Job): Promise<void> {
-  const keep = new Set(job.input.keep_ids ?? []);
-  const pool = await poolRows(job.db, job.clientId, job.gigId);
-  const drop = pool.filter((row) => !keep.has(String(row.id))).map((row) => String(row.id));
+/**
+ * Re-dig: drop the pool rows that aren't kept, and the bench, once the first
+ * replacement has verified (so a re-dig that verifies nothing leaves the gig as
+ * it was). Kept = locked or 🔥 now, or when the re-dig was queued.
+ */
+async function clearForRedig(job: Job, state: GigState): Promise<void> {
+  const [pool, reactions] = await Promise.all([poolRows(job.db, job.clientId, job.gigId), gigReactions(job.db, job.clientId, job.gigId)]);
+  const queued = new Set(job.input.keep_ids ?? []);
+  const kept = (row: Record<string, unknown>) => queued.has(String(row.id)) || row.locked === true || reactions.standing.get(String(row.spotify_id)) === "fire";
+  const keep = pool.filter(kept);
+  const drop = pool.filter((row) => !kept(row)).map((row) => String(row.id));
+  // Only while this worker still holds the run: a lapsed lease must not delete anything.
+  await job.save();
   if (drop.length > 0) {
     const { error } = await job.db.from("gig_pool_tracks").delete().in("id", drop).eq("client_id", job.clientId);
     if (error) throw new Error(`clear pool: ${error.message}`);
   }
   const { error } = await job.db.from("gig_bench_tracks").delete().eq("gig_id", job.gigId).eq("client_id", job.clientId);
   if (error) throw new Error(`clear bench: ${error.message}`);
-  job.note("info", `Replacing ${drop.length} pool track${drop.length === 1 ? "" : "s"} and the bench; ${keep.size} kept.`);
+  job.note("info", `Replacing ${drop.length} pool track${drop.length === 1 ? "" : "s"} and the bench; ${keep.length} kept.`);
   await job.save({ input: { ...job.input, cleared: true } });
   job.input.cleared = true;
+  Object.assign(state, await gigState(job));
 }
 
 async function finishDig(job: Job): Promise<void> {
@@ -254,7 +264,7 @@ async function stepDig(job: Job, deadline: number): Promise<boolean> {
     if (!(await searchStep(job))) return true;
     if (Date.now() >= deadline - 5_000) return false;
   }
-  if (job.kind === "redig" && !job.input.cleared) await clearForRedig(job);
+  if (job.kind === "redig" && !job.input.cleared) job.beforeFirstAdd = (state) => clearForRedig(job, state);
   if (!(await verifyFromCursor(job, deadline, BENCH_TARGET))) return false;
   await finishDig(job);
   return true;
@@ -285,7 +295,8 @@ export async function stepRun(
     }
     if (Number(row.attempts) === 1) job.note("info", job.kind === "refill" ? "Refill started." : "Research started.");
     const done = job.kind === "refill" ? await stepRefill(job, deadline) : await stepDig(job, deadline);
-    if (!done) await job.release();
+    // A step that returns unfinished has saved progress (searches, or at least one verified chunk).
+    if (!done) await job.release({ progressed: true });
     return done ? "done" : "continue";
   } catch (err) {
     if (err instanceof LeaseLost) return "busy";

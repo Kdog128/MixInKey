@@ -101,8 +101,11 @@ export class Job {
   cursor: number;
   stage: string;
   searches: number;
+  /** Runs once, before the first verified track is written (a re-dig clears the old pool here). */
+  beforeFirstAdd: ((state: GigState) => Promise<void>) | null = null;
   private lastPoolInsert = 0;
   private queue: Promise<unknown> = Promise.resolve();
+  private leaseLost = false;
 
   constructor(
     readonly db: Db,
@@ -136,9 +139,18 @@ export class Job {
     if (!ok) throw new LeaseLost();
   }
 
-  /** Runs `task` after every earlier one (writes from concurrent verifications stay ordered). */
+  /** Runs `task` after every earlier one (writes from concurrent verifications stay ordered); once one loses the lease, the rest don't run. */
   serial<T>(task: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(task, task);
+    const run = async () => {
+      if (this.leaseLost) throw new LeaseLost();
+      try {
+        return await task();
+      } catch (err) {
+        if (err instanceof LeaseLost) this.leaseLost = true;
+        throw err;
+      }
+    };
+    const next = this.queue.then(run, run);
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -152,9 +164,13 @@ export class Job {
     this.lastPoolInsert = Date.now();
   }
 
-  /** Lets the next step claim the run straight away. */
-  async release() {
-    await updateRun(this.db, this.id, { lease_expires_at: new Date(Date.now() - 1000).toISOString() }, this.worker);
+  /**
+   * Lets the next step claim the run straight away. After a step that made
+   * progress, `attempts` goes back to 1 (every claim adds one), so only claims
+   * in a row that get nowhere count towards giving up.
+   */
+  async release({ progressed = false }: { progressed?: boolean } = {}) {
+    await updateRun(this.db, this.id, { lease_expires_at: new Date(Date.now() - 1000).toISOString(), ...(progressed && { attempts: 1 }) }, this.worker);
   }
 
   async finish(status: "succeeded" | "failed", extra: Row = {}) {
@@ -215,6 +231,11 @@ async function persistOutcome(job: Job, state: GigState, outcome: VerifyOutcome,
     await job.save();
     return;
   }
+  if (job.beforeFirstAdd) {
+    const hook = job.beforeFirstAdd;
+    job.beforeFirstAdd = null;
+    await hook(state);
+  }
   const row = outcome.row;
   const id = String(row.spotify_id);
   const name = trackLine(row);
@@ -269,7 +290,8 @@ async function persistOutcome(job: Job, state: GigState, outcome: VerifyOutcome,
 export async function verifyFromCursor(job: Job, deadline: number, benchLimit: number): Promise<boolean> {
   const state = await gigState(job);
   const ctx = job.rankContext();
-  const full = () => state.poolCount >= POOL_SIZE && state.benchCount >= benchLimit;
+  // A pending `beforeFirstAdd` may empty the pool and bench, so they aren't full yet.
+  const full = () => !job.beforeFirstAdd && state.poolCount >= POOL_SIZE && state.benchCount >= benchLimit;
   for (let first = true; job.cursor < job.candidates.length && !full(); first = false) {
     if (!first && Date.now() >= deadline) return false;
     const chunk = job.candidates.slice(job.cursor, job.cursor + VERIFY_CHUNK);
