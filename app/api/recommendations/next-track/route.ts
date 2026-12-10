@@ -2,7 +2,6 @@
 
 import { after, NextRequest, NextResponse } from "next/server";
 import { parseMusicalKeyString } from "@/lib/camelot";
-import { CACHE_POOL_LIMIT, rankNextTracksFromCacheRows } from "@/lib/next-track-cache";
 import { isMockMode } from "@/lib/recs/mock/providers";
 import { getRecommendations } from "@/lib/recs/engine";
 import type { NextTrackOutcome, NextTrackSeed, PairedTrack } from "@/lib/recs/next-track";
@@ -138,18 +137,11 @@ function parseExcludeIds(raw: unknown): string[] {
   ];
 }
 
-function parseLimit(raw: unknown): number {
-  if (typeof raw !== "number" || !Number.isFinite(raw)) return CACHE_POOL_LIMIT;
-  return Math.min(CACHE_POOL_LIMIT, Math.max(1, Math.floor(raw)));
-}
-
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
       track2?: unknown;
-      pool?: unknown;
       exclude_spotify_ids?: unknown;
-      limit?: unknown;
       widen?: unknown;
       paired_with?: unknown;
       energy?: unknown;
@@ -161,25 +153,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid track2 payload" }, { status: 400 });
     }
 
-    const seedKey = parseMusicalKeyString(seed.camelot);
-    if (!seedKey) {
+    if (!parseMusicalKeyString(seed.camelot)) {
       return NextResponse.json({ error: "Invalid Camelot key" }, { status: 400 });
     }
 
-    const providers = getProviders();
     const excludeIds = parseExcludeIds(body.exclude_spotify_ids);
-
-    if (body.pool === "tracks_cache") {
-      const tracks = rankNextTracksFromCacheRows(
-        seed,
-        seedKey,
-        await providers.cachePool(),
-        new Set(excludeIds),
-        parseLimit(body.limit)
-      );
-      return NextResponse.json({ tracks });
-    }
-
     const widen = body.widen === true;
     const userToken = await getUserAccessToken().catch(() => null);
     // A signed-in DJ's own playlists make results personal: don't serve or store them via the shared cache.
@@ -204,7 +182,7 @@ export async function POST(request: NextRequest) {
         context: { pairedWith, exclude: excludeIds, widen, userToken, energy, popularity },
       },
       // DJ-set and Beatport research runs after the response; results show up next time.
-      { providers, defer: (task) => after(task) }
+      { providers: getProviders(), defer: (task) => after(task) }
     );
     const outcome: NextTrackOutcome = {
       tracks: result.tracks,

@@ -73,10 +73,15 @@ describe("POST /api/recommendations/next-track (MOCK_APIS=1)", () => {
     for (const track of second.tracks) expect(shown).not.toContain(track.spotify_id);
   });
 
-  it("keeps the Set Planner cache-pool contract", async () => {
-    const data = await (await post({ track2, pool: "tracks_cache", limit: 2 })).json();
-    expect(Object.keys(data)).toEqual(["tracks"]);
-    expect(data.tracks.map((t: { name: string }) => t.name)).toEqual(["Late Checkout", "Concrete Bloom"]);
+  it("serves the Set Planner from the engine, not just the cache, with the whole set excluded", async () => {
+    const set = [TRACK_2.id, "mock-static-bloom"];
+    const data = await (await post({ track2, exclude_spotify_ids: set })).json();
+    expect(data.sources_used).toContain("sets");
+    expect(data.tracks.length).toBeGreaterThan(0);
+    for (const track of data.tracks) {
+      expect(set).not.toContain(track.spotify_id);
+      expect(track).toMatchObject({ source: expect.any(String), reason: expect.any(String) });
+    }
   });
 
   it("rejects bad input", async () => {
