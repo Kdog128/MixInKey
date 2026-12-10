@@ -205,6 +205,18 @@ describe("accounts (Supabase Auth, mock mode)", () => {
     rpc.mockRestore();
   });
 
+  it("keeps the session while Supabase is throttling (429) or down, and it works again after", async () => {
+    await signIn("dj@example.com");
+    forgetVerifiedSessions();
+    for (const failure of ["supabase-auth:429", "supabase-auth:503"]) {
+      vi.stubEnv("MOCK_FAIL", failure);
+      expect((await account()).user, failure).toBeNull();
+      expect(jar.has("mik_account"), failure).toBe(true);
+    }
+    vi.stubEnv("MOCK_FAIL", "");
+    expect((await account()).user).toMatchObject({ email: "dj@example.com" });
+  });
+
   it("drops a session Supabase no longer accepts", async () => {
     await signIn("dj@example.com");
     vi.stubEnv("MOCK_FAIL", "supabase-auth:401");

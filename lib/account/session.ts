@@ -146,8 +146,8 @@ async function verifySession(config: AccountsConfig, stored: AccountSession, now
     const user = await getAuthUser(config, session.tokens.access_token);
     if (user && user.id === session.user.id) return { status: "ok", user, session };
   } catch (err) {
-    // Supabase unreachable: keep the cookie for a retry.
-    if (!(err instanceof AuthError) || err.status >= 500) {
+    // Supabase unreachable, timing out or throttling us: keep the cookie for a retry.
+    if (!(err instanceof AuthError) || err.status >= 500 || err.status === 408 || err.status === 429) {
       console.warn("[accounts] Couldn't verify the session:", err instanceof Error ? err.message : String(err));
       return { status: "unreachable" };
     }
