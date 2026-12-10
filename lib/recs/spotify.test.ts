@@ -37,6 +37,15 @@ describe("pickSearchMatch", () => {
     expect(picked?.id).toBe("original");
     expect(pickSearchMatch([toSpotifyApiTrack(TRACK_2)], "Somebody Else")).toBeNull();
   });
+
+  it("puts the recording asked for first: a remix searched for is the remix, not the original", () => {
+    const original = { ...TRACK_2, id: "original", name: "Late Checkout (Original Mix)" };
+    const dub = { ...TRACK_2, id: "dub", name: "Late Checkout (Dub Remix)" };
+    const both = [original, dub].map(toSpotifyApiTrack);
+    expect(pickSearchMatch(both, "John Summit", "Late Checkout (Dub Remix)")?.id).toBe("dub");
+    expect(pickSearchMatch(both, "John Summit", "Late Checkout")?.id).toBe("original");
+    expect(pickSearchMatch(both, "John Summit")?.id).toBe("original");
+  });
 });
 
 describe("searchSpotifyTrack", () => {

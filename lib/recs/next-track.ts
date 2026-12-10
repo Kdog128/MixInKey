@@ -536,7 +536,10 @@ async function verify(run: Run, candidates: Candidate[]): Promise<void> {
     const found = await Promise.all(chunk.map((c) => c.track ?? run.providers.searchTrack(c.name, c.artist)));
     const resolved = chunk.flatMap((candidate, j) => {
       const track = found[j];
-      return track && claim(run, track.id, track.name, track.artist) ? [{ candidate, track }] : [];
+      // A remix the evidence names is that remix: a search that only found the song's original doesn't stand in for it.
+      // (Search already checked the artist, so only the title is compared.)
+      const wrongRecording = track && !candidate.track && namesRecording(candidate.name) && !sameRecording(track.name, candidate.name);
+      return track && !wrongRecording && claim(run, track.id, track.name, track.artist) ? [{ candidate, track }] : [];
     });
 
     // Analyse in rank order and stop once there are enough picks, so a cached
@@ -556,12 +559,23 @@ async function verify(run: Run, candidates: Candidate[]): Promise<void> {
   }
 }
 
-/** One list per source, merged: a track found twice is verified once, under its strongest source. */
+/** A recording's key: the song with its remix credit kept (versions like "Extended Mix" still dropped), and the lead artist. */
+const recordingKey = (name: string, artist: string) => `${foldText(cleanTitle(name))}::${foldText(primaryArtist(artist))}`;
+
+/** Whether a candidate names a particular recording (a remix, rework or edit credit), not just the song. */
+const namesRecording = (name: string) => foldText(cleanTitle(name)) !== foldText(cleanTitle(name, { dropRemix: true }));
+
+/**
+ * One list per source, merged: a recording found twice is verified once,
+ * under its strongest source. Different recordings of a song (the original
+ * and a remix) stay separate candidates, each with its own source and
+ * evidence; the run still returns at most one of them (`claim`).
+ */
 function mergeCandidates(lists: Candidate[][]): Candidate[][] {
   const byKey = new Map<string, Candidate>();
   const merged = lists.map((list) =>
     list.filter((candidate) => {
-      const key = trackKey(candidate.name, candidate.artist);
+      const key = recordingKey(candidate.name, candidate.artist);
       const first = byKey.get(key);
       if (!first) {
         byKey.set(key, candidate);
@@ -571,7 +585,7 @@ function mergeCandidates(lists: Candidate[][]): Candidate[][] {
         first.alsoFrom = [...(first.alsoFrom ?? []), candidate.source];
       }
       // A track and its analysis travel together: another release's BPM and key would mislabel it.
-      // Only a real release is adopted (the key ignores versions, so it may be a "- Mixed" cut), and
+      // Only a real release is adopted (the key ignores edits, so it may be a "- Mixed" cut), and
       // it replaces one that isn't, which grading would reject.
       if (candidate.track && isRelease(candidate.track) && (!first.track || !isRelease(first.track))) {
         Object.assign(first, { track: candidate.track, analysis: candidate.analysis });
