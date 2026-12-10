@@ -80,7 +80,11 @@ export const MAX_TAPS_PER_SEND = 5;
 const tapCount = z.number().int().min(0).max(MAX_TAPS_PER_SEND).default(0);
 
 export const reactSchema = z
-  .object({ counts: z.object({ fire: tapCount, ice: tapCount, hands: tapCount }).strict() })
+  .object({
+    counts: z.object({ fire: tapCount, ice: tapCount, hands: tapCount }).strict(),
+    /** The track the taps were for, as the guest's page saw it; a batch for a track that has ended is dropped. */
+    position: z.number().int().min(0).max(999).nullable().optional(),
+  })
   .strict()
   .refine(({ counts }) => counts.fire + counts.ice + counts.hands > 0, "Tap at least once");
 

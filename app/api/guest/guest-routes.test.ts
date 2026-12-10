@@ -76,7 +76,8 @@ const openRequests = async () => (await read(open())).body.token as string;
 // Guests (public routes).
 const view = (token: string, who: GuestHeaders) => viewRoute(request(`/api/guest/${token}`, { headers: who }), params({ token }));
 const submit = (token: string, who: GuestHeaders, body: unknown) => submitRoute(request(`/api/guest/${token}`, { method: "POST", headers: who, body }), params({ token }));
-const react = (token: string, who: GuestHeaders, counts: unknown) => reactRoute(request(`/api/guest/${token}/react`, { method: "POST", headers: who, body: { counts } }), params({ token }));
+const react = (token: string, who: GuestHeaders, counts: unknown, position?: number | null) =>
+  reactRoute(request(`/api/guest/${token}/react`, { method: "POST", headers: who, body: { counts, ...(position !== undefined && { position }) } }), params({ token }));
 
 /** Runs `body` with `table` missing from the mock database, as before its migration. */
 async function withoutTable(table: string, body: () => Promise<void>) {
@@ -285,6 +286,12 @@ describe("guest requests (MOCK_APIS=1)", () => {
 
     await publish({ position: 4, track: { ...NOW, spotify_id: "sp-next", name: "Afterglow" }, show: true });
     expect((await read(queue())).body).toMatchObject({ reactions: { fire: 0, ice: 0, hands: 0 }, position: 4 });
+    // A batch tapped for the last track, landing after the DJ moved on, is dropped, not counted on the new one.
+    const late = await read(react(token, guest(), { fire: 2 }, 3));
+    expect(late.status).toBe(409);
+    expect(late.body.error).toMatch(/moved on/);
+    expect((await read(queue())).body).toMatchObject({ reactions: { fire: 0, ice: 0, hands: 0 }, position: 4 });
+    expect((await read(react(token, guest(), { fire: 2 }, 4))).body).toEqual({ reactions: { fire: 2, ice: 0, hands: 0 } });
 
     await publish(null);
     expect((await read(queue())).body).toMatchObject({ reactions: { fire: 0, ice: 0, hands: 0 }, position: null });

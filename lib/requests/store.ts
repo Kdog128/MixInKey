@@ -469,10 +469,12 @@ export async function submitGuest(
   return { request: toGuestRequest(data as unknown as Record<string, unknown>), duplicate: false };
 }
 
-export async function reactGuest(db: Db, token: string, guest: GuestIdentity, counts: ReactionCounts, now = new Date()): Promise<{ reactions: ReactionCounts }> {
+export async function reactGuest(db: Db, token: string, guest: GuestIdentity, counts: ReactionCounts, now = new Date(), position: number | null = null): Promise<{ reactions: ReactionCounts }> {
   const scope = await guestScope(db, token);
   const playing = scope.session ? nowOf(scope.session.settings) : null;
   if (scope.kind !== "request" || !scope.session || scope.session.status !== "live" || !playing) throw new GuestError(409, "Nothing's playing right now — tap again when the music's on.");
+  // Taps batched just before the DJ moved on were for the last track: they don't land on the new one.
+  if (position != null && position !== playing.position) throw new GuestError(409, "The DJ just moved on — those taps were for the last track.");
   limit(REACT_LIMITS, token, guest, now, "that's a lot of tapping");
   const { error } = await db.from("perform_events").insert({
     id: randomUUID(),

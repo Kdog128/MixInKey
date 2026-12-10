@@ -113,7 +113,7 @@ function GuestBody({ token, view, onSent }: { token: string; view: GuestView; on
             </div>
           </div>
           {/* A new track starts the taps and the room's totals afresh (the server counts per track too). */}
-          <GuestReactions key={view.position ?? "off"} token={token} live={view.live} />
+          <GuestReactions key={view.position ?? "off"} token={token} live={view.live} position={view.position} />
         </section>
       )}
 
@@ -204,7 +204,8 @@ function Compose({ token, kind, pick, onBack, onSent }: { token: string; kind: G
           <p className="truncate font-semibold">{pick.name}</p>
           <p className="truncate text-sm text-muted-foreground">{pick.artist}</p>
         </div>
-        <button type="button" onClick={onBack} aria-label="Pick another track" className="flex size-10 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground">
+        {/* Not while a request is on its way: its answer would replace a track picked meanwhile. */}
+        <button type="button" onClick={onBack} disabled={busy} aria-label="Pick another track" className="flex size-10 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-40">
           <ArrowLeft className="size-5" />
         </button>
       </div>

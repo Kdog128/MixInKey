@@ -68,8 +68,9 @@ export async function sendRequest(token: string, input: GuestSubmitInput): Promi
   return { ok: false, message: body?.error ?? "Couldn't send that. Check your connection and try again.", retryAfterMs: body?.retry_after_ms ?? null };
 }
 
-export async function sendReactions(token: string, counts: ReactionCounts): Promise<{ reactions: ReactionCounts } | { error: string }> {
-  const res = await guestFetch(`/api/guest/${token}/react`, { method: "POST", body: JSON.stringify({ counts }) }).catch(() => null);
+/** A batch of taps for the track at `position` (as the page last saw it): the server drops it if that track has ended. */
+export async function sendReactions(token: string, counts: ReactionCounts, position: number | null = null): Promise<{ reactions: ReactionCounts } | { error: string }> {
+  const res = await guestFetch(`/api/guest/${token}/react`, { method: "POST", body: JSON.stringify({ counts, position }) }).catch(() => null);
   const body = (await res?.json().catch(() => null)) as { reactions?: ReactionCounts; error?: string } | null;
   return res?.ok && body?.reactions ? { reactions: body.reactions } : { error: body?.error ?? "Couldn't send that." };
 }
