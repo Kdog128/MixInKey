@@ -85,6 +85,19 @@ describe("venues", () => {
     expect(detail.profile.genres).toEqual(detail.learned.genres.map((g) => g.name));
   });
 
+  it("reads Phase 5's crowd batches and a single tap logged as an emoji alike", async () => {
+    const id = await venueId(A, "Question Mark Tavern");
+    const before = await getVenueDetail(db, A, id);
+    const { data } = await db.from("perform_events").select("id, payload").eq("client_id", A).eq("type", "crowd_reaction");
+    const batch = (data as Array<{ id: string; payload: { counts: Record<string, number> } }>).find((e) => e.payload.counts.fire === 2)!;
+    // Split the 🔥×2 batch into two single emoji taps at the same moment: the profile must not change.
+    await db.from("perform_events").update({ payload: { reaction: "🔥" } }).eq("id", batch.id);
+    const { data: copy } = await db.from("perform_events").select("*").eq("id", batch.id).single();
+    const { id: _id, ...rest } = copy as Record<string, unknown>;
+    await db.from("perform_events").insert(rest);
+    expect((await getVenueDetail(db, A, id)).learned).toEqual(before.learned);
+  });
+
   it("ignores gigs that aren't reviewed yet", async () => {
     const detail = await getVenueDetail(db, A, await venueId(A, "The Blue Light"));
     expect(detail.gigs.map((g) => [g.name, g.status])).toEqual([["Blue Light Friday", "planned"]]);

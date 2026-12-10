@@ -35,7 +35,7 @@ import { MOCK_TABLES, materializeRow, type MockTables, type Row } from "@/lib/mo
 import { mockNow, mockSeed } from "@/lib/mock/env";
 import { seedDemoPool } from "@/lib/mock/db/seed-dig";
 import { computeOverallCompatibility } from "@/lib/compatibility-score";
-import { seedDemoVenues } from "@/lib/mock/db/seed-venues";
+import { DEMO_PAST_GIG, seedDemoVenues } from "@/lib/mock/db/seed-venues";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -154,6 +154,8 @@ function referencedTitles(): string[] {
     ...DEMO_SEED.favorites,
     ...DEMO_SEED.setlists.flatMap((s) => s.tracks),
     ...DEMO_SEED.comparisons.flatMap((c) => c.tracks),
+    // The reviewed gig's plays: the venue profile reads their genres from tracks_cache, as with Phase 5's logs.
+    ...DEMO_PAST_GIG.plays.map(([, title]) => title),
   ];
 }
 

@@ -53,6 +53,18 @@ describe("learnVenueProfile", () => {
     expect(learned.genres.map((g) => g.name)).toEqual(["UK garage", "house"]);
   });
 
+  it("weighs a batch of taps (Phase 5 logs one event per guest batch) like that many single taps", () => {
+    const batched = gig({
+      crowd: [
+        { at: sf("23:50"), reaction: "hands" },
+        { at: sf("00:20"), reaction: "fire", count: 2 },
+        { at: sf("00:45"), reaction: "fire" },
+        { at: sf("01:35"), reaction: "ice", count: 2 },
+      ],
+    });
+    expect(learnVenueProfile([batched])).toEqual(learnVenueProfile([gig()]));
+  });
+
   it("falls back to the planned peak time when nobody tapped", () => {
     const learned = learnVenueProfile([gig({ crowd: [] })]);
     expect(learned).toMatchObject({ peak_time: "00:28", peak_bpm: { min: 127, max: 128 } });

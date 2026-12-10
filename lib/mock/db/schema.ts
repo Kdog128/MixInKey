@@ -6,8 +6,9 @@
  * `qa/db/baseline-inferred.sql`), the DJ set cycle tables from
  * `supabase/migrations/2026120902*_cycle_*.sql`, Phase 2's
  * `20261209030500_dig_research_state.sql`, and the phases 10–18 track's
- * public gigs feed (`20261209050000_gig_feed.sql`) and venues
- * (`20261209060000_venues.sql`) (same columns, defaults,
+ * public gigs feed (`20261209050000_gig_feed.sql`), venues
+ * (`20261209060000_venues.sql`) and mashup ideas
+ * (`20261209070000_mashup_ideas.sql`) (same columns, defaults,
  * not-nulls, unique keys and foreign keys; check constraints and RLS are not
  * modelled — mock mode has one trusted server).
  *
@@ -333,6 +334,14 @@ export const MOCK_TABLES = {
     defaults: { id: uuid, typical_crowd: value(""), residency: value(false), profile: emptyObject, created_at: now, updated_at: now },
     clientScoped: true,
     touch: "updated_at",
+  },
+  mashup_ideas: {
+    columns: ["id", "client_id", "gig_id", "setlist_id", "instrumental", "vocal", "key_shift", "note", "created_at"],
+    primaryKey: ["id"],
+    notNull: ["client_id", "instrumental", "vocal", "note", "created_at"],
+    defaults: { id: uuid, note: value(""), created_at: now },
+    references: { gig_id: gigRef("cascade"), setlist_id: { table: "setlists", column: "id", onDelete: "cascade" } },
+    clientScoped: true,
   },
 } satisfies Record<string, TableSchema>;
 
