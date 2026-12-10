@@ -1,6 +1,6 @@
 # Code review report: Dec 8–9 merges
 
-About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 243 are real and 5 are not. Every real Critical and High is either fixed in one of 26 small PRs into `main`, all now marked ready to merge, or handed to the agent whose PR changes that code. **Macroscope spend: $133.82** ($106.06 for the area reviews, $21.02 for reviewing the fixes, $6.74 for the report PR).
+About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 243 are real and 5 are not. Every real Critical and High is either fixed in one of 27 small PRs into `main`, or handed to the agent whose PR changes that code. **Macroscope spend: $133.82** ($106.06 for the area reviews, $21.02 for reviewing the fixes, $6.74 for the report PR).
 
 Triage of every finding: `qa/CODE_REVIEW.md`. How the review was run: `qa/REVIEW_LOG.md`. How to pick it up: `qa/REVIEW_HANDOFF.md`.
 
@@ -27,7 +27,7 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 
 ## What was fixed
 
-26 PRs into `main` fix 50 findings: both Criticals, 12 Highs, 34 Mediums and 2 Lows. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the 3 narrower follow-ups above, answered on the PR. All 26 are marked ready to merge. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
+27 PRs into `main` fix 55 findings: both Criticals, 12 Highs, 36 Mediums and 5 Lows. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the 3 narrower follow-ups above, answered on the PR. All are marked ready to merge once their latest review is clean. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
 
 | PR | Fixes | What |
 | --- | --- | --- |
@@ -57,6 +57,7 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 | Kdog128/MixInKey#82 | recs-2-1, recs-2-2 | One web research lookup could be paid for twice. |
 | Kdog128/MixInKey#70 | studio-2-5 | Loading Track B wiped Track A's Studio edits. |
 | Kdog128/MixInKey#74 | studio-2-1 | The Studio assist sent titles and artists, although it says it sends song structure only. |
+| Kdog128/MixInKey#107 | plan-1-7, plan-1-9, plan-1-1, plan-1-3, plan-1-8 | Rekordbox import picked the wrong recording; an empty playlist scrambled folders; colliding ids for unmatched tracks; live fatigue went quiet mid-run; an incomplete copy hid a complete recommendation. |
 
 One more High needed no PR: `venues-11` (venue learning read the wrong fields from real perform logs) was already fixed on `main` by Kdog128/MixInKey#37.
 
@@ -72,6 +73,7 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 - **Kdog128/MixInKey#31 (Phases 6–8, being rescued by the release agent):**
   - The account claim and Spotify OAuth review (`pr31-1`…`pr31-6`). These include a High: seven per-visitor routes skip the claimed-id lock. There are also an open redirect after sign-in and a permanent takeover of any visitor id an account learns.
   - `plan-3-3` (High): unmatched Rekordbox tracks come back as "Unknown Track" after Save. This needs a `setlist_tracks` migration and the setlists routes that #31 changes.
+  - `plan-1-2` and `plan-1-5`, in the Rekordbox import flow #31 rewrites: a playlist over 500 tracks imports nothing after paying for every lookup, and closing the dialog mid-read still commits.
   - A table of the fix PRs that touch files #31 also changes. They don't overlap its hunks.
 - **Kdog128/MixInKey#65 (carries the recs agent's engine to `main`):** 19 ranking findings in `lib/recs` (5 Medium, 14 Low). The recs agent owns ranking. First posted on Kdog128/MixInKey#34, which turned out to be closed. Kdog128/MixInKey#66 links to them.
 
@@ -96,7 +98,7 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 2. **The visitor id is the only credential.** `x-client-id` is a self-minted UUID with no secret behind it. RLS checks the same header, and `readVisitorClientId` also accepts `?client_id=` in URLs, where ids end up in logs and referrers. Anyone who learns an id has that visitor's data. Accounts (#31) are meant to fix this, which is why risk 1 matters.
 3. **Shared data anyone can write.** `/api/tracks/essentia` (older than this run) lets any caller store a BPM/key for any Spotify id in the shared cache that every visitor reads. #79 stops metadata overwrites but not readings. Pasted tracklists (#75) are also still shared by everyone, by design. Whether they should be is a product call.
 4. **Concurrency the database doesn't enforce.** Nothing stops two active research runs per gig (`dig-1-9`), and pool capacity (`dig-2-*`) and guest-request dedupe and caps (`perform-3-h8`, `h9`) are all check-then-write. Most of the review's race fixes use `updated_at` compare-and-swap in app code. The remaining ones need unique or partial indexes, which are migrations. They're deferred and listed in `qa/CODE_REVIEW.md`.
-5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 170 real findings remain open (32 Medium, 138 Low, including the 3 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
+5. **The paid caps depend on one migration, and a backlog remains.** The Studio, guest and research caps all rely on `recs_ai_usage` (`20261209030000`); confirm it is applied in production. 163 real findings remain open (29 Medium, 134 Low, including the 3 follow-ups), mostly UI edge cases, and tests and mock fixtures were never sent to Macroscope.
 
 ## Spend
 
