@@ -120,6 +120,18 @@ describe("getRecommendations", () => {
     expect(down.tracks[0].reason).toMatch(/^Brings the energy down · /);
   });
 
+  it("vibe: a hung energy lookup can't stall the request; picks fall back to tempo and key", async () => {
+    const providers = { ...mockProviders, energies: () => new Promise<Map<string, number>>(() => {}) };
+    const started = Date.now();
+    const result = await getRecommendations(
+      { mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR, energy: "up" } },
+      { ...options, providers, budgetMs: 200 }
+    );
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(result.tracks.length).toBeGreaterThan(0);
+    expect(result.tracks.some((t) => /^Lifts the energy/.test(t.reason))).toBe(false);
+  });
+
   it("sources: only the listed sources run", async () => {
     const result = await getRecommendations(
       { mode: "next", seeds: [seedOf(TRACK_2.id)], context: { pairedWith: PAIR }, sources: ["cache"] },
