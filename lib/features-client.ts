@@ -26,7 +26,10 @@ function withDeadline(signal: AbortSignal | undefined, ms: number): AbortSignal 
   if (!signal) return deadline;
   if (typeof AbortSignal.any === "function") return AbortSignal.any([signal, deadline]);
   const controller = new AbortController();
-  for (const s of [signal, deadline]) s.addEventListener("abort", () => controller.abort(s.reason), { once: true });
+  for (const s of [signal, deadline]) {
+    if (s.aborted) controller.abort(s.reason);
+    else s.addEventListener("abort", () => controller.abort(s.reason), { once: true });
+  }
   return controller.signal;
 }
 

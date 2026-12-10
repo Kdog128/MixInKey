@@ -46,6 +46,22 @@ describe("requestFeatures", () => {
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
 
+  it("without AbortSignal.any, an already-aborted caller signal still rejects", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_input: string, init: RequestInit) => {
+      if (init.signal?.aborted) throw init.signal.reason;
+      return Response.json({ features: [{ bpm: 124 }] });
+    }));
+    const any = AbortSignal.any;
+    Object.defineProperty(AbortSignal, "any", { value: undefined, configurable: true });
+    try {
+      const controller = new AbortController();
+      controller.abort(new DOMException("gone", "AbortError"));
+      await expect(requestFeatures([{ id: "a" }], { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    } finally {
+      Object.defineProperty(AbortSignal, "any", { value: any, configurable: true });
+    }
+  });
+
   it("a body that isn't JSON still answers (as an error for a failed status)", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 502 })));
     expect(await requestFeatures([{ id: "a" }])).toEqual({ features: null, timedOut: false, rateLimited: null, error: "Lookup failed (502)" });
