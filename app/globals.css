@@ -4,6 +4,21 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The desktop sidebar (components/app-sidebar.tsx) and everything in it, while it is widened: hovered, or holding keyboard focus. */
+@custom-variant sidebar-open {
+  @media (hover: hover) {
+    &:is(.app-sidebar:hover, .app-sidebar:hover *) {
+      @slot;
+    }
+  }
+  &:is(.app-sidebar:has(:focus-visible), .app-sidebar:has(:focus-visible) *) {
+    @slot;
+  }
+}
+
+/* Viewports too short for full-size sidebar items: a laptop screen once the browser's own chrome is taken off (1440×900 → ~790 px). */
+@custom-variant short (@media (max-height: 820px));
+
 @theme inline {
   --font-heading: var(--font-geist-sans), 'Geist Fallback';
   --font-sans: var(--font-geist-sans), 'Geist Fallback';

@@ -37,7 +37,7 @@ export function MixInKeyLogo({
       {!iconOnly && (
         <span
           className={cn(
-            "truncate font-bold tracking-tight group-hover/sidebar:truncate-none",
+            "truncate font-bold tracking-tight",
             wordmarkClassName ?? "gradient-flow-text",
             sizeClasses[size]
           )}

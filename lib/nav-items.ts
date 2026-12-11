@@ -12,7 +12,8 @@
  * plus a "More" sheet).
  *
  * Key exports: `NavItem`, `NavGroup`, `NAV_GROUPS`, `NAV_ITEMS`,
- * `CYCLE_NAV_ITEMS`, `getActiveNavHref`, `mobileNavLayout`, `handleNavClick`.
+ * `CYCLE_NAV_ITEMS`, `getActiveNavHref`, `mobileNavLayout`, `handleNavClick`,
+ * `CLOSED_NAV_GROUPS_COOKIE`, `parseClosedNavGroups`.
  */
 import { CYCLE_STAGES } from "@/lib/cycle";
 import { dispatchCompatibilityNavReset } from "@/lib/compatibility-nav-reset";
@@ -139,6 +140,19 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 ];
 
 export const NAV_ITEMS: readonly NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
+
+/**
+ * The sidebar groups the visitor collapsed, as comma-separated ids. A cookie
+ * rather than localStorage so the server renders them collapsed (no flash
+ * open on load); `app/layout.tsx` reads it, `components/app-sidebar.tsx` writes it.
+ */
+export const CLOSED_NAV_GROUPS_COOKIE = "mixinkey-nav-closed";
+
+/** Group ids from the cookie value, unknown ones dropped. */
+export function parseClosedNavGroups(value: string | undefined): NavGroup["id"][] {
+  const ids = new Set(value?.split(","));
+  return NAV_GROUPS.filter((group) => ids.has(group.id)).map((group) => group.id);
+}
 
 /** The most specific item whose route matches (so /gigs/venues lights Venues, not Gigs). */
 export function getActiveNavHref(pathname: string): string | null {
