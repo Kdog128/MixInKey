@@ -17,7 +17,7 @@ function missingDig(): Db {
       : { data: null, error: { code: "42P01", message: `relation "public.${table}" does not exist` } };
   const query = (table: string) => {
     const chain: Record<string, unknown> = {};
-    for (const method of ["select", "eq", "gt", "gte", "order", "limit", "in"]) chain[method] = () => chain;
+    for (const method of ["select", "eq", "neq", "gt", "gte", "order", "limit", "in"]) chain[method] = () => chain;
     chain.maybeSingle = () => Promise.resolve(result(table));
     chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result(table)).then(resolve);
     return chain;

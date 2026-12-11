@@ -98,16 +98,21 @@ function remember(key: string, track: SpotifyTrackResult | null): SpotifyTrackRe
 
 /**
  * Best item credited to `artist`: a real release (no DJ-mix cuts or stream
- * uploads), preferring the original or extended mix over edits and remixes.
+ * uploads). With `title`, the recording it names comes first (a remix asked
+ * for is that remix); after that, the original or extended mix over edits
+ * and remixes.
  */
-export function pickSearchMatch(items: SpotifyApiTrack[], artist: string): SpotifyTrackResult | null {
+export function pickSearchMatch(items: SpotifyApiTrack[], artist: string, title?: string): SpotifyTrackResult | null {
   const wanted = foldText(primaryArtist(artist));
+  // The recording asked for comes first: a search for "Song (X Remix)" must not settle on "Song".
+  const recording = title ? foldText(cleanTitle(title)) : null;
+  const elsewhere = (track: SpotifyTrackResult) => (recording && foldText(cleanTitle(track.name)) !== recording ? 1 : 0);
   const releases = items
     .filter((item) => item?.id)
     .map(mapSpotifyTrack)
     .filter((track) => splitArtists(track.artist).some((name) => foldText(name) === wanted))
     .filter((track) => !detectMixSegment(track).lowConfidence && !isNonRelease(track.name, track.album));
-  return releases.map((track, i) => ({ track, rank: versionRank(track.name) * 100 + i })).sort((a, b) => a.rank - b.rank)[0]
+  return releases.map((track, i) => ({ track, rank: elsewhere(track) * 10_000 + versionRank(track.name) * 100 + i })).sort((a, b) => a.rank - b.rank)[0]
     ?.track ?? null;
 }
 
@@ -132,7 +137,7 @@ export async function searchSpotifyTrack(
     limit: "5",
     market: market(),
   });
-  return res.ok ? remember(key, pickSearchMatch(res.data.tracks?.items ?? [], lead)) : null;
+  return res.ok ? remember(key, pickSearchMatch(res.data.tracks?.items ?? [], lead, name)) : null;
 }
 
 export interface SpotifyPlaylistSummary {

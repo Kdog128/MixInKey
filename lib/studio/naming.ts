@@ -1,3 +1,9 @@
+/** "4:00" from seconds: rounded to whole seconds first, so 239.6 s never reads "3:60". */
+export function minutesSeconds(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
 /** Export file names: "Artist - Title (MixInKey Extended Edit) [124 BPM 8A].wav", safe on any OS. */
 export function exportFileName({
   artist,

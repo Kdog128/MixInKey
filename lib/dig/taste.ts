@@ -7,7 +7,12 @@
  * Learned signals (`taste_profiles.learned`): `{ artists: {name: score},
  * styles: {genre: score}, notes: string[] }`. 🔥 adds 1 to the track's
  * artists and up to three of its styles, 🧊 subtracts 1; scores stay within
- * ±5; notes are newest first, at most 30.
+ * ±5; notes are newest first, at most 30. `relearn` also keeps what the cap
+ * holds back (`taste_profiles.learned_overflow`), so taking reactions back in
+ * any order lands where the ones still standing put the scores; `forgotten`
+ * says whether a reset has cleared a reaction's learning since (each reaction
+ * notes the `learned_reset_at` it was learned under), so taking it back takes
+ * nothing.
  *
  * Weights: a chosen quiz answer's tags weigh +1, the other answer's tags
  * −0.5 (picking "Keep it four-on-the-floor" steers away from dubstep and
@@ -16,7 +21,8 @@
  * Used by `/api/taste`, the research prompts (`prompts.ts`), ranking
  * (`rank.ts`) and the brief cache (`tasteFingerprint`). Key exports: `QUIZ`,
  * `QuizAnswers`, `quizAnswersSchema`, `LearnedSignals`, `emptyLearned`,
- * `readLearned`, `learnFromReaction`, `tasteFragments`, `tasteWeights`,
+ * `readLearned`, `learnFromReaction`, `LearnedScores`, `Learning`, `readOverflow`,
+ * `relearn`, `forgotten`, `tasteFragments`, `tasteWeights`,
  * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`,
  * `tasteBody`.
  */
@@ -62,6 +68,7 @@ export interface LearnedSignals {
 
 export const emptyLearned = (): LearnedSignals => ({ artists: {}, styles: {}, notes: [] });
 
+/** Learned scores stay within ± this. */
 const MAX_SCORE = 5;
 const MAX_NOTES = 30;
 const STYLES_PER_REACTION = 3;
@@ -140,6 +147,67 @@ export function learnFromReaction(
     next.notes = [`${verb} ${track.artist} — ${track.title}${styles ? ` (${styles})` : ""}`, ...next.notes].slice(0, MAX_NOTES);
   }
   return next;
+}
+
+/** Artist and style scores: learned ones, what the cap holds back from them, or what a reaction teaches. */
+export type LearnedScores = Pick<LearnedSignals, "artists" | "styles">;
+
+/** The learned signals with what the ±5 cap holds back from each score (uncapped total − score). */
+export interface Learning {
+  learned: LearnedSignals;
+  overflow: LearnedScores;
+}
+
+/** Stored `taste_profiles.learned_overflow`, tolerating missing or malformed parts. */
+export function readOverflow(value: unknown): LearnedScores {
+  const { artists, styles } = readLearned(value);
+  return { artists, styles };
+}
+
+/** ±1 per artist and style a 🔥/🧊 on `track` teaches, as `learnFromReaction` picks them; `undo` takes it back. */
+const teaching = (track: ReactedTrack, reaction: "fire" | "ice", undo = false): LearnedScores =>
+  learnFromReaction(emptyLearned(), track, reaction, { undo });
+
+/**
+ * `state` after taking back `undo` and applying `apply` (either may be
+ * null), without losing anything to the cap: each score's uncapped total
+ * (score + overflow + changes) is clamped to ±5 and what the clamp holds back
+ * stays as overflow. A new reaction adds its note, as `learnFromReaction`'s.
+ */
+export function relearn(
+  state: Learning,
+  { undo, apply }: { undo?: { track: ReactedTrack; reaction: "fire" | "ice" } | null; apply?: { track: ReactedTrack; reaction: "fire" | "ice" } | null }
+): Learning {
+  const changes = [...(undo ? [teaching(undo.track, undo.reaction, true)] : []), ...(apply ? [teaching(apply.track, apply.reaction)] : [])];
+  const learned: LearnedSignals = {
+    artists: {},
+    styles: {},
+    notes: apply ? learnFromReaction(state.learned, apply.track, apply.reaction).notes : state.learned.notes,
+  };
+  const overflow: LearnedScores = { artists: {}, styles: {} };
+  for (const kind of ["artists", "styles"] as const) {
+    const totals: Record<string, number> = {};
+    for (const scores of [state.learned[kind], state.overflow[kind], ...changes.map((c) => c[kind])]) {
+      for (const [key, value] of Object.entries(scores)) totals[key] = (totals[key] ?? 0) + value;
+    }
+    for (const [key, total] of Object.entries(totals)) {
+      const score = Math.max(-MAX_SCORE, Math.min(MAX_SCORE, total));
+      if (score !== 0) learned[kind][key] = score;
+      if (score !== total) overflow[kind][key] = total - score;
+    }
+  }
+  return { learned, overflow };
+}
+
+/**
+ * Whether a reset has cleared a reaction's learning since: it was learned under
+ * `learnedUnder` (the profile's `learned_reset_at` then; missing for reactions
+ * from before resets were noted) and the profile has been reset to `resetAt`
+ * since. Equality, not time order, so no clock is involved.
+ */
+export function forgotten(learnedUnder: string | null | undefined, resetAt: string | null | undefined): boolean {
+  const when = (at: string | null | undefined) => (at ? Date.parse(at) : null);
+  return when(learnedUnder) !== when(resetAt);
 }
 
 export interface LearnedEntry {

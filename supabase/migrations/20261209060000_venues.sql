@@ -58,10 +58,18 @@ create or replace trigger venues_set_updated_at
 
 alter table public.venues enable row level security;
 
-create policy venues_visitor on public.venues
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (client_id = public.mixinkey_client_id());
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'venues' and policyname = 'venues_visitor'
+  ) then
+    create policy venues_visitor on public.venues
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (client_id = public.mixinkey_client_id());
+  end if;
+end $$;
 
 alter table public.gigs
   add column if not exists venue_id uuid references public.venues (id) on delete set null;
@@ -71,6 +79,7 @@ create index if not exists gigs_venue_id_idx on public.gigs (venue_id);
 create or replace function public.mixinkey_gig_venue_same_client()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   if new.venue_id is not null

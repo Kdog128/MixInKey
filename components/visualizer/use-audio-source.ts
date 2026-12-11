@@ -63,6 +63,8 @@ export function useAudioSource({
   const input = useRef<AudioInput | null>(null);
   const audibleRef = useRef(audible);
   const previewId = preview?.id ?? null;
+  // Only a preview source opens again when the track changes; the microphone keeps listening.
+  const previewKey = source === "preview" ? previewId : null;
   const previewRef = useRef(preview);
   useEffect(() => {
     previewRef.current = preview;
@@ -88,7 +90,8 @@ export function useAudioSource({
         if (cancelled) return next.stop();
         opened.current = next;
         input.current = next;
-        settle({ status: audioSuspended() ? "needs-click" : "on", analyser: next.analyser, label: next.label, detail: null });
+        // A preview whose element wouldn't play is silent however the context is: it needs the click too.
+        settle({ status: audioSuspended() || next.playing === false ? "needs-click" : "on", analyser: next.analyser, label: next.label, detail: null });
       } catch (err) {
         settle(failure(err));
       }
@@ -102,14 +105,26 @@ export function useAudioSource({
       opened.current?.stop();
       if (input.current === opened.current) input.current = null;
     };
-  }, [source, deviceId, previewId]);
+  }, [source, deviceId, previewKey]);
 
   useEffect(() => {
     audibleRef.current = audible;
     input.current?.setAudible?.(audible);
   }, [audible, state.analyser]);
 
-  const resume = useCallback(() => void resumeAudio(), []);
+  // The click resumes the context and, for a preview, tries its element again; the status says whether that worked.
+  const resume = useCallback(
+    () =>
+      void (async () => {
+        await resumeAudio();
+        const current = input.current;
+        const playing = (await current?.start?.()) ?? true;
+        // A source opened meanwhile (the next track's preview) has its own status.
+        if (input.current !== current) return;
+        setState((s) => (s.analyser ? { ...s, status: playing && !audioSuspended() ? "on" : "needs-click" } : s));
+      })(),
+    []
+  );
   return { ...state, resume };
 }
 

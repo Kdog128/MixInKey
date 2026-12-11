@@ -4,6 +4,7 @@ import {
   MAX_MASHUP_MOMENTS,
   findRmxMoments,
   parseStudioTask,
+  taskTrackMismatch,
   studioTaskHref,
   type RmxTrack,
 } from "@/lib/rmx/moments";
@@ -130,8 +131,43 @@ describe("Studio task links", () => {
   });
 
   it("rejects missing or malformed tasks", () => {
-    for (const raw of [null, "", "{", "{}", JSON.stringify({ mode: "x", a: { title: "t" }, note: "" }), JSON.stringify({ mode: "edit", a: {}, note: "" })]) {
+    for (const raw of [null, "", "{", "{}", "null", "42", JSON.stringify({ mode: "x", a: { title: "t" }, note: "" }), JSON.stringify({ mode: "edit", a: {}, note: "" })]) {
       expect(parseStudioTask(raw)).toBeNull();
     }
+  });
+
+  it("rejects a crafted link whose fields the Studio would render with the wrong type", () => {
+    const track = { title: "T", artist: "A", bpm: 124, key: "8A" };
+    const crafted = [
+      { mode: "edit", a: { ...track, bpm: { evil: true } }, note: "" },
+      { mode: "edit", a: { ...track, key: ["8A"] }, note: "" },
+      { mode: "edit", a: { title: "T", bpm: 124, key: "8A" }, note: "" },
+      { mode: "mashup", a: track, b: { ...track, artist: 7 }, note: "" },
+      { mode: "edit", a: track, preset: "delete-everything", note: "" },
+      { mode: "edit", a: track, source: { x: 1 }, note: "" },
+    ];
+    for (const task of crafted) expect(parseStudioTask(JSON.stringify(task)), JSON.stringify(task)).toBeNull();
+    // Unknown BPM and key are fine.
+    expect(parseStudioTask(JSON.stringify({ mode: "edit", a: { ...track, bpm: null, key: null }, note: "" }))).not.toBeNull();
+  });
+});
+
+describe("radio edit titles", () => {
+  it("never reads a length as 3:60", () => {
+    const radio = { ...t("8A"), durationMs: 239_600 };
+    const moment = findRmxMoments([t("8A"), radio, t("8A")]).find((m) => m.kind === "extend");
+    expect(moment?.title).toMatch(/\(4:00\)$/);
+  });
+});
+
+describe("taskTrackMismatch", () => {
+  const expected = { title: "T", artist: "A", bpm: 124, key: "8A" };
+
+  it("compares whatever BPM and key the deck has, analysed or corrected by hand", () => {
+    expect(taskTrackMismatch(expected, { bpm: 124, key: "8A" })).toBeNull();
+    expect(taskTrackMismatch(expected, { bpm: 124.5, key: "8A" })).toBeNull();
+    expect(taskTrackMismatch(expected, { bpm: 130, key: "8A" })).toMatch(/reads 130 BPM, the set has 124/);
+    expect(taskTrackMismatch(expected, { bpm: null, key: "9A" })).toMatch(/reads 9A, the set has 8A/);
+    expect(taskTrackMismatch(expected, { bpm: null, key: null })).toBeNull();
   });
 });

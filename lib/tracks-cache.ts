@@ -320,28 +320,56 @@ export async function getRecentCachedArtworkUrls(limit = 72): Promise<string[]> 
   }
 }
 
+/** PostgREST returns at most this many rows per request (Supabase's default `max-rows`). */
+export const CACHE_PAGE_SIZE = 1000;
+
+/**
+ * Merged duplicates (`canonical_id` set by the cache builder, see
+ * `20261210010000_tracks_cache_quality.sql`) stay in the table but leave the
+ * pool. Off once a read shows the column doesn't exist yet.
+ */
+let skipMergedDuplicates = true;
+
+/** True when this request's `canonical_id` filter failed for a missing column, so it should retry without it. */
+function noteMissingCanonicalIdColumn(message: string | undefined, filtered: boolean): boolean {
+  if (!filtered || !/canonical_id/i.test(message ?? "")) return false;
+  if (skipMergedDuplicates) {
+    console.warn("[tracks-cache] canonical_id column missing; merged duplicates stay in the pool");
+    skipMergedDuplicates = false;
+  }
+  return true;
+}
+
+/** Every cached track with BPM and key, paged so a cache past 1,000 rows isn't silently cut off. */
 export async function getCachedTracksWithBpmAndKey(): Promise<TracksCacheRow[]> {
   const supabase = createSupabaseServerClient();
   if (!supabase) return [];
 
   try {
-    const { data, error } = await supabase
-      .from("tracks_cache")
-      .select(tracksCacheSelect)
-      .not("bpm", "is", null)
-      .or("musical_key.not.is.null,camelot_label.not.is.null");
+    const rows: TracksCacheRow[] = [];
+    for (let from = 0; ; from += CACHE_PAGE_SIZE) {
+      let query = supabase
+        .from("tracks_cache")
+        .select(tracksCacheSelect)
+        .not("bpm", "is", null)
+        .or("musical_key.not.is.null,camelot_label.not.is.null");
+      // Per request: a concurrent read may switch the shared flag off while this one is in flight.
+      const filtered = skipMergedDuplicates;
+      if (filtered) query = query.is("canonical_id", null);
+      const { data, error } = await query.order("spotify_id").range(from, from + CACHE_PAGE_SIZE - 1);
 
-    if (error) {
-      if (noteMissingReleaseDateColumn(error.message)) {
-        return getCachedTracksWithBpmAndKey();
+      if (error) {
+        if (noteMissingReleaseDateColumn(error.message) || noteMissingCanonicalIdColumn(error.message, filtered)) {
+          return getCachedTracksWithBpmAndKey();
+        }
+        console.warn("[tracks-cache] BPM/key catalog read failed:", error.message);
+        return rows;
       }
-      console.warn("[tracks-cache] BPM/key catalog read failed:", error.message);
-      return [];
-    }
 
-    const rows = ((data ?? []) as unknown as TracksCacheRow[]).filter(
-      (row) => row.bpm != null && (row.musical_key?.trim() || row.camelot_label?.trim())
-    );
+      const page = (data ?? []) as unknown as TracksCacheRow[];
+      rows.push(...page.filter((row) => row.bpm != null && (row.musical_key?.trim() || row.camelot_label?.trim())));
+      if (page.length < CACHE_PAGE_SIZE) break;
+    }
     console.log("[tracks-cache] BPM/key catalog:", rows.length);
     return rows;
   } catch (err) {

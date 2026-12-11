@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import { drumLoopBars, type EditOp } from "@/lib/studio/edits";
-import { tempoMatch } from "@/lib/studio/mashup";
+import { barsOnB, tempoMatch } from "@/lib/studio/mashup";
 import type { SectionLabel } from "@/lib/studio/structure";
 
 const SECTION_LABELS = ["intro", "groove", "build", "drop", "breakdown", "outro"] as const;
@@ -86,18 +86,11 @@ const ClaudeSuggestion = z.object({
   editTo: z.number().int().nullable(),
 });
 
-/**
- * Bars of B that `bars` of A's vocal cover once it's tempo-matched as the
- * mashup editor does: the same at straight time, twice as many when the
- * vocal is counted at double time, half as many at half time.
- */
-function barsOnB(input: AssistInput, bars: number): number {
-  const { mode } = tempoMatch(input.a.bpm, input.b.bpm);
-  return mode === "double" ? bars * 2 : mode === "half" ? bars / 2 : bars;
-}
+/** Bars of B that `bars` of A's vocal cover once it's tempo-matched as the mashup editor does (`lib/studio/mashup.ts`). */
+const vocalSpanOnB = (input: AssistInput, bars: number) => barsOnB(bars, tempoMatch(input.a.bpm, input.b.bpm).mode);
 
 /** Most bars of A's vocal that fit on B from bar `landing` to B's end. */
-const barsToEndOfB = (input: AssistInput, landing: number) => Math.floor((input.b.bars - landing) / barsOnB(input, 1));
+const barsToEndOfB = (input: AssistInput, landing: number) => Math.floor((input.b.bars - landing) / vocalSpanOnB(input, 1));
 
 /**
  * Keeps only suggestions that fit the tracks: pairs inside A and B (the whole
@@ -115,7 +108,7 @@ export function validateSuggestions(raw: unknown, input: AssistInput): AssistSug
     if (v.kind === "pair") {
       const { vocalStart, bars, landing } = v;
       if (vocalStart == null || bars == null || landing == null || bars < 1) continue;
-      if (vocalStart < 0 || vocalStart + bars > input.a.bars || landing < 0 || landing + barsOnB(input, bars) > input.b.bars) continue;
+      if (vocalStart < 0 || vocalStart + bars > input.a.bars || landing < 0 || landing + vocalSpanOnB(input, bars) > input.b.bars) continue;
       out.push({ kind: "pair", title: v.title, reason: v.reason, vocalStart, bars, landing });
     } else {
       const track = v.track ? input[v.track] : null;

@@ -10,10 +10,12 @@
     "start:mock": "MOCK_APIS=1 next start",
     "lint": "eslint .",
     "test": "vitest run",
+    "recs:score": "vitest run lib/recs/lab --silent=false",
     "test:e2e": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-global-setup=qa/e2e/server.mjs --test-concurrency=1 \"qa/e2e/*.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "test:coverage": "vitest run --coverage",
-    "test:db": "bash qa/db/test-migrations.sh"
+    "test:db": "bash qa/db/test-migrations.sh",
+    "cache:build": "node --import ./scripts/cache-builder/register.mjs scripts/cache-builder/cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
