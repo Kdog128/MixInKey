@@ -1,5 +1,5 @@
 -- Assertions for the cache-builder quality columns
--- (20261210010000_tracks_cache_quality.sql). Run by qa/db/test-migrations.sh
+-- (20261210030000_tracks_cache_quality.sql). Run by qa/db/test-migrations.sh
 -- after assertions.sql, with the same helpers (snapshot.sql). Uses its own rows.
 
 \set ON_ERROR_STOP 1
