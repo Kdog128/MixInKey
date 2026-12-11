@@ -33,7 +33,8 @@ Still open, or stranded:
    - Expected conflicts with #31 (`git merge-tree`): `README.md`, `app/setlist/page.tsx`, `components/compatible-track-row.tsx`, `components/setlist-recommended-next.tsx`.
    - If #30 goes first instead, I merge `main` into #31 and resolve it on our side. Either order works; the second PR resolves.
 4. **Mashups PR** (phases 10–18 agent, from `murmur/phase-13-venues`) once its test is fixed, after applying step C. Expected conflicts with `main`: `CHANGELOG.md`, `lib/nav-items.ts`, `lib/nav-items.test.ts`, `lib/gradient-flow-masks.ts`, `lib/mock/db/schema.ts`, `lib/reccobeats.ts`, `qa/e2e/server.mjs`. I resolved the same set in a dry run: all unions. The one real change is `lib/reccobeats.ts`, where both sides added a field (`danceability` here, `instrumentalness` there) and both helpers collapse into one.
-5. Phase 9 (final QA) comes last, as its own PR.
+5. **Kdog128/MixInKey#127** (the release agent's report and handoff) goes last, after #31 (owner, 2026-12-11).
+6. Phase 9 (final QA), as its own PR.
 
 Why the conflicts were so many: three agents stacked PRs on the same base branch (`murmur/phase-1-foundations`). Whichever stack landed second conflicted in ~15 files. To make the stack linear, I merged #18's branch into Phase 2 and resolved everything on this track's branches (main ← Phase 1 ← #18 ← Phase 2 … 8). That's why #18 was marked merged together with #15. From here on, the plan is one PR per feature, straight to `main`.
 
