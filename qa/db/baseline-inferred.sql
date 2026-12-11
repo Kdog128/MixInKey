@@ -99,3 +99,8 @@ insert into setlist_tracks (setlist_id, spotify_id, position)
 values ('0d000000-0000-4000-8000-000000000001', 'sp-existing', 1);
 insert into favorites (client_id, spotify_id, name)
 values ('11111111-1111-4111-8111-111111111111', 'sp-existing', 'Existing favorite');
+
+-- These tables predate Supabase's Oct 30, 2026 switch, so they kept the old
+-- default grants (bootstrap.sql no longer grants new tables).
+grant all on all tables in schema public to anon, authenticated, service_role;
+grant all on all sequences in schema public to anon, authenticated, service_role;

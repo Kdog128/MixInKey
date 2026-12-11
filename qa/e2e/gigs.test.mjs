@@ -138,6 +138,59 @@ test("an unknown gig id shows 'Gig not found'", async () => {
   }
 });
 
+test("a stage change isn't undone by a poll that left before it", async () => {
+  const clientId = clientIdFor(`e2e-gigs:poll-save:${Date.now()}`);
+  const created = await fetch(`${BASE_URL}/api/gigs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-client-id": clientId },
+    body: JSON.stringify({ name: "Poll Race", gig_date: "2026-12-20" }),
+  });
+  assert.equal(created.status, 201);
+  const { gig } = await created.json();
+
+  const { page, context } = await openPage(browser, { baseURL: BASE_URL, viewport: "desktop", clientId });
+  try {
+    // Keep the page polling (as it does while research runs), and hold chosen polls until released.
+    const held = [];
+    let holdNext = false;
+    await page.route(
+      (url) => new URL(url).pathname === `/api/gigs/${gig.id}`,
+      async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const res = await route.fetch();
+        const body = await res.json();
+        if (body.dig) body.dig.poll = true;
+        if (holdNext) {
+          holdNext = false;
+          await new Promise((release) => held.push(release));
+        }
+        await route.fulfill({ response: res, json: body });
+      }
+    );
+    const nextHeld = async () => {
+      const count = held.length;
+      holdNext = true;
+      while (held.length === count) await page.waitForTimeout(50);
+      return held.at(-1);
+    };
+
+    await page.goto(`/gigs/${gig.id}`);
+    await page.getByRole("list", { name: "Gig stage: Dig, 1 of 5" }).waitFor();
+    // A poll leaves with the gig at Dig and is held; meanwhile the DJ moves it to Prep, which saves.
+    const releaseOld = await nextHeld();
+    await page.getByLabel("Move to stage").selectOption("prepped");
+    await page.getByRole("list", { name: "Gig stage: Prep, 3 of 5" }).waitFor();
+    // The old poll lands; the page must still show Prep when the next poll leaves.
+    const nextPoll = nextHeld();
+    releaseOld();
+    const releaseNext = await nextPoll;
+    assert.equal(await stage(page).getAttribute("aria-label"), "Gig stage: Prep, 3 of 5");
+    releaseNext();
+  } finally {
+    await context.close();
+  }
+});
+
 test("saved sets that fail to load say so, with Try again, instead of 'No saved sets yet'", async () => {
   const key = `set-load:${Date.now()}`;
   const { context, page } = await open("desktop", key);
