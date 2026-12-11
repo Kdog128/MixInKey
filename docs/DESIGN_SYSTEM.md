@@ -272,7 +272,7 @@ have the `lib/ui-surfaces.ts` constants re-export their variant classes during m
 
 | Variant | Look | When | Today |
 |---|---|---|---|
-| `primary` | `--gradient-brand-fill`, white text, no border | The page's one main action | none exists; "primary" actions use the purple-tint `ACCENT_BUTTON_CLASS` |
+| `primary` | `--gradient-brand-fill`, white text, no border | The page's one main action | `PRIMARY_BUTTON_CLASS` (`#109:`) on the six main actions in §2.5 |
 | `secondary` | `bg-white/[0.06]`, `border --border-control`, foreground text; hover `bg-white/10` | Every other action | `SECONDARY_BUTTON_CLASS` (86 uses); `#109:` hover is neutral (`white/4%`), no longer purple |
 | `ghost` | no fill/border, muted text → foreground on hover | Toolbars, row actions, "Expand all" | ad hoc |
 | `destructive` | `red-500/10` fill, `red-300` text, `red-400/35` border | Delete, archive, end set | mixed |

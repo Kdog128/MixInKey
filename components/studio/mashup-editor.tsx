@@ -34,7 +34,7 @@ export const STUDIO_BUTTON_CLASS = cn(
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
 );
 
-const PRIMARY_BUTTON_CLASS =
+const PREVIEW_BUTTON_CLASS =
   "inline-flex items-center gap-2 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-3 py-1.5 text-xs font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50";
 
 const db = (decibels: number) => 10 ** (decibels / 20);
@@ -336,7 +336,7 @@ export function MashupEditor({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-3">
-        <button type="button" onClick={() => void handlePreview()} disabled={busy != null} className={PRIMARY_BUTTON_CLASS}>
+        <button type="button" onClick={() => void handlePreview()} disabled={busy != null} className={PREVIEW_BUTTON_CLASS}>
           {busy === "preview" ? <Loader2 className="size-3.5 animate-spin" /> : preview.playing === "mashup" ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
           {preview.playing === "mashup" ? "Stop" : `Preview bars ${region.from + 1}–${region.to}`}
         </button>
