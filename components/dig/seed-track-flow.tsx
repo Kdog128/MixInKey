@@ -9,7 +9,7 @@ import { TrackSearch, type TrackResult } from "@/components/track-search";
 import type { CamelotKey } from "@/lib/camelot";
 import { advancer } from "@/lib/dig/advance";
 import { VIBE_QUESTIONS, vibeBrief, type VibeAnswers, type VibeSeed } from "@/lib/dig/vibe";
-import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 /** How long a picked answer stays highlighted before the next question (Krate's quiz used 140 ms). */
@@ -111,7 +111,7 @@ export function SeedTrackFlow() {
           </div>
           <div className="h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width] duration-300 motion-reduce:transition-none"
+              className="h-full rounded-full bg-[#a855f7] transition-[width] duration-300 motion-reduce:transition-none"
               style={{ width: `${(Object.keys(answers).length / VIBE_QUESTIONS.length) * 100}%` }}
             />
           </div>
@@ -132,7 +132,7 @@ export function SeedTrackFlow() {
                         "flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border px-3 py-4 text-center transition-[colors,box-shadow]",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
                         picked
-                          ? "border-[#a855f7]/70 bg-[#a855f7]/20 shadow-[0_0_20px_rgba(168,85,247,0.35)]"
+                          ? "border-[#a855f7]/70 bg-[#a855f7]/20"
                           : "border-border bg-zinc-950/60 hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10"
                       )}
                     >
@@ -167,7 +167,7 @@ export function SeedTrackFlow() {
                   type="button"
                   disabled={!draft || pending}
                   onClick={() => draft && void start(draft)}
-                  className={cn(ACCENT_BUTTON_CLASS, "flex-shrink-0 whitespace-nowrap px-5 py-3 text-base")}
+                  className={cn(PRIMARY_BUTTON_CLASS, "flex-shrink-0 whitespace-nowrap px-5 py-3 text-base")}
                 >
                   {pending ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
                   {pending ? "Starting research…" : status?.paused ? "Save the gig" : "Build the 50"}

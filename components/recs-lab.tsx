@@ -245,11 +245,10 @@ export function RecsLab() {
 
   return (
     <>
-      <PageHeader
-        icon="star"
-        title="Recs lab"
-        description="Rate the engine's What's Next picks for the golden set. Every engine change is scored against your 👍 and 👎."
-      />
+      <PageHeader title="Recs lab" />
+      <p className="max-w-prose text-sm text-muted-foreground">
+        Rate the engine&apos;s What&apos;s Next picks for the golden set. Every engine change is scored against your 👍 and 👎.
+      </p>
       {error && (
         <p role="alert" className="text-sm text-rose-300">
           {error}
@@ -289,7 +288,7 @@ export function RecsLab() {
             Seeds
           </h2>
           {!state ? (
-            <Loader2 className="size-4 animate-spin text-[#a855f7]" aria-label="Loading seeds" />
+            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading seeds" />
           ) : (
             <ul className="-mx-1 flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
               {state.seeds.map((s) => (
@@ -333,7 +332,7 @@ export function RecsLab() {
           </div>
           {running ? (
             <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
-              <Loader2 className="size-4 animate-spin text-[#a855f7]" aria-hidden="true" />
+              <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
               Running the engine…
             </div>
           ) : runError ? (

@@ -2,19 +2,12 @@
 
 import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
-import { GradientFlowIcon } from "@/components/gradient-flow-icon";
+import { PageHeader } from "@/components/page-header";
 import { TrackSearch, TrackResult } from "@/components/track-search";
 import { CompatibilityCard, TrackFeatures } from "@/components/compatibility-card";
-import { SourceBadgesFooter } from "@/components/source-badges-footer";
+import { SourcesCredit } from "@/components/sources-credit";
 import { addTrackToSetlist, buildSetlistTrack } from "@/lib/setlist";
-import {
-  COHESIVE_CARD_CLASS,
-  COHESIVE_PANEL_CLASS,
-  COHESIVE_TITLE_SHADOW,
-  COHESIVE_SURFACE_STYLE,
-  PAGE_SECTION_CARD_CLASS,
-  cohesiveCardStyle,
-} from "@/lib/ui-surfaces";
+import { COHESIVE_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { COMPATIBILITY_NAV_RESET_EVENT } from "@/lib/compatibility-nav-reset";
 import { metadataToTrackResult } from "@/lib/compatibility-pair";
 import { computeOverallCompatibility } from "@/lib/compatibility-score";
@@ -74,10 +67,6 @@ const SEARCH_PANEL_BODY_CLASS =
 /** Fixed-height helper row — same height for empty and single-track states. */
 const SEARCH_PANEL_HELPER_ROW_CLASS =
   "flex min-h-[2.75rem] w-full min-w-0 shrink-0 items-center justify-center px-1";
-
-/** Page title pill above the search card. */
-const COMPATIBILITY_TITLE_PILL_CLASS =
-  "inline-flex min-w-0 max-w-full items-center rounded-2xl border border-[#a855f7]/60 px-4 py-2.5";
 
 interface AnalysisState {
   loading: boolean;
@@ -431,22 +420,7 @@ export default function Home() {
             showAnalysisSection ? "pt-12" : "min-h-screen items-center justify-center"
           )}
         >
-          <header className="w-full">
-            <div
-              className={cn(COMPATIBILITY_TITLE_PILL_CLASS, COHESIVE_PANEL_CLASS)}
-              style={{
-                ...COHESIVE_SURFACE_STYLE,
-                ...COHESIVE_TITLE_SHADOW,
-              }}
-            >
-              <div className="-ml-0.5 flex size-10 flex-shrink-0 items-center justify-center">
-                <GradientFlowIcon name="disc-3" className="size-6" />
-              </div>
-              <h1 className="gradient-flow-text ml-0.5 truncate text-xl font-bold tracking-tight md:text-2xl">
-                Compatibility
-              </h1>
-            </div>
-          </header>
+          <PageHeader title="Compatibility" className="w-full" />
 
           <div
             className={cn(
@@ -458,8 +432,7 @@ export default function Home() {
               aria-label="Track selection"
               className={cn(
                 "relative z-20 flex shrink-0 flex-col overflow-visible",
-                COHESIVE_CARD_CLASS,
-                COHESIVE_PANEL_CLASS
+                COHESIVE_CARD_CLASS
               )}
               style={cohesiveCardStyle()}
             >
@@ -520,11 +493,11 @@ export default function Home() {
                     )}
                   >
                     {bothTracksEmpty ? (
-                      <p className="empty-state-gradient-text min-w-0 max-w-full text-pretty px-1 text-center text-xs leading-relaxed">
+                      <p className="min-w-0 max-w-full text-pretty px-1 text-center text-xs leading-relaxed text-muted-foreground">
                         {SEARCH_PANEL_HELPER_TEXT}
                       </p>
                     ) : (
-                      <p className="min-w-0 max-w-full text-pretty px-1 text-center text-xs text-muted-foreground/50">
+                      <p className="min-w-0 max-w-full text-pretty px-1 text-center text-xs text-muted-foreground">
                         {trackA
                           ? "Now search for Track 2 to see the compatibility report"
                           : "Now search for Track 1 to see the compatibility report"}
@@ -541,7 +514,7 @@ export default function Home() {
                     isSearchDropdownOpen ? searchPanelDimClass : searchPanelFullClass
                   )}
                 >
-                  <SourceBadgesFooter />
+                  <SourcesCredit />
                 </div>
               )}
             </section>
@@ -549,8 +522,7 @@ export default function Home() {
             {hasResults && (
               <section
                 aria-label="Compatibility analysis results"
-                className={cn(PAGE_SECTION_CARD_CLASS, "overflow-visible p-3 md:p-4")}
-                style={cohesiveCardStyle()}
+                className="min-w-0"
               >
                 <CompatibilityCard
                   featuresA={analysis.featuresA!}
@@ -578,12 +550,7 @@ export default function Home() {
                     className={cn(COHESIVE_CARD_CLASS, "p-12 flex flex-col items-center gap-4")}
                     style={cohesiveCardStyle()}
                   >
-                    <div
-                      className="size-16 rounded-full border-2 flex items-center justify-center"
-                      style={{ borderColor: "rgba(168,85,247,0.2)" }}
-                    >
-                      <Loader2 className="size-7 animate-spin" style={{ color: "#a855f7" }} />
-                    </div>
+                    <Loader2 className="size-6 animate-spin text-muted-foreground" />
                     <div className="text-center">
                       <p className="text-sm font-medium text-foreground">Analyzing tracks&hellip;</p>
                       <p className="text-xs text-muted-foreground mt-1">
@@ -596,7 +563,7 @@ export default function Home() {
                 {/* Error */}
                 {analysis.error && !analysis.loading && (
                   <div
-                    className="rounded-2xl border p-5 flex flex-col gap-2"
+                    className="rounded-xl border p-5 flex flex-col gap-2"
                     style={{
                       borderColor: "rgba(239,68,68,0.2)",
                       background: "rgba(239,68,68,0.05)",

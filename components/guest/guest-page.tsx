@@ -42,8 +42,7 @@ function GuestShell({ children }: { children: React.ReactNode }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   if (!mounted) return null;
   return createPortal(
-    <div className="app-texture fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-background text-foreground" data-guest-page>
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(168,85,247,0.28),transparent_70%)]" aria-hidden="true" />
+    <div className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-background text-foreground" data-guest-page>
       <main className="relative mx-auto flex min-h-full w-full max-w-md flex-col gap-6 px-4 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))]">{children}</main>
     </div>,
     document.body
@@ -96,14 +95,14 @@ function GuestBody({ token, view, onSent }: { token: string; view: GuestView; on
           {copy.eyebrow}
           {date && view.kind === "collab" && <span className="text-muted-foreground"> · {date}</span>}
         </p>
-        <h1 className="gradient-flow-text text-3xl font-bold tracking-tight">{view.title ?? copy.heading}</h1>
+        <h1 className="brand-gradient-text text-3xl font-semibold tracking-tight">{view.title ?? copy.heading}</h1>
         {view.title && view.kind === "collab" && <p className="text-sm text-muted-foreground">{copy.heading}</p>}
       </header>
 
       {view.kind === "request" && (
         <section aria-label="Now playing" className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center gap-3">
-            {view.now?.image ? <Artwork src={view.now.image} className="size-14 rounded-2xl" /> : <span className="flex size-14 items-center justify-center rounded-2xl bg-[#a855f7]/15"><Disc3 className={cn("size-7 text-[#c084fc]", view.live && "animate-spin [animation-duration:4s] motion-reduce:animate-none")} /></span>}
+            {view.now?.image ? <Artwork src={view.now.image} className="size-14 rounded-2xl" /> : <span className="flex size-14 items-center justify-center rounded-2xl bg-[#a855f7]/15"><Disc3 className={cn("size-7 text-muted-foreground", view.live && "animate-spin [animation-duration:4s] motion-reduce:animate-none")} /></span>}
             <div className="min-w-0">
               <p className={EYEBROW_CLASS}>{view.live ? "Now playing" : "Before the music"}</p>
               <p className="truncate text-lg font-semibold" data-testid="guest-now">

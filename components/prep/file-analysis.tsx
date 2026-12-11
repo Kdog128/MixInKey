@@ -83,7 +83,7 @@ export function FileAnalysisControl({
       <div className="flex flex-col gap-1.5" role="status" aria-label={`Analysing ${state.name}`}>
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <span className="flex min-w-0 items-center gap-1.5 text-foreground/90">
-            <Loader2 className="size-3 flex-shrink-0 animate-spin text-[#c084fc]" />
+            <Loader2 className="size-3 flex-shrink-0 animate-spin text-muted-foreground" />
             <span className="truncate">
               {STAGE_LABEL[state.stage]}… <span className="text-muted-foreground">{Math.round(state.fraction * 100)}%</span>
             </span>
@@ -93,7 +93,7 @@ export function FileAnalysisControl({
           </button>
         </div>
         <div className="h-1 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width] duration-300" style={{ width: `${Math.round(state.fraction * 100)}%` }} />
+          <div className="h-full rounded-full bg-[#a855f7] transition-[width] duration-300" style={{ width: `${Math.round(state.fraction * 100)}%` }} />
         </div>
       </div>
     );

@@ -12,7 +12,7 @@ import {
   type ArcPhase,
 } from "@/lib/arc-colors";
 import { MIX_BADGES, type MixBadgeTone } from "@/lib/mix-badges";
-import { COHESIVE_SURFACE_CLASS, EYEBROW_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { EYEBROW_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const TONES = Object.keys(TONE_COLORS) as MixBadgeTone[];
@@ -79,8 +79,7 @@ export function ArcLegend({ mode }: { mode: ArcLineMode }) {
         className={cn(
           "flex size-7 items-center justify-center rounded-lg border border-border/60 text-muted-foreground transition-colors",
           "hover:border-[#a855f7]/30 hover:text-[#c084fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
-          "data-[popup-open]:border-[#a855f7]/40 data-[popup-open]:bg-[#a855f7]/15 data-[popup-open]:text-[#c084fc]",
-          COHESIVE_SURFACE_CLASS
+          "data-[popup-open]:border-[#a855f7]/40 data-[popup-open]:bg-[#a855f7]/15 data-[popup-open]:text-[#c084fc]"
         )}
         style={cohesiveSurfaceStyle()}
       >
@@ -89,7 +88,7 @@ export function ArcLegend({ mode }: { mode: ArcLineMode }) {
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} align="end" collisionPadding={12} className="z-[250]">
           <Popover.Popup className="w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-popover shadow-2xl outline-none">
-            <div className={cn("border-b border-border/50 px-3.5 py-2.5", COHESIVE_SURFACE_CLASS)} style={cohesiveSurfaceStyle()}>
+            <div className="border-b border-border/50 px-3.5 py-2.5" style={cohesiveSurfaceStyle()}>
               <Popover.Title className={EYEBROW_CLASS}>Reading the arc</Popover.Title>
               <Popover.Description className="mt-0.5 text-[11px] leading-snug text-muted-foreground/80">
                 Height is BPM. Each cover is a track; drag it up or down (or focus it and press ↑ ↓) to change its BPM. A white tick marks the original BPM.

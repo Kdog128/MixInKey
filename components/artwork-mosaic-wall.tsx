@@ -22,7 +22,7 @@ interface ArtworkMosaicWallProps {
 
 /** Upper bound so very tall or very wide windows don't request hundreds of covers. */
 const MAX_TILES = 168;
-const IMAGE_OPACITY = 0.22;
+const IMAGE_OPACITY = 0.07;
 const CROSSFADE_MS = 1000;
 const ARTWORK_FETCH_LIMIT = 500;
 /** Rendered tile width per breakpoint (grid cols below), for srcset selection. */

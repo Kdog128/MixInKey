@@ -16,7 +16,7 @@ import { RekordboxImportButton } from "@/components/plan/rekordbox-import";
 import { PlannerExportButton } from "@/components/prep/planner-export";
 import { usePlaceholderPool } from "@/components/use-placeholder-pool";
 import { PageHeader } from "@/components/page-header";
-import { SourceBadgesFooter } from "@/components/source-badges-footer";
+import { SourcesCredit } from "@/components/sources-credit";
 import {
   addTrackToSetlist,
   applyBpmChange,
@@ -48,13 +48,12 @@ import { planTrackFromRow } from "@/lib/plan/client";
 import type { PacingAlert } from "@/lib/plan/pacing";
 import { visitorFetch, visitorRequestHeaders } from "@/lib/visitor-id";
 import {
-  ACCENT_BUTTON_CLASS,
   COHESIVE_CARD_CLASS,
   COHESIVE_CONTROL_SURFACE_CLASS,
-  COHESIVE_ENERGY_SHADOW,
   COHESIVE_INNER_CARD_CLASS,
   PAGE_CONTENT_CLASS,
   PAGE_SECTION_CARD_CLASS,
+  PRIMARY_BUTTON_CLASS,
   cohesiveCardStyle,
   cohesiveSurfaceStyle,
 } from "@/lib/ui-surfaces";
@@ -151,7 +150,7 @@ export default function SetlistPage() {
   const [renaming, setRenaming] = useState(false);
   const [showSaveSuccess, setShowSaveSuccess] = useState(false);
   const [saveSuccessFading, setSaveSuccessFading] = useState(false);
-  const [saveSuccessMessage, setSaveSuccessMessage] = useState("Saved to Supabase ✓");
+  const [saveSuccessMessage, setSaveSuccessMessage] = useState("Set saved");
   const savedSetsRef = useRef<HTMLDivElement>(null);
   const saveNameInputRef = useRef<HTMLInputElement>(null);
   const renameNameInputRef = useRef<HTMLInputElement>(null);
@@ -601,7 +600,7 @@ export default function SetlistPage() {
         setShowSaveModal(false);
         setSaveModalName("");
       }
-      setSaveSuccessMessage(isUpdate ? "Updated in Supabase ✓" : "Saved to Supabase ✓");
+      setSaveSuccessMessage(isUpdate ? "Set updated" : "Set saved");
       setSaveSuccessFading(false);
       setShowSaveSuccess(true);
       void loadSavedSetlists();
@@ -663,7 +662,6 @@ export default function SetlistPage() {
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4 lg:max-w-5xl")}>
         <header className="flex flex-col gap-2">
           <PageHeader
-            icon="list-music"
             title={pageTitle}
             titleExtra={
               hasNamedSet ? (
@@ -872,12 +870,12 @@ export default function SetlistPage() {
               </button>
 
               {tracks.length > 0 ? (
-                <Link href={performHref({ kind: "local" }, setlistName)} className={ACCENT_BUTTON_CLASS}>
+                <Link href={performHref({ kind: "local" }, setlistName)} className={PRIMARY_BUTTON_CLASS}>
                   Perform this set
                   <ArrowRight className="size-4" />
                 </Link>
               ) : (
-                <button type="button" disabled className={ACCENT_BUTTON_CLASS}>
+                <button type="button" disabled className={PRIMARY_BUTTON_CLASS}>
                   Perform this set
                   <ArrowRight className="size-4" />
                 </button>
@@ -907,7 +905,7 @@ export default function SetlistPage() {
             />
             {adding && (
               <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/60 backdrop-blur-sm">
-                <Loader2 className="size-5 animate-spin text-[#a855f7]" />
+                <Loader2 className="size-5 animate-spin text-muted-foreground" />
               </div>
             )}
           </div>
@@ -915,7 +913,7 @@ export default function SetlistPage() {
 
         <section
           className={cn(PAGE_SECTION_CARD_CLASS, "min-w-0")}
-          style={cohesiveCardStyle(COHESIVE_ENERGY_SHADOW)}
+          style={cohesiveCardStyle()}
         >
           <EnergyArc tracks={dragPreview ?? tracks} onBpmChange={handleBpmChange} />
           <PacingAlerts tracks={dragPreview ?? tracks} timing={feedback.timing} onShow={showRows} onFix={handlePacingFix} />
@@ -939,8 +937,8 @@ export default function SetlistPage() {
           style={cohesiveCardStyle()}
         >
           <div className="flex min-w-0 items-center gap-2.5 border-b border-border/50 px-5 pt-5 pr-10 pb-3 md:px-6 md:pt-6">
-            <ListMusic className="size-5 flex-shrink-0 text-[#a855f7]" />
-            <h3 className="truncate text-sm font-semibold tracking-wide text-foreground">
+            <ListMusic className="size-5 flex-shrink-0 text-muted-foreground" />
+            <h3 className="truncate text-sm font-semibold text-foreground">
               Track List
             </h3>
             <span className="hidden flex-shrink-0 text-xs text-muted-foreground sm:inline">
@@ -968,7 +966,7 @@ export default function SetlistPage() {
           </div>
 
           <div className="px-4 pb-3 pt-1">
-            <SourceBadgesFooter />
+            <SourcesCredit />
           </div>
         </section>
 
@@ -993,14 +991,14 @@ export default function SetlistPage() {
       {showSaveSuccess && (
         <div
           className={cn(
-            "save-success-toast fixed top-4 left-1/2 z-[60] pointer-events-none flex items-center gap-2 rounded-lg border border-emerald-400/35 bg-emerald-950/90 px-3 py-2 backdrop-blur-sm",
+            "save-success-toast fixed top-4 left-1/2 z-[60] pointer-events-none flex items-center gap-2 rounded-md border border-border bg-popover px-3 py-2 shadow-lg",
             saveSuccessFading && "save-success-toast-fade-out"
           )}
           role="status"
           aria-live="polite"
         >
-          <CheckCircle2 className="save-success-check size-4 text-emerald-400 flex-shrink-0" />
-          <span className="text-sm font-medium text-emerald-100">
+          <CheckCircle2 className="size-4 text-emerald-400 flex-shrink-0" />
+          <span className="text-sm font-medium text-foreground">
             {saveSuccessMessage}
           </span>
         </div>
@@ -1032,8 +1030,8 @@ export default function SetlistPage() {
               Save Set
             </h2>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              Name your set before saving {tracks.length}{" "}
-              {tracks.length === 1 ? "track" : "tracks"} to Supabase.
+              Name this set of {tracks.length}{" "}
+              {tracks.length === 1 ? "track" : "tracks"}.
             </p>
             <input
               ref={saveNameInputRef}
@@ -1084,7 +1082,7 @@ export default function SetlistPage() {
                 ) : (
                   <Save className="size-4" />
                 )}
-                Save to Supabase
+                Save set
               </button>
             </div>
           </div>
@@ -1117,8 +1115,7 @@ export default function SetlistPage() {
               Rename setlist
             </h2>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              Update the name shown in the header
-              {loadedSetlistId ? " and in Supabase" : ""}.
+              {loadedSetlistId ? "Renames the saved set too." : "Names the set you're working on."}
             </p>
             <input
               ref={renameNameInputRef}

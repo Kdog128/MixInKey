@@ -44,7 +44,7 @@ export function PoolToolbar({
                     >
                       <span className="flex size-4 items-center justify-center">
                         <Menu.RadioItemIndicator>
-                          <Check className="size-4 text-[#c084fc]" />
+                          <Check className="size-4 text-muted-foreground" />
                         </Menu.RadioItemIndicator>
                       </span>
                       {option.label}

@@ -46,7 +46,7 @@ export default function VenuesPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader icon="map-pin" title="Venues" />
+        <PageHeader title="Venues" />
 
         {unavailable ? (
           <GigsUnavailable error={unavailable} />
@@ -130,7 +130,7 @@ function NewVenueForm() {
 
   return (
     <form onSubmit={handleSubmit} className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="new-venue-title">
-      <h2 id="new-venue-title" className="text-sm font-semibold tracking-wide text-foreground">
+      <h2 id="new-venue-title" className="text-sm font-semibold text-foreground">
         New venue
       </h2>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">

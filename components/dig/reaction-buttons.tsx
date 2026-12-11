@@ -6,9 +6,9 @@ import { REACTIONS, type ReactionSpec } from "@/lib/dig/view";
 import { cn } from "@/lib/utils";
 
 const ACTIVE: Partial<Record<Reaction, string>> = {
-  fire: "border-fuchsia-400/60 bg-fuchsia-500/25 shadow-[0_0_14px_rgba(217,70,239,0.35)]",
+  fire: "border-fuchsia-400/60 bg-fuchsia-500/25",
   keep: "border-emerald-400/60 bg-emerald-500/20",
-  ice: "border-sky-300/60 bg-sky-400/20 shadow-[0_0_14px_rgba(125,211,252,0.3)]",
+  ice: "border-sky-300/60 bg-sky-400/20",
 };
 
 /**

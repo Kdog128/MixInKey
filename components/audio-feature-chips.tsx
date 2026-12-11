@@ -10,7 +10,7 @@ function FeatureChip({ label, value }: { label: string; value: number }) {
       className="relative inline-flex h-5 items-center overflow-hidden rounded-full border border-border px-2 font-mono text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
       aria-label={`${label} ${score} of 10`}
     >
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#a855f7]/25 to-[#3b82f6]/25" style={{ width: `${score * 10}%` }} />
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-[#a855f7]/25" style={{ width: `${score * 10}%` }} />
       <span aria-hidden="true" className="relative">
         {label} <span className="text-foreground">{score}</span>
       </span>

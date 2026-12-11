@@ -10,8 +10,7 @@ const STATE_TEXT: Record<CycleStepState, string> = {
 
 const NODE_CLASS: Record<CycleStepState, string> = {
   done: "border-[#a855f7]/70 bg-[#a855f7]/25 text-[#d8b4fe]",
-  current:
-    "border-transparent bg-gradient-to-br from-[#a855f7] to-[#3b82f6] shadow-[0_0_14px_rgba(168,85,247,0.55)]",
+  current: "border-transparent bg-[#a855f7]",
   upcoming: "border-border bg-zinc-950/80",
 };
 

@@ -50,7 +50,6 @@ export default function MashupsPage() {
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader
-          icon="blend"
           title="Mashups"
         />
         <MashupFinder

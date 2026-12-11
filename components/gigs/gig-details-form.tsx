@@ -67,7 +67,7 @@ export function GigDetailsForm({ gig, onSave }: { gig: Gig; onSave: (patch: Upda
       style={cohesiveCardStyle()}
       aria-labelledby="gig-details-title"
     >
-      <h2 id="gig-details-title" className="text-sm font-semibold tracking-wide text-foreground">
+      <h2 id="gig-details-title" className="text-sm font-semibold text-foreground">
         Details
       </h2>
 

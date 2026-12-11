@@ -11,7 +11,7 @@ export function GigsUnavailable({ error, className }: { error: GigsApiError; cla
       : "The gig tables haven't been added to this site's database yet. Everything else keeps working.";
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex items-start gap-3", className)} style={cohesiveCardStyle()} role="status">
-      <DatabaseZap className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+      <DatabaseZap className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
       <div>
         <h2 className="text-sm font-semibold text-foreground">Gigs need a database update</h2>
         <p className="mt-1 text-sm text-muted-foreground">{body}</p>

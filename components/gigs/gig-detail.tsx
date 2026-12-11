@@ -70,7 +70,6 @@ export function GigDetail({ id }: { id: string }) {
         {load.kind === "ready" && gig && (
           <>
             <PageHeader
-              icon="calendar"
               title={gig.name}
               back={{ href: "/gigs", label: "Gigs" }}
               meta={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
@@ -131,7 +130,7 @@ function StageCard({ gig, onChange }: { gig: Gig; onChange: (patch: UpdateGigInp
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-stage-title">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="gig-stage-title" className="text-sm font-semibold tracking-wide text-foreground">
+        <h2 id="gig-stage-title" className="text-sm font-semibold text-foreground">
           Stage
         </h2>
         <label className="flex items-center gap-2">

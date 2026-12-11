@@ -51,7 +51,7 @@ export function Slider<V extends number | readonly number[]>({
       <SliderPrimitive.Control className="flex h-7 w-full cursor-pointer items-center">
         <SliderPrimitive.Track className="relative h-1.5 w-full rounded-full bg-white/10">
           <SliderPrimitive.Indicator
-            className={cn("rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6]", muted && "opacity-30")}
+            className={cn("rounded-full bg-[#a855f7]", muted && "opacity-30")}
           />
           {Array.from({ length: thumbs }, (_, index) => (
             <SliderPrimitive.Thumb
@@ -60,7 +60,7 @@ export function Slider<V extends number | readonly number[]>({
               getAriaLabel={() => thumbLabels[index] ?? thumbLabels[0]}
               getAriaValueText={valueText ? (_text, v, i) => valueText(v, i) : undefined}
               className={cn(
-                "relative size-4 rounded-full border-2 border-white bg-[#a855f7] shadow-[0_0_10px_rgba(168,85,247,0.6)] transition-[box-shadow,background-color]",
+                "relative size-4 rounded-full border-2 border-white bg-[#a855f7] transition-[box-shadow,background-color]",
                 "after:absolute after:-inset-1.5 after:content-['']",
                 "has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[#a855f7]/40 data-[dragging]:ring-4 data-[dragging]:ring-[#a855f7]/30",
                 muted && "border-white/60 bg-zinc-500 shadow-none"

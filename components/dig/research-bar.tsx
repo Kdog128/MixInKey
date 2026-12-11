@@ -104,7 +104,7 @@ export function ResearchBar({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {tone === "busy" ? (
-            <Loader2 className="size-4 flex-shrink-0 animate-spin text-[#c084fc]" aria-hidden="true" />
+            <Loader2 className="size-4 flex-shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
           ) : tone === "refilling" ? (
             <RefreshCw className="size-4 flex-shrink-0 animate-spin text-[#60a5fa] motion-reduce:animate-none" aria-hidden="true" />
           ) : (
@@ -155,7 +155,7 @@ export function ResearchBar({
         <div className="flex flex-col gap-1.5">
           <div className="h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Candidates checked" aria-valuemin={0} aria-valuemax={run.progress.total || undefined} aria-valuenow={checkedCount(run)}>
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width] duration-700 motion-reduce:transition-none"
+              className="h-full rounded-full bg-[#a855f7] transition-[width] duration-700 motion-reduce:transition-none"
               style={{ width: run.progress.total ? `${(checkedCount(run) / run.progress.total) * 100}%` : "6%" }}
             />
           </div>

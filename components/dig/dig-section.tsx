@@ -45,7 +45,7 @@ function BriefSummary({ gig }: { gig: Gig }) {
 function DigUnavailable({ error }: { error: { code: string; error: string } }) {
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex items-start gap-3")} style={cohesiveCardStyle()} role="status">
-      <DatabaseZap className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+      <DatabaseZap className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
       <div>
         <h2 className="text-sm font-semibold text-foreground">Dig needs a database update</h2>
         <p className="mt-1 text-sm text-muted-foreground">{error.error}</p>

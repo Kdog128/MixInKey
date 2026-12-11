@@ -92,7 +92,7 @@ export function ChillNowPlaying({
         </button>
         <div className="min-w-0 flex-1">
           <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Preview progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
-            <div className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width] duration-200" style={{ width: `${share * 100}%` }} />
+            <div className="h-full rounded-full bg-[#a855f7] transition-[width] duration-200" style={{ width: `${share * 100}%` }} />
           </div>
           <p className="mt-1.5 flex justify-between font-mono text-xs text-foreground/60">
             <span>{STATUS_TEXT[status] ?? formatDuration(atMs)}</span>

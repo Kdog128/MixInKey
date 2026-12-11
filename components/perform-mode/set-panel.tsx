@@ -109,7 +109,7 @@ function RunningOrder({ state, onPlayNext }: { state: PerformState; onPlayNext: 
                 COHESIVE_INNER_CARD_CLASS,
                 "flex min-w-0 items-center gap-3 px-3 py-2",
                 i < playing && "opacity-55",
-                i === playing && "border-[#a855f7]/60 shadow-[0_0_18px_rgba(168,85,247,0.25)]"
+                i === playing && "border-[#a855f7]/60"
               )}
               style={cohesiveSurfaceStyle()}
             >

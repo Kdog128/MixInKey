@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Loader2, Sparkles, X } from "lucide-react";
+import { Loader2, Shuffle, X } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
 import { fetchGigDig } from "@/lib/dig/client";
 import { TONE_COLORS } from "@/lib/arc-colors";
@@ -104,7 +104,7 @@ export function OffPlanDialog({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <Dialog.Title className="flex items-center gap-2 text-lg font-semibold text-foreground">
-                <Sparkles className="size-5 text-[#a855f7]" />
+                <Shuffle className="size-5 text-muted-foreground" />
                 {contrast ? `Off-plan: ${contrast.label}` : "Off-plan: best for right now"}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">

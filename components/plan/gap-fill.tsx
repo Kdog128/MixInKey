@@ -54,8 +54,8 @@ export function GapFill({
   return (
     <section id="gap-fill" aria-labelledby="gap-fill-title" className={cn(PAGE_SECTION_CARD_CLASS, "flex scroll-mt-6 flex-col gap-3")} style={cohesiveCardStyle()}>
       <div>
-        <h3 id="gap-fill-title" className="flex items-center gap-2 text-sm font-semibold tracking-wide text-foreground">
-          <Waypoints className="size-4 text-[#a855f7]" />
+        <h3 id="gap-fill-title" className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Waypoints className="size-4 text-muted-foreground" />
           Fill the gaps
           <span className="font-mono text-xs font-normal text-muted-foreground">{gaps.length}</span>
         </h3>

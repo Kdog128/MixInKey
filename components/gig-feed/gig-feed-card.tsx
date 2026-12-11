@@ -47,9 +47,9 @@ export function GigFeedCard() {
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-feed-title">
       <div className="flex items-start gap-2.5">
-        <Rss className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+        <Rss className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h2 id="gig-feed-title" className="text-sm font-semibold tracking-wide text-foreground">
+          <h2 id="gig-feed-title" className="text-sm font-semibold text-foreground">
             Public gigs feed
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -66,7 +66,7 @@ export function GigFeedCard() {
       {state.kind === "loading" && <Loader2 className="mx-auto my-2 size-5 animate-spin text-muted-foreground" aria-label="Loading the feed" />}
       {state.kind === "unavailable" && (
         <p className="flex items-start gap-2 text-sm text-muted-foreground" role="status">
-          <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-[#a855f7]" />
+          <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-muted-foreground" />
           The public feed needs a database update that hasn&rsquo;t been applied to this site yet. Your gigs keep working.
         </p>
       )}

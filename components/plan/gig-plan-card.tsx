@@ -15,7 +15,7 @@ import { planTrackFromPool } from "@/lib/plan/client";
 import { committedLength, LENGTH_LIMITS, type LengthUnit } from "@/lib/plan/length";
 import { isRoughTransition } from "@/lib/plan/transition";
 import { buildSetlistTrack, formatSetDuration, getSetlistTracks, setSetlistGig, setSetlistTracks } from "@/lib/setlist";
-import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, FIELD_CLASS, PAGE_SECTION_CARD_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 
@@ -77,8 +77,8 @@ export function GigPlanCard({ gig, pool, onImported }: { gig: Gig; pool: readonl
     <section aria-labelledby="gig-plan-title" className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-5")} style={cohesiveCardStyle()}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="gig-plan-title" className="flex items-center gap-2 text-sm font-semibold tracking-wide text-foreground">
-            <Wand2 className="size-4 text-[#a855f7]" />
+          <h2 id="gig-plan-title" className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Wand2 className="size-4 text-muted-foreground" />
             {title}
           </h2>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
@@ -155,7 +155,7 @@ export function GigPlanCard({ gig, pool, onImported }: { gig: Gig; pool: readonl
 
           {!result ? (
             <div>
-              <button type="button" onClick={() => setBuilt(true)} className={cn(ACCENT_BUTTON_CLASS, "px-4 py-2.5")}>
+              <button type="button" onClick={() => setBuilt(true)} className={cn(PRIMARY_BUTTON_CLASS, "px-4 py-2.5")}>
                 <Wand2 className="size-4" />
                 {seeded ? "Build the starting set" : "Build the set"}
               </button>

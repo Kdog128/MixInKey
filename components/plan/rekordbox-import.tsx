@@ -188,7 +188,7 @@ function FileStep({ error, onFile }: { error: string | null; onFile: (file: File
   return (
     <div className="flex flex-col gap-3">
       <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[#a855f7]/40 px-4 py-8 text-center transition-colors hover:border-[#a855f7]/70 hover:bg-[#a855f7]/10 focus-within:ring-2 focus-within:ring-[#a855f7]/50">
-        <FileUp className="size-6 text-[#c084fc]" />
+        <FileUp className="size-6 text-muted-foreground" />
         <span className="text-sm font-semibold text-foreground">Choose your rekordbox.xml</span>
         <span className="text-xs text-muted-foreground">In Rekordbox: File → Export Collection in xml format</span>
         <input
@@ -366,11 +366,11 @@ function ProgressStep({ playlist, done, current }: { playlist: RekordboxPlaylist
   return (
     <div className="flex flex-col gap-3" role="status" aria-live="polite">
       <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <Loader2 className="size-4 animate-spin text-[#c084fc]" />
+        <Loader2 className="size-4 animate-spin text-muted-foreground" />
         Matching {Math.min(done + 1, total)} of {total} from “{playlist.name}”
       </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-        <div className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(done / total) * 100}%` }} />
+        <div className="h-full rounded-full bg-[#a855f7] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(done / total) * 100}%` }} />
       </div>
       <p className="truncate text-xs text-muted-foreground">
         Search → BPM and key → Camelot · {current || "starting…"}

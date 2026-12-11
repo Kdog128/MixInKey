@@ -84,9 +84,9 @@ export function ReEditPanel({
   return (
     <section aria-label="Re-edit" className={cn(COHESIVE_INNER_CARD_CLASS, "flex min-w-0 flex-col gap-4 p-4")} style={cohesiveSurfaceStyle()}>
       <div className="flex flex-wrap items-start gap-2.5">
-        <Scissors className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+        <Scissors className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold tracking-wide text-foreground">Re-edit</h3>
+          <h3 className="text-sm font-semibold text-foreground">Re-edit</h3>
           <p className="mt-0.5 text-[11px] text-muted-foreground/80">Longer intros and outros to mix on, cut breakdowns. On the bar grid.</p>
         </div>
         {decks.length > 1 && (

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /** What's Next's "Add to Set" look, shared by every one-click add. */
 export const ADD_TO_SET_BUTTON_CLASS =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50 disabled:cursor-not-allowed disabled:opacity-40";
 
 /**
  * Adds any track shape `buildSetlistTrack` reads (search results, bridge

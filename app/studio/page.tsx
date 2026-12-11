@@ -128,7 +128,7 @@ export default function StudioPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader icon="audio-waveform" title="Studio" />
+        <PageHeader title="Studio" />
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="size-3.5 flex-shrink-0 text-emerald-400" />
           Runs on this device. Your files never leave the browser, and nothing is shared.

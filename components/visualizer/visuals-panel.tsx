@@ -10,7 +10,7 @@ import { EYEBROW_CLASS, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const CARD = "rounded-xl border px-3 py-2.5 text-left transition-[colors,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50";
-const ON = "border-[#a855f7]/70 bg-[#a855f7]/20 shadow-[0_0_20px_rgba(168,85,247,0.3)]";
+const ON = "border-[#a855f7]/70 bg-[#a855f7]/20";
 const OFF = "border-border bg-zinc-950/60 hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10";
 
 const STATUS_TONE: Record<AudioStatus, string> = {

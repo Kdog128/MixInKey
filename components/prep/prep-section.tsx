@@ -127,9 +127,9 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
   return (
     <section id="prep" className={cn(PAGE_SECTION_CARD_CLASS, "flex scroll-mt-20 flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-prep-title">
       <div className="flex flex-wrap items-start gap-3">
-        <PackageCheck className="mt-0.5 size-5 flex-shrink-0 text-[#a855f7]" />
+        <PackageCheck className="mt-0.5 size-5 flex-shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h2 id="gig-prep-title" className="text-sm font-semibold tracking-wide text-foreground">
+          <h2 id="gig-prep-title" className="text-sm font-semibold text-foreground">
             Prep
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, Check, Circle, Loader2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
-import { GradientFlowIcon } from "@/components/gradient-flow-icon";
 import { PageHeader } from "@/components/page-header";
 import { useGigPrep } from "@/components/prep/use-gig-prep";
 import { fetchGigDig } from "@/lib/dig/client";
@@ -38,7 +37,6 @@ export function PrepOverview() {
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
         <PageHeader
-          icon="package-check"
           title="Prep"
         />
         {unavailable ? (
@@ -54,7 +52,6 @@ export function PrepOverview() {
               <p className="py-6 text-center text-sm text-red-400">{error}</p>
             ) : upcoming.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-10 text-center">
-                <GradientFlowIcon name="package-check" className="size-8 opacity-50" />
                 <p className="max-w-sm text-sm text-muted-foreground">
                   No upcoming gigs to prep. Brief one in{" "}
                   <Link href="/gigs" className="font-medium text-[#c084fc] hover:underline">
@@ -95,7 +92,7 @@ function PrepGigCard({ gig: listed }: { gig: Gig }) {
 
   const gig = detail?.gig ?? listed;
   const when = [formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ");
-  const backdrop = artworkBackdrop(gig.dig?.cover ?? listed.dig?.cover, { opacity: 0.32, blur: 18 });
+  const backdrop = artworkBackdrop(gig.dig?.cover ?? listed.dig?.cover, { opacity: 0.18, blur: 18 });
 
   return (
     <Link

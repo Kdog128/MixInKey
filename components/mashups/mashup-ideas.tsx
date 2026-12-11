@@ -139,8 +139,8 @@ export function GigMashupIdeasCard({
   return (
     <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-4")} style={cohesiveCardStyle()} aria-labelledby="gig-mashups-title">
       <div className="flex items-center gap-2.5">
-        <Blend className="size-5 flex-shrink-0 text-[#a855f7]" />
-        <h2 id="gig-mashups-title" className="flex-1 text-sm font-semibold tracking-wide text-foreground">
+        <Blend className="size-5 flex-shrink-0 text-muted-foreground" />
+        <h2 id="gig-mashups-title" className="flex-1 text-sm font-semibold text-foreground">
           Mashup ideas
         </h2>
         <Link href={`/mashups?gig=${encodeURIComponent(gigId)}`} className="inline-flex items-center gap-1 text-xs font-medium text-[#c084fc] hover:underline">
@@ -152,7 +152,7 @@ export function GigMashupIdeasCard({
         <Loader2 className="mx-auto my-2 size-5 animate-spin text-muted-foreground" aria-label="Loading mashup ideas" />
       ) : state === "unavailable" ? (
         <p className="flex items-start gap-2 text-sm text-muted-foreground" role="status">
-          <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-[#a855f7]" />
+          <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-muted-foreground" />
           Saving mashup ideas needs a database update that hasn&rsquo;t been applied to this site yet.
         </p>
       ) : state !== "ready" ? (

@@ -385,3 +385,36 @@ Files read: `components/review/*` (9), `components/graveyard/*` (3), `components
 - Document title "DJ Mix Compatibility" / `generator: v0.app` — fixed by #68 (`app/layout.tsx`).
 - Sidebar height/scrollbar and the phone sheet — with the release agent; not proposed here. Noted only: every inactive
   nav icon is gradient-filled and animated (UI-04), group labels are 10 px uppercase at `muted-foreground/70` (2.5:1).
+
+## Addressed by Kdog128/MixInKey#109 (calmer look)
+
+Owner request: "make it less AI sloppy". Measured on the #109 mock build; `docs/DESIGN_SYSTEM.md` marks each change `#109:`.
+
+- **UI-04 (gradient):** the gradient now appears only on the allowlist, static, as DESIGN_SYSTEM §2.5 sets out. The
+  page title and the active nav item use it, and so does `PRIMARY_BUTTON_CLASS` on Build the 50, Build the set,
+  Perform this set, Start Perform mode, Next and Find vocals/instrumentals. The owner chose this over the no-gradient
+  version on #109. The card tint is gone (`COHESIVE_SURFACE_STYLE` is flat `var(--card)`). All 14 purple→blue fills,
+  the slider range and the stepper dot are solid `#a855f7`. The animated gradient text and icons, the guest wash and
+  the Camelot halo are removed. Not done: a CI grep allowlist.
+- **UI-05 (buttons), partly:** a `primary` variant exists (`PRIMARY_BUTTON_CLASS`) and the main actions above use it.
+  `SECONDARY_BUTTON_CLASS` hover is neutral. The local button recipes are not consolidated. Studio's local
+  `PRIMARY_BUTTON_CLASS` is renamed `PREVIEW_BUTTON_CLASS` so it no longer shadows the shared one.
+- **UI-07 (glow):** purple/blue glows removed (28 class sites plus `COHESIVE_TITLE_SHADOW`, `COHESIVE_ENERGY_SHADOW`,
+  `.nav-icon-active-surface`, the row-highlight glow, the energy-arc card glow and the toggle glows). The
+  texture, grain and blobs are gone from `AppShell`, Perform mode and the guest page. Kept: status LEDs and the
+  crowd reaction flashes.
+- **UI-08 (copy), partly:** "Saved to Supabase ✓" / "Save to Supabase" / "… in Supabase" are now "Set saved" /
+  "Save set". The tech-stack line and rainbow "Live APIs" badges are now one `SourcesCredit` line.
+- **UI-01 (contrast), partly:** `--muted-foreground` went from `oklch(0.55 0.04 265)` to `oklch(0.66 0.01 270)`,
+  6.2:1 on the new card (was 3.8:1). Set Planner BPMs pass `qa/contrast.mjs` (3.8:1 → 7.4:1). The opacity variants
+  (`/50`–`/80`) are not swept.
+- **UI-10:** Compatibility uses `PageHeader`, so there is no second header implementation. The artwork wall is at 7%
+  opacity (was 22%).
+- **UI-11, partly:** section-header icons are `--muted-foreground`, and `tracking-wide` is dropped from the 32
+  `text-sm font-semibold` titles. They are still body-sized.
+- **UI-12, partly:** one card fill, no double tint, and the unused `--brand-*` tokens are deleted. Hex classes are
+  not swept.
+- **UI-14, partly:** the gradient empty-state icons and the animated helper text are gone.
+- **UI-16:** both infinite animations (`gradient-text-flow`, `save-success-glow`) are deleted.
+- **Nav (release agent's note above):** inactive nav icons are plain grey Lucide icons. The active item is a static
+  gradient square with a white icon and a gradient label, with no animation.

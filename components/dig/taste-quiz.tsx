@@ -71,7 +71,7 @@ export function TasteQuiz({
       </div>
       <div className="h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width] duration-300 motion-reduce:transition-none"
+          className="h-full rounded-full bg-[#a855f7] transition-[width] duration-300 motion-reduce:transition-none"
           style={{ width: `${((step + (picked ? 1 : 0)) / quiz.length) * 100}%` }}
         />
       </div>
@@ -93,7 +93,7 @@ export function TasteQuiz({
                   "flex min-h-28 flex-col items-start gap-2 rounded-xl border px-4 py-4 text-left transition-[colors,box-shadow]",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50 disabled:cursor-wait",
                   on
-                    ? "border-[#a855f7]/70 bg-[#a855f7]/20 shadow-[0_0_20px_rgba(168,85,247,0.35)]"
+                    ? "border-[#a855f7]/70 bg-[#a855f7]/20"
                     : "border-border bg-zinc-950/60 hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10"
                 )}
               >

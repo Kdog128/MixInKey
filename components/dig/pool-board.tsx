@@ -29,7 +29,7 @@ function EmptyPool({ dig }: { dig: DigView }) {
   if (run?.active) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#a855f7]/40 px-6 py-12 text-center">
-        <Loader2 className="size-6 animate-spin text-[#c084fc]" aria-hidden="true" />
+        <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
         <p className="text-sm font-semibold text-foreground">Digging…</p>
         <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{DIGGING_COPY}</p>
       </div>
@@ -249,7 +249,7 @@ export function PoolBoard({ dig, actions }: { dig: DigView; actions: PoolActions
         <button
           type="button"
           onClick={() => setBenchOpen(true)}
-          className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom)+var(--preview-bar-height,0px))] z-30 inline-flex h-12 items-center gap-2 rounded-full border border-[#a855f7]/50 bg-zinc-950/90 px-4 text-sm font-semibold text-[#d8b4fe] shadow-[0_0_24px_rgba(168,85,247,0.35)] backdrop-blur-md transition-colors hover:bg-[#a855f7]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50 lg:hidden"
+          className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom)+var(--preview-bar-height,0px))] z-30 inline-flex h-12 items-center gap-2 rounded-full border border-[#a855f7]/50 bg-zinc-950/90 px-4 text-sm font-semibold text-[#d8b4fe] backdrop-blur-md transition-colors hover:bg-[#a855f7]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50 lg:hidden"
         >
           <Layers className="size-4" />
           Bench ({dig.bench.length})

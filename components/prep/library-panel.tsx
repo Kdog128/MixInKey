@@ -58,11 +58,11 @@ export function LibraryPanel({ library, subject }: { library: LibraryMatchState;
     return (
       <div className="flex flex-col gap-1.5" role="status" aria-label="Scanning your music folder">
         <p className="flex items-center gap-2 text-xs text-foreground">
-          <Loader2 className="size-3.5 animate-spin text-[#c084fc]" />
+          <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
           {progress ? `Reading tags: ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}` : "Listing your folder…"}
         </p>
         <div className="h-1 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6] transition-[width]" style={{ width: `${Math.round(fraction * 100)}%` }} />
+          <div className="h-full rounded-full bg-[#a855f7] transition-[width]" style={{ width: `${Math.round(fraction * 100)}%` }} />
         </div>
         {progress?.path && <p className="truncate font-mono text-[11px] text-muted-foreground">{progress.path}</p>}
       </div>

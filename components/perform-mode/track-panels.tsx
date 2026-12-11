@@ -104,7 +104,7 @@ function TrackProgress({ elapsedMs, cue }: { elapsedMs: number; cue: MixCue }) {
   return (
     <div className="mt-auto flex flex-col gap-2" data-testid="mix-cue" data-cue={cue.state}>
       <div className="relative h-3 rounded-full bg-white/10">
-        <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#a855f7] to-[#3b82f6]" style={{ width: pct(elapsedMs) }} />
+        <div className="absolute inset-y-0 left-0 rounded-full bg-[#a855f7]" style={{ width: pct(elapsedMs) }} />
         {cue.state !== "end" && (
           <div className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-emerald-300" style={{ left: pct(cue.cueAtMs) }} title="Mix cue" />
         )}

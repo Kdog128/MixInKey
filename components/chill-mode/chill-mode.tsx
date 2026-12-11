@@ -128,7 +128,7 @@ export function ChillMode({
               <header className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-foreground/65 md:text-xs">Chill mode · {source}</p>
-                  <h1 className="gradient-flow-text truncate text-lg font-bold tracking-tight md:text-2xl">{title}</h1>
+                  <h1 className="brand-gradient-text truncate text-lg font-semibold tracking-tight md:text-2xl">{title}</h1>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Status">
                     <Chip tone={wake === "on" ? "ok" : "warn"} title={wake === "on" ? "The screen won't dim or lock while Chill mode is open." : "This browser didn't keep the screen awake. Turn off auto-lock for the party."}>
                       <span data-testid="wake-lock" data-wake={wake}>
@@ -218,7 +218,7 @@ export function ChillMode({
 function ChillDone({ played, requests, onExit, onRestart }: { played: number; requests: number; onExit: () => void; onRestart: () => void }) {
   return (
     <section aria-label="Chill session done" className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center">
-      <p className="gradient-flow-text text-4xl font-bold tracking-tight md:text-6xl">That’s the party</p>
+      <p className="text-4xl font-semibold tracking-tight md:text-6xl">That’s the party</p>
       <p className="text-lg text-foreground/80 md:text-2xl">
         {played} {played === 1 ? "track" : "tracks"} played{requests > 0 && ` · ${requests} ${requests === 1 ? "request" : "requests"}`}
       </p>

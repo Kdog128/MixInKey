@@ -108,8 +108,8 @@ export function GigPublicationCard({ gig }: { gig: Gig }) {
       aria-labelledby="gig-publication-title"
     >
       <div className="flex items-center gap-2.5">
-        <Rss className="size-5 flex-shrink-0 text-[#a855f7]" />
-        <h2 id="gig-publication-title" className="flex-1 text-sm font-semibold tracking-wide text-foreground">
+        <Rss className="size-5 flex-shrink-0 text-muted-foreground" />
+        <h2 id="gig-publication-title" className="flex-1 text-sm font-semibold text-foreground">
           Public feed
         </h2>
         {ready && (
@@ -127,7 +127,7 @@ export function GigPublicationCard({ gig }: { gig: Gig }) {
       {state.kind === "loading" && <Loader2 className="mx-auto my-2 size-5 animate-spin text-muted-foreground" aria-label="Loading feed settings" />}
       {state.kind === "unavailable" && (
         <p className="flex items-start gap-2 text-sm text-muted-foreground" role="status">
-          <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-[#a855f7]" />
+          <DatabaseZap className="mt-0.5 size-4 flex-shrink-0 text-muted-foreground" />
           The public feed needs a database update that hasn&rsquo;t been applied to this site yet.
         </p>
       )}

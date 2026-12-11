@@ -49,7 +49,7 @@ export function ArcShapePicker({ value, curve, onChange }: { value: ArcShape; cu
               "flex min-h-[5.5rem] flex-col items-start justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-[colors,box-shadow]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50",
               checked
-                ? "border-[#a855f7]/70 bg-[#a855f7]/20 shadow-[0_0_20px_rgba(168,85,247,0.3)]"
+                ? "border-[#a855f7]/70 bg-[#a855f7]/20"
                 : "border-border bg-zinc-950/60 hover:border-[#a855f7]/40 hover:bg-[#a855f7]/10",
               shape.id === "custom" && "col-span-2 sm:col-span-1"
             )}

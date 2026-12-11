@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Clock, Loader2, Music } from "lucide-react";
 import { CamelotBadge } from "@/components/mix-badges";
 import { PageHeader } from "@/components/page-header";
-import { SourceBadgesFooter } from "@/components/source-badges-footer";
+import { SourcesCredit } from "@/components/sources-credit";
 import { compatibilityPairHref } from "@/lib/compatibility-pair";
 import { getCompatibilityScoreStyle } from "@/lib/compatibility-score";
 import { formatRelativeTime } from "@/lib/relative-time";
@@ -184,7 +184,7 @@ export default function HistoryPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader icon="clock" title="History" />
+        <PageHeader title="History" />
 
         <section
           className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col overflow-hidden p-0")}
@@ -217,7 +217,7 @@ export default function HistoryPage() {
           )}
 
           <div className="border-t border-border/50 px-4 py-3">
-            <SourceBadgesFooter />
+            <SourcesCredit />
           </div>
         </section>
       </div>

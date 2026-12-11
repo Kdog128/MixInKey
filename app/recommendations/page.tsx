@@ -6,7 +6,7 @@ import { Disc3, Heart, ListPlus, Loader2 } from "lucide-react";
 import { CompatibleTrackRow } from "@/components/compatible-track-row";
 import { PageHeader } from "@/components/page-header";
 import { PopularitySlider } from "@/components/popularity-slider";
-import { SourceBadgesFooter } from "@/components/source-badges-footer";
+import { SourcesCredit } from "@/components/sources-credit";
 import { compatibilityPairHref } from "@/lib/compatibility-pair";
 import {
   enrichFavoritesWithAnalysis,
@@ -37,7 +37,7 @@ interface RecommendationGroup {
 }
 
 const ACTION_BUTTON_CLASS =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 hover:shadow-[0_0_16px_rgba(168,85,247,0.4)] disabled:opacity-40 disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#a855f7]/30 bg-[#a855f7]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#c084fc] transition-[colors,box-shadow,border-color] hover:border-[#a855f7]/50 hover:bg-[#a855f7]/20 disabled:opacity-40 disabled:cursor-not-allowed";
 
 function favoriteHasMixData(track: FavoriteTrack): boolean {
   return track.bpm != null && Boolean(track.camelot?.trim());
@@ -125,7 +125,7 @@ export default function RecommendationsPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader icon="sparkles" title="Recommendations" />
+        <PageHeader title="Recommendations" />
 
         <section
           className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col overflow-hidden p-0")}
@@ -164,7 +164,7 @@ export default function RecommendationsPage() {
             <div className="flex flex-col gap-6 px-4 py-5 md:px-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <h2 className="text-sm font-semibold tracking-wide text-foreground">
+                  <h2 className="text-sm font-semibold text-foreground">
                     Based on your favorites
                   </h2>
                   <p className="mt-0.5 text-[11px] text-muted-foreground/80">
@@ -238,7 +238,7 @@ export default function RecommendationsPage() {
           )}
 
           <div className="border-t border-border/50 px-4 py-3">
-            <SourceBadgesFooter />
+            <SourcesCredit />
           </div>
         </section>
       </div>

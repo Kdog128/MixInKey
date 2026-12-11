@@ -5,6 +5,11 @@ Owner rules it encodes: dark zinc cards stay; the purple-to-blue gradient stays 
 **page identity** (page title, active nav item, the page's one primary action). Everything else
 uses the neutral system below. Companion audit: `qa/UI_AUDIT.md` (finding ids `UI-xx`).
 
+**Update, Kdog128/MixInKey#109 (calmer look):** flat zinc cards, no coloured glows, solid accent
+fills, plain Lucide icons, a lighter `--muted-foreground`, `PageHeader` on Compatibility, and no
+infinite animations are now implemented. `#109:` marks what changed. The brand gradient survives only on
+the three page-identity uses, static (§2.5).
+
 How numbers were taken: class counts are `grep` over `components/ app/ lib/` (`*.ts, *.tsx`).
 Contrast ratios are WCAG 2.x, computed from the token values and from pixels sampled on the
 mock build at 1440×900 and 390×844 (text hidden, median background pixel under each text box).
@@ -49,8 +54,8 @@ wheel (`components/camelot-wheel.tsx`). Map: `[9px]`/`[10px]`/`[11px]` → `text
 `[13px]` → `text-sm`; `[15px]` → `text-base`; `[0.8rem]` → `text-xs`; `[2rem]` → `text-4xl`.
 
 Headings: one `h1` per page (page title). Section headings are `h2` at `text-base font-semibold`.
-`DEV:` 41 `h2`s use 14 different class strings; the common one is `text-sm font-semibold
-tracking-wide` (16×), the same size as body text, so sections don't read as sections.
+`DEV:` 41 `h2`s use 14 different class strings; the common one is `text-sm font-semibold`
+(the same size as body text, so sections don't read as sections). `#109:` dropped its `tracking-wide`.
 
 Letter-spacing: none on body; `tracking-tight` on h1 and display only. `DEV:` `tracking-wide/
 wider/widest` 75 uses, mostly on the uppercase eyebrow.
@@ -81,13 +86,14 @@ Inner card padding: one value, `px-4 py-3`. `DEV:` inner cards use 11 different 
 
 ### 1.4 Radii
 
-`--radius: 0.75rem` (`app/globals.css:101`). Four radii plus full:
+`--radius: 0.5rem` (`app/globals.css`; `#109:` was 0.75rem). Four radii plus full:
 
 | Token | px | Use | Today |
 |---|---|---|---|
-| `rounded-lg` | 12 | buttons, fields, inner list rows, popovers | 82 |
-| `rounded-xl` | 16.8 | inner cards, stat boxes | 79 |
-| `rounded-2xl` | 21.6 | page section cards, page title pill, sheets | 21 |
+| `rounded-md` | 6.4 | buttons and fields (`ACCENT_BUTTON_CLASS`, `SECONDARY_BUTTON_CLASS`, `FIELD_CLASS`) | |
+| `rounded-lg` | 8 | inner cards, list rows (`COHESIVE_INNER_CARD_CLASS`) | 82 |
+| `rounded-xl` | 11.2 | page section cards (`COHESIVE_CARD_CLASS`), popovers, sheets | 79 |
+| `rounded-2xl` | 14.4 | legacy section cards still styled inline | 21 |
 | `rounded-full` | — | toggle chips, status badges, avatars, dots, slider thumbs. **Not buttons.** | 145 |
 
 `DEV:` also `rounded-md` 60, bare `rounded` ~29, `rounded-sm` 6, `rounded-3xl` 3, `rounded-4xl` 1,
@@ -102,15 +108,17 @@ into `lg` (controls) or `full` (tags); `3xl` (guest page cards, `components/gues
 
 | Token | Value | Rendered | Use |
 |---|---|---|---|
-| `--ground` | `.app-texture` (`app/globals.css:371`): `#08070f → #0d0a1a` + three low radial sheens + grain | ≈ rgb(10 8 21) | Page background behind everything |
-| `--surface-card` | **proposed** `rgb(24 24 27 / 0.72)` (zinc-900/72) + `backdrop-blur-sm`, flat | ≈ rgb(20 20 25) | Section cards (the "dark zinc card") |
+| `--ground` | `--background` `oklch(0.12 0.004 270)` #050607, flat, under the artwork wall at 7% opacity (`#109:` texture, sheens, grain, grid and glow blobs removed) | #050607 | Page background behind everything |
+| `--surface-card` | `--card` `oklch(0.165 0.005 270)` #0d0e11, opaque, no blur (`#109:` implemented as `COHESIVE_SURFACE_STYLE`) | #0d0e11 | Section cards (the "dark zinc card") |
 | `--surface-raised` | **proposed** `rgb(255 255 255 / 0.04)` over the card | +4% white | Inner cards, list rows, stat boxes |
 | `--surface-field` | `rgb(9 9 11 / 0.8)` (`NEUTRAL_FIELD_SURFACE_CLASS`, `lib/ui-surfaces.ts:34`) | rgb(9 9 13) | Inputs, selects, search |
 | `--surface-overlay` | **proposed** `oklch(0.17 0.01 285)` opaque | ≈ #1c1b22 | Popovers, menus, dialogs, phone sheet |
 | `--border` | `oklch(1 0 0 / 8%)` (`globals.css:91`) | 1.22:1 on card | Decorative dividers and card outlines only |
 | `--border-control` | **proposed** `oklch(1 0 0 / 36%)` | 3.3:1 on card | Input and unselected toggle boundaries (WCAG 1.4.11) |
 
-`DEV:` cards today are `COHESIVE_SURFACE_STYLE` (`lib/ui-surfaces.ts:16-20`): `rgba(0,0,0,.7)` **plus a
+`#109:` `COHESIVE_SURFACE_STYLE` is now `background-color: var(--card)`, so all 221 call sites are flat
+zinc; the nested-card double tint is gone and the unused `--brand-*` tokens are deleted. Before #109 the
+cards were `COHESIVE_SURFACE_STYLE` (`lib/ui-surfaces.ts:16-20`): `rgba(0,0,0,.7)` **plus a
 135° purple→blue→purple gradient tint** (`rgba(168,85,247,.18) → rgba(59,130,246,.08) →
 rgba(168,85,247,.12)`), applied inline 221 times in 67 files, and stacked again on inner cards
 (double tint). Under the owner's rule this is gradient outside page identity; the proposal keeps
@@ -131,7 +139,7 @@ card (§2.1, renders ≈ rgb(20 20 25)) gives the same ratios within ±0.05; on 
 | Token | Value | On card | On lightest card | Use |
 |---|---|---|---|---|
 | `--foreground` | `oklch(0.95 0.01 265)` #ebeef5 | 15.8:1 | 14.5:1 | Primary text, titles |
-| `--muted-foreground` | **proposed** `oklch(0.70 0.03 265)` #959fb2 | 6.9:1 | 6.3:1 | Secondary text: artist, meta, descriptions, labels |
+| `--muted-foreground` | `oklch(0.66 0.01 270)` #909299 (`#109:`; proposed `oklch(0.70 0.03 265)`) | 6.2:1 on #109's card | — | Secondary text: artist, meta, descriptions, labels |
 | `--subtle-foreground` (new) | **proposed** `oklch(0.62 0.03 265)` #7d8699 | 5.0:1 | 4.6:1 | Tertiary: timestamps, units, counts |
 | disabled | `--foreground` at 40% | 3.4:1 | — | Disabled controls only (exempt from 1.4.3) |
 | `--accent-text` | `#c084fc` | 6.9:1 | 6.4:1 | Links, selected-state text |
@@ -198,7 +206,14 @@ Everything else (progress bars, sliders, chips, empty states, cards, stepper dot
 sparklines) uses `--accent` solid or neutral. Data encodings (energy cool→warm, deck colours, arc
 segments) are not the brand gradient and stay.
 
-`DEV:` today there are **three** definitions: the flowing text gradient `#c084fc → #60a5fa → #a78bfa
+`#109:` implemented as above, static. `--gradient-brand-text` and `--gradient-brand-fill` are in
+`app/globals.css` with the `.brand-gradient-text` and `.brand-gradient-fill` classes. The text form is on
+`PageHeader`'s h1, the Perform, Chill, guest and 404 h1s, and the active nav label. The fill form is
+on the active nav icon and `PRIMARY_BUTTON_CLASS` (`lib/ui-surfaces.ts`): Build the 50 (brief and
+seed track), Build the set, Perform this set, Start Perform mode, Next in Perform mode, and Find
+vocals/instrumentals.
+
+`#109:` the three definitions below are deleted. Before #109 there were **three** definitions: the flowing text gradient `#c084fc → #60a5fa → #a78bfa
 → #60a5fa → #c084fc`, 200% wide, animated 5 s infinite (`app/globals.css:236-269`, no reduced-motion
 rule); fills `#a855f7 → #3b82f6` (14 sites); the surface tint (`lib/ui-surfaces.ts:19`,
 `app/globals.css:290-300`). No primary button uses the gradient today, and every inactive nav icon
@@ -208,7 +223,9 @@ does. Full list of violations: audit UI-01.
 
 No coloured glows. Elevation is the surface step (card → raised → overlay) plus one shadow for
 floating layers: `0 8px 24px rgb(0 0 0 / 0.45)`.
-`DEV:` 46 coloured glow shadows in 32 files (`shadow-[0_0_Npx_rgba(168,85,247,…)]`,
+`#109:` the purple/blue glows are gone (title, nav, energy arc, rows, buttons, slider thumb, toggles,
+cycle dot, Camelot legend dot, guest page wash). Kept as functional signals: live-status LEDs, the
+crowd reaction flashes and the reaction meter pulse. Before #109: 46 coloured glow shadows in 32 files (`shadow-[0_0_Npx_rgba(168,85,247,…)]`,
 `COHESIVE_TITLE_SHADOW`, `COHESIVE_ENERGY_SHADOW`, `.nav-icon-active-surface`, `.camelot-wheel-glow`,
 `save-success-glow` keyframes).
 
@@ -219,9 +236,9 @@ floating layers: `0 8px 24px rgb(0 0 0 / 0.45)`.
 - Page column: `PAGE_CONTENT_CLASS` (`lib/ui-surfaces.ts:50`), `max-w-3xl` for reading/form pages.
   Two wider widths only: `max-w-5xl` for workspaces (Set Planner, Taste, Compatibility) and
   `max-w-7xl` for boards (gig page pool + bench). `DEV:` Compatibility uses `max-w-2xl`/`max-w-6xl` (`app/page.tsx:425`).
-- Page header: `PageHeader` everywhere. `DEV:` Compatibility re-implements it (`app/page.tsx:79, 435-447`,
-  its own `COMPATIBILITY_TITLE_PILL_CLASS`).
-- Text never sits directly on the artwork wall: anything below the title pill goes in a card.
+- Page header: `PageHeader` everywhere: plain `h1`, optional back link above, optional fact line (`meta`)
+  below. `#109:` Compatibility uses it too; the pill is gone.
+- Text never sits directly on the artwork wall: anything below the page header goes in a card.
 - Phone: content clears the bottom bar (`pb-[calc(4.25rem+env(safe-area-inset-bottom))]`, `components/app-shell.tsx`);
   fixed/floating buttons sit above it.
 
@@ -255,8 +272,8 @@ have the `lib/ui-surfaces.ts` constants re-export their variant classes during m
 
 | Variant | Look | When | Today |
 |---|---|---|---|
-| `primary` | `--gradient-brand-fill`, white text, no border | The page's one main action | none exists; "primary" actions use the purple-tint `ACCENT_BUTTON_CLASS` |
-| `secondary` | `bg-white/[0.06]`, `border --border-control`, foreground text; hover `bg-white/10` | Every other action | `SECONDARY_BUTTON_CLASS` (86 uses) but hover turns purple |
+| `primary` | `--gradient-brand-fill`, white text, no border | The page's one main action | `PRIMARY_BUTTON_CLASS` (`#109:`) on the six main actions in §2.5 |
+| `secondary` | `bg-white/[0.06]`, `border --border-control`, foreground text; hover `bg-white/10` | Every other action | `SECONDARY_BUTTON_CLASS` (86 uses); `#109:` hover is neutral (`white/4%`), no longer purple |
 | `ghost` | no fill/border, muted text → foreground on hover | Toolbars, row actions, "Expand all" | ad hoc |
 | `destructive` | `red-500/10` fill, `red-300` text, `red-400/35` border | Delete, archive, end set | mixed |
 | `accent-quiet` (retire) | purple tint `#a855f7/15` + `#c084fc` text | — | `ACCENT_BUTTON_CLASS` (55 uses, 23 files) + 13 copies at `/30 /10` with `text-xs`/`text-[11px]` |
@@ -310,8 +327,8 @@ One line       text-sm muted                       (what to do)
 ```
 
 Centered, `py-8`. No gradient, no opacity-50 icons, no gradient text.
-`DEV:` six treatments today: gradient icon at 50% opacity (`app/gigs/page.tsx:75`,
-`components/prep/prep-overview.tsx:57`), animated gradient helper text (`app/page.tsx:523`),
+`DEV:` four treatments today (`#109:` removed the gradient icons at 50% opacity on Gigs and Prep, and
+the animated gradient helper text on Compatibility):
 centred `py-8` muted (`app/recommendations/page.tsx:187`), left-aligned muted line (most),
 `text-[11px]` muted (`components/prep/export-dialog.tsx:164`), `text-foreground/60`
 (`components/chill-mode/chill-queue.tsx:72`); the empty Energy Arc is a ~450 px empty frame
@@ -324,8 +341,8 @@ with one line of text (`/setlist`).
 Description (optional, text-sm muted, one line)
 ```
 
-`DEV:` `text-sm font-semibold tracking-wide` with a purple (`text-[#a855f7]`) icon
-(`components/collapsible-section.tsx:100-107`, 16 h2s); `EYEBROW_CLASS` used as an h2 7×.
+`DEV:` `text-sm font-semibold` (`#109:` icon now `--muted-foreground`, `tracking-wide` dropped)
+(`components/collapsible-section.tsx`, 16 h2s); `EYEBROW_CLASS` used as an h2 7×.
 
 ### 5.6 Field
 
@@ -344,6 +361,6 @@ foreground text (not purple).
 ### 5.8 Motion
 
 Motion answers an action (open, expand, confirm). No infinite decorative loops. Everything respects
-`prefers-reduced-motion`. `DEV:` `gradient-text-flow` (5 s infinite) and `save-success-glow`
-(2 s infinite) have no reduced-motion rule (`app/globals.css:213-269`); 13 `motion-reduce:` uses
+`prefers-reduced-motion`. `#109:` `gradient-text-flow` (5 s infinite) and `save-success-glow`
+(2 s infinite) are deleted, and the save toast is a 200 ms fade. `DEV:` 13 `motion-reduce:` uses
 in the whole codebase.

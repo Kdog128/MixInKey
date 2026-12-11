@@ -4,6 +4,16 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### A calmer look
+
+Kdog128/MixInKey#109
+
+- **Flat, neutral surfaces.** Cards and panels are plain dark grey instead of purple-tinted gradients, with no glows. The violet background texture, glow blobs and grain are gone, and the album-art wall behind pages is much fainter.
+- **The gradient marks only where you are and what to do next.** Page titles keep a still purple-to-blue gradient (no glowing pill, no animation), with the date or location under them. The active nav item gets the gradient, other nav and section icons are grey, and each page's one main button (Build the 50, Build the set, Perform this set, Start Perform mode, Next, Find vocals) is the only gradient button. Progress bars and the gig stage dot are solid purple instead of purple-to-blue.
+- **Purple means something.** It's kept for buttons, the current stage, Track 1 and selected options; Recommendations, What's Next, Recommended Next and Off-plan no longer use the sparkle icon, which now only marks AI features.
+- **Plainer words.** The coloured "Live APIs" badges and the tech-stack line ("Next.js · Supabase…") are replaced by one line saying where data comes from. Saving a set says "Set saved" rather than "Saved to Supabase ✓".
+- Set Planner BPMs are brighter, so they pass WCAG AA over the row artwork (`qa/contrast.mjs`: 3.8:1 → 7.4:1).
+
 ### Unique migration versions (release)
 
 #### For developers

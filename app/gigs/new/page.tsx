@@ -14,7 +14,7 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader icon="calendar" title="New gig" back={{ href: "/gigs", label: "Gigs" }} />
+        <PageHeader title="New gig" back={{ href: "/gigs", label: "Gigs" }} />
         <WaysIn current={way} />
         {way === "track" ? <SeedTrackFlow /> : <BriefComposer />}
       </div>
