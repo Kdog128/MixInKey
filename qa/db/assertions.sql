@@ -579,16 +579,18 @@ select qa.ok('fk: deleting a gig removes its pool and share tokens',
   and not exists (select 1 from public.share_tokens where token = 'tok-a2-pool-0123456789abcdef'));
 
 delete from public.gigs where id = 'a1000000-0000-4000-8000-000000000001';
-select qa.scalar_is('fk: deleting a gig cascades pool, bench, runs, sessions, events, requests, tokens',
+select qa.scalar_is('fk: deleting a gig cascades pool, bench, sessions, events, requests, tokens',
   $sql$select concat_ws(',',
     (select count(*) from public.gig_pool_tracks where client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.gig_bench_tracks where client_id = '11111111-1111-4111-8111-111111111111'),
-    (select count(*) from public.research_runs where client_id = '11111111-1111-4111-8111-111111111111'),
+    (select count(*) from public.research_runs where gig_id is not null and client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.perform_sessions where gig_id is not null and client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.perform_events where client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.guest_requests where client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.share_tokens where gig_id is not null and client_id = '11111111-1111-4111-8111-111111111111'))$sql$,
   '0,0,0,0,0,0,0');
+select qa.ok('fk: research runs outlive a deleted gig (gig_id set null), so the spend caps still count them',
+  (select count(*) from public.research_runs where client_id = '11111111-1111-4111-8111-111111111111' and gig_id is null) > 0);
 select qa.ok('fk: reactions outlive a deleted gig (gig_id set null)',
   (select count(*) from public.track_reactions where client_id = '11111111-1111-4111-8111-111111111111' and gig_id is null) = 1);
 select qa.ok('fk: the backup token and taste profile survive gig deletion',
