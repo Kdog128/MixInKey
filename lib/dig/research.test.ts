@@ -53,6 +53,19 @@ async function runToEnd(gigId: string, runId: string, budgetMs = 60_000) {
   throw new Error("run never finished");
 }
 
+describe("a run whose gig was deleted", () => {
+  it("is cancelled at its next step, before any paid search", async () => {
+    const gigId = await gig();
+    const started = await startResearch(db, A, gigId);
+    // The gig goes after deleteGig cancelled its runs but before this one was queued: the run is left queued, unlinked.
+    await db.from("gigs").delete().eq("id", gigId);
+    expect(await getRun(db, A, started.run.id)).toMatchObject({ gig_id: null, status: "queued" });
+
+    expect(await stepRun(db, A, started.run.id, "w1")).toBe("done");
+    expect(await getRun(db, A, started.run.id)).toMatchObject({ status: "cancelled", stage: "Gig deleted", searches: 0 });
+  });
+});
+
 describe("research run (mock mode, end to end)", () => {
   it("digs 50 verified tracks with a bench, wildcards and varied confidence", async () => {
     const gigId = await gig();

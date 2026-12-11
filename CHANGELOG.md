@@ -20,6 +20,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 - Adding the venue to a gig's brief no longer wipes unsaved changes to its name, date, times or notes. The details form takes the new brief only if you haven't edited the brief yourself (code review `api-5`).
 - Opening the Studio from the sidebar, the phone nav or the 404 page loads it as a full page, so its cross-origin isolation headers apply and stem separation can use several threads (code review `api-8`).
 
+### Unique migration versions (release)
+
+#### For developers
+
+- `20261210010000_tracks_cache_quality.sql` (cache builder, #112) reused version `20261210010000`, which `recs_golden` (#120) already had. It's renamed to `20261210030000_tracks_cache_quality.sql` with the SQL unchanged, and its references are updated.
+- A new unit test (`qa/db/migration-versions.test.ts`) fails if two migration files ever share a version. `qa/db/check-schema.sql` now covers the cache builder's 11 `tracks_cache` columns.
+
 ### Ranking fixes from the code review
 
 Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/MixInKey#52 and #53).

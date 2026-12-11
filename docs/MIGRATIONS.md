@@ -37,6 +37,7 @@ To see the indexes on production: `select tablename, indexname, indexdef from pg
 | 20261210000000 | `dig_renumber` | `dig_renumber()` (atomic pool/bench reorder, Kdog128/MixInKey#91) | merged Dec 10; confirm with `check-schema.sql` |
 | 20261210010000 | `recs_golden` | `recs_golden_seeds`, `recs_golden_ratings`, `recs_golden_runs` (the recs lab) | merged Dec 10 with the recs chain (#120); confirm with `check-schema.sql` |
 | 20261210020000 | `recs_record_reaction` | `taste_profiles.learned_overflow`, `learned_reset_at`, `recs_record_reaction()` | merged Dec 10 with #120; confirm with `check-schema.sql` |
+| 20261210030000 | `tracks_cache_quality` | quality columns on `tracks_cache` (cache builder, #112; first merged as `20261210010000`, a version `recs_golden` already used, so renamed, SQL unchanged) | merged Dec 10; confirm with `check-schema.sql` |
 
 Pending in open pull requests (apply before merging that PR, in this order): Kdog128/MixInKey#31 (Phases 6–8) brings `20261209040000_review_share`, `20261209045000_festival_lookups`, `20261209046000_accounts_claim`, `20261209047000_share_scope_set_owner`, `20261209080000_accounts_claim_all_tables` and `20261209090000_backup_restore_replace`. Its description is the source of truth for that list.
 
