@@ -253,9 +253,14 @@ test("the Set Planner exports the working set, and an export of a gig's set tick
     await page.goto("/setlist");
     await page.mouse.move(700, 5);
     await page.getByRole("link", { name: gig.name }).waitFor();
+    const settingsRead = page.waitForResponse((res) => new URL(res.url()).pathname === "/api/export-settings" && res.request().method() === "GET");
     await page.getByRole("button", { name: "Export", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("heading", { name: /^Export / }).waitFor();
+    // This visitor has saved no settings on the server: once that's read back, they're still this browser's.
+    assert.equal((await (await settingsRead).json()).saved, false);
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    assert.equal(await dialog.getByText(/^Saved (for you|in this browser)$/).textContent(), "Saved in this browser");
     const m3u = parseM3u8((await download(page, dialog, /^M3U8 playlist/)).text);
     assert.deepEqual(
       m3u.entries.map((e) => e.label),
@@ -266,6 +271,49 @@ test("the Set Planner exports the working set, and an export of a gig's set tick
       const res = await fetch(`/api/gigs/${id}`, { headers: { "x-client-id": localStorage.getItem("dj-companion-client-id") } });
       return (await res.json()).gig.prep.exported?.format === "m3u8";
     }, gig.id);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a linked set that doesn't load isn't checked as the pool instead", async () => {
+  const { context, page, gig } = await withSet("set-error");
+  try {
+    await page.route("**/api/setlists/*", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "The set store is down." }) }));
+    const prep = await openPrep(page, gig);
+    await prep.getByText("The set “Prep test set” didn't load, so there's nothing to check yet.").waitFor();
+    await prep.getByText("The set store is down.").waitFor();
+    assert.equal(await prep.getByText(/Checking the pool/).count(), 0);
+    for (const id of ["owned", "analysed", "transitions"]) assert.equal(await done(prep, id), "false");
+    const { gig: after } = await api(page, `/api/gigs/${gig.id}`);
+    assert.notEqual(after.status, "prepped");
+  } finally {
+    await context.close();
+  }
+});
+
+test("a pool-only gig that's prepped has no Perform link: Perform mode needs a linked set", async () => {
+  const { context, page } = await openPage(browser, { baseURL: BASE_URL, viewport: "desktop", clientId: visitor("pool-only") });
+  try {
+    await page.goto("/gigs");
+    const { gigs } = await api(page, "/api/gigs");
+    const gig = gigs.find((g) => g.name === "Blue Light Friday");
+    for (const set of gig.sets) await api(page, `/api/gigs/${gig.id}`, { method: "PATCH", body: JSON.stringify({ unlink_set_id: set.id }) });
+    // Everything ticked for the pool: owned, exported, every transition looked at.
+    const { dig } = await api(page, `/api/gigs/${gig.id}`);
+    const keys = dig.pool.map((t) => t.spotify_id);
+    const at = new Date().toISOString();
+    const prepPatch = {
+      owned: keys,
+      scanned: { folder: "Music", at, owned: keys.length, total: keys.length },
+      exported: { format: "csv", at },
+      acknowledged: keys.slice(1).map((key, i) => `${keys[i]}>${key}`),
+    };
+    await api(page, `/api/gigs/${gig.id}`, { method: "PATCH", body: JSON.stringify({ prep: prepPatch }) });
+
+    const prep = await openPrep(page, gig);
+    await prep.getByText("Prepped. Every track owned, analysed and exported.").waitFor();
+    assert.equal(await prep.getByRole("link", { name: "Perform this set" }).count(), 0);
   } finally {
     await context.close();
   }

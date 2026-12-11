@@ -50,6 +50,14 @@ describe("POST /api/recommendations/agent", () => {
     expect(await (await post({ ...BODY, cached_only: true })).json()).toMatchObject({ cached: true });
   });
 
+  it("asks past picks already on screen instead of serving the cached answer again", async () => {
+    const shown: string[] = (await (await post(BODY)).json()).picks.map((p: { spotify_id: string }) => p.spotify_id);
+    const again = await (await post({ ...BODY, exclude: shown })).json();
+    expect(again.cached).toBeUndefined();
+    expect(again.picks.length).toBeGreaterThan(0);
+    expect(again.picks.filter((p: { spotify_id: string }) => shown.includes(p.spotify_id))).toEqual([]);
+  });
+
   it("pauses a visitor at the daily cap, counted by IP", async () => {
     vi.stubEnv("RECS_AGENT_VISITOR_DAILY_CAP", "1");
     await post(BODY);
@@ -60,5 +68,11 @@ describe("POST /api/recommendations/agent", () => {
 
   it("rejects a request without seeds", async () => {
     expect((await post({ seeds: [] })).status).toBe(400);
+  });
+
+  it("rejects a seed without a real Camelot key before spending a run", async () => {
+    vi.stubEnv("RECS_AGENT_VISITOR_DAILY_CAP", "1");
+    expect((await post({ ...BODY, seeds: [{ ...BODY.seeds[0], camelot: "unknown" }] })).status).toBe(400);
+    expect((await (await post(BODY)).json()).status).toBe("ok");
   });
 });

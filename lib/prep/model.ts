@@ -2,13 +2,15 @@
  * A gig's Prep state, stored in `gigs.prep` (jsonb, Phase 1's migration):
  * which hard transitions the DJ acknowledged, which tracks the last library
  * scan found, and the last export downloaded. Plus the tracks Prep looks
- * at: the gig's linked set when it has one, else its pool, merged so a set
- * track that's also in the pool keeps the pool's confidence and preview.
+ * at: the gig's linked set when it has one (none while it fails to load),
+ * else its pool, merged so a set track that's also in the pool keeps the
+ * pool's confidence and preview.
  * Pure; client and server.
  *
  * `PATCH /api/gigs/[id]` takes `{ prep: GigPrepPatch }` and merges it into
  * the stored value key by key (`mergePrep`), so the export dialog and the
- * checklist can save without overwriting each other.
+ * checklist can save without overwriting each other; acknowledgements go as
+ * `acknowledge` / `unacknowledge` deltas.
  *
  * Key exports: `GigPrep`, `gigPrepPatchSchema`,
  * `GigPrepPatch`, `readPrep`, `mergePrep`, `transitionKey`, `PrepTrack`,
@@ -38,11 +40,19 @@ const fields = {
 
 export type GigPrep = { [K in keyof typeof fields]: z.infer<(typeof fields)[K]> };
 
-/** A partial update; `PATCH /api/gigs/[id]` merges it key by key. */
-export const gigPrepPatchSchema = z.object(fields).partial().strict();
+/**
+ * A partial update; `PATCH /api/gigs/[id]` merges it key by key. `acknowledge`
+ * / `unacknowledge` add or remove transition keys on the stored list, so two
+ * quick acknowledgements can't overwrite each other the way two full lists would.
+ */
+export const gigPrepPatchSchema = z
+  .object({ ...fields, acknowledge: fields.acknowledged, unacknowledge: fields.acknowledged })
+  .partial()
+  .strict();
 export type GigPrepPatch = z.infer<typeof gigPrepPatchSchema>;
 
 const EMPTY_PREP: GigPrep = { acknowledged: [], owned: [], scanned: null, exported: null };
+const MAX_ACKNOWLEDGED = 300;
 
 /** A stored `gigs.prep` value; unreadable keys fall back to empty, never fail. */
 export function readPrep(value: unknown): GigPrep {
@@ -54,7 +64,14 @@ export function readPrep(value: unknown): GigPrep {
   return { acknowledged: read("acknowledged"), owned: read("owned"), scanned: read("scanned"), exported: read("exported") };
 }
 
-export const mergePrep = (current: unknown, patch: GigPrepPatch): GigPrep => ({ ...readPrep(current), ...patch });
+export function mergePrep(current: unknown, { acknowledge, unacknowledge, ...patch }: GigPrepPatch): GigPrep {
+  const merged = { ...readPrep(current), ...patch };
+  if (!acknowledge && !unacknowledge) return merged;
+  const drop = new Set(unacknowledge);
+  // The newest keys win when the list is full (an over-long list would read back as empty).
+  const acknowledged = [...new Set([...merged.acknowledged, ...(acknowledge ?? [])])].filter((key) => !drop.has(key)).slice(-MAX_ACKNOWLEDGED);
+  return { ...merged, acknowledged };
+}
 
 /** One transition, from the track before into the one after. */
 export const transitionKey = (from: Pick<Track, "spotify_id" | "artist" | "title" | "mix">, to: Pick<Track, "spotify_id" | "artist" | "title" | "mix">) =>
@@ -90,8 +107,14 @@ function fromSet(row: SetlistTrack): PrepTrack | null {
   return track ? { ...track, key: trackKey(track), poolRowId: null, inSet: true, inPool: false, previewProvider: null } : null;
 }
 
-/** The gig's Prep tracks from its linked set (null when none) and pool. */
-export function prepSubject(set: readonly SetlistTrack[] | null, pool: readonly PoolTrack[]): PrepSubject {
+/**
+ * The gig's Prep tracks from its linked set (null when none) and pool. A set
+ * that's linked but didn't load (`"failed"`) has no tracks to check: the
+ * pool doesn't stand in for it, or the checklist could read as ready for
+ * tracks that aren't in the set.
+ */
+export function prepSubject(set: readonly SetlistTrack[] | "failed" | null, pool: readonly PoolTrack[]): PrepSubject {
+  if (set === "failed") return { kind: "set", tracks: [], all: pool.map((row) => fromPool(row, false)) };
   const poolById = new Map(pool.filter((t) => t.spotify_id).map((t) => [t.spotify_id!, t]));
   const setTracks = (set ?? []).flatMap((row) => {
     const inPool = row.spotify_id ? poolById.get(row.spotify_id) : undefined;

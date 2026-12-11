@@ -38,5 +38,17 @@ describe("detectMixSegment", () => {
   it("ignores slashes that aren't joining titles", () => {
     expect(detectMixSegment({ name: "24/7", artist: "A" }).isMashup).toBe(false);
     expect(detectMixSegment({ name: "Love/Hate", artist: "AC/DC" }).isMashup).toBe(false);
+    expect(detectMixSegment({ name: "Song (feat. Big Voice / Other Voice)", artist: "A" }).isMashup).toBe(false);
+    expect(detectMixSegment({ name: "Song Title (Artist One/Artist Two Remix)", artist: "A" }).isMashup).toBe(false);
+  });
+
+  it("splits a mashup whose first part has an unbracketed feat. credit", () => {
+    expect(detectMixSegment({ name: "Ocean Drive feat. Mara Vey / Losing It - Mixed", artist: "A, B" })).toMatchObject({
+      isMashup: true,
+      originals: [
+        { title: "Ocean Drive", remixer: null },
+        { title: "Losing It", remixer: null },
+      ],
+    });
   });
 });

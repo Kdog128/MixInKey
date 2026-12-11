@@ -12,7 +12,7 @@
  * Key exports: `GuestTrack`, `GuestRequest`, `GuestKind`, `RequestStatus`,
  * `guestSubmitSchema`, `GuestSubmit`, `GuestSubmitInput`, `reactSchema`, `decideSchema`, `nowPlayingSchema`,
  * `REACTIONS`, `ReactionKind`, `ReactionCounts`, `EMPTY_COUNTS`,
- * `GuestView`, `REQUEST_COLUMNS`, `toGuestRequest`, `GUEST_NAME_MAX`, `MESSAGE_MAX`.
+ * `GuestView`, `REQUEST_COLUMNS`, `toGuestRequest`, `guestMediaUrl`, `GUEST_NAME_MAX`, `MESSAGE_MAX`.
  */
 import { z } from "zod";
 import { trackSnapshotSchema } from "@/lib/perform/model";
@@ -41,6 +41,31 @@ export const MESSAGE_MAX = 140;
 
 const text = (max: number) => z.string().trim().max(max);
 
+/** Hosts the guest search's artwork and previews come from: Spotify, iTunes, Deezer. */
+const MEDIA_HOSTS = ["scdn.co", "spotifycdn.com", "mzstatic.com", "itunes.apple.com", "dzcdn.net"];
+/** Mock mode's same-origin covers and previews. */
+const MOCK_MEDIA = /^\/api\/mock\/(artwork|audio)\/[\w.%-]+(\?[\w=&.-]*)?$/;
+
+/**
+ * A guest-sent artwork or preview URL the DJ's browser may load (the request
+ * queue shows it; party approve copies it into the pool): https on a known
+ * media host, or mock mode's own media. Anything else is dropped, so a guest
+ * can't make the DJ's browser fetch a URL of their choosing.
+ */
+export function guestMediaUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (MOCK_MEDIA.test(value)) return value;
+  try {
+    const url = new URL(value);
+    const known = MEDIA_HOSTS.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`));
+    return url.protocol === "https:" && !url.username && !url.password && known ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+const mediaUrl = z.string().max(2000).nullable().default(null).transform(guestMediaUrl);
+
 /** What a guest sends: the search result they picked, and optionally who they are and a word for the DJ. */
 export const guestSubmitSchema = z
   .object({
@@ -49,8 +74,8 @@ export const guestSubmitSchema = z
       name: text(300).min(1),
       artist: text(300).min(1),
       album: text(300).default(""),
-      image: z.string().max(2000).nullable().default(null),
-      preview_url: z.string().max(2000).nullable().default(null),
+      image: mediaUrl,
+      preview_url: mediaUrl,
       duration_ms: z.number().int().min(0).max(4 * 60 * 60_000).default(0),
       isrc: text(20).nullable().default(null),
       release_date: text(10).nullable().default(null),
@@ -80,7 +105,11 @@ export const MAX_TAPS_PER_SEND = 5;
 const tapCount = z.number().int().min(0).max(MAX_TAPS_PER_SEND).default(0);
 
 export const reactSchema = z
-  .object({ counts: z.object({ fire: tapCount, ice: tapCount, hands: tapCount }).strict() })
+  .object({
+    counts: z.object({ fire: tapCount, ice: tapCount, hands: tapCount }).strict(),
+    /** The track the taps were for, as the guest's page saw it; a batch for a track that has ended is dropped. */
+    position: z.number().int().min(0).max(999).nullable().optional(),
+  })
   .strict()
   .refine(({ counts }) => counts.fire + counts.ice + counts.hands > 0, "Tap at least once");
 
@@ -105,6 +134,8 @@ export interface GuestView {
   /** The set is running (requests) — reactions and "now playing" make sense. */
   live: boolean;
   now: { name: string; artist: string; image: string | null } | null;
+  /** Which track of the set is playing (its position) while live, also when the DJ hides its name: the page's tap totals are per track. */
+  position: number | null;
   /** This guest's own requests, newest first. */
   mine: { id: string; name: string; artist: string; status: GuestRequest["status"]; created_at: string }[];
 }
@@ -123,13 +154,13 @@ export function toGuestRequest(row: Record<string, unknown>): GuestRequest {
       name: String(row.title ?? track.name ?? ""),
       artist: String(row.artist ?? track.artist ?? ""),
       album: track.album ?? "",
-      image: track.image ?? null,
+      image: guestMediaUrl(track.image),
       bpm: track.bpm ?? null,
       original_bpm: track.original_bpm ?? track.bpm ?? null,
       musical_key: track.musical_key ?? null,
       camelot_label: track.camelot_label ?? null,
       duration_ms: track.duration_ms ?? 0,
-      preview_url: track.preview_url ?? null,
+      preview_url: guestMediaUrl(track.preview_url),
     },
     guest_name: (row.guest_name as string | null) ?? null,
     message: (row.message as string | null) ?? null,

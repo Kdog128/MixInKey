@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ddj400 } from "@/lib/midi/ddj-400.fixture";
+import { listenToInput, watchPorts } from "@/lib/midi/web-midi";
 import {
   DDJ_400,
   LEARN_CONTROLS,
@@ -8,6 +9,7 @@ import {
   describeBinding,
   emptyLearnedMapping,
   isCompleteMapping,
+  learnFrom,
   loadLearnedMapping,
   parseMidi,
   readControl,
@@ -30,6 +32,8 @@ import {
   describePerformEvent,
   initialSync,
   refresh,
+  remapSync,
+  restartSync,
   setNowPlaying,
   upNext,
   type PerformEvent,
@@ -93,6 +97,47 @@ describe("learn mode", () => {
     expect(bindingFromMessage("play", 1, up)).toBeNull();
     expect(bindingFromMessage("play", 1, down)).toEqual({ control: "play", deck: 1, kind: "note", channel: 2, number: 16 });
     expect(bindingFromMessage("fader", 2, parseMidi([0xb3, 0x07, 0x00])!)).not.toBeNull();
+  });
+
+  it("learns a whole note-based controller, press and release, without losing Load", () => {
+    // A generic controller: buttons are notes (press 127, release 0), faders and crossfader are CCs.
+    const deckChannel = { 1: 0, 2: 1 } as const;
+    const button = { play: 11, cue: 12, load: 70 } as const;
+    const fader = { 1: 19, 2: 20 } as const;
+    let mapping = emptyLearnedMapping("Generic");
+    let armed: number | null = 0;
+    const send = (frame: number[]) => {
+      if (armed == null) return;
+      const step = learnFrom(mapping, armed, parseMidi(frame)!);
+      if (step) ({ mapping, next: armed } = step);
+    };
+    for (const deck of [1, 2] as const) {
+      for (const control of ["play", "cue", "load"] as const) {
+        send([0x90 | deckChannel[deck], button[control], 0x7f]);
+        send([0x90 | deckChannel[deck], button[control], 0x00]);
+      }
+      send([0xb6, fader[deck], 0x50]);
+    }
+    send([0xb6, 31, 0x40]);
+    expect(armed).toBeNull();
+    expect(isCompleteMapping(mapping)).toBe(true);
+    expect(mapping.bindings.filter((b) => b.control === "load")).toEqual([
+      { control: "load", deck: 1, kind: "note", channel: 0, number: 70 },
+      { control: "load", deck: 2, kind: "note", channel: 1, number: 70 },
+    ]);
+    expect(mapping.bindings.find((b) => b.control === "fader" && b.deck === 1)).toMatchObject({ kind: "cc", number: 19 });
+  });
+
+  it("never binds a note release, whatever is armed", () => {
+    expect(bindingFromMessage("fader", 1, parseMidi([0x90, 70, 0x00])!)).toBeNull();
+    expect(bindingFromMessage("crossfader", null, parseMidi([0x80, 70, 0x40])!)).toBeNull();
+    expect(bindingFromMessage("fader", 1, parseMidi([0xb6, 19, 0x00])!)).not.toBeNull();
+  });
+
+  it("reads a learned note button as pressed at any velocity", () => {
+    const mapping = withBinding(emptyLearnedMapping("Pads"), { control: "play", deck: 1, kind: "note", channel: 0, number: 11 });
+    expect(readControl(mapping, parseMidi([0x90, 11, 40])!)).toEqual({ control: "play", deck: 1, pressed: true });
+    expect(readControl(mapping, parseMidi([0x90, 11, 0])!)).toEqual({ control: "play", deck: 1, pressed: false });
   });
 
   it("treats a CC button as pressed above half travel", () => {
@@ -284,6 +329,42 @@ describe("set sync", () => {
     expect(events.every((e) => e.source === "controller")).toBe(true);
   });
 
+  it("starts again from track 1 after a restart, with the faders where they are", () => {
+    const played = play([
+      [0, [...ddj400.crossfader(64), ...ddj400.fader(1, 127), ...ddj400.fader(2, 0)]],
+      [100, [...ddj400.load(1), ...ddj400.load(2), ...ddj400.play(1)]],
+      [1_000, [...ddj400.play(2), ...ddj400.fader(2, 127)]],
+      [2_000, [...ddj400.fader(1, 0), ...ddj400.play(1)]],
+    ]).sync;
+    expect(played.now).toBe(1);
+
+    const { sync, events } = play([[3_000, [...ddj400.load(1), ...ddj400.fader(1, 127), ...ddj400.play(1)]], [4_000, ddj400.fader(2, 0)]], restartSync(played));
+    expect(brief(events).filter(([type]) => type !== "transition_started" && type !== "transition_ended" && type !== "track_stopped")).toEqual([
+      ["track_loaded", 3_000, 1, 0, null],
+      ["track_started", 3_000, 1, 0, null],
+      ["now_playing_changed", 4_000, 1, 0, null],
+    ]);
+    expect(sync.now).toBe(0);
+  });
+
+  it("follows a loaded track to its new position when the running order changes", () => {
+    const loaded = play([
+      [0, [...ddj400.crossfader(64), ...ddj400.fader(1, 127), ...ddj400.fader(2, 0)]],
+      [100, [...ddj400.load(1), ...ddj400.load(2), ...ddj400.play(1)]],
+    ]).sync;
+    expect(loaded.deckTrack).toEqual({ 1: 0, 2: 1 });
+
+    // Swap: the track at 2 comes up next, so deck 2's track moves from 1 to 2.
+    const swapped = remapSync(loaded, (p) => [0, 2, 1][p] ?? null);
+    const { events } = play([[1_000, [...ddj400.play(2), ...ddj400.fader(2, 127)]], [2_000, ddj400.fader(1, 0)]], swapped);
+    expect(brief(events).filter(([type]) => type === "track_started" || type === "now_playing_changed")).toEqual([
+      ["track_started", 1_000, 2, 2, null],
+      ["now_playing_changed", 2_000, 2, 2, 0],
+    ]);
+    // A track that left the set (skipped) no longer names a position.
+    expect(remapSync(loaded, (p) => (p === 1 ? null : p)).deckTrack).toEqual({ 1: 0, 2: null });
+  });
+
   it("advances on a hard crossfader cut", () => {
     const { sync, events } = play([
       [0, [...ddj400.crossfader(0), ...ddj400.fader(1, 127), ...ddj400.fader(2, 127)]],
@@ -332,6 +413,25 @@ describe("set sync", () => {
     expect(upNext(sync, set)).toBe(2);
   });
 
+  it("after Start set, the first deck to come up plays the picked track", () => {
+    const picked = setNowPlaying(initialSync(), 0, 0).sync;
+    const { sync, events } = play(
+      [
+        [0, [...ddj400.crossfader(64), ...ddj400.fader(1, 0), ...ddj400.fader(2, 0)]],
+        [10, ddj400.play(1)],
+        [20, ddj400.fader(1, 127)],
+        [30_000, [...ddj400.play(2), ...ddj400.fader(2, 127), ...ddj400.fader(1, 0)]],
+      ],
+      picked
+    );
+    expect(brief(events).filter(([type]) => type === "track_started" || type === "now_playing_changed")).toEqual([
+      ["track_started", 20, 1, 0, null],
+      ["track_started", 30_000, 2, 1, null],
+      ["now_playing_changed", 30_000, 2, 1, 0],
+    ]);
+    expect(sync.now).toBe(1);
+  });
+
   it("re-reads confidence on refresh so an overrunning deck shows up", () => {
     const { sync } = play([
       [0, [...ddj400.crossfader(64), ...ddj400.fader(1, 127), ...ddj400.fader(2, 0), ...ddj400.load(1)]],
@@ -362,5 +462,59 @@ describe("set sync", () => {
     expect(describePerformEvent({ ...base, type: "track_started", position: null }, title)).toBe(
       "An unplanned track started on Deck 2"
     );
+  });
+});
+
+describe("Web MIDI connection lifecycle", () => {
+  const fakePort = () => {
+    const port = { addEventListener: vi.fn(), removeEventListener: vi.fn(), close: vi.fn(() => Promise.resolve(port)) };
+    return port;
+  };
+
+  it("stopping the last listener closes the port it opened", async () => {
+    vi.useFakeTimers();
+    try {
+      const port = fakePort();
+      const handle = () => undefined;
+      const stop = listenToInput(port as unknown as MIDIInput, handle);
+      expect(port.addEventListener).toHaveBeenCalledWith("midimessage", handle);
+      stop();
+      expect(port.removeEventListener).toHaveBeenCalledWith("midimessage", handle);
+      await vi.runAllTimersAsync();
+      expect(port.close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't close a port that's listened to again straight away (a remount)", async () => {
+    vi.useFakeTimers();
+    try {
+      const port = fakePort();
+      listenToInput(port as unknown as MIDIInput, () => undefined)();
+      const stopAgain = listenToInput(port as unknown as MIDIInput, () => undefined);
+      await vi.runAllTimersAsync();
+      expect(port.close).not.toHaveBeenCalled();
+      stopAgain();
+      await vi.runAllTimersAsync();
+      expect(port.close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stopping the device watcher detaches it, but never a newer one", () => {
+    const access = { onstatechange: null as null | (() => void) };
+    const refresh = () => undefined;
+    const stop = watchPorts(access as unknown as MIDIAccess, refresh);
+    expect(access.onstatechange).toBe(refresh);
+    stop();
+    expect(access.onstatechange).toBeNull();
+
+    const first = watchPorts(access as unknown as MIDIAccess, refresh);
+    const newer = () => undefined;
+    watchPorts(access as unknown as MIDIAccess, newer);
+    first();
+    expect(access.onstatechange).toBe(newer);
   });
 });

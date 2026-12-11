@@ -14,7 +14,8 @@
  * Key exports: `Db`, `DigError`, `fail`, `loadGig`, `loadDigView`, `digSummaries`,
  * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
  * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
- * `saveTaste`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
+ * `saveTaste`, `LearnedProfile`, `readLearnedProfile`, `updateLearned`,
+ * `resetLearned`, `ReactionChange`, `saveReactionAtomically`, `inTurn`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
  * `TRACK_SELECT`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -28,7 +29,7 @@ import {
   type DigView,
   type PoolTrack,
 } from "@/lib/dig/model";
-import { emptyLearned, readAnswers, readLearned, type LearnedSignals, type QuizAnswers } from "@/lib/dig/taste";
+import { emptyLearned, readAnswers, readLearned, readOverflow, type LearnedSignals, type Learning, type QuizAnswers } from "@/lib/dig/taste";
 
 export type Db = Pick<SupabaseClient, "from" | "rpc">;
 type Row = Record<string, unknown>;
@@ -137,19 +138,15 @@ export async function gigReactions(db: Db, clientId: string, gigId: string): Pro
 
 /** The latest dig/redig run and the latest refill run of a gig. */
 export async function latestRuns(db: Db, clientId: string, gigId: string): Promise<{ research: Row | null; refill: Row | null }> {
-  const { data, error } = await db
-    .from("research_runs")
-    .select(RUN_COLUMNS)
-    .eq("gig_id", gigId)
-    .eq("client_id", clientId)
-    .order("created_at", { ascending: false })
-    .limit(20);
-  if (error) fail(error, "load runs");
-  const rows = (data ?? []) as Row[];
-  return {
-    research: rows.find((row) => row.kind !== "refill") ?? null,
-    refill: rows.find((row) => row.kind === "refill") ?? null,
+  // Two lookups, not one window over both kinds: a busy bench queues many refills, and they mustn't push the dig out of view.
+  const latest = async (refills: boolean) => {
+    const query = db.from("research_runs").select(RUN_COLUMNS).eq("gig_id", gigId).eq("client_id", clientId);
+    const { data, error } = await (refills ? query.eq("kind", "refill") : query.neq("kind", "refill")).order("created_at", { ascending: false }).limit(1);
+    if (error) fail(error, "load runs");
+    return ((data ?? []) as Row[])[0] ?? null;
   };
+  const [research, refill] = await Promise.all([latest(false), latest(true)]);
+  return { research, refill };
 }
 
 export async function getRun(db: Db, clientId: string, runId: string): Promise<Row> {
@@ -210,6 +207,139 @@ export async function getTaste(db: Db, clientId: string): Promise<TasteProfile> 
     learned: data ? readLearned(row.learned) : emptyLearned(),
     quiz_completed_at: typeof row.quiz_completed_at === "string" ? row.quiz_completed_at : null,
   };
+}
+
+/** Tries at a learned-taste change before giving up on a visitor whose taste keeps changing underneath. */
+const LEARN_ATTEMPTS = 5;
+
+/** The learned part of a taste profile, as read for a change to it. */
+export interface LearnedProfile extends Learning {
+  /** When learned taste was last reset (`learned_reset_at`): reactions learned under an earlier value no longer count. */
+  resetAt: string | null;
+  /** `updated_at`, for a compare-and-swap; null when there's no profile yet. */
+  updatedAt: string | null;
+  /** Whether the profile has `learned_overflow` (the recs migration); without it, only the capped scores are kept. */
+  tracked: boolean;
+}
+
+/** A `taste_profiles` row (`*`) as a `LearnedProfile`. */
+export function readLearnedProfile(row: Row | null): LearnedProfile {
+  return {
+    learned: row ? readLearned(row.learned) : emptyLearned(),
+    overflow: readOverflow(row?.learned_overflow),
+    resetAt: typeof row?.learned_reset_at === "string" ? row.learned_reset_at : null,
+    updatedAt: typeof row?.updated_at === "string" ? row.updated_at : null,
+    tracked: row != null && "learned_overflow" in row,
+  };
+}
+
+/**
+ * `change` applied to the visitor's learned taste (and what the cap holds
+ * back) as a compare-and-swap on `updated_at` (the trigger's column). If
+ * another write lands between the read and the write (What's Next's
+ * `recs_record_reaction`, a 🔥 in another tab), it reads again and re-applies
+ * the change, so neither is lost.
+ */
+export async function updateLearned(db: Db, clientId: string, change: (profile: LearnedProfile) => Learning): Promise<LearnedSignals> {
+  let tracked = true;
+  for (let attempt = 0; attempt < LEARN_ATTEMPTS; attempt++) {
+    const read = await db.from("taste_profiles").select("*").eq("client_id", clientId).maybeSingle();
+    if (read.error) fail(read.error, "load taste");
+    const row = read.data as Row | null;
+    const profile = readLearnedProfile(row);
+    const { learned, overflow } = change(profile);
+    // No profile yet: whether it can keep the overflow shows when it's created.
+    const keeps = row ? profile.tracked : tracked;
+    const values = { learned, ...(keeps ? { learned_overflow: overflow } : {}) };
+    const write = row
+      ? await db.from("taste_profiles").update(values).eq("client_id", clientId).eq("updated_at", row.updated_at).select("client_id")
+      : await db.from("taste_profiles").insert({ client_id: clientId, ...values }).select("client_id");
+    if (!write.error && (write.data ?? []).length > 0) return learned;
+    if (write.error && !row && keeps && isMissingSchemaError(write.error)) {
+      tracked = false;
+      continue;
+    }
+    // No row matched, or another request created the profile first: the taste moved on.
+    if (write.error && write.error.code !== "23505") fail(write.error, "save taste");
+  }
+  throw new Error("save taste: it kept changing; try again");
+}
+
+/**
+ * Clears learned taste (quiz answers stay), and with the recs migration, what
+ * the cap held back too, with a new `learned_reset_at`. Each reaction notes the
+ * value it was learned under, so one learned before this (even a moment before,
+ * mid-request) no longer counts, and taking it back takes nothing.
+ */
+export async function resetLearned(db: Db, clientId: string): Promise<TasteProfile> {
+  const reset = { client_id: clientId, learned: emptyLearned(), learned_overflow: { artists: {}, styles: {} }, learned_reset_at: new Date().toISOString() };
+  const { error } = await db.from("taste_profiles").upsert(reset, { onConflict: "client_id" });
+  if (error && !isMissingSchemaError(error)) fail(error, "save taste");
+  return error ? saveTaste(db, clientId, { learned: emptyLearned() }) : getTaste(db, clientId);
+}
+
+/** The reaction change `recs_record_reaction` saves: What's Next's (context `recs`) or Dig's (`dig`, in a gig). */
+export interface ReactionChange {
+  context: "recs" | "dig";
+  gigId: string | null;
+  spotifyId: string;
+  /** The reactions that stand: recs 🔥/🧊, Dig 🔥/👍. */
+  kinds: readonly string[];
+  /** Ids of the track's standing reactions the change was worked out from; the change replaces them. */
+  standing: unknown[];
+  /** The new reaction (`reaction`, `track_key`, `title`, `artist`, `track`), or null to take it back. */
+  row: Row | null;
+  /** The learned taste after it, or null to leave the taste alone. */
+  learning: Learning | null;
+  /** `updated_at` of the taste it was worked out from; null when there was no profile. */
+  tasteUpdatedAt: string | null;
+}
+
+/**
+ * Saves `change` in one transaction (`recs_record_reaction`): the old rows
+ * out, the new one in and the learned taste, all or nothing, and only if the
+ * rows and taste it was worked out from are still current. False when they
+ * aren't (a double tap, another tab or server), so the caller works it out
+ * again; null when the function isn't in the database yet.
+ */
+export async function saveReactionAtomically(db: Db, clientId: string, change: ReactionChange): Promise<boolean | null> {
+  const saved = await db.rpc("recs_record_reaction", {
+    p_client_id: clientId,
+    p_context: change.context,
+    p_gig_id: change.gigId,
+    p_spotify_id: change.spotifyId,
+    p_kinds: change.kinds,
+    p_standing: change.standing,
+    p_row: change.row,
+    p_learned: change.learning?.learned ?? null,
+    p_overflow: change.learning?.overflow ?? null,
+    p_taste_updated_at: change.tasteUpdatedAt,
+  });
+  if (!saved.error) return saved.data === true;
+  if (!isMissingSchemaError(saved.error)) fail(saved.error, "save reaction");
+  warnMissingSchemaOnce("reactions", saved.error);
+  return null;
+}
+
+/** Each database client's queues, per visitor: one client per server process (`createSupabaseServerClient`). */
+const turns = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+/**
+ * `work` once every earlier `work` for `clientId` on `db` has finished: a
+ * visitor's reaction changes run one at a time per server (one database
+ * client per process). Across servers, only `recs_record_reaction` keeps them
+ * apart; this covers the step-by-step saves of a database without it.
+ */
+export function inTurn<T>(db: Db, clientId: string, work: () => Promise<T>): Promise<T> {
+  const queues = turns.get(db) ?? new Map<string, Promise<unknown>>();
+  turns.set(db, queues);
+  const run = (queues.get(clientId) ?? Promise.resolve()).then(work);
+  const done = run.catch(() => {});
+  queues.set(clientId, done);
+  void done.then(() => {
+    if (queues.get(clientId) === done) queues.delete(clientId);
+  });
+  return run;
 }
 
 export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answers: QuizAnswers; learned: LearnedSignals; quiz_completed_at: string | null }>): Promise<TasteProfile> {

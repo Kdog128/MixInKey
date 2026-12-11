@@ -8,7 +8,7 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | --- | --- | --- | --- |
 | `model.ts` | both | API shapes (`DigView`, `PoolTrack`, `BenchTrack`, `ResearchRunView`), row mapping, sizes | `POOL_SIZE`, `BENCH_TARGET`, `BENCH_MIN`, `POLL_MS`, `toDigTrack`, `toRunView`, `trackLine` |
 | `copy.ts` | both | Error codes (status + "research is paused" copy) and Krate-voice toasts | `DIG_ERRORS`, `digError`, `TOASTS` |
-| `brief.ts` | both | Brief settings schema (Krate's + popularity + wanted tracks), chips, example briefs, auto-title, summary | `briefSettingsSchema`, `EXAMPLE_BRIEFS`, `autoTitle`, `settingsSummary` |
+| `brief.ts` | both | Brief settings schema (Krate's + popularity + wanted tracks), chips, example briefs, auto-title, summary, the wanted-track search's Enter guard | `briefSettingsSchema`, `EXAMPLE_BRIEFS`, `autoTitle`, `settingsSummary`, `cancelsBriefSubmit` |
 | `taste.ts` | both | Krate's 10 quiz questions, learned signals, prompt lines, ranking weights, fingerprint | `QUIZ`, `learnFromReaction`, `tasteFragments`, `tasteWeights`, `learnedView`, `tasteBody` |
 | `vibe.ts` | both | Seed-one-track flow: 6 emoji questions → brief + settings | `VIBE_QUESTIONS`, `vibeBrief` |
 | `sort.ts` | both | The pool's four orders | `sortPool`, `POOL_SORTS` |
@@ -19,16 +19,17 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `perplexity.ts` | server | Perplexity client (Chat Completions or Agent API), timeouts, 429 backoff, typed errors | `searchPerplexity`, `PerplexityError`, `hasPerplexityKey` |
 | `verify.ts` | server | Spotify → ReccoBeats → BPM/key pipeline → Deezer preview → confidence, per candidate | `verifyCandidates`, `recommendationRow` |
 | `research.ts` | server | Durable runs: start a dig/re-dig, one worker step (dispatches refills) | `startResearch`, `stepRun`, `isStalled` |
-| `job.ts` | server | The worker's machinery: claimed-run state with lease-checked saves, verification into pool/bench, searches with heartbeats, mock pacing | `Job`, `verifyFromCursor`, `runSearches` |
+| `job.ts` | server | The worker's machinery: claimed-run state with lease-checked saves, verification into pool/bench, searches with heartbeats (saved on the run, then checked against the caps, before they're paid for), mock pacing | `Job`, `verifyFromCursor`, `runSearches`, `CapReached` |
 | `refill.ts` | server | Bench refills: recommendation engine → leftovers → one small search; pool top-up | `queueRefill`, `stepRefill` |
 | `pool.ts` | server | Reactions, lock, promote, reorder/sort | `reactToTrack`, `setLocked`, `promoteFromBench`, `reorderPool` |
-| `bench.ts` | server | Pool stays at 50, bench stays ranked | `topUpPool`, `rankBench` |
-| `caps.ts` | server | Daily caps, `GET /api/dig/status`, brief cache | `digStatus`, `checkCaps`, `briefHash`, `findCachedRun` |
+| `bench.ts` | server | Pool stays at 50, bench stays ranked; reorders write positions only, in one statement (`dig_renumber`) | `topUpPool`, `rankBench`, `renumber` |
+| `caps.ts` | server | Daily caps (checked when a dig starts, and again with the run counted just before it searches), `GET /api/dig/status`, brief cache | `digStatus`, `checkCaps`, `overCaps`, `briefHash`, `findCachedRun` |
 | `store.ts` | server | Data access, always scoped by client_id; `needs_migration` errors | `loadDigView`, `getTaste`, `claimRun`, `digSummaries` |
 | `schedule.ts`, `http.ts` | server | `after()` + self-fetch between steps; route plumbing | `runInBackground`, `requestNextStep`, `withDigDb`, `digForGigPage` |
-| `text.ts` | both | Text folding for dedupe and signals | `foldText` |
+| `text.ts` | both | Text folding for dedupe, signals, the brief cache key and the library match (letters of every script kept) | `foldText` |
 | `client.ts` | browser | The Dig API from the UI (`visitorFetch`); failures throw `DigApiError` with `code`, `paused` and the route's `toast` | `fetchGigDig`, `startResearch`, `reactToTrack`, `lockTrack`, `promoteTrack`, `reorderPool`, `sortPool`, `fetchDigStatus`, `fetchTaste`, `saveTaste`, `resetTaste` |
 | `view.ts` | both | What the UI derives from the API shapes: status line, counters, skeleton rows, gig meta line, reaction copy, confidence/preview labels, optimistic reorder | `REACTIONS`, `researchStatus`, `countsLine`, `checkedCount`, `skeletonRows`, `gigMetaLine`, `moveItem` |
+| `advance.ts` | browser | One pending advance at a time for the quiz and seed-track questions: a double-click can't skip a question, Back/Clear/leaving cancel it | `advancer` |
 
 Outside this folder: `lib/recs-client.ts` (the recommendation-engine adapter), `lib/mix-badges.ts` (multi-factor transition badges), `lib/popularity.ts` (the popularity slider's filter for search and Recommendations), the Perplexity mock (`lib/mock/providers/perplexity.ts`) and the demo pool seed (`lib/mock/db/seed-dig.ts`).
 
@@ -47,7 +48,7 @@ Shared pieces other screens can use: `components/ui/toast.tsx` (`toast()` + `<To
 
 1. **Start** (`POST /api/gigs/[id]/research`): a dig when the pool is empty, a re-dig (keeps 🔒 and 🔥) otherwise. The run's `input` snapshots the brief, settings, taste lines, and what not to suggest. An identical brief inside the cache TTL reuses earlier candidates (no spend); otherwise the key and the caps are checked and a `research_runs` row is queued.
 2. **Search** (first step): three Perplexity searches in parallel — *edits and remixes of well-known tracks*, *underground picks that fit*, *era and throwback picks* — each asking for structured JSON (artist, title, mix, label, year, BPM and key as a cited page states them, sources, why it fits, energy, wildcard). The popularity value moves 15–35 of the 75 candidates between the edits and underground angles and changes the wording. One failing search is logged and the others carry on; all three failing fails the run with its code. Candidates are deduped, wanted tracks put first, the rest ordered by Dig's preferences, and saved on the run.
-3. **Verify** (next steps, 8 at a time, 4 in flight; every step verifies at least one chunk, so a step that starts late still moves the cursor): Spotify search (id, artwork, popularity, ISRC; no match → rejected), one ReccoBeats call per chunk (energy, danceability, a second reading), `fetchTrackAudioAnalysis` (providers → `tracks_cache`, 12 s timeout: a slow provider degrades the track, it doesn't stop the run), a Deezer preview, then confidence. Each verified track is written at once — to the pool until 50 (at most 5 wildcards), then to the bench — with a log line naming which sources agreed.
+3. **Verify** (next steps, 8 at a time, 4 in flight; every step verifies at least one chunk, so a step that starts late still moves the cursor): Spotify search (id, artwork, popularity, ISRC; no match → rejected), one ReccoBeats call per chunk (energy, danceability, a second reading), `fetchTrackAudioAnalysis` (providers → `tracks_cache`, 12 s timeout: a slow provider degrades the track, it doesn't stop the run), a Deezer preview, then confidence. Each verified track is written at once — to the pool until 50 (at most 5 wildcards), then to the bench — with a log line naming which sources agreed. A re-dig clears the old pool (all but the tracks locked or 🔥 at that moment) and the bench just before its first verified track is written, so a re-dig that verifies nothing leaves the gig as it was. A step that saved progress resets the run's `attempts` to 1; six claims in a row that get nowhere fail the run.
 4. **Finish**: bench ranked; "Pool ready". No verified track → failed with `nothing_verified` ("Nothing verified. Check the research log, then re-dig."). A short bench queues a refill.
 
 **Refills** (after 🔥, or when the bench drops below 8): the recommendation engine seeded by 🔥/locked tracks (via `lib/recs-client.ts`), minus 🧊 artists and anything already in the gig, ranked by Dig; then unverified leftovers from the last dig; then — only if still short and research isn't paused — one small Perplexity search (counts against the caps). The pool is topped back up to 50 from the bench. Nothing found → `bench_stuck` ("Bench couldn't refill …").
@@ -97,7 +98,7 @@ ReccoBeats' audio features carry energy and danceability (0–1); `lib/reccobeat
 
 ## Database
 
-Phase 1's tables plus `supabase/migrations/20261209030500_dig_research_state.sql` (add-only: `research_runs.candidates`, `cursor`, `searches`, `cached_from`, two indexes). Until they're applied every Dig route answers 503 `needs_migration` (logged once), `GET /api/gigs/[id]` returns the gig with `dig: null` + `dig_error`, `GET /api/gigs` returns `dig: null` per gig, and `GET /api/dig/status` reports `paused` with `needs_migration`. Nothing else in the app depends on them.
+Phase 1's tables plus `supabase/migrations/20261209030500_dig_research_state.sql` (add-only: `research_runs.candidates`, `cursor`, `searches`, `cached_from`, two indexes). Until they're applied every Dig route answers 503 `needs_migration` (logged once), `GET /api/gigs/[id]` returns the gig with `dig: null` + `dig_error`, `GET /api/gigs` returns `dig: null` per gig, and `GET /api/dig/status` reports `paused` with `needs_migration`. Nothing else in the app depends on them. `20261210000000_dig_renumber.sql` adds `dig_renumber`, which reorders a pool or bench in one statement; until it's applied, `renumber` falls back to one update per moved row (logged once).
 
 ## Tests
 

@@ -10,8 +10,8 @@
  *
  * Used by `components/energy-arc.tsx` and `components/energy-arc/*`. Key
  * exports: `computeYAxisRange`, `bpmTicks`, `arcSlotWidth`, `nodeX`, `yAt`,
- * `bpmFromY`, `scrollToReveal`, `bezierPath`, `PX_PER_TRACK`,
- * `ARC_PAD_Y`, `BPM_AXIS_PADDING`, `MIN_BPM_AXIS_SPAN`.
+ * `bpmFromY`, `scrollToReveal`, `bezierPath`, `focusTarget`, `stepFocus`,
+ * `PX_PER_TRACK`, `ARC_PAD_Y`, `BPM_AXIS_PADDING`, `MIN_BPM_AXIS_SPAN`.
  */
 
 /** BPM of headroom below the slowest and above the fastest track. */
@@ -125,4 +125,20 @@ export function scrollToReveal(opts: {
 export function bezierPath(x1: number, y1: number, x2: number, y2: number, tension = 0.45): string {
   const dx = (x2 - x1) * tension;
   return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+}
+
+/**
+ * The node keyboard focus rests on, among the drawn ones (`drawn`: track
+ * indexes in order; a track without a BPM has no node): `wanted` when it's
+ * drawn, else the nearest drawn node; null when nothing is drawn.
+ */
+export function focusTarget(drawn: readonly number[], wanted: number): number | null {
+  if (drawn.length === 0) return null;
+  return drawn.reduce((best, index) => (Math.abs(index - wanted) < Math.abs(best - wanted) ? index : best));
+}
+
+/** The next drawn node from `from` in `step`'s direction (arrow keys), or `from` at either end. */
+export function stepFocus(drawn: readonly number[], from: number, step: 1 | -1): number {
+  const next = step > 0 ? drawn.find((index) => index > from) : drawn.findLast((index) => index < from);
+  return next ?? from;
 }

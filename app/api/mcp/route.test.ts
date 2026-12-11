@@ -48,6 +48,14 @@ describe("MCP server at /api/mcp", () => {
     expect((await rpc("tools/list", {}, "wrong")).status).toBe(401);
   });
 
+  it("refuses the token with anything after it, which would skip the rate limits", async () => {
+    vi.stubEnv("MCP_RATE_PER_MINUTE", "1");
+    expect((await rpc("tools/list", {}, `${token} extra`)).status).toBe(401);
+    expect((await rpc("tools/list", {}, `${token} extra`)).status).toBe(401);
+    expect((await rpc("tools/list")).status).toBe(200);
+    expect((await rpc("tools/list")).status).toBe(429);
+  });
+
   it("is off when MCP_TOKEN isn't set", async () => {
     vi.stubEnv("MCP_TOKEN", "");
     expect((await rpc("tools/list")).status).toBe(503);
@@ -98,6 +106,13 @@ describe("MCP server at /api/mcp", () => {
       ],
     });
     expect(payload.results.map((r: { compatible: boolean }) => r.compatible)).toEqual([true, false]);
+  });
+
+  it("refuses a token sent with extra fields, so the limits and the auth check see the same token", async () => {
+    vi.stubEnv("MCP_RATE_PER_MINUTE", "1");
+    expect((await rpc("tools/list")).status).toBe(200);
+    expect((await rpc("tools/list", {}, `${token} extra`)).status).toBe(401);
+    expect((await rpc("tools/list")).status).toBe(429);
   });
 
   it("rate-limits each token per minute", async () => {

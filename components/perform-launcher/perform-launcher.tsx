@@ -8,7 +8,7 @@ import { SetPicker, type SavedSetOption } from "@/components/perform-launcher/se
 import { fetchGigs } from "@/lib/gigs/client";
 import { localIsoDate, splitGigsByDate, type Gig } from "@/lib/gigs/model";
 import { performHref, performPickKey, type LaunchMode, type PerformPick } from "@/lib/perform-pick";
-import { getSetlistGig, normalizeSetlistTrack, parseSetlistTracks, SETLIST_STORAGE_KEY, type SetlistTrack } from "@/lib/setlist";
+import { getSetlistGig, normalizeSetlistTrack, parseSetlistTracks, readStoredSetlistRaw, type SetlistTrack } from "@/lib/setlist";
 import { visitorFetch } from "@/lib/visitor-id";
 import { PAGE_CONTENT_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ function subscribeToStorage(onChange: () => void) {
 
 /** The Set Planner's working set, kept current across tabs; null until the browser has read it. */
 function useWorkingSet(): SetlistTrack[] | null {
-  const raw = useSyncExternalStore(subscribeToStorage, () => localStorage.getItem(SETLIST_STORAGE_KEY), () => undefined);
+  const raw = useSyncExternalStore(subscribeToStorage, readStoredSetlistRaw, () => undefined);
   return useMemo(() => (raw === undefined ? null : parseSetlistTracks(raw)), [raw]);
 }
 

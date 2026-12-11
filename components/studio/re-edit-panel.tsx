@@ -5,7 +5,7 @@ import { useState } from "react";
 import { STUDIO_BUTTON_CLASS } from "@/components/studio/mashup-editor";
 import { arrange, arrangedBars, describeEdit, radioToExtended, rollIntoDrop, type EditOp } from "@/lib/studio/edits";
 import { barSeconds } from "@/lib/studio/grid";
-import { exportFileName } from "@/lib/studio/naming";
+import { exportFileName, minutesSeconds } from "@/lib/studio/naming";
 import { downloadWav, renderEdit } from "@/lib/studio/render";
 import type { Preview } from "@/lib/studio/use-preview";
 import type { StudioTrack } from "@/lib/studio/use-studio-track";
@@ -22,7 +22,6 @@ export interface EditDeck {
 }
 
 const DRUMS_COLOR = "#f59e0b";
-const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 /** Re-edit one deck: extend intro/outro, drum-only intro, radio → extended, cut a breakdown, roll into the drop, echo out. */
 export function ReEditPanel({
@@ -218,7 +217,7 @@ export function ReEditPanel({
           })}
         </div>
         <p className="font-mono text-[11px] text-muted-foreground">
-          {analysis.bars} → {total} bars · {formatTime(analysis.bars * bar)} → {formatTime(total * bar)}
+          {analysis.bars} → {total} bars · {minutesSeconds(analysis.bars * bar)} → {minutesSeconds(total * bar)}
         </p>
       </div>
 

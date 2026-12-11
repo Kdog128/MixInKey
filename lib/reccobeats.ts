@@ -5,12 +5,17 @@
  *   passed through for Dig's pool cards, and instrumentalness for the
  *   mashup finder)
  * - Track metadata: GET https://api.reccobeats.com/v1/track?ids={spotifyIds}
+ *
+ * Both take at most 40 ids per request; `fetchReccoBeatsBySpotifyIds` splits
+ * longer lists into batches.
  */
 import { getCamelotKey, type CamelotKey } from "@/lib/camelot";
 import type { AudioAnalysis } from "@/lib/audio-analysis";
 
 const AUDIO_FEATURES_URL = "https://api.reccobeats.com/v1/audio-features";
 const TRACK_URL = "https://api.reccobeats.com/v1/track";
+/** ReccoBeats rejects requests with more ids than this. */
+const MAX_IDS_PER_REQUEST = 40;
 
 interface ReccoBeatsFeature {
   id?: string;
@@ -137,6 +142,12 @@ export async function fetchReccoBeatsBySpotifyIds(
   const result = new Map<string, ReccoBeatsTrackData>();
   const uniqueIds = [...new Set(spotifyIds.map((id) => id.trim()).filter(Boolean))];
   if (uniqueIds.length === 0) return result;
+  if (uniqueIds.length > MAX_IDS_PER_REQUEST) {
+    const batches: string[][] = [];
+    for (let i = 0; i < uniqueIds.length; i += MAX_IDS_PER_REQUEST) batches.push(uniqueIds.slice(i, i + MAX_IDS_PER_REQUEST));
+    const results = await Promise.all(batches.map((batch) => fetchReccoBeatsBySpotifyIds(batch)));
+    return new Map(results.flatMap((batch) => [...batch]));
+  }
 
   for (const id of uniqueIds) {
     result.set(id, emptyTrackData());

@@ -3,8 +3,9 @@
 /**
  * Recommended Next on the Set Planner: one track to play after the last track
  * of the set, from the recommendation engine (`lib/recs/`, the same one behind
- * What's Next) with every track in the set excluded. The dice steps through
- * the engine's picks, then asks for more (`widen`, excluding every pick shown).
+ * What's Next) with every track in the set left out, in any release. The dice
+ * steps through the engine's picks, then asks for more (`widen`, excluding
+ * every pick shown).
  *
  * Key exports: `SetlistRecommendedNext`.
  */
@@ -21,8 +22,13 @@ import { cn } from "@/lib/utils";
 /** Energy Arc drags change the last track's BPM every frame: wait for the set to settle. */
 const REQUEST_DEBOUNCE_MS = 300;
 
+type SetSoFar = Array<Pick<SetlistTrack, "spotify_id" | "name" | "artist">>;
+
 interface NextTrackRequest {
   track2: NextTrackSeed;
+  /** Every track in the set: never suggested again, in any release. */
+  set_so_far: SetSoFar;
+  /** Picks already shown, on a re-roll. */
   exclude_spotify_ids: string[];
   widen?: boolean;
 }
@@ -45,19 +51,21 @@ function lastTrackCamelot(track: SetlistTrack): string | null {
 
 interface SetlistRecommendedNextProps {
   lastTrack: SetlistTrack;
-  excludeIds: string[];
+  /** The whole set, which picks never repeat. */
+  setTracks: SetSoFar;
   onAdd: (track: NextTrackPick) => void;
   adding?: boolean;
 }
 
 export function SetlistRecommendedNext({
   lastTrack,
-  excludeIds,
+  setTracks,
   onAdd,
   adding = false,
 }: SetlistRecommendedNextProps) {
-  const [loading, setLoading] = useState(true);
-  const [result, setResult] = useState<NextTrackOutcome | null>(null);
+  const [fetching, setFetching] = useState(false);
+  /** The engine's answer and the request it answers: picks for an older set or BPM are never shown. */
+  const [loaded, setLoaded] = useState<{ request: NextTrackRequest; result: NextTrackOutcome | null } | null>(null);
   const [index, setIndex] = useState(0);
   /** Every pick shown for this set, so re-rolls bring new ones. */
   const seenRef = useRef(new Set<string>());
@@ -65,38 +73,42 @@ export function SetlistRecommendedNext({
 
   const camelot = lastTrackCamelot(lastTrack);
   const { spotify_id, name, artist, album, bpm } = lastTrack;
-  const excludeKey = useMemo(() => [...excludeIds].sort().join(","), [excludeIds]);
+  // A stable key, so reordering the set (or a new array of the same tracks) doesn't refetch.
+  const setKey = useMemo(
+    () => JSON.stringify(setTracks.map(({ spotify_id, name, artist }) => ({ spotify_id, name, artist })).sort((a, b) => a.spotify_id.localeCompare(b.spotify_id))),
+    [setTracks]
+  );
   const request = useMemo<NextTrackRequest | null>(
     () =>
       spotify_id && camelot && bpm != null
-        ? {
-            track2: { spotify_id, camelot, bpm, name, artist, album },
-            exclude_spotify_ids: excludeKey ? excludeKey.split(",") : [],
-          }
+        ? { track2: { spotify_id, camelot, bpm, name, artist, album }, set_so_far: JSON.parse(setKey) as SetSoFar, exclude_spotify_ids: [] }
         : null,
-    [spotify_id, camelot, bpm, name, artist, album, excludeKey]
+    [spotify_id, camelot, bpm, name, artist, album, setKey]
   );
 
-  /** Shows what `fetchPicks` returns, unless a newer load has started since. */
-  const load = useCallback(async (fetchPicks: () => Promise<NextTrackOutcome>) => {
+  /** Shows what `fetchPicks` returns for `forRequest`, unless a newer load has started since. */
+  const load = useCallback(async (forRequest: NextTrackRequest, fetchPicks: () => Promise<NextTrackOutcome>) => {
     const id = ++loadIdRef.current;
-    setLoading(true);
+    setFetching(true);
     const next = await fetchPicks().catch(() => null);
     if (id !== loadIdRef.current) return;
     for (const track of next?.tracks ?? []) seenRef.current.add(track.spotify_id);
-    setResult(next);
+    setLoaded({ request: forRequest, result: next });
     setIndex(0);
-    setLoading(false);
+    setFetching(false);
   }, []);
 
   useEffect(() => {
     seenRef.current = new Set();
     loadIdRef.current++; // picks for the previous set are stale
     if (!request) return;
-    const timer = setTimeout(() => void load(() => fetchNextTracks(request)), REQUEST_DEBOUNCE_MS);
+    const timer = setTimeout(() => void load(request, () => fetchNextTracks(request)), REQUEST_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [request, load]);
 
+  // From the moment the set or BPM changes, through the debounce and the request, show loading.
+  const loading = fetching || loaded?.request !== request;
+  const result = loaded?.result ?? null;
   const picks = result?.tracks ?? [];
   const suggestion = picks[index] ?? null;
   const emptyMessage = result
@@ -109,8 +121,10 @@ export function SetlistRecommendedNext({
       return;
     }
     if (!request) return;
-    void load(async () => {
-      const shown = [...seenRef.current];
+    void load(request, async () => {
+      // The set this re-roll is for: a later set gets a new one, which a late answer mustn't clear.
+      const seen = seenRef.current;
+      const shown = [...seen];
       const widened = { ...request, widen: true };
       const next = await fetchNextTracks({
         ...widened,
@@ -118,7 +132,7 @@ export function SetlistRecommendedNext({
       });
       if (next.tracks.length > 0 || shown.length === 0) return next;
       // Every verified pick has been shown: start the cycle again.
-      seenRef.current.clear();
+      seen.clear();
       return fetchNextTracks(widened);
     });
   }
@@ -174,7 +188,7 @@ export function SetlistRecommendedNext({
         <CompatibleTrackRow
           track={suggestion}
           from={lastTrack}
-          detail={<NextTrackEvidence reason={suggestion.reason} source={suggestion.source} links={suggestion.links} />}
+          detail={<NextTrackEvidence reason={suggestion.reason} source={suggestion.source} sources={suggestion.sources} links={suggestion.links} />}
           actions={
             <button
               type="button"

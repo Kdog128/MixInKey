@@ -84,7 +84,8 @@ export function FitRecommendations({
             After #{tracks.length} {last.name} · Perfect Match first · from {pool.length + bench.length > 0 ? "the gig's bench and pool and " : ""}the recs engine
           </p>
         </div>
-        <PopularitySlider value={popularity} onChange={setPopularity} clearable className="w-full sm:w-64" />
+        {/* Nothing here has a popularity to filter on: a slider would do nothing while looking like it did. */}
+        {filtered.available && <PopularitySlider value={popularity} onChange={setPopularity} clearable className="w-full sm:w-64" />}
       </div>
       {!last.bpm || !last.camelot_label ? (
         <p className="py-3 text-xs text-muted-foreground">The last track needs a BPM and key before anything can be matched to it.</p>

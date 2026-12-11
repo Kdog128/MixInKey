@@ -4,29 +4,21 @@
  * The guest pages' link to MixInKey (React): this phone's random device id
  * (`x-guest-device`, only ever hashed on the server, so one guest's limits
  * aren't shared with everyone on the venue's Wi-Fi), the page's view polled
- * every `VIEW_POLL_MS` while visible (`GET /api/guest/<token>`), and the two
+ * every `VIEW_POLL_MS` while visible (`GET /api/guest/<token>`) until the link
+ * turns out to be gone, and the two
  * things a guest can do: send a request or suggestion (`POST`), and send a
  * batch of reactions (`POST …/react`).
  *
  * Key exports: `useGuestView`, `sendRequest`, `sendReactions`, `GuestSend`.
  */
 import { useCallback, useEffect, useState } from "react";
+import { guestDevice } from "@/lib/requests/device";
 import type { GuestSubmitInput, GuestView, ReactionCounts } from "@/lib/requests/model";
+import type { TapAnswer } from "@/lib/requests/tap-sender";
 
-const DEVICE_KEY = "mixinkey:guest-device";
 const VIEW_POLL_MS = 5000;
 
-function deviceId(): string {
-  try {
-    const known = localStorage.getItem(DEVICE_KEY);
-    if (known) return known;
-    const id = crypto.randomUUID();
-    localStorage.setItem(DEVICE_KEY, id);
-    return id;
-  } catch {
-    return "no-storage";
-  }
-}
+const deviceId = guestDevice(() => localStorage);
 
 const guestFetch = (path: string, init: RequestInit = {}) =>
   fetch(path, { ...init, cache: "no-store", headers: { "Content-Type": "application/json", "x-guest-device": deviceId(), ...init.headers } });
@@ -45,7 +37,10 @@ export function useGuestView(token: string) {
     setLoad((current) => (current.status === "ready" ? current : { status: "error", message: body?.error ?? "Can't reach the DJ right now. Check your connection." }));
   }, [token]);
 
+  // A dead link stays dead (turned off, or expired): stop asking.
+  const gone = load.status === "gone";
   useEffect(() => {
+    if (gone) return;
     const first = window.setTimeout(() => void refresh(), 0);
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
@@ -54,7 +49,7 @@ export function useGuestView(token: string) {
       window.clearTimeout(first);
       window.clearInterval(id);
     };
-  }, [refresh]);
+  }, [refresh, gone]);
 
   return { load, refresh };
 }
@@ -68,8 +63,11 @@ export async function sendRequest(token: string, input: GuestSubmitInput): Promi
   return { ok: false, message: body?.error ?? "Couldn't send that. Check your connection and try again.", retryAfterMs: body?.retry_after_ms ?? null };
 }
 
-export async function sendReactions(token: string, counts: ReactionCounts): Promise<{ reactions: ReactionCounts } | { error: string }> {
-  const res = await guestFetch(`/api/guest/${token}/react`, { method: "POST", body: JSON.stringify({ counts }) }).catch(() => null);
+/** A batch of taps for the track at `position` (as the page last saw it): the server drops it if that track has ended. Too fast: the wait it asks for. */
+export async function sendReactions(token: string, counts: ReactionCounts, position: number | null = null): Promise<TapAnswer> {
+  const res = await guestFetch(`/api/guest/${token}/react`, { method: "POST", body: JSON.stringify({ counts, position }) }).catch(() => null);
   const body = (await res?.json().catch(() => null)) as { reactions?: ReactionCounts; error?: string } | null;
-  return res?.ok && body?.reactions ? { reactions: body.reactions } : { error: body?.error ?? "Couldn't send that." };
+  if (res?.ok && body?.reactions) return { reactions: body.reactions };
+  const error = body?.error ?? "Couldn't send that.";
+  return res?.status === 429 ? { error, retryAfterMs: 1000 * (Number(res.headers.get("retry-after")) || 1) } : { error };
 }

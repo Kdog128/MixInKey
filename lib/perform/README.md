@@ -12,9 +12,10 @@ Full-screen Perform mode (Phase 5a of the DJ set cycle): the set at the decks, i
 | `model.ts` | The log's vocabulary, track snapshots, Zod schemas for the API, and the adapter from the phases 10–18 track's controller events. | `PERFORM_EVENT_TYPES`, `PerformLogEvent`, `controllerLogEvent`, `createSessionSchema`, `appendEventsSchema`, `updateSessionSchema` |
 | `store.ts` | Server data access for `perform_sessions` / `perform_events`, per `client_id`, gig **and** saved set ownership checked, idempotent on browser-made ids. | `createSession`, `listSessions`, `getSession`, `updateSession`, `appendEvents` |
 | `outbox.ts` | The browser's queue of session starts, events and ends (localStorage) and the flush that uploads them in order. | `flushOutbox`, `enqueue`, `pendingCount`, `LogStatus` |
+| `shortcuts.ts` | Which key presses are Perform and Chill mode's shortcuts: not typed into a field, not with a modifier, and not Space on a button reached with Tab (Space presses it). Clicked buttons keep Space as the shortcut. | `isShortcut`, `useTabFocus`, `tabFocusTracker` |
 | `use-perform-log.ts` | One log writer per tab: records into the outbox, flushes, retries, exposes the status. | `recordPerformLog`, `usePerformLog` |
 | `use-perform-session.ts` | One set at the decks: state + log + `useControllerSync` kept in step; the live state survives a reload. | `usePerformSession`, `PerformSessionApi` |
-| `use-screen.ts` | Screen Wake Lock (re-taken when the tab is shown again) and the Fullscreen API. | `useWakeLock`, `useFullscreen`, `enterFullscreen` |
+| `use-screen.ts` | Screen Wake Lock (re-taken when the tab is shown again, one request at a time) and the Fullscreen API. | `useWakeLock`, `holdWakeLock`, `useFullscreen`, `enterFullscreen` |
 
 ## The perform log
 
@@ -28,7 +29,7 @@ Full-screen Perform mode (Phase 5a of the DJ set cycle): the set at the decks, i
 
 Event types: `session_started`, `track_started` (a track became now playing — the played sequence is these in order), `back`, `skipped`, `swapped`, `off_plan`, `session_ended`; and from a connected controller (source `controller`, with deck and confidence) `track_loaded`, `deck_started` (Phase 10's deck-level `track_started`, renamed so it can't be read as now playing), `transition_started`, `transition_ended`, `track_stopped`. Phase 10's `now_playing_changed` drives the set state, which logs it as `track_started` with the controller's deck and confidence. Phase 5c adds `request_accepted` (an accepted guest request went in at `position`, payload `{ request_id, score, guest }`; its later `track_started` carries `request_id`), `crowd_reaction` (a batch of guest taps on the playing track, source `crowd`, payload `{ counts }`) and `queued` (Chill mode), and the `request` step (`requestStep`, shared with Chill mode). See `lib/requests/README.md`.
 
-Everything is written to the outbox first, so a dropped connection or a database without the migration (503 `needs_migration` → "Log kept in this browser") loses nothing; the next flush or visit uploads it.
+Everything is written to the outbox first, so a dropped connection or a database without the migration (503 `needs_migration` → "Log kept in this browser") loses nothing; the next flush or visit uploads it. When the browser's storage is full or blocked, the sessions it refused are held in memory for the page view, over what storage holds (other tabs' entries stay visible and are never written away), so they still upload; a reload before then loses them.
 
 ## Tests
 

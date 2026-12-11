@@ -44,6 +44,22 @@ describe("profanity filter", () => {
     expect(isClean("Sweet Disposition", { strict: false })).toBe(true);
   });
 
+  it("reads punctuation at the end of a word as punctuation, not as a look-alike letter", () => {
+    expect(checkText("fag!")).toBe("slur");
+    expect(checkText("you fag!!")).toBe("slur");
+    for (const text of ["shit!", "bitch!!", "what the fuck?!", "asshole+", "dick|"]) expect(checkText(text), text).toBe("profanity");
+    expect(checkText("b!tch please")).toBe("profanity");
+  });
+
+  it("doesn't read ordinary words that start with a short slur as slurs", () => {
+    for (const text of ["Spicy", "Hot & Spicy", "Spices", "Spiced Rum", "Mr. Spicer", "gooky", "Fagin's Twist"]) {
+      expect(checkText(text), text).toBeNull();
+      expect(isClean(text, { strict: false }), text).toBe(true);
+    }
+    expect(checkText("spics")).toBe("slur");
+    expect(checkText("gooks")).toBe("slur");
+  });
+
   it("normalizes case, accents and look-alikes without squeezing", () => {
     expect(normalizeForFilter("ÉLÈVE 4ll $33")).toBe("eleve all see");
   });

@@ -7,7 +7,8 @@
  * what the tools returned in this run (the track exists on Spotify and has a
  * BPM and key) and holds it to the engine's bar with `gradeTracks` (a real
  * release, not part of the pair, mixing from the last seed, matching its
- * style). Claude can suggest; only tool-verified data reaches the UI.
+ * style), scored with the request's energy direction and popularity like the
+ * engine's picks. Claude can suggest; only tool-verified data reaches the UI.
  *
  * `agentRecommend` wraps a run with the cost guardrails (`guardrails.ts`):
  * a cached result per seed + context, then per-visitor and global daily caps.
@@ -33,6 +34,7 @@ import {
 import { MOCK_CLAUDE_BASE_URL, mockClaudeFetch } from "@/lib/recs/agent/mock-claude";
 import { createTools, toolDescriptions, toolSchemas, type ToolLedger, type ToolName } from "@/lib/recs/agent/tools";
 import { gradeTracks, type NextTrackPick, type PairedTrack } from "@/lib/recs/next-track";
+import { trackKey } from "@/lib/recs/normalize";
 import type { Defer, RecsProviders } from "@/lib/recs/providers";
 
 export interface AgentSeed {
@@ -127,7 +129,8 @@ export function createAgentClient(config: Pick<AgentConfig, "provider">): Anthro
 
 /**
  * Keep only picks the tools backed up (found on Spotify, with a BPM and key),
- * then hold them to the engine's bar for the last seed.
+ * then hold them to the engine's bar for the last seed, scored with the
+ * request's energy direction and popularity as the engine scores its own.
  */
 export async function verifyPicks(
   submitted: SubmittedPick[],
@@ -138,16 +141,29 @@ export async function verifyPicks(
   const seed = request.seeds.at(-1)!;
   const dropped: AgentOutcome["dropped"] = [];
   const confidence = new Map<string, number>();
+  // The set so far comes as names (no Spotify ids), so it's matched by song.
+  const inSet = new Set((request.context?.set_so_far ?? []).map((t) => trackKey(t.name, t.artist)));
   const found = submitted.flatMap((pick) => {
     const track = ledger.tracks.get(pick.spotify_id);
     const analysis = ledger.analyses.get(pick.spotify_id);
     if (!track) dropped.push({ spotify_id: pick.spotify_id, why: "not found on Spotify by the tools" });
-    else if (!analysis) dropped.push({ spotify_id: pick.spotify_id, why: "no BPM and key from the tools" });
+    else if (inSet.has(trackKey(track.name, track.artist))) {
+      dropped.push({ spotify_id: pick.spotify_id, why: "already in the set" });
+      return [];
+    } else if (!analysis) dropped.push({ spotify_id: pick.spotify_id, why: "no BPM and key from the tools" });
     if (!track || !analysis || confidence.has(pick.spotify_id)) return [];
     confidence.set(pick.spotify_id, pick.confidence);
     return [
       {
-        track: { id: track.spotify_id, name: track.name, artist: track.artist, image: track.image, album: track.album },
+        track: {
+          id: track.spotify_id,
+          name: track.name,
+          artist: track.artist,
+          image: track.image,
+          album: track.album,
+          popularity: track.popularity,
+          release_date: track.release_date,
+        },
         analysis,
         reason: pick.reason.trim().slice(0, 140),
         weight: pick.confidence,
@@ -160,6 +176,8 @@ export async function verifyPicks(
     pairedWith: request.paired_with,
     exclude: [...request.seeds.slice(0, -1).map((s) => s.spotify_id), ...(request.exclude ?? [])],
     count: request.count,
+    // Scored for the energy direction and popularity asked for, like the engine's picks it merges with.
+    context: { energy: request.context?.energy, popularity: request.context?.popularity },
     source: "agent",
   });
   return {
@@ -242,6 +260,7 @@ export async function runAgent(
   const tokens = { input: 0, output: 0 };
   let status: AgentStatus = "ok";
   let message: string | undefined;
+  const timeoutMessage = `AI picks took longer than ${Math.round(config.timeoutMs / 1000)} s.`;
 
   try {
     const runner = client.beta.messages.toolRunner({ ...params, stream: false }, { signal: controller.signal });
@@ -256,33 +275,41 @@ export async function runAgent(
       if (reply.content.some((b) => b.type === "tool_use" && b.name === "submit_picks")) {
         // Run submit_picks (and any other calls in this reply) without a wasted follow-up turn.
         await runner.generateToolResponse(controller.signal);
-        break;
+        // A submission that failed validation goes back to Claude as a tool error to correct.
+        if (submitted) break;
       }
     }
   } catch (err) {
     if (err instanceof Anthropic.APIUserAbortError) {
       status = "timeout";
-      message = `AI picks took longer than ${Math.round(config.timeoutMs / 1000)} s.`;
+      message = timeoutMessage;
     } else {
       status = "error";
       message = err instanceof Anthropic.APIError ? `Claude API error ${err.status ?? ""}`.trim() : "AI picks failed.";
       console.warn("[recs/agent] Run failed:", err);
     }
-  } finally {
-    clearTimeout(timer);
   }
 
   const outcome = { ...base, tool_calls: toolCalls, tokens };
-  if (!submitted) {
-    return { ...outcome, status: status === "ok" ? "error" : status, message: message ?? "Claude didn't submit any picks." };
+  try {
+    if (!submitted) {
+      return { ...outcome, status: status === "ok" ? "error" : status, message: message ?? "Claude didn't submit any picks." };
+    }
+    // Verification runs under the same deadline, so a stalled lookup can't hold the request open.
+    const verified = await Promise.race([verifyPicks(submitted, tools.ledger, request, providers), aborted]);
+    return {
+      ...outcome,
+      ...verified,
+      status,
+      ...(message ? { message } : verified.picks.length === 0 ? { message: "None of the AI’s suggestions passed MixInKey’s checks." } : {}),
+    };
+  } catch (err) {
+    if (err instanceof Anthropic.APIUserAbortError) return { ...outcome, status: "timeout", message: timeoutMessage };
+    console.warn("[recs/agent] Verification failed:", err);
+    return { ...outcome, status: "error", message: "AI picks couldn’t be checked. Try again." };
+  } finally {
+    clearTimeout(timer);
   }
-  const verified = await verifyPicks(submitted, tools.ledger, request, providers);
-  return {
-    ...outcome,
-    ...verified,
-    status,
-    ...(message ? { message } : verified.picks.length === 0 ? { message: "None of the AI’s suggestions passed MixInKey’s checks." } : {}),
-  };
 }
 
 /** Cache key for a seed + context: same request, same model → same answer for a day. */
@@ -290,7 +317,10 @@ export function agentCacheKey(request: AgentRequest, model: string): string {
   const normalized = {
     model,
     seeds: request.seeds.map((s) => [s.spotify_id, s.camelot, s.bpm]),
-    paired: request.paired_with?.spotify_id ?? null,
+    // Grading blocks the songs in the paired track by its name, artist and album, so they change the answer.
+    paired: request.paired_with
+      ? [request.paired_with.spotify_id, request.paired_with.name || null, request.paired_with.artist || null, request.paired_with.album || null]
+      : null,
     context: request.context ?? {},
     count: request.count,
     exclude: [...(request.exclude ?? [])].sort(),

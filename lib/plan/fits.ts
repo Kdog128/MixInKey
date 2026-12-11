@@ -81,10 +81,11 @@ export function rankFits<T extends FitCandidate>(
   const fire = new Set([...fireArtists].map((a) => a.toLowerCase()));
   const ranked = candidates.flatMap((track, index) => {
     if (!track.spotify_id || seen.has(track.spotify_id) || feedback[track.spotify_id] === "ice") return [];
-    seen.add(track.spotify_id);
     const badge = mixBadge(last, track);
     const key = keyCompatBetween(last, track);
     if (!badge || !key || badge.tone === "hard") return [];
+    // Only a usable copy claims the id: a bench copy without BPM/key mustn't hide the recs engine's complete one.
+    seen.add(track.spotify_id);
     return [{ track, badge, key, direction: bpmDirection(badge.bpmDelta), index, fire: fire.has(track.artist.toLowerCase()) ? 0 : 1 }];
   });
   return ranked
