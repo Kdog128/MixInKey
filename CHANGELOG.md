@@ -14,6 +14,13 @@ Kdog128/MixInKey#109
 - **Plainer words.** The coloured "Live APIs" badges and the tech-stack line ("Next.js · Supabase…") are replaced by one line saying where data comes from. Saving a set says "Set saved" rather than "Saved to Supabase ✓".
 - Set Planner BPMs are brighter, so they pass WCAG AA over the row artwork (`qa/contrast.mjs`: 3.8:1 → 7.4:1).
 
+### Unique migration versions (release)
+
+#### For developers
+
+- `20261210010000_tracks_cache_quality.sql` (cache builder, #112) reused version `20261210010000`, which `recs_golden` (#120) already had. It's renamed to `20261210030000_tracks_cache_quality.sql` with the SQL unchanged, and its references are updated.
+- A new unit test (`qa/db/migration-versions.test.ts`) fails if two migration files ever share a version. `qa/db/check-schema.sql` now covers the cache builder's 11 `tracks_cache` columns.
+
 ### Ranking fixes from the code review
 
 Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/MixInKey#52 and #53).

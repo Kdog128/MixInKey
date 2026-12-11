@@ -1,6 +1,6 @@
 /**
  * `tracks_cache` row shape for the builder: the app's columns plus the
- * quality columns added by `supabase/migrations/20261210010000_tracks_cache_quality.sql`.
+ * quality columns added by `supabase/migrations/20261210030000_tracks_cache_quality.sql`.
  * Until that migration is applied the quality columns live only in the
  * builder's state file and are left out of writes.
  */
