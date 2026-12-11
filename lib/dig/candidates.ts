@@ -15,6 +15,10 @@
  * Duplicates merge: sources and readings are combined, the first non-empty
  * field wins, and the track keeps every angle that found it.
  *
+ * Sources are trimmed (4 per search, 6 merged) but a SoundCloud or Hypeddit
+ * page always survives the trim, normalized to https (`lib/track-links.ts`):
+ * those become the track's link-out icons.
+ *
  * Key exports: `RESEARCH_ANGLES`, `ResearchAngle`, `Candidate`,
  * `CANDIDATES_JSON_SCHEMA`, `parseCandidates`, `candidateKey`,
  * `dedupeCandidates`.
@@ -22,6 +26,7 @@
 import { z } from "zod";
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { foldText } from "@/lib/dig/text";
+import { keepLinkOuts, linkOut } from "@/lib/track-links";
 
 /** The three searches of a dig. A bench refill's fallback search is the fourth angle, `refill`. */
 export const RESEARCH_ANGLES = ["edits", "underground", "era"] as const;
@@ -171,10 +176,10 @@ export function parseCandidates(data: unknown, angle: ResearchAngle): { candidat
     if (!parsed.success) continue;
     const raw = parsed.data;
     const split = raw.mix ? { title: raw.title, mix: raw.mix } : splitVersion(raw.title);
-    const sources = (raw.sources ?? [])
-      .filter((s): s is WebSource => s != null)
-      .slice(0, 4)
-      .map((s) => ({ label: s.label, url: s.url }));
+    const sources = keepLinkOuts(
+      (raw.sources ?? []).filter((s): s is WebSource => s != null),
+      4
+    ).map((s) => ({ label: s.label, url: linkOut(s.url)?.url ?? s.url }));
     const camelot = raw.key ? (parseMusicalKeyString(raw.key)?.label ?? null) : null;
     const readingLabel = sources[0] ? sources[0].label || hostLabel(sources[0].url) : "Web research";
     candidates.push({
@@ -206,7 +211,7 @@ function merge(into: Candidate, from: Candidate): Candidate {
     energy: into.energy ?? from.energy,
     why: into.why || from.why,
     wildcard: into.wildcard || from.wildcard,
-    sources: [...into.sources, ...from.sources.filter((s) => !urls.has(s.url))].slice(0, 6),
+    sources: keepLinkOuts([...into.sources, ...from.sources.filter((s) => !urls.has(s.url))], 6),
     readings: [...into.readings, ...from.readings],
     angles: [...new Set([...into.angles, ...from.angles])],
     wanted: into.wanted || from.wanted,

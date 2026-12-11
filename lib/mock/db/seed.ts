@@ -4,8 +4,9 @@
  *
  * - `demo` (default): `tracks_cache` from the fixture catalog, plus a lazy
  *   per-visitor seed — `DEMO_SEED`'s gigs, favorites, setlists and
- *   comparison history, a dug pool for the planned gig (`seed-dig.ts`), and
- *   the two residencies with a reviewed past gig at Question Mark Tavern
+ *   comparison history, a dug pool for the planned gig (`seed-dig.ts`), five
+ *   past nights with perform logs and reviews (`seed-review.ts`), and the two
+ *   residencies with a reviewed past gig at Question Mark Tavern
  *   (`seed-venues.ts`) — given to each client_id the first time it touches a
  *   per-visitor table (`ensureClientSeeded` in `store.ts`). Any fresh browser
  *   therefore lands on populated Gigs, Favorites, Set Planner and History
@@ -34,6 +35,7 @@ import {
 import { MOCK_TABLES, materializeRow, type MockTables, type Row } from "@/lib/mock/db/schema";
 import { mockNow, mockSeed } from "@/lib/mock/env";
 import { seedDemoPool } from "@/lib/mock/db/seed-dig";
+import { seedPastNights } from "@/lib/mock/db/seed-review";
 import { computeOverallCompatibility } from "@/lib/compatibility-score";
 import { DEMO_PAST_GIG, seedDemoVenues } from "@/lib/mock/db/seed-venues";
 
@@ -224,6 +226,7 @@ export function seedClientTables(tables: MockTables, clientId: string): void {
     if (gig.setlist) gigIdForSetlist.set(gig.setlist, id);
     if (gig.dug) seedDemoPool(tables, clientId, id, Date.parse(created) + HOUR);
   }
+  seedPastNights(tables, clientId, { now, timeZone: DEMO_GIG_TIMEZONE, localDate });
 
   seedDemoVenues(tables, clientId, now, gigIdForSetlist.get("UKG Peak Hour")!);
 

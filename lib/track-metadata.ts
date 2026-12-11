@@ -1,4 +1,5 @@
 import { getSpotifyToken } from "@/lib/spotify-auth";
+import { providerFetch } from "@/lib/http/backoff";
 import { mapSpotifyTrack, type SpotifyApiTrack } from "@/lib/spotify-track";
 import { getCachedTrackRowsByIds, type TracksCacheRow } from "@/lib/tracks-cache";
 
@@ -36,10 +37,7 @@ async function fetchSpotifyTracksByIds(
     const tracks = await Promise.all(
       ids.map(async (id) => {
         try {
-          const res = await fetch(
-            `https://api.spotify.com/v1/tracks/${encodeURIComponent(id)}`,
-            { headers, cache: "no-store" }
-          );
+          const res = await providerFetch("spotify", `https://api.spotify.com/v1/tracks/${encodeURIComponent(id)}`, { headers, cache: "no-store" });
 
           if (!res.ok) {
             console.warn("[track-metadata] Spotify track fetch failed:", {
@@ -51,7 +49,7 @@ async function fetchSpotifyTracksByIds(
 
           return (await res.json()) as SpotifyApiTrack;
         } catch (err) {
-          console.warn("[track-metadata] Spotify track fetch error:", { id, err });
+          console.warn("[track-metadata] Spotify track fetch error:", { id, err: err instanceof Error ? err.message : String(err) });
           return null;
         }
       })

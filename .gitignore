@@ -31,6 +31,7 @@ qa/**/*.webm
 .mock-db.json
 # Vitest coverage reports (pnpm test:coverage)
 coverage/
+qa/bench/out/
 
 # Studio runtime assets copied at build time (the phases 10-18 track ignores these on main too)
 public/ort/

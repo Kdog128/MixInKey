@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowLeftRight, AudioWaveform, Cable, ChevronLeft, ChevronRight, Inbox, ListMusic, LogOut, Maximize2, Minimize2, Play, Sparkles, Square } from "lucide-react";
@@ -266,7 +267,7 @@ export function PerformMode({
             <SetArc timeline={timeline} clock={clock} playing={playing} count={state.order.length} />
 
             {ended ? (
-              <SetDone elapsedMs={clock.elapsedMs} played={state.starts.length} offPlan={state.order.slice(0, state.starts.length).filter((t) => t.off_plan).length} requests={state.order.slice(0, state.starts.length).filter((t) => t.request).length} skipped={state.skipped.length} onExit={onExit} onRestart={restart} />
+              <SetDone elapsedMs={clock.elapsedMs} played={state.starts.length} offPlan={state.order.slice(0, state.starts.length).filter((t) => t.off_plan).length} requests={state.order.slice(0, state.starts.length).filter((t) => t.request).length} skipped={state.skipped.length} reviewHref={gigId ? `/gigs/${gigId}/review` : null} onExit={onExit} onRestart={restart} />
             ) : (
               <>
                 <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -358,6 +359,7 @@ export function PerformMode({
             state={state}
             controller={controller}
             onPlayNext={(position) => step({ type: "play_next", position })}
+            returnFocus={popupRef}
             requests={
               <RequestQueue
                 requests={requests}
@@ -402,7 +404,26 @@ function HeaderButton({ label, onClick, count = 0, className, children }: { labe
   );
 }
 
-function SetDone({ elapsedMs, played, offPlan, requests, skipped, onExit, onRestart }: { elapsedMs: number; played: number; offPlan: number; requests: number; skipped: number; onExit: () => void; onRestart: () => void }) {
+function SetDone({
+  elapsedMs,
+  played,
+  offPlan,
+  requests,
+  skipped,
+  reviewHref,
+  onExit,
+  onRestart,
+}: {
+  elapsedMs: number;
+  played: number;
+  offPlan: number;
+  requests: number;
+  skipped: number;
+  /** The gig's review page, when the set belongs to a gig (Phase 6). */
+  reviewHref: string | null;
+  onExit: () => void;
+  onRestart: () => void;
+}) {
   return (
     <section aria-label="Set done" className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center">
       <p className="gradient-flow-text text-4xl font-bold tracking-tight md:text-6xl">Set done</p>
@@ -412,9 +433,16 @@ function SetDone({ elapsedMs, played, offPlan, requests, skipped, onExit, onRest
         {requests > 0 && ` · ${requests} ${requests === 1 ? "request" : "requests"}`}
         {skipped > 0 && ` · ${skipped} skipped`}
       </p>
-      <p className="max-w-md text-sm text-foreground/60">The perform log has every step with its time, ready for the review.</p>
+      <p className="max-w-md text-sm text-foreground/60">
+        {reviewHref ? "Every step is logged with its time. Look back on it in the gig's review." : "The perform log has every step with its time, ready for the review."}
+      </p>
       <div className="flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={onExit} className={cn(ACCENT_BUTTON_CLASS, "h-12 px-5 text-base")}>
+        {reviewHref && (
+          <Link href={reviewHref} className={cn(ACCENT_BUTTON_CLASS, "h-12 px-5 text-base")}>
+            Review the set
+          </Link>
+        )}
+        <button type="button" onClick={onExit} className={cn(reviewHref ? SECONDARY_BUTTON_CLASS : ACCENT_BUTTON_CLASS, "h-12 px-5 text-base")} style={reviewHref ? cohesiveSurfaceStyle() : undefined}>
           Back to the launcher
         </button>
         <button type="button" onClick={onRestart} className={cn(SECONDARY_BUTTON_CLASS, "h-12 px-5 text-base")} style={cohesiveSurfaceStyle()}>

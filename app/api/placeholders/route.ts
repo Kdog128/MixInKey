@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { parseQuery } from "@/lib/gigs/http";
 import { hybridArtistPool, hybridPlaceholderPool } from "@/lib/placeholder-pool";
 import { createSupabaseServerClient } from "@/lib/supabase";
 
@@ -39,8 +41,12 @@ async function recentCacheRows(): Promise<{ title: string | null; artist: string
  * the fallback when the cache can't be read. `?kind=artists` gives artist
  * names instead of tracks. Answers `{ tracks }` or `{ artists }`.
  */
+const querySchema = z.object({ kind: z.enum(["tracks", "artists"]).default("tracks") });
+
 export async function GET(request: NextRequest) {
+  const query = parseQuery(request, querySchema);
+  if ("response" in query) return query.response;
   const rows = await recentCacheRows();
-  const body = request.nextUrl.searchParams.get("kind") === "artists" ? { artists: hybridArtistPool(rows) } : { tracks: hybridPlaceholderPool(rows) };
+  const body = query.data.kind === "artists" ? { artists: hybridArtistPool(rows) } : { tracks: hybridPlaceholderPool(rows) };
   return NextResponse.json(body, { headers: { "Cache-Control": "public, max-age=300" } });
 }

@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { DatabaseZap } from "lucide-react";
 import { PoolBoard, type PoolActions } from "@/components/dig/pool-board";
+import { SharePoolButton } from "@/components/share/share-link";
 import { PreviewPlayerProvider } from "@/components/dig/preview-player";
 import { ResearchBar } from "@/components/dig/research-bar";
 import { useDigStatus } from "@/components/dig/use-dig-status";
-import { readBriefSettings } from "@/lib/dig/brief";
+import { canResearch, readBriefSettings } from "@/lib/dig/brief";
 import type { DigView } from "@/lib/dig/model";
 import { gigMetaLine } from "@/lib/dig/view";
 import type { Gig } from "@/lib/gigs/model";
@@ -77,8 +78,8 @@ export function DigSection({
         <BriefSummary gig={gig} />
         {dig ? (
           <>
-            <ResearchBar dig={dig} status={status} stale={stale} hasBrief={gig.brief.trim().length > 0} busy={actions.busy === "research"} onResearch={onResearch} />
-            <PoolBoard dig={dig} actions={actions} />
+            <ResearchBar dig={dig} status={status} stale={stale} ready={canResearch(gig.brief, readBriefSettings(gig.brief_settings))} busy={actions.busy === "research"} onResearch={onResearch} />
+            <PoolBoard dig={dig} actions={actions} share={dig.pool.length > 0 && <SharePoolButton gigId={gig.id} />} />
           </>
         ) : (
           digError && <DigUnavailable error={digError} />

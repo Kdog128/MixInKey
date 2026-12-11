@@ -36,7 +36,7 @@
  * (and, re-exported, `queueRefill`, `LEASE_SECONDS`, `MOCK_POOL_FILL_MS`).
  */
 import { rankBench } from "@/lib/dig/bench";
-import { readBriefSettings, type BriefSettings } from "@/lib/dig/brief";
+import { canResearch, readBriefSettings, type BriefSettings } from "@/lib/dig/brief";
 import { briefHash, checkCaps, findCachedRun } from "@/lib/dig/caps";
 import { candidateKey, dedupeCandidates, type Candidate } from "@/lib/dig/candidates";
 import type { DigErrorCode } from "@/lib/dig/copy";
@@ -46,8 +46,10 @@ import { hasPerplexityKey, type PerplexityError } from "@/lib/dig/perplexity";
 import { buildSearches } from "@/lib/dig/prompts";
 import { orderCandidates } from "@/lib/dig/rank";
 import { queueRefill, stepRefill } from "@/lib/dig/refill";
-import { claimRun, DigError, getRun, getTaste, gigReactions, insertRun, loadGig, poolRows, type Db } from "@/lib/dig/store";
+import { claimRun, createResearchRun, DigError, getRun, getTaste, gigReactions, loadGig, poolRows, type Db } from "@/lib/dig/store";
 import { tasteFingerprint, tasteFragments } from "@/lib/dig/taste";
+import { graveyardFingerprint, graveyardFragments, graveyardNote } from "@/lib/graveyard/model";
+import { loadGraveyard } from "@/lib/graveyard/store";
 
 export { queueRefill } from "@/lib/dig/refill";
 export { LEASE_SECONDS, MOCK_POOL_FILL_MS } from "@/lib/dig/job";
@@ -81,12 +83,13 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
 
   const settings = readBriefSettings(gig.brief_settings);
   const brief = String(gig.brief ?? "").trim();
-  if (brief.length < 5 && !settings.wanted?.length) throw new DigError("no_brief");
+  if (!canResearch(brief, settings)) throw new DigError("no_brief");
 
-  const [taste, pool, reactions] = await Promise.all([
+  const [taste, pool, reactions, graveyard] = await Promise.all([
     getTaste(db, clientId),
     poolRows(db, clientId, gigId),
     gigReactions(db, clientId, gigId),
+    loadGraveyard(db, clientId),
   ]);
   const kind = pool.length > 0 ? "redig" : "dig";
   const kept = pool.filter((row) => row.locked === true || reactions.standing.get(String(row.spotify_id)) === "fire");
@@ -94,30 +97,34 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
   const input: RunInput = {
     brief,
     settings,
-    taste: tasteFragments(taste.answers, taste.learned),
+    taste: [...tasteFragments(taste.answers, taste.learned), ...graveyardFragments(graveyard)],
     answers: taste.answers,
     learned: taste.learned,
-    avoid: [...keptNames, ...reactions.removedNames],
-    avoid_keys: kept.map((row) => candidateKey({ artist: String(row.artist), title: String(row.title), mix: (row.mix as string | null) ?? null })),
-    avoid_ids: [...kept.map((row) => String(row.spotify_id)), ...reactions.removed],
+    graveyard,
+    avoid: [...keptNames, ...reactions.removedNames, ...graveyard.never.map(trackLine)],
+    avoid_keys: [...kept.map((row) => candidateKey({ artist: String(row.artist), title: String(row.title), mix: (row.mix as string | null) ?? null })), ...graveyard.never.map((mark) => mark.track_key)],
+    avoid_ids: [...kept.map((row) => String(row.spotify_id)), ...reactions.removed, ...graveyard.never.flatMap((mark) => (mark.spotify_id ? [mark.spotify_id] : []))],
     ...(kind === "redig" && { keep_ids: kept.map((row) => String(row.id)) }),
   };
-  const hash = briefHash(brief, settings, tasteFingerprint(taste.answers, taste.learned));
+  const hash = briefHash(brief, settings, tasteFingerprint(taste.answers, taste.learned) + graveyardFingerprint(graveyard));
+  const listsNote = graveyardNote(graveyard);
+  const listsLog = listsNote ? [line("info", listsNote)] : [];
   const base = { client_id: clientId, gig_id: gigId, kind, status: "queued", input, brief_hash: hash };
 
   if (kind === "dig") {
     const cached = await findCachedRun(db, hash, at);
     if (cached) {
       const candidates = (cached.candidates as Candidate[]).filter((c) => !input.avoid_keys.includes(candidateKey(c)));
-      const row = await insertRun(db, {
+      const { row, created } = await createResearchRun(db, {
         ...base,
         candidates,
         cached_from: cached.id,
         notes: cached.notes ?? null,
         stage: "Reusing research from an identical brief",
         counts: { candidates: candidates.length },
-        log: [line("info", `Same brief, settings and taste as a dig from ${String(cached.created_at).slice(0, 16).replace("T", " ")} UTC: reusing its ${candidates.length} candidates. No web searches spent.`)],
+        log: [line("info", `Same brief, settings and taste as a dig from ${String(cached.created_at).slice(0, 16).replace("T", " ")} UTC: reusing its ${candidates.length} candidates. No web searches spent.`), ...listsLog],
       });
+      if (!created) return { run: toRunView(row), created: false, cached: false };
       if (active) await cancelRun(db, active);
       return { run: toRunView(row), created: true, cached: true };
     }
@@ -127,11 +134,13 @@ export async function startResearch(db: Db, clientId: string, gigId: string, at 
   const cap = await checkCaps(db, clientId, at);
   if (cap) throw new DigError(cap);
 
-  const row = await insertRun(db, {
+  const { row, created } = await createResearchRun(db, {
     ...base,
     stage: "Queued",
-    log: [line("info", kind === "redig" ? `Re-dig queued. Keeping ${kept.length} locked/🔥 track${kept.length === 1 ? "" : "s"}.` : "Research queued.")],
+    log: [line("info", kind === "redig" ? `Re-dig queued. Keeping ${kept.length} locked/🔥 track${kept.length === 1 ? "" : "s"}.` : "Research queued."), ...listsLog],
   });
+  // Another start got there first (a double submit, another tab): that dig is the one.
+  if (!created) return { run: toRunView(row), created: false, cached: false };
   // A refill in flight would race the new research for the bench; the dig fills it anyway.
   if (active) await cancelRun(db, active);
   return { run: toRunView(row), created: true, cached: false };

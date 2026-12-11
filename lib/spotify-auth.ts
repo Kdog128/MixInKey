@@ -1,3 +1,14 @@
+/**
+ * Spotify's app token (client credentials) for the catalog calls — search,
+ * tracks, artists — cached in memory until 30 s before it expires. Reads
+ * `SPOTIFY_CLIENT_ID` + `SPOTIFY_CLIENT_SECRET` on every call (never logged,
+ * nor the token). The token request backs off on 429 and cools the accounts
+ * service down (`providerFetch`, `lib/http/backoff.ts`).
+ *
+ * Key export: `getSpotifyToken`.
+ */
+import { providerFetch } from "@/lib/http/backoff";
+
 let cachedToken: { token: string; expires: number } | null = null;
 
 export async function getSpotifyToken(): Promise<string> {
@@ -18,7 +29,6 @@ export async function getSpotifyToken(): Promise<string> {
 
   // Return cached token if still valid (with a 30s safety buffer)
   if (cachedToken && Date.now() < cachedToken.expires - 30_000) {
-    console.log("[spotify-auth] Using cached token");
     return cachedToken.token;
   }
 
@@ -28,7 +38,7 @@ export async function getSpotifyToken(): Promise<string> {
   console.log("[spotify-auth] Requesting new access token...");
   const creds = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString("base64");
 
-  const res = await fetch("https://accounts.spotify.com/api/token", {
+  const res = await providerFetch("spotify-accounts", "https://accounts.spotify.com/api/token", {
     method: "POST",
     headers: {
       Authorization: `Basic ${creds}`,
@@ -45,7 +55,7 @@ export async function getSpotifyToken(): Promise<string> {
     console.error("[spotify-auth] Token request failed:", {
       status: res.status,
       statusText: res.statusText,
-      body: bodyText,
+      body: bodyText.slice(0, 200),
     });
     let errMsg = `Spotify auth failed (${res.status})`;
     try {
@@ -59,10 +69,8 @@ export async function getSpotifyToken(): Promise<string> {
   }
 
   const data = JSON.parse(bodyText) as { access_token: string; expires_in: number };
-  console.log("[spotify-auth] Token request succeeded:", {
-    expiresIn: data.expires_in,
-    tokenPreview: `${data.access_token.slice(0, 8)}...`,
-  });
+  // Never log the token, not even a prefix.
+  console.log("[spotify-auth] Token request succeeded:", { expiresIn: data.expires_in });
   cachedToken = {
     token: data.access_token,
     expires: Date.now() + data.expires_in * 1000,

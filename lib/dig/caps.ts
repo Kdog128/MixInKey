@@ -2,11 +2,14 @@
  * Cost guardrails for Perplexity research on a public site: daily caps and
  * result caching per normalized brief. Server only.
  *
- * Caps count research runs that spent (`research_runs.searches > 0`) since
- * midnight UTC: per visitor (`DIG_DAILY_CAP_PER_VISITOR`, default 5) and
- * for the whole site (`DIG_DAILY_CAP_GLOBAL`, default 100). A dig spends 3
- * searches and counts once; a bench refill counts only when the
- * recommendation engine and leftovers fell short and it ran its one search.
+ * Caps count research that spent (`searches > 0`) since midnight UTC — Dig
+ * runs (`research_runs`) and Festival Match's festival-page lookups
+ * (`festival_lookups`, Phase 7; counted as 0 before its migration) — per
+ * visitor (`DIG_DAILY_CAP_PER_VISITOR`, default 5) and for the whole site
+ * (`DIG_DAILY_CAP_GLOBAL`, default 100). A dig spends 3 searches and counts
+ * once; a festival lookup spends 1 and counts once; a bench refill counts
+ * only when the recommendation engine and leftovers fell short and it ran
+ * its one search.
  * 0 disables research. When a cap is hit, `GET /api/dig/status` reports
  * `paused` with `cap_visitor` / `cap_global` and new digs answer 429 —
  * except brief-cache hits, which spend nothing and always run.
@@ -21,10 +24,11 @@
  * is web research output, not anyone's gig), so the many visitors who try
  * the same example brief cost one search. Re-digs always research afresh.
  *
- * Key exports: `digLimits`, `digStatus`, `checkCaps`, `overCaps`, `briefHash`,
+ * Key exports: `digLimits`, `digStatus`, `researchUsage`, `checkCaps`, `overCaps`, `briefHash`,
  * `findCachedRun`, `DigStatus`, `utcDayStart`.
  */
 import { createHash } from "node:crypto";
+import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
 import { DIG_ERRORS } from "@/lib/dig/copy";
 import { hasPerplexityKey, perplexityModel } from "@/lib/dig/perplexity";
 import { fail, RUN_COLUMNS, type Db } from "@/lib/dig/store";
@@ -52,12 +56,29 @@ export function utcDayStart(now = Date.now()): Date {
   return day;
 }
 
-async function spentToday(db: Db, clientId: string | null, since: string): Promise<number> {
-  let query = db.from("research_runs").select("id", { count: "exact", head: true }).gt("searches", 0).gte("created_at", since);
+/** Rows of `table` that spent since `since` (all visitors when `clientId` is null). */
+async function spent(db: Db, table: "research_runs" | "festival_lookups", clientId: string | null, since: string) {
+  let query = db.from(table).select("id", { count: "exact", head: true }).gt("searches", 0).gte("created_at", since);
   if (clientId) query = query.eq("client_id", clientId);
-  const { count, error } = await query;
-  if (error) fail(error, "count runs");
-  return count ?? 0;
+  return query;
+}
+
+async function spentToday(db: Db, clientId: string | null, since: string): Promise<number> {
+  const [runs, lookups] = await Promise.all([spent(db, "research_runs", clientId, since), spent(db, "festival_lookups", clientId, since)]);
+  if (runs.error) fail(runs.error, "count runs");
+  if (lookups.error) {
+    if (!isMissingSchemaError(lookups.error)) fail(lookups.error, "count festival lookups");
+    warnMissingSchemaOnce("festival", lookups.error);
+  }
+  return (runs.count ?? 0) + (lookups.error ? 0 : (lookups.count ?? 0));
+}
+
+/** Research that spent today (since midnight UTC), for the visitor and the whole site, against the limits. */
+export async function researchUsage(db: Db, clientId: string, now = Date.now()) {
+  const limits = digLimits();
+  const since = utcDayStart(now).toISOString();
+  const [visitor, global] = await Promise.all([spentToday(db, clientId, since), spentToday(db, null, since)]);
+  return { visitor, global, limits };
 }
 
 export interface DigStatus {

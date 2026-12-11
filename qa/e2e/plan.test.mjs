@@ -282,7 +282,9 @@ test("Rekordbox import: a playlist from an XML file into the working set and int
     const set = await stored(page);
     assert.deepEqual(set.map((t) => t.name), [...picks.map((p) => p.name), "Unreleased Dubplate"]);
     assert.ok(set.slice(0, 3).every((t) => t.image && t.camelot_label === "8A" && t.bpm === 122), "matched: artwork from search, Rekordbox's BPM and key");
-    assert.equal(set[3].spotify_id, "rekordbox:4");
+    // Unmatched ids come from the file, not the collection's TrackID (which restarts at 1 in every collection; #113).
+    assert.match(set[3].spotify_id, /^rekordbox:[0-9a-z]+$/);
+    assert.notEqual(set[3].spotify_id, "rekordbox:4");
     assert.equal(set[3].camelot_label, "6A");
     await page.getByRole("button", { name: `Reorder ${picks[0].name}` }).waitFor();
 
@@ -295,6 +297,37 @@ test("Rekordbox import: a playlist from an XML file into the working set and int
     assert.deepEqual(dig.pool.map((t) => t.title), picks.map((p) => p.name));
     assert.ok(dig.pool.every((t) => t.reason === "From your Rekordbox playlist “Friday Main Room”"));
     await page.getByRole("list", { name: "Track pool" }).getByText(picks[0].name).waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+test("Rekordbox import into a pool: a playlist over the 500-track limit imports its first 500 instead of failing", async () => {
+  const { context, page, rooftop } = await open("rekordbox-long");
+  try {
+    const { tracks } = await api(page, "/api/spotify/search?q=Amani%20Sol");
+    const picks = tracks.slice(0, 2).map((t) => ({ name: t.name, artist: t.artist, bpm: 122, key: "Am" }));
+    const filler = Array.from({ length: 500 }, (_, i) => ({ name: `Unknown Edit ${i + 1}`, artist: "Nobody Knows", bpm: 124, key: "Am" }));
+    await page.goto(`/gigs/${rooftop.id}`);
+    await page.mouse.move(700, 5);
+    await page.getByRole("button", { name: "Import from Rekordbox" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Import from Rekordbox" });
+    await dialog.getByLabel("Rekordbox XML file").setInputFiles({ name: "rekordbox.xml", mimeType: "text/xml", buffer: Buffer.from(rekordboxXml([...picks, ...filler])) });
+    await dialog.getByRole("radio", { name: /Friday Main Room/ }).click();
+    await dialog.getByRole("radio", { name: /A gig's pool/ }).click();
+    // Only what one pool import can take is looked up (the old import looked up all 503, then could be refused).
+    let searches = 0;
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/spotify/search") searches++;
+    });
+    await dialog.getByRole("button", { name: "Import the first 500 tracks" }).click(); // says so before any lookup
+    await dialog.getByText(/^Imported “Friday Main Room”$/).waitFor({ timeout: 120_000 });
+    const text = await dialog.innerText();
+    assert.match(text, /2 added to Rooftop Day Party's pool/);
+    assert.match(text, /Only the first 500 were looked up; 3 more left out/);
+    assert.ok(searches <= 500, `${searches} searches for a 500-track import`);
+    const { dig } = await api(page, `/api/gigs/${rooftop.id}`);
+    assert.deepEqual(dig.pool.map((t) => t.title), picks.map((p) => p.name));
   } finally {
     await context.close();
   }

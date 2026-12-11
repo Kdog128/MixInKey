@@ -15,7 +15,9 @@
  * `latestRuns`, `getRun`, `insertRun`, `updateRun`, `claimRun`,
  * `heartbeatRun`, `poolRows`, `benchRows`, `gigReactions`, `getTaste`,
  * `saveTaste`, `LearnedProfile`, `readLearnedProfile`, `updateLearned`,
- * `resetLearned`, `ReactionChange`, `saveReactionAtomically`, `inTurn`, `getExportSettings`, `saveExportSettings`, `RUN_COLUMNS`,
+ * `resetLearned`, `ReactionChange`, `saveReactionAtomically`, `inTurn`,
+ * `patchLearned`, `LearnedPatch`, `createResearchRun`, `getExportSettings`,
+ * `saveExportSettings`, `RUN_COLUMNS`,
  * `TRACK_SELECT`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -160,6 +162,24 @@ export async function insertRun(db: Db, values: Row): Promise<Row> {
   const { data, error } = await db.from("research_runs").insert(values).select(RUN_COLUMNS).single();
   if (error) fail(error, "create run");
   return data as Row;
+}
+
+/**
+ * Creates a gig's dig or re-dig unless one is already queued or running:
+ * `start_research_run` (20261209170000) checks and inserts under a per-gig
+ * lock, so a double submit or two tabs start one dig, not two. Answers the
+ * new run (`created: true`) or the active one. Before that migration, a plain
+ * insert (the caller's own check is all there is).
+ */
+export async function createResearchRun(db: Db, values: Row): Promise<{ row: Row; created: boolean }> {
+  const { data, error } = await db.rpc("start_research_run", { p_client_id: values.client_id, p_gig_id: values.gig_id, p_run: values });
+  if (!error) {
+    const answer = data as { created: boolean; run: Row };
+    return { row: answer.run, created: answer.created };
+  }
+  if (!isMissingSchemaError(error)) fail(error, "create run");
+  warnMissingSchemaOnce("dig", error);
+  return { row: await insertRun(db, values), created: true };
 }
 
 /**
@@ -348,7 +368,53 @@ export async function saveTaste(db: Db, clientId: string, patch: Partial<{ answe
   return getTaste(db, clientId);
 }
 
-/** The visitor's export settings (`taste_profiles.export_settings`, Phase 4), as stored: unread fields are the caller's to default. */
+/**
+ * What `patchLearned` changes: top-level keys of `learned` to replace
+ * (`{ sets }`), and entries of an object-valued key to set (null removes:
+ * `{ listening: { lastfm: null } }`).
+ */
+export interface LearnedPatch {
+  set?: Partial<Pick<LearnedSignals, "sets">>;
+  merge?: Partial<Record<"listening", Record<string, unknown>>>;
+}
+
+/** `patch`'s merge resolved against `learned`, as top-level keys to replace (20261209100000's `update_taste_learned` only replaces keys). */
+function resolvedSet(learned: LearnedSignals, patch: LearnedPatch): Record<string, unknown> {
+  const set: Record<string, unknown> = { ...patch.set };
+  for (const [key, entries] of Object.entries(patch.merge ?? {})) {
+    const current = { ...((learned as unknown as Record<string, Record<string, unknown>>)[key] ?? {}) };
+    for (const [name, value] of Object.entries(entries ?? {})) {
+      if (value === null) delete current[name];
+      else current[name] = value;
+    }
+    set[key] = current;
+  }
+  return set;
+}
+
+/**
+ * Changes only the given parts of the visitor's learned signals, against the
+ * value in the database, in one update (`patch_taste_learned`,
+ * 20261209180000), so concurrent writers — a Reset, a review, a reaction, a
+ * Spotify and a Last.fm sync — don't put back what another just changed (the
+ * update moves `updated_at`, so a reaction's compare-and-swap works its
+ * change out again). With only 20261209100000 applied, the merge is
+ * resolved against a fresh read and sent as a whole key; before that, read,
+ * change and save.
+ */
+export async function patchLearned(db: Db, clientId: string, patch: LearnedPatch): Promise<void> {
+  const latest = await db.rpc("patch_taste_learned", { p_client_id: clientId, p_set: patch.set ?? {}, p_merge: patch.merge ?? {} });
+  if (!latest.error) return;
+  if (!isMissingSchemaError(latest.error)) fail(latest.error, "save taste");
+  warnMissingSchemaOnce("dig", latest.error);
+  const { learned } = await getTaste(db, clientId);
+  const set = resolvedSet(learned, patch);
+  const { error } = await db.rpc("update_taste_learned", { p_client_id: clientId, p_set: set });
+  if (!error) return;
+  if (!isMissingSchemaError(error)) fail(error, "save taste");
+  await saveTaste(db, clientId, { learned: { ...learned, ...set } });
+}
+
 export async function getExportSettings(db: Db, clientId: string): Promise<unknown> {
   const { data, error } = await db.from("taste_profiles").select("export_settings").eq("client_id", clientId).maybeSingle();
   if (error) fail(error, "load export settings");

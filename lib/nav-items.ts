@@ -3,9 +3,10 @@
  *   Core   — the original MixInKey tools (Compatibility, Set Planner,
  *            Recommendations, Favorites, History)
  *   Gigs   — the gig workflow (`lib/cycle.ts`): Gigs (where a gig is dug),
- *            Prep, Perform, and Review once it has a route
+ *            Prep, Perform and Review
  *   Create — Studio, Mashups
- *   You    — Taste profile and Venues
+ *   You    — Taste profile, Venues, Festival Match and Settings (backup,
+ *            accounts, Spotify / Last.fm)
  *
  * Used by `components/app-sidebar.tsx` (desktop: one block per group) and
  * `components/app-mobile-nav.tsx` (phone: `mobileNavLayout()` — a bottom bar
@@ -128,6 +129,22 @@ const YOU_ITEMS: readonly NavItem[] = [
     icon: "map-pin",
     description: "The rooms you play and what works there",
     match: (path) => path === "/gigs/venues" || path.startsWith("/gigs/venues/"),
+  },
+  {
+    href: "/festival",
+    label: "Festival Match",
+    mobileLabel: "Festival",
+    icon: "tent",
+    description: "Who on a lineup is worth seeing",
+    match: (path) => path.startsWith("/festival"),
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    mobileLabel: "Settings",
+    icon: "settings",
+    description: "Backup, accounts, Spotify and Last.fm",
+    match: (path) => path.startsWith("/settings"),
   },
 ];
 

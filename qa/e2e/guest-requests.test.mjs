@@ -183,6 +183,37 @@ test("a guest's phone requests a track; the DJ sees it scored with its best slot
   }
 });
 
+test("search: the previous query's tracks aren't tappable while a new search is on its way or after it failed", async () => {
+  const dj = await djWithRequests("stale-search");
+  const guest = await guestPhone(dj.path, "stale-search");
+  try {
+    const field = guest.page.getByTestId("guest-search");
+    const results = guest.page.getByTestId("guest-results");
+    await field.fill("garage gospel");
+    await results.getByRole("button").filter({ hasText: "Garage Gospel" }).first().waitFor();
+    // The next search is slow, then fails.
+    let answer;
+    const answered = new Promise((resolve) => (answer = resolve));
+    await guest.page.route("**/api/spotify/search?q=amani*", async (route) => {
+      await answered;
+      await route.fulfill({ status: 500, body: "{}" });
+    });
+    await field.fill("amani sol");
+    await guest.page.getByText("Searching…").waitFor();
+    assert.equal(await results.count(), 0, "no stale results while the new search is on its way");
+    answer();
+    await guest.page.getByText("Search isn’t answering. Try again in a moment.").waitFor();
+    assert.equal(await results.count(), 0, "no stale results after the new search failed");
+    // Back to the first query: its remembered answer shows at once.
+    await field.fill("garage gospel");
+    await results.getByRole("button").filter({ hasText: "Garage Gospel" }).first().waitFor();
+    assert.deepEqual(guest.errors, []);
+  } finally {
+    await guest.context.close();
+    await dj.context.close();
+  }
+});
+
 test("strong language is turned away on the page and nothing reaches the DJ; the same request without it goes through", async () => {
   const dj = await djWithRequests("profanity");
   const guest = await guestPhone(dj.path, "profanity");

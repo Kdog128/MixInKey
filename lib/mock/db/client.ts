@@ -30,11 +30,15 @@
  *   milliseconds alone wouldn't).
  *
  * - `rpc(fn, args)` for the migrations' functions emulated in `RPC`:
- *   `claim_research_run` (returns the claimed row in an array, like a
+ *   `start_research_run` (one dig at a time per gig), `claim_research_run` (returns the claimed row in an array, like a
  *   `setof` function), `heartbeat_research_run` (boolean), `dig_renumber`
- *   (rows updated) and `recs_record_reaction` (boolean; one synchronous step,
- *   so as atomic as the transaction it emulates). Unknown functions answer
- *   PGRST202, like PostgREST before a migration is applied.
+ *   (rows updated), `recs_record_reaction` (boolean; one synchronous step,
+ *   so as atomic as the transaction it emulates), the share
+ *   reads `shared_gig` / `shared_tracklist` (JSON or null), the accounts
+ *   claim functions from `claim.ts`, the backup's all-or-nothing
+ *   `restore_backup_replace` / `restore_backup_merge` from `restore.ts` (each run in one go), and the taste
+ *   profile's partial `patch_taste_learned` from `taste.ts`. Unknown
+ *   functions answer PGRST202, like PostgREST before a migration is applied.
  * - Upserts check NOT NULL on the proposed row (values + defaults) before
  *   ON CONFLICT, like Postgres: leaving out a required column fails even
  *   when the row exists.
@@ -52,14 +56,18 @@ import {
   MOCK_TABLES,
   materializeRow,
   tableSchema,
+  touchedAt,
   type MockTables,
   type Row,
   type TableName,
   type TableSchema,
 } from "@/lib/mock/db/schema";
+import { CLAIM_RPC, RpcError } from "@/lib/mock/db/claim";
+import { restoreBackupMerge, restoreBackupReplace } from "@/lib/mock/db/restore";
+import { patchTasteLearned } from "@/lib/mock/db/taste";
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
 
-interface MockResult {
+export interface MockResult {
   data: unknown;
   error: { message: string; code: string; details: string | null; hint: string | null } | null;
   count: number | null;
@@ -410,7 +418,7 @@ function sortRows(rows: Row[], orders: { column: string; ascending: boolean; nul
 type Action = "select" | "insert" | "update" | "upsert" | "delete";
 type CountOption = { count?: "exact" | "planned" | "estimated" };
 
-class MockQuery implements PromiseLike<MockResult> {
+export class MockQuery implements PromiseLike<MockResult> {
   private action: Action = "select";
   private columns = "*";
   private returning = false;
@@ -443,7 +451,8 @@ class MockQuery implements PromiseLike<MockResult> {
     return this;
   }
 
-  insert(values: Row | Row[], options: CountOption = {}): this {
+  /** `defaultToNull` is accepted for supabase-js parity; every inserted row here takes its own defaults (`missing=default`). */
+  insert(values: Row | Row[], options: CountOption & { defaultToNull?: boolean } = {}): this {
     return this.write("insert", values, options);
   }
 
@@ -568,6 +577,15 @@ class MockQuery implements PromiseLike<MockResult> {
   maybeSingle(): this {
     this.cardinality = "maybeSingle";
     return this;
+  }
+
+  /**
+   * Runs the query now, synchronously. Mock-internal: an emulated database
+   * function made of several queries runs start to finish this way, so no
+   * other request's write lands in between (as a transaction would ensure).
+   */
+  now(): MockResult {
+    return this.execute();
   }
 
   then<A = MockResult, B = never>(
@@ -739,12 +757,6 @@ class MockQuery implements PromiseLike<MockResult> {
   }
 }
 
-/** Now, or a millisecond after `previous` if that isn't earlier: an update always moves `updated_at` on. */
-function touchedAt(previous: unknown): string {
-  const before = Date.parse(String(previous ?? ""));
-  return new Date(Number.isNaN(before) ? Date.now() : Math.max(Date.now(), before + 1)).toISOString();
-}
-
 // ─── RPC (Postgres functions) ────────────────────────────────────────────────
 
 type RpcFunction = (args: Row) => unknown;
@@ -752,9 +764,53 @@ type RpcFunction = (args: Row) => unknown;
 const leaseSeconds = (value: unknown) => Math.max(5, Math.min(typeof value === "number" ? value : 60, 900));
 const isoIn = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
 
+/** A live share token of one of `scopes` (see 20261209020300_cycle_share.sql), joined to its gig. */
+function sharedGigRow(token: unknown, scopes: readonly string[]): { token: Row; gig: Row } | null {
+  const db = mockDb();
+  const now = Date.now();
+  const row = db.tables.share_tokens.find((t) => t.token === token);
+  if (!row || !scopes.includes(String(row.scope)) || row.revoked_at != null) return null;
+  if (row.expires_at != null && Date.parse(String(row.expires_at)) <= now) return null;
+  const gig = db.tables.gigs.find((g) => g.id === row.gig_id && g.client_id === row.client_id);
+  return gig ? { token: row, gig } : null;
+}
+
+const pick = (row: Row, keys: readonly string[]): Row => Object.fromEntries(keys.map((key) => [key, row[key] ?? null]));
+
+const POOL_SHARE_COLUMNS = [
+  "position", "spotify_id", "title", "artist", "mix", "album", "bpm", "musical_key", "camelot", "energy", "danceability", "genres",
+  "year", "release_date", "duration_ms", "artwork_url", "preview_url", "sources", "confidence", "reason", "is_wildcard",
+] as const;
+
+const SHARED_EVENT_TYPES = new Set(["track_started", "back", "session_ended"]);
+const asObject = (value: unknown): Row | null => (value && typeof value === "object" && !Array.isArray(value) ? (value as Row) : null);
+const textOrNull = (value: unknown) => (value == null ? null : typeof value === "string" ? value : JSON.stringify(value));
+const numberOrNull = (value: unknown) => (typeof value === "number" ? value : null);
+
 /** Emulations of the migrations' functions, with the same rules (see 20261209020100_cycle_dig.sql). */
 const RPC: Record<string, RpcFunction> = {
   /** Claims the oldest queued run or running run with an expired lease (or `p_run_id`, if claimable). Returns 0 or 1 rows. */
+  /** One dig or re-dig at a time per gig (20261209170000_start_research_run.sql): the active one, or the new run. Runs in one step. */
+  start_research_run({ p_client_id, p_gig_id, p_run }) {
+    const db = mockDb();
+    const run = asObject(p_run);
+    if (typeof p_client_id !== "string" || typeof p_gig_id !== "string" || !run) {
+      throw new RpcError("22023", "start_research_run: a visitor id, a gig id and the run are required");
+    }
+    if (!db.tables.gigs.some((g) => g.id === p_gig_id && g.client_id === p_client_id)) {
+      throw new RpcError("23503", "start_research_run: the gig is not this visitor's");
+    }
+    if ((run.kind ?? "dig") === "refill") throw new RpcError("22023", "start_research_run: refills start elsewhere");
+    const latest = sortRows(
+      db.tables.research_runs.filter((r) => r.gig_id === p_gig_id && r.client_id === p_client_id && r.kind !== "refill"),
+      [{ column: "created_at", ascending: false, nullsFirst: false }]
+    )[0];
+    if (latest && (latest.status === "queued" || latest.status === "running")) return { created: false, run: latest };
+    const { id: _id, created_at: _created, updated_at: _updated, ...values } = run;
+    const { data, error } = new MockQuery("research_runs").insert({ ...values, client_id: p_client_id, gig_id: p_gig_id }).select("*").single().now();
+    if (error) throw new RpcError(error.code, error.message);
+    return { created: true, run: data };
+  },
   claim_research_run({ p_worker, p_lease_seconds, p_run_id }) {
     const db = mockDb();
     const now = Date.now();
@@ -814,6 +870,85 @@ const RPC: Record<string, RpcFunction> = {
     markDirty();
     return true;
   },
+  /** A gig and its pool for a live pool token (20261209047000_share_scope_set_owner.sql), else null. */
+  shared_gig({ p_token }) {
+    const found = sharedGigRow(p_token, ["pool"]);
+    if (!found) return null;
+    const { gig, token } = found;
+    const pool = sortRows(
+      mockDb().tables.gig_pool_tracks.filter((p) => p.gig_id === gig.id && p.client_id === gig.client_id),
+      [
+        { column: "position", ascending: true, nullsFirst: false },
+        { column: "created_at", ascending: true, nullsFirst: false },
+      ]
+    );
+    return {
+      scope: token.scope,
+      gig: pick(gig, ["name", "brief", "brief_settings", "gig_date", "start_time", "end_time", "status", "pool_ordered", "created_at"]),
+      pool: pool.map((p) => pick(p, POOL_SHARE_COLUMNS)),
+    };
+  },
+  /** A gig's public fields and its played set for a live tracklist token (20261209040000_review_share.sql; the plan cut to played tracks by 20261209120000), else null. */
+  shared_tracklist({ p_token }) {
+    const found = sharedGigRow(p_token, ["tracklist"]);
+    if (!found) return null;
+    const { gig } = found;
+    const tables = mockDb().tables;
+    const sessions = tables.perform_sessions
+      .filter((s) => s.gig_id === gig.id && s.client_id === gig.client_id && s.mode === "perform")
+      .sort((a, b) => Number(b.status === "ended") - Number(a.status === "ended") || String(b.started_at).localeCompare(String(a.started_at)));
+    const session = sessions[0];
+    const events = session
+      ? sortRows(
+          tables.perform_events.filter((e) => e.session_id === session.id && e.client_id === session.client_id && SHARED_EVENT_TYPES.has(String(e.type))),
+          [
+            { column: "at", ascending: true, nullsFirst: false },
+            { column: "created_at", ascending: true, nullsFirst: false },
+          ]
+        )
+      : [];
+    const started = new Set(
+      events.filter((e) => e.type === "track_started").map((e) => textOrNull(asObject(e.track)?.spotify_id) ?? textOrNull(e.spotify_id))
+    );
+    return {
+      gig: pick(gig, ["name", "gig_date", "start_time", "end_time", "status", "mix_url"]),
+      session: session
+        ? {
+            started_at: session.started_at,
+            ended_at: session.ended_at ?? null,
+            status: session.status,
+            plan: (Array.isArray(session.plan) ? session.plan : [])
+              .map((item) => textOrNull(asObject(item)?.spotify_id))
+              .filter((id) => id != null && started.has(id)),
+          }
+        : null,
+      events: events.map((e) => {
+        const track = asObject(e.track);
+        const payload = asObject(e.payload) ?? {};
+        return {
+          type: e.type,
+          at: e.at,
+          position: e.position ?? null,
+          source: e.source,
+          spotify_id: e.spotify_id ?? null,
+          track: track && {
+            spotify_id: textOrNull(track.spotify_id),
+            name: textOrNull(track.name),
+            artist: textOrNull(track.artist),
+            image: textOrNull(track.image),
+            bpm: numberOrNull(track.bpm),
+            camelot_label: textOrNull(track.camelot_label),
+            duration_ms: numberOrNull(track.duration_ms),
+          },
+          payload: { off_plan: textOrNull(payload.off_plan), request: Boolean(textOrNull(payload.request_id)) },
+        };
+      }),
+    };
+  },
+  ...CLAIM_RPC,
+  restore_backup_replace: (args: Row) => restoreBackupReplace((table) => new MockQuery(table), args),
+  restore_backup_merge: (args: Row) => restoreBackupMerge((table) => new MockQuery(table), args),
+  patch_taste_learned: patchTasteLearned,
   /**
    * One reaction change (What's Next's or Dig's), all or nothing (20261210020000_recs_record_reaction.sql): false,
    * changing nothing, unless the track's standing rows (`p_kinds` in `p_context`, and `p_gig_id`) are exactly
@@ -867,7 +1002,7 @@ const RPC: Record<string, RpcFunction> = {
 };
 
 function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {
-  return Promise.resolve().then((): MockResult => {
+  return Promise.resolve().then(async (): Promise<MockResult> => {
     const call = Object.hasOwn(RPC, fn) ? RPC[fn] : undefined;
     if (!call) {
       const error = {
@@ -879,8 +1014,12 @@ function rpc(fn: string, args: Row = {}): PromiseLike<MockResult> {
       return { data: null, error, count: null, status: 404, statusText: STATUS_TEXT[404] };
     }
     try {
-      return { data: wire(call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
+      return { data: wire(await call(args)), error: null, count: null, status: 200, statusText: STATUS_TEXT[200] };
     } catch (err) {
+      // A function's own errors (RpcError, a 400 like PostgREST's) and a query's inside it (DbError, its status).
+      if (err instanceof RpcError) {
+        return { data: null, error: { message: err.message, code: err.code, details: null, hint: null }, count: null, status: 400, statusText: STATUS_TEXT[400] };
+      }
       if (!(err instanceof DbError)) throw err;
       const error = { message: err.message, code: err.code, details: err.details, hint: null };
       return { data: null, error, count: null, status: err.status, statusText: STATUS_TEXT[err.status] };

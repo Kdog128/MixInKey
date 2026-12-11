@@ -1,0 +1,371 @@
+# capture phase-6 — http://127.0.0.1:3100 — viewports: desktop, mobile
+# browser clock frozen at 2026-12-09T21:30:00-08:00; client_id per viewport: desktop=12f86781-8896-472a-8fcf-53aad25e2128, mobile=94d75bee-ba26-41db-80a7-65bf1864b7c7
+
+== [desktop] 01 compat-empty — Compatibility — empty state ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  step: ok
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 63, clientUniqueAfterDedupe: 63, rawFromApi: 63}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 63, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  shot: qa/screenshots/phase-6/capture/01-compat-empty-desktop.png
+
+== [desktop] 02 compat-one-track — Compatibility — one track selected ==
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-6/capture/02-compat-one-track-desktop.png
+
+== [desktop] 03 compat-results — Compatibility — two-track report ==
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-6/capture/03-compat-results-desktop.png
+
+== [desktop] 04 gigs — Dig — gig list ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 64, clientUniqueAfterDedupe: 64, rawFromApi: 64}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 64, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/04-gigs-desktop.png
+
+== [desktop] 05 gig — Dig — gig page with the cycle indicator ==
+  step: ok
+  shot: qa/screenshots/phase-6/capture/05-gig-desktop.png
+
+== [desktop] 06 brief — Dig — brief composer with the rooftop example ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 64, clientUniqueAfterDedupe: 64, rawFromApi: 64}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 64, tileCount: 72, cols: 12, maxRepeatCount: 2}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/06-brief-desktop.png
+
+== [desktop] 07 research — Dig — research streaming into the pool ==
+  step: ok
+  shot: qa/screenshots/phase-6/capture/07-research-desktop.png
+
+== [desktop] 08 pool — Dig — finished pool of 50 and the bench ==
+  step: ok
+  shot: qa/screenshots/phase-6/capture/08-pool-desktop.png
+
+== [desktop] 09 reactions — Dig — 🔥 and 🧊 with their toasts; the bench refills and the pool stays at 50 ==
+  step: ok
+  shot: qa/screenshots/phase-6/capture/09-reactions-desktop.png
+
+== [desktop] 10 taste — Dig — taste quiz, then what MixInKey knows about you ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/10-taste-desktop.png
+
+== [desktop] 11 seed — Dig — seed one track and answer the vibe questions ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-6/capture/11-seed-desktop.png
+
+== [desktop] 12 plan-build — Plan — build a set from the Blue Light Friday pool (Peak in the middle), open it in the Set Planner: pacing chips, gap filling, tracks that would fit ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/12-plan-build-desktop.png
+
+== [desktop] 13 plan-rekordbox — Plan — import a Rekordbox playlist into the working set ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/13-plan-rekordbox-desktop.png
+
+== [desktop] 14 set — Plan — Set Planner with the largest saved set ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/14-set-desktop.png
+
+== [desktop] 15 prep — Prep — /prep → Blue Light Friday's checklist: scan a music folder (synthetic tagged files), export Rekordbox XML ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/15-prep-desktop.png
+
+== [desktop] 16 perform — Perform — launcher with the working set and Live sync ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.8029250632971525, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/16-perform-desktop.png
+
+== [desktop] 17 perform-mode — Perform mode — full screen on the working set: start, next, the off-plan picks ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  step: ok
+  shot: qa/screenshots/phase-6/capture/17-perform-mode-desktop.png
+
+== [desktop] 18 perform-requests — Guest requests — Perform mode on Blue Light Friday opens requests, a guest's phone requests a track and taps 🔥, the DJ accepts it ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/18-perform-requests-desktop.png
+
+== [desktop] 19 chill-mode — Chill mode — Blue Light Friday's previews with the visualizer, the queue and rolling recommendations ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  step: ok
+  shot: qa/screenshots/phase-6/capture/19-chill-mode-desktop.png
+
+== [desktop] 20 review — Review — insight cards from every played set (the demo's past nights) and the played gigs ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/20-review-desktop.png
+
+== [desktop] 21 gig-review — Review — a past night's post-set review (Halloween Warehouse: timelines, key journey, curves, transitions, crowd, rating) ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/21-gig-review-desktop.png
+
+== [desktop] 22 share-tracklist — Review — Share the tracklist from a past night's review, then the public /t/<token> page a stranger sees ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1} (×2)
+  step: ok
+  shot: qa/screenshots/phase-6/capture/22-share-tracklist-desktop.png
+
+== [desktop] 23 graveyard — Review — the track graveyard: never/always lists, iced / skipped / never-played plots, Bring back ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/23-graveyard-desktop.png
+
+== [desktop] 24 settings — Settings — Backup & restore (download, restore, backup link) ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  step: ok
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  shot: qa/screenshots/phase-6/capture/24-settings-desktop.png
+
+== [desktop] 25 favorites — Favorites ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/25-favorites-desktop.png
+
+== [desktop] 26 recommendations — Recommendations ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/26-recommendations-desktop.png
+
+== [desktop] 27 history — History ==
+  [console.info] [mixinkey] visitor client_id 12f86781-8896-472a-8fcf-53aad25e2128
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 12, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/27-history-desktop.png
+
+== [mobile] 01 compat-empty — Compatibility — empty state ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/01-compat-empty-mobile.png
+
+== [mobile] 02 compat-one-track — Compatibility — one track selected ==
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-6/capture/02-compat-one-track-mobile.png
+
+== [mobile] 03 compat-results — Compatibility — two-track report ==
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-6/capture/03-compat-results-mobile.png
+
+== [mobile] 04 gigs — Dig — gig list ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/04-gigs-mobile.png
+
+== [mobile] 05 gig — Dig — gig page with the cycle indicator ==
+  step: ok
+  shot: qa/screenshots/phase-6/capture/05-gig-mobile.png
+
+== [mobile] 06 brief — Dig — brief composer with the rooftop example ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/06-brief-mobile.png
+
+== [mobile] 07 research — Dig — research streaming into the pool ==
+  step: ok
+  shot: qa/screenshots/phase-6/capture/07-research-mobile.png
+
+== [mobile] 08 pool — Dig — finished pool of 50 and the bench ==
+  step: ok
+  shot: qa/screenshots/phase-6/capture/08-pool-mobile.png
+
+== [mobile] 09 reactions — Dig — 🔥 and 🧊 with their toasts; the bench refills and the pool stays at 50 ==
+  step: ok
+  shot: qa/screenshots/phase-6/capture/09-reactions-mobile.png
+
+== [mobile] 10 taste — Dig — taste quiz, then what MixInKey knows about you ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/10-taste-mobile.png
+
+== [mobile] 11 seed — Dig — seed one track and answer the vibe questions ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  step: ok
+  shot: qa/screenshots/phase-6/capture/11-seed-mobile.png
+
+== [mobile] 12 plan-build — Plan — build a set from the Blue Light Friday pool (Peak in the middle), open it in the Set Planner: pacing chips, gap filling, tracks that would fit ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/12-plan-build-mobile.png
+
+== [mobile] 13 plan-rekordbox — Plan — import a Rekordbox playlist into the working set ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/13-plan-rekordbox-mobile.png
+
+== [mobile] 14 set — Plan — Set Planner with the largest saved set ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.020248912274837494, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/14-set-mobile.png
+
+== [mobile] 15 prep — Prep — /prep → Blue Light Friday's checklist: scan a music folder (synthetic tagged files), export Rekordbox XML ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/15-prep-mobile.png
+
+== [mobile] 16 perform — Perform — launcher with the working set and Live sync ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.8029250632971525, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/16-perform-mobile.png
+
+== [mobile] 17 perform-mode — Perform mode — full screen on the working set: start, next, the off-plan picks ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  step: ok
+  shot: qa/screenshots/phase-6/capture/17-perform-mode-mobile.png
+
+== [mobile] 18 perform-requests — Guest requests — Perform mode on Blue Light Friday opens requests, a guest's phone requests a track and taps 🔥, the DJ accepts it ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1} (×2)
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  step: ok
+  shot: qa/screenshots/phase-6/capture/18-perform-requests-mobile.png
+
+== [mobile] 19 chill-mode — Chill mode — Blue Light Friday's previews with the visualizer, the queue and rolling recommendations ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+  step: ok
+  shot: qa/screenshots/phase-6/capture/19-chill-mode-mobile.png
+
+== [mobile] 20 review — Review — insight cards from every played set (the demo's past nights) and the played gigs ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/20-review-mobile.png
+
+== [mobile] 21 gig-review — Review — a past night's post-set review (Halloween Warehouse: timelines, key journey, curves, transitions, crowd, rating) ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/21-gig-review-mobile.png
+
+== [mobile] 22 share-tracklist — Review — Share the tracklist from a past night's review, then the public /t/<token> page a stranger sees ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7 (×2)
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84} (×2)
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1} (×2)
+  step: ok
+  shot: qa/screenshots/phase-6/capture/22-share-tracklist-mobile.png
+
+== [mobile] 23 graveyard — Review — the track graveyard: never/always lists, iced / skipped / never-played plots, Bring back ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/23-graveyard-mobile.png
+
+== [mobile] 24 settings — Settings — Backup & restore (download, restore, backup link) ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/24-settings-mobile.png
+
+== [mobile] 25 favorites — Favorites ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/25-favorites-mobile.png
+
+== [mobile] 26 recommendations — Recommendations ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/26-recommendations-mobile.png
+
+== [mobile] 27 history — History ==
+  [console.info] [mixinkey] visitor client_id 94d75bee-ba26-41db-80a7-65bf1864b7c7
+  [console.log] [mosaic] Fetched artwork URLs: {apiReportedUnique: 84, clientUniqueAfterDedupe: 84, rawFromApi: 84}
+  [console.log] [mosaic] Grid layout: {layoutSeed: 0.21625563758425415, uniquePoolSize: 84, tileCount: 72, cols: 6, maxRepeatCount: 1}
+  step: ok
+  shot: qa/screenshots/phase-6/capture/27-history-mobile.png
+
+== Summary ==
+steps: 54 ok, 0 failed, 0 skipped
+console errors: 6, warnings: 6, page errors: 0, failed requests (network or HTTP >= 400): 6
+
+Distinct errors and failed requests:
+  6× [http 401] GET http://127.0.0.1:3100/api/spotify/recently-played
+  6× [console.error] Failed to load resource: the server responded with a status of 401 (Unauthorized)

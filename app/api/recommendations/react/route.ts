@@ -5,7 +5,7 @@ import { parseJsonBody } from "@/lib/gigs/http";
 import { primaryArtist } from "@/lib/recs/normalize";
 import { recordReaction } from "@/lib/recs/personal";
 import { getProviders } from "@/lib/recs/providers";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 /**
  * 🔥/🧊 on a recommended track (What's Next, Bridge), or `reaction: null` to
@@ -22,7 +22,8 @@ const bodySchema = z
   .strict();
 
 export async function POST(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;

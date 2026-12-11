@@ -21,18 +21,20 @@ select qa.ok(
       where not has_table_privilege('service_role', c.oid, priv)
    );
 
+-- Each permissive visitor policy needs the privileges its command covers for the roles it names (`for all`:
+-- all four; a read-only policy such as festival_lookups' or the account tables': select), so visitors get
+-- what RLS lets them do and nothing it would only refuse later.
 select qa.ok(
-  'grants: anon and authenticated can read and write every table with a visitor policy, except research_runs',
+  'grants: anon and authenticated have what each of their visitor policies allows, except research_runs writes',
   count(*) = 0,
-  'missing on: ' || string_agg(distinct p.tablename, ', ')
+  'missing on: ' || string_agg(distinct p.tablename || ' (' || r || ' ' || priv || ')', ', ')
 )
   from pg_policies p
- where p.schemaname = 'public' and p.roles::text[] && array['anon', 'authenticated']
-   and exists (
-     select 1 from unnest(array['anon', 'authenticated']) r, unnest(array['select', 'insert', 'update', 'delete']) priv
-      where not has_table_privilege(r, format('public.%I', p.tablename), priv)
-        and not (p.tablename = 'research_runs' and priv <> 'select')
-   );
+ cross join unnest(array['anon', 'authenticated']) r
+ cross join unnest(case p.cmd when 'ALL' then array['select', 'insert', 'update', 'delete'] else array[lower(p.cmd)] end) priv
+ where p.schemaname = 'public' and p.permissive = 'PERMISSIVE' and r = any(p.roles::text[])
+   and not has_table_privilege(r, format('public.%I', p.tablename), priv)
+   and not (p.tablename = 'research_runs' and priv <> 'select');
 
 -- The Dig spend caps count research_runs, and the worker runs queued ones: only the server writes them.
 select qa.ok(

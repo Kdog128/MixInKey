@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   autoTitle,
+  canResearch,
   briefSettingsSchema,
   cancelsBriefSubmit,
   EXAMPLE_BRIEFS,
@@ -90,6 +91,15 @@ describe("settingsSummary", () => {
       "Leaning mainstream",
       "Mainstream",
     ]);
+  });
+});
+
+describe("canResearch", () => {
+  it("needs a brief of a few words, or tracks the gig already wants (as startResearch does)", () => {
+    expect(canResearch("Deep house rooftop", {})).toBe(true);
+    expect(canResearch("  ok  ", {})).toBe(false);
+    expect(canResearch("", { wanted: [{ title: "Umoya", artist: "Amani Sol" }] })).toBe(true);
+    expect(canResearch("", { wanted: [] })).toBe(false);
   });
 });
 

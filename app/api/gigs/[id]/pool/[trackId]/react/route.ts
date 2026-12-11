@@ -5,7 +5,7 @@ import { advanceRun, isUuid, notFound, withDigDb } from "@/lib/dig/http";
 import { reactToTrack } from "@/lib/dig/pool";
 import { runInBackground } from "@/lib/dig/schedule";
 import { parseJsonBody } from "@/lib/gigs/http";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 // Seconds this route may run, its `after()` work included (a static literal: Next reads it at build time).
 export const maxDuration = 60;
@@ -24,7 +24,8 @@ const bodySchema = z.object({ reaction: z.enum(["fire", "keep", "skip", "ice"]).
  */
 export async function POST(request: NextRequest, context: RouteContext) {
   const { id, trackId } = await context.params;
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId || !isUuid(id) || !isUuid(trackId)) return notFound("Track");
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;

@@ -7,7 +7,7 @@
  *
  * Key exports: `REACTIONS`, `ReactionSpec`, `researchStatus`, `countsLine`,
  * `checkedCount`, `skeletonRows`, `gigMetaLine`, `confidenceTooltip`, `previewLine`,
- * `moveItem`, `poolIds`, `WILDCARD_LABEL`, `DIGGING_COPY`.
+ * `moveItem`, `poolIds`, `dropIndex`, `WILDCARD_LABEL`, `DIGGING_COPY`.
  */
 import { parseMusicalKeyString } from "@/lib/camelot";
 import { popularityLabel, type BriefSettings } from "@/lib/dig/brief";
@@ -111,3 +111,19 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
 }
 
 export const poolIds = (pool: readonly { id: string }[]) => pool.map((track) => track.id);
+
+/**
+ * Where a drop made on `shown` (the list on screen when the drag started)
+ * lands in `live` (the list now, after polls brought in or took out tracks):
+ * right after the track it was dropped after. For a track moved within the
+ * list (`draggedId`), an index in `live` without it (`moveItem`'s `to`); for
+ * one from elsewhere, an insert index. The same index when that track is gone.
+ */
+export function dropIndex(shown: readonly { id: string }[], live: readonly { id: string }[], to: number, draggedId: string | null = null): number {
+  const others = (list: readonly { id: string }[]) => (draggedId ? list.filter((track) => track.id !== draggedId) : list);
+  const rest = others(live);
+  if (to <= 0) return 0;
+  const after = others(shown)[to - 1];
+  const at = after ? rest.findIndex((track) => track.id === after.id) : -1;
+  return at >= 0 ? at + 1 : Math.min(to, rest.length);
+}

@@ -5,15 +5,19 @@
  * `POST /api/dig/runs/[id]/tick` (a fresh invocation with its own time
  * budget). Polling routes also kick a stalled run. Server only.
  *
+ * The self-fetch has no cookie, so it carries `workerProof` for the run: an
+ * account's claimed visitor id is accepted from it (`lib/account/visitor.ts`).
+ *
  * With Vercel deployment protection on (preview deploys), set
  * `VERCEL_AUTOMATION_BYPASS_SECRET` so the self-fetch gets through; without
  * it the chain stops at the protection wall and the run continues whenever
  * the gig page polls.
  *
  * Tests mock this module (`after()` needs a request scope). Key exports:
- * `runInBackground`, `requestNextStep`.
+ * `runInBackground`, `requestNextStep`, `digRunScope`.
  */
 import { after } from "next/server";
+import { WORKER_HEADER, workerProof } from "@/lib/account/visitor";
 import { VISITOR_ID_HEADER } from "@/lib/visitor-id";
 
 /** Runs `task` after the response is sent (Next's `after`); errors are logged. */
@@ -25,9 +29,14 @@ export function runInBackground(task: () => Promise<unknown>): void {
   );
 }
 
+/** The worker proof's scope for a research run's tick route. */
+export const digRunScope = (runId: string) => `dig-run:${runId}`;
+
 /** Asks the app for the run's next step (fire-and-forget; the tick route answers at once). */
 export async function requestNextStep(origin: string, runId: string, clientId: string): Promise<void> {
   const headers: Record<string, string> = { [VISITOR_ID_HEADER]: clientId };
+  const proof = workerProof(clientId, digRunScope(runId));
+  if (proof) headers[WORKER_HEADER] = proof;
   const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
   if (bypass) headers["x-vercel-protection-bypass"] = bypass;
   try {

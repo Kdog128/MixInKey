@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { resetCooldowns } from "@/lib/http/backoff";
 import { CANDIDATES_JSON_SCHEMA, dedupeCandidates, parseCandidates } from "@/lib/dig/candidates";
 import { perplexityApi, PerplexityError, searchPerplexity } from "@/lib/dig/perplexity";
 import { buildRefillSearch, buildSearches } from "@/lib/dig/prompts";
@@ -96,6 +97,11 @@ describe("searchPerplexity (mock api.perplexity.ai)", () => {
     const started = Date.now();
     expect(await code(search(user))).toBe("rate_limited");
     expect(Date.now() - started).toBeGreaterThanOrEqual(1900); // two Retry-After: 1 waits
+    // Then Perplexity cools down for its Retry-After: the next search is refused without a request.
+    const coolingStarted = Date.now();
+    expect(await code(search(user))).toBe("rate_limited");
+    expect(Date.now() - coolingStarted).toBeLessThan(200);
+    resetCooldowns();
     vi.stubEnv("MOCK_FAIL", "perplexity");
     expect(await code(search(user))).toBe("bad_response");
     vi.stubEnv("MOCK_FAIL", "perplexity:timeout");
@@ -109,6 +115,34 @@ describe("searchPerplexity (mock api.perplexity.ai)", () => {
     );
     try {
       await expect(search("x")).rejects.toMatchObject({ code: "bad_response" });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal("fetch", () => Promise.reject(new Error("real network used in a test")));
+      installMockMode();
+    }
+  });
+
+  it("a body cut off after the headers is a timeout, not an unreadable answer", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"choices": [{"message": {"content": "{\\"tra'));
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+        { status: 200 }
+      )
+    );
+    try {
+      await expect(search("x")).rejects.toMatchObject({ code: "timeout", message: "Perplexity network error" });
+      // The caller's own abort while reading still comes through as the abort.
+      const caller = new AbortController();
+      vi.stubGlobal("fetch", async () => {
+        caller.abort();
+        return new Response(new ReadableStream({ start: (c) => c.error(new DOMException("The operation was aborted.", "AbortError")) }), { status: 200 });
+      });
+      await expect(search("x", { signal: caller.signal })).rejects.toMatchObject({ name: "AbortError" });
     } finally {
       vi.unstubAllGlobals();
       vi.stubGlobal("fetch", () => Promise.reject(new Error("real network used in a test")));

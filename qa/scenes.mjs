@@ -1535,6 +1535,709 @@ const PHASE_5C_DJ = {
   ],
 };
 
+/**
+ * Phase 6a: the post-set review, `/review`, the status flow and the taste
+ * feed, against the PR's base, Phase 5 (`--base-dir=/home/murmur/wt-phase6-before`
+ * at `origin/murmur/phase-5-perform`). The review page and `/review` are new
+ * routes, so they share one composite with one before (Phase 5's 404 there)
+ * — separate pairs would repeat the same 404 (no look-alikes). The set is
+ * played the same way on both sides: Blue Light Friday's UKG Peak Hour, a
+ * guest's request accepted, the room's taps, an off-plan pick, a skip, ended
+ * at 32 minutes (`playedSet`).
+ */
+async function playedSet(page) {
+  const mode = await performSet(page, [0]);
+  const token = await openRequests(page);
+  if (token) {
+    await guestSends(page, token, "Say It Twice", { name: "Ana", device: "scene6-guest-0" });
+    await page.getByRole("button", { name: "Accept Say It Twice" }).click({ timeout: 15_000 });
+    for (const [i, counts] of [{ fire: 3, ice: 1, hands: 1 }].entries()) await guestTaps(page, token, counts, `scene6-tap-${i}`);
+    await page.getByRole("button", { name: "Close the panel" }).click(QUICK);
+  }
+  await performAt(page, 6);
+  await mode.getByRole("button", { name: "Next", exact: true }).click(QUICK);
+  if (token) for (const [i, counts] of [{ fire: 5, ice: 0, hands: 4 }, { fire: 4, ice: 0, hands: 2 }].entries()) await guestTaps(page, token, counts, `scene6-tap-a${i}`);
+  await performAt(page, 10);
+  await page.keyboard.press("o");
+  const offPlan = page.getByRole("dialog", { name: "Off-plan: best for right now" });
+  await offPlan.getByRole("list", { name: "Off-plan picks" }).getByRole("listitem").first().getByRole("button", { name: "Play next" }).click(QUICK);
+  await offPlan.waitFor({ state: "hidden" });
+  for (const minute of [12, 18, 24]) {
+    await performAt(page, minute);
+    await mode.getByRole("button", { name: "Next", exact: true }).click(QUICK);
+    if (token && minute === 18) await guestTaps(page, token, { fire: 1, ice: 4, hands: 0 }, "scene6-tap-cold");
+  }
+  await mode.getByRole("button", { name: "Skip it" }).click(QUICK);
+  await performAt(page, 26);
+  await mode.getByRole("button", { name: "Next", exact: true }).click(QUICK);
+  await performAt(page, 32);
+  await mode.getByRole("button", { name: "End set" }).click(QUICK);
+  await mode.getByRole("button", { name: "Tap again to end" }).click(QUICK);
+  await mode.getByRole("region", { name: "Set done" }).waitFor(QUICK);
+  await page.locator("[data-testid=log-status][data-log=saved]").waitFor(QUICK);
+  return mode;
+}
+
+/** The played set's review page (on Phase 5: the same route, its 404). */
+async function reviewOfPlayedSet(page) {
+  const mode = await playedSet(page).catch(() => null);
+  const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+  const { gigs = [] } = await (await page.request.get("/api/gigs", { headers: { "x-client-id": clientId } })).json();
+  const gig = gigs.find((g) => g.name === "Blue Light Friday");
+  void mode;
+  await page.goto(`/gigs/${gig?.id ?? "00000000-0000-4000-8000-000000000000"}/review`);
+  await page.getByRole("heading", { name: "Planned vs played" }).waitFor(QUICK).catch(() => undefined);
+}
+
+const sectionClip = (selector, pad = 16) => async (page) => {
+  const box = await page.locator(selector).boundingBox();
+  if (!box) return undefined;
+  return { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + pad * 2, height: box.height + pad * 2 };
+};
+
+async function showSection(page, selector) {
+  const section = page.locator(selector);
+  if (!(await section.isVisible().catch(() => false))) return;
+  await scrollTo(page, section, 24);
+}
+
+const PHASE_6A = {
+  labels: {
+    before: "Before — Phase 5 (mock mode)",
+    after: "After — Phase 6a (mock mode)",
+  },
+  scenes: [
+    {
+      id: "review-pages",
+      title: "New post-set review, built from the perform log: /gigs/<id>/review (the set in numbers, planned vs played timelines, transitions with their badges, the key journey on the glowing wheel, BPM and energy planned vs actual, the crowd, requests taken, rate 1–5 + notes) and /review (insight cards from every set played + the played gigs)",
+      viewport: "desktop",
+      beforeOnce: "Phase 5: /gigs/<id>/review and /review don’t exist (the app’s 404); a set ended in Perform mode had nowhere to be looked back on",
+      keepScroll: true,
+      rows: [
+        {
+          label: "/gigs/<id>/review, top: 32:00 played vs the plan’s 40:55, 6 tracks of 8 planned, 1 off-plan, Ana’s request, 25 crowd taps; planned vs played on one clock (lines join each planned track to where it played, hatched = skipped or not reached, amber = off-plan, green = request)",
+          steps: (page) => reviewOfPlayedSet(page),
+        },
+        {
+          label: "Key journey on the glowing Camelot wheel, stepped to the end: the path through every played key, the last move lit (purple → blue) with its relation, and the moves summed up (animated on arrival; still with reduced motion)",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            const slider = page.getByRole("slider", { name: "Step through the key journey" });
+            if (await slider.isVisible().catch(() => false)) await slider.press("End");
+            await showSection(page, "#keys");
+          },
+          clip: sectionClip("#keys"),
+        },
+        {
+          label: "BPM and energy, planned (dashed) vs actual: the colour language on the played line (blue building, red peak, purple comedown), nodes cool → warm by energy, and when each peak landed",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            await showSection(page, "#curves");
+          },
+          clip: sectionClip("#curves"),
+        },
+        {
+          label: "Every transition with its multi-factor badge and how it came about — as planned, swapped in, off-plan (with the planned mix it replaced), a guest request — and the crowd’s taps on the track it went into",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            await showSection(page, "#transitions");
+          },
+          clip: sectionClip("#transitions"),
+        },
+        {
+          label: "The crowd’s 🔥 ❄️ 🙌 per track and the transitions that got the biggest response; the requests taken (Ana’s, with its fit score and whether it was played)",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            await showSection(page, "#crowd");
+          },
+          clip: async (page) => {
+            const [a, b] = [await page.locator("#crowd").boundingBox(), await page.locator("#requests").boundingBox()];
+            if (!a || !b) return undefined;
+            return { x: a.x - 16, y: a.y - 16, width: b.x + b.width - a.x + 32, height: Math.max(a.height, b.height) + 32 };
+          },
+        },
+        {
+          label: "Rate the set: 4 stars and a note, saved — the gig moves to Review (Update review from then on)",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            const rate = page.getByRole("radio", { name: "4 stars" });
+            if (await rate.isVisible().catch(() => false)) {
+              await rate.click(QUICK);
+              await page.getByLabel("Notes").fill("UKG run landed. Pull the peak a track earlier next time; the off-plan pick saved the middle.");
+              await page.getByRole("button", { name: "Save review" }).click(QUICK);
+              await page.getByRole("button", { name: "Update review" }).waitFor(QUICK);
+              // The "Review saved" toast would sit over the frame's edge (the frozen clock keeps it up).
+              await page.getByRole("button", { name: "Dismiss" }).click(QUICK).catch(() => undefined);
+              await page.getByText("Review saved").waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
+            }
+            await showSection(page, "#rate");
+          },
+          clip: sectionClip("#rate"),
+        },
+        {
+          label: "/review: insight cards from every set played (the demo’s past gigs + this one) — clear vs early reads, each with its sample — and the played gigs, rated or waiting for a review",
+          async steps(page) {
+            await reviewOfPlayedSet(page);
+            await page.goto("/review");
+            await page.getByRole("list", { name: "Insights" }).waitFor(QUICK).catch(() => undefined);
+          },
+          clip: sectionClip("section[aria-labelledby=insights-title]"),
+        },
+      ],
+    },
+    {
+      id: "set-done-gig-stage",
+      title: "The status flow: ending a set in Perform mode moves its gig to played and Set done offers “Review the set”; the gig page’s Stage card gains “Mark as played” (no Perform-mode log) and, once played, “Review the set”",
+      viewport: "desktop",
+      rows: [
+        {
+          label: "Perform mode, Set done after the same 32-minute set",
+          steps: (page) => playedSet(page).then(() => undefined),
+        },
+        {
+          label: "Blue Light Friday’s Stage card after that set (Phase 5: still Plan; Phase 6a: Perform, with Review the set)",
+          async steps(page) {
+            await playedSet(page).catch(() => undefined);
+            await openGig(page, "Blue Light Friday");
+          },
+          clip: sectionClip("section[aria-labelledby=gig-stage-title]", 12),
+        },
+        {
+          label: "Rooftop Day Party (still digging): its Stage card",
+          async steps(page) {
+            await openGig(page, "Rooftop Day Party");
+          },
+          clip: sectionClip("section[aria-labelledby=gig-stage-title]", 12),
+        },
+      ],
+    },
+    {
+      id: "nav-review-phone",
+      title: "Review joins the nav: the phone’s bottom bar holds all five stages (Dig, Plan, Prep, Perform, Review) and the tools move to Tools; the desktop sidebar gains Review under Perform",
+      viewport: "mobile",
+      async steps(page) {
+        await page.goto("/gigs");
+        await page.getByRole("heading", { level: 1, name: "Gigs" }).waitFor(QUICK).catch(() => undefined);
+      },
+      // Just the bar: /gigs above it differs (the demo seed's past nights), which isn't this change.
+      clip: async (page) => (await page.locator("nav").filter({ has: page.getByRole("link", { name: "Perform" }) }).last().boundingBox()) ?? undefined,
+    },
+    {
+      id: "taste-from-sets",
+      keepScroll: true,
+      title: "The loop closes: saving a review feeds what your sets show into the taste profile — “From your sets” on the Taste page (home keys, tempo ramp, when you leave the plan, go-to artists as ranking weights), used by research prompts and bench ranking, cleared by Reset",
+      viewport: "desktop",
+      async steps(page) {
+        await page.goto("/taste");
+        const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+        const headers = { "x-client-id": clientId };
+        const { gigs = [] } = await (await page.request.get("/api/gigs", { headers })).json();
+        const answers = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`q${i + 1}`, i % 2 ? "b" : "a"]));
+        await page.request.put("/api/taste", { headers, data: { answers } });
+        const played = gigs.find((g) => g.status === "played");
+        if (played) await page.request.put(`/api/gigs/${played.id}/review`, { headers, data: { rating: 4, notes: "" } });
+        await page.reload();
+        const learned = page.locator("section[aria-labelledby=learned-title]");
+        await learned.waitFor(QUICK).catch(() => undefined);
+        await showSection(page, "section[aria-labelledby=learned-title]");
+      },
+      clip: sectionClip("section[aria-labelledby=learned-title]"),
+    },
+  ],
+};
+
+/**
+ * Phase 6b against the same base as 6a (Phase 5). 6a already spent the 404
+ * "before" on new routes, so each new page here is paired with the screen
+ * that stood in for it on Phase 5, and says so: the graveyard with the Taste
+ * page's learned line (the only trace an iced track left), the share pages
+ * with the pool toolbar (no Share), Settings with the sidebar's Tools
+ * (no Settings). The list menus are true same-scene pairs.
+ */
+const visitorHeaders = async (page) => ({ "x-client-id": await page.evaluate(() => localStorage.getItem("dj-companion-client-id")) });
+
+async function gigId(page, name) {
+  const { gigs = [] } = await (await page.request.get("/api/gigs", { headers: await visitorHeaders(page) })).json();
+  return gigs.find((g) => g.name === name)?.id ?? null;
+}
+
+/** Ices the sixth track of Blue Light Friday's pool through the API (both sides), so the night has something buried. */
+async function iceOnePoolTrack(page) {
+  await page.goto("/gigs");
+  const headers = await visitorHeaders(page);
+  const id = await gigId(page, "Blue Light Friday");
+  const { dig } = await (await page.request.get(`/api/gigs/${id}`, { headers })).json();
+  const track = dig?.pool?.[5];
+  if (track) await page.request.post(`/api/gigs/${id}/pool/${track.id}/react`, { headers, data: { reaction: "ice" } });
+}
+
+/** A clip kept inside the 1440 × 900 viewport. */
+const fitClip = ({ x, y, width, height }) => {
+  const [left, top] = [Math.max(0, x), Math.max(0, y)];
+  const clip = { x: left, y: top, width: Math.min(width - (left - x), 1440 - left), height: Math.min(height - (top - y), 900 - top) };
+  return clip.width > 0 && clip.height > 0 ? clip : undefined;
+};
+
+/** /review/graveyard, or on Phase 5 (a 404 there) the Taste page's learned signals — after the quiz, so the page shows them. */
+async function graveyardOrTrace(page) {
+  await iceOnePoolTrack(page);
+  const answers = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`q${i + 1}`, i % 2 ? "b" : "a"]));
+  await page.request.put("/api/taste", { headers: await visitorHeaders(page), data: { answers } });
+  const res = await page.goto("/review/graveyard");
+  if (res?.status() === 404) {
+    await page.goto("/taste");
+    await page.locator("section[aria-labelledby=learned-title]").waitFor(QUICK).catch(() => undefined);
+    return false;
+  }
+  await page.locator("[data-plot]").first().waitFor(QUICK).catch(() => undefined);
+  return true;
+}
+
+async function poolToolbar(page) {
+  await openGig(page, "Blue Light Friday");
+  const pool = page.getByRole("heading", { name: /Track pool/ });
+  await pool.waitFor(QUICK).catch(() => undefined);
+  await scrollTo(page, pool, 120);
+}
+
+async function sharedPage(page, name, scope, mixUrl) {
+  await page.goto("/gigs");
+  const headers = await visitorHeaders(page);
+  const id = await gigId(page, name);
+  if (mixUrl) await page.request.patch(`/api/gigs/${id}`, { headers, data: { mix_url: mixUrl } });
+  const res = await page.request.post(`/api/gigs/${id}/share?scope=${scope}`, { headers, data: {} });
+  const { path } = res.ok() ? await res.json() : {};
+  await page.goto(path ?? "/");
+  await page.getByRole("heading", { level: 1, name }).waitFor(QUICK).catch(() => undefined);
+}
+
+/** Connects Spotify through the mock consent page; false on a base without the Settings card (Phase 6). */
+async function connectSpotify(page) {
+  await page.goto("/settings");
+  const connect = page.getByTestId("spotify-connection").getByRole("link", { name: "Connect Spotify" });
+  if (!(await connect.waitFor({ timeout: 5000 }).then(() => true, () => false))) return false;
+  await connect.click(QUICK);
+  await page.getByRole("link", { name: "Agree" }).click(QUICK);
+  await page.waitForURL((url) => url.pathname === "/settings" && !url.search.includes("spotify="), QUICK);
+  await page.getByTestId("spotify-connected").waitFor(QUICK);
+  return true;
+}
+
+/** Syncs Last.fm "djkyn" (12 months) into the taste profile through the API (a 404 on Phase 6). */
+async function lastfmSync(page) {
+  const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+  await page.request.post("/api/taste/listening", { headers: { "x-client-id": clientId }, data: { source: "lastfm", username: "djkyn", period: "12month" } });
+}
+
+const PHASE_7A = {
+  labels: {
+    before: "Before — Phase 6 (mock mode)",
+    after: "After — Phase 7a (mock mode)",
+  },
+  scenes: [
+    {
+      id: "settings-connections",
+      title: "Settings gets listening connections: Spotify (authorization code + PKCE behind SPOTIFY_OAUTH; connected as the mock DJ, Update top artists, Disconnect, the Personal-tier allow-list note) and Last.fm (a username’s top artists for a period), above Backup & restore",
+      viewport: "desktop",
+      async steps(page) {
+        await connectSpotify(page);
+        const card = page.getByTestId("lastfm-connection");
+        if (await card.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+          await card.getByLabel("Last.fm username").fill("djkyn");
+          await card.getByRole("button", { name: "Save" }).click(QUICK);
+          await card.getByTestId("lastfm-synced").waitFor(QUICK);
+        }
+        await page.goto("/settings");
+        await page.getByTestId("spotify-connected").waitFor({ timeout: 5000 }).catch(() => undefined);
+      },
+    },
+    {
+      id: "search-recently-played",
+      keepScroll: true,
+      title: "Recently played fills the empty search box once Spotify is connected (before: the box asked /api/spotify/recently-played on every focus and got a 401 — nothing opened, one console error each time)",
+      viewport: "desktop",
+      async steps(page, h) {
+        await connectSpotify(page);
+        await page.goto("/");
+        await h.settle(page);
+        await page.getByRole("textbox", { name: /^Search for / }).first().click(QUICK);
+        await page.getByRole("listbox", { name: "Recently played tracks" }).waitFor({ timeout: 5000 }).catch(() => undefined);
+      },
+      clip: async (page) => {
+        const box = await page.getByRole("textbox", { name: /^Search for / }).first().boundingBox();
+        return box ? fitClip({ x: box.x - 72, y: box.y - 72, width: box.width + 144, height: 560 }) : undefined;
+      },
+    },
+    {
+      id: "export-spotify",
+      keepScroll: true,
+      title: "The export dialog gets a Spotify target: “Send to Spotify” makes the set a public playlist on the DJ’s account (step one of Spotify → Soundiiz → Beatport), 100 tracks per request, with an Open in Spotify link (any track without a Spotify id is listed under it; this set has none)",
+      viewport: "desktop",
+      async steps(page) {
+        await connectSpotify(page);
+        await seedPlannerSet(page, "eight");
+        await page.mouse.move(700, 5);
+        await page.getByRole("button", { name: "Export", exact: true }).click(QUICK);
+        const dialog = page.getByRole("dialog", { name: /^Export / });
+        await dialog.getByRole("heading", { name: /^Export / }).waitFor(QUICK);
+        const target = dialog.getByTestId("spotify-export");
+        if (await target.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
+          await target.getByRole("button", { name: /^Spotify playlist/ }).click(QUICK);
+          await target.getByTestId("spotify-export-result").waitFor(QUICK);
+          await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
+        }
+        await dialog.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      },
+      clip: async (page) => {
+        const box = await page.getByRole("dialog", { name: /^Export / }).boundingBox();
+        return box ? fitClip({ x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 }) : undefined;
+      },
+    },
+    {
+      id: "taste-listening",
+      keepScroll: true,
+      title: "The Taste page’s learned signals get “From your listening”: Spotify top artists (synced on connect; genres from /me/top/artists, Last.fm tags where Spotify has none) and a Last.fm user’s top artists, each labelled with its source and period, removable; they lean research and the bench toward those artists and genres",
+      viewport: "desktop",
+      async steps(page) {
+        await seedTaste(page);
+        await connectSpotify(page);
+        await lastfmSync(page);
+        await page.goto("/taste");
+        const sets = page.getByRole("group", { name: "From your sets" });
+        await sets.waitFor(QUICK);
+        await page.getByTestId("listening-lastfm").waitFor({ timeout: 4000 }).catch(() => undefined);
+        await scrollTo(page, sets, 120);
+      },
+      clip: async (page) => {
+        const box = await page.locator("section[aria-labelledby=learned-title]").boundingBox();
+        return box ? fitClip({ x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 }) : undefined;
+      },
+    },
+  ],
+};
+
+/**
+ * Phase 7b (base: Phase 6 in mock mode, /home/murmur/wt-phase7-before).
+ * Distinct from 7a's pairs: the account scene is the phone layout of the
+ * Account card's claim preview (7a's Settings pair was the desktop page top),
+ * the buy-list note is a tight crop of the export dialog's buy list (7a's was
+ * the Spotify target at the dialog's foot). On Phase 6 the account and
+ * festival steps find nothing and the shot shows the same route as it was.
+ */
+const PHASE_7B = {
+  labels: {
+    before: "Before — Phase 6 (mock mode)",
+    after: "After — Phase 7b (mock mode)",
+  },
+  scenes: [
+    {
+      id: "account-claim-preview",
+      keepScroll: true,
+      title: "Settings gets an optional Account (Supabase Auth behind ACCOUNTS; mock Auth here): after the emailed sign-in link, a preview of what this browser holds and an explicit confirm before the one-time claim — a later device merges or switches instead; guest mode is explained and keeps working",
+      viewport: "mobile",
+      async steps(page) {
+        await page.goto("/settings");
+        const card = page.getByTestId("account-card");
+        if (!(await card.waitFor({ timeout: 5000 }).then(() => true, () => false))) return;
+        await card.getByLabel("Email").fill("dj.kyn@example.com");
+        await card.getByRole("button", { name: "Email me a sign-in link" }).click(QUICK);
+        await card.getByTestId("account-mock-link").click(QUICK);
+        const step = card.getByTestId("account-step-claim");
+        await step.waitFor(QUICK);
+        await step.getByRole("button", { name: "Claim this browser’s data" }).click(QUICK);
+        await step.getByTestId("account-confirm").waitFor(QUICK);
+        await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
+        await scrollTo(page, page.getByTestId("account-signed-in"), 12);
+      },
+    },
+    {
+      id: "pool-link-outs",
+      keepScroll: true,
+      title: "Pool rows get SoundCloud and Hypeddit link-outs where research found the track’s page (checked hosts only, opens in a new tab — link out, never download); the same pills show on Set Planner rows of a gig’s set, the review’s transitions and the shared pool page",
+      viewport: "desktop",
+      async steps(page) {
+        await openGig(page, "Blue Light Friday");
+        const rows = poolRows(page);
+        await rows.nth(29).waitFor(QUICK);
+        await page.mouse.move(700, 5);
+        await scrollTo(page, rows.nth(26), 220);
+      },
+      // Rows 27–30 of the seeded pool: three of them cite a SoundCloud or Hypeddit page in mock research.
+      clip: async (page) => {
+        const rows = poolRows(page);
+        const [first, last] = [await rows.nth(26).boundingBox(), await rows.nth(29).boundingBox()];
+        return first && last ? fitClip({ x: first.x - 16, y: first.y - 16, width: first.width + 32, height: last.y + last.height - first.y + 32 }) : undefined;
+      },
+    },
+    {
+      id: "buy-list-limit",
+      keepScroll: true,
+      title: "The buy list says why it’s search links: Beatport has no public API that lets other apps add to a cart or wishlist, so each track links to a Beatport search (same note in Prep’s library panel and the buy-list page; the Beatport cart/wishlist is the phases 10–18 track’s Phase 15)",
+      viewport: "desktop",
+      async steps(page) {
+        await seedPlannerSet(page, "eight");
+        await page.mouse.move(700, 5);
+        await page.getByRole("button", { name: "Export", exact: true }).click(QUICK);
+        const dialog = page.getByRole("dialog", { name: /^Export / });
+        await dialog.getByRole("heading", { name: /^Export / }).waitFor(QUICK);
+        await dialog.getByText(/No library scan yet/).waitFor(QUICK);
+      },
+      clip: async (page) => {
+        const dialog = page.getByRole("dialog", { name: /^Export / });
+        const box = await dialog.boundingBox();
+        const list = await dialog.getByRole("button", { name: /^Buy list/ }).first().locator("xpath=ancestor::ul[1]").boundingBox();
+        const note = await dialog.getByText(/No library scan yet/).boundingBox();
+        return box && list && note ? fitClip({ x: box.x, y: list.y - 6, width: box.width, height: note.y + note.height - list.y + 22 }) : undefined;
+      },
+    },
+    {
+      id: "festival-match",
+      keepScroll: true,
+      title: "New: Festival Match (/festival, in Tools) — paste a lineup (or look up a festival page through Perplexity research) and every act lands in must-see / maybe / skip with plain-English reasons and a confidence, from your taste profile, listening, played sets, crowd reactions, never/always lists and Last.fm similar artists. Before: /festival was a 404",
+      viewport: "desktop",
+      async steps(page) {
+        await seedTaste(page);
+        await lastfmSync(page);
+        await page.goto("/festival");
+        const example = page.getByRole("button", { name: "Try an example" });
+        if (!(await example.waitFor({ timeout: 5000 }).then(() => true, () => false))) return;
+        await example.click(QUICK);
+        await page.getByRole("button", { name: "Match the lineup" }).click(QUICK);
+        const results = page.getByTestId("festival-results");
+        await results.waitFor({ timeout: 20000 });
+        await page.mouse.move(700, 5);
+        await scrollTo(page, results, 24);
+      },
+    },
+  ],
+};
+
+const PHASE_6B = {
+  labels: {
+    before: "Before — Phase 5 (mock mode)",
+    after: "After — Phase 6b (mock mode)",
+  },
+  scenes: [
+    {
+      id: "graveyard",
+      title: "New track graveyard (/review/graveyard): the never-play and always-play lists, then every track iced in Dig, skipped at the decks or left unplayed in a pool, as headstones in three plots — covers faded until hovered, a ground fog that holds still with reduced motion — each a “Bring back” away (clear the ice, always play, add to an upcoming gig’s pool) or laid to rest",
+      viewport: "desktop",
+      beforeOnce: "Phase 5 has no graveyard: an iced track left only a “🧊 Less like …” line among the Taste page’s learned signals; skipped and never-played tracks left nothing, and nothing could be brought back",
+      rows: [
+        {
+          label: "/review/graveyard: the two lists (empty until you mark a track) and the plots — the Blue Light Friday track iced for this shot plus the demo’s past nights",
+          async steps(page) {
+            if (!(await graveyardOrTrace(page))) await showSection(page, "section[aria-labelledby=learned-title]");
+          },
+          clip: async (page) => ((await page.locator("[data-plot]").count()) > 0 ? undefined : sectionClip("section[aria-labelledby=learned-title]")(page)),
+        },
+        {
+          label: "“Bring back” on the track iced for this shot: clear the ice, always play, into an upcoming gig’s pool, or lay it to rest on the never-play list",
+          async steps(page) {
+            // Same visitor as the first row: the track is already iced.
+            await page.goto("/review/graveyard");
+            const plot = page.locator("[data-plot=iced]");
+            await plot.getByRole("button", { name: /^Bring back/ }).first().click(QUICK);
+            await page.getByRole("menu").waitFor(QUICK);
+          },
+        },
+      ],
+    },
+    {
+      id: "list-menus",
+      keepScroll: true,
+      title: "Never-play / always-play on the track cards: a list menu (⋮, or the list’s ∞ / ⊘ once marked) on pool and bench rows, set rows, Perform mode’s now playing and up next, and the review’s transitions — one shared list, so a mark anywhere shows everywhere; research, the bench and recommendations steer by it",
+      viewport: "desktop",
+      rows: [
+        {
+          label: "Blue Light Friday’s pool rows (after: a list menu on every row — open on Glasshouse; Low Tide Signals marked never-play ⊘)",
+          async steps(page) {
+            await poolToolbar(page);
+            const rows = page.locator("[data-track-id]");
+            await rows.first().waitFor(QUICK);
+            const menu = (i) => rows.nth(i).getByRole("button", { name: /^Track lists for/ }).filter({ visible: true });
+            const marking = (await menu(0).count()) > 0;
+            if (marking) {
+              await menu(0).click(QUICK);
+              await page.getByRole("menuitemradio", { name: /Never play again/ }).click(QUICK);
+              await rows.first().locator("[data-mark=never]").filter({ visible: true }).waitFor(QUICK);
+              await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
+            }
+            await scrollTo(page, rows.first(), 140);
+            if (marking) {
+              await menu(1).click(QUICK);
+              await page.getByRole("menu").waitFor(QUICK);
+            }
+          },
+          clip: async (page) => {
+            const rows = page.locator("[data-track-id]");
+            const [first, fourth] = [await rows.nth(0).boundingBox(), await rows.nth(3).boundingBox()];
+            if (!first || !fourth) return undefined;
+            return fitClip({ x: first.x - 260, y: first.y - 16, width: first.width + 276, height: fourth.y + fourth.height - first.y + 32 });
+          },
+        },
+        {
+          label: "Perform mode’s now playing and up next (after: now playing marked always-play ∞; the list menu ⋮ next to “Skip it”)",
+          async steps(page) {
+            const mode = await performSet(page, [0]);
+            const marker = mode.getByRole("region", { name: "Now playing" }).getByRole("button", { name: /^Track lists for/ });
+            if ((await marker.count()) > 0) {
+              await marker.click(QUICK);
+              await page.getByRole("menuitemradio", { name: /Always play/ }).click(QUICK);
+              await page.getByRole("button", { name: "Dismiss" }).first().click(QUICK).catch(() => undefined);
+            }
+          },
+          clip: async (page) => {
+            const [now, next] = [await page.getByRole("region", { name: "Now playing" }).boundingBox(), await page.getByRole("region", { name: "Up next" }).boundingBox()];
+            if (!now || !next) return undefined;
+            const x = Math.min(now.x, next.x) - 12;
+            const y = Math.min(now.y, next.y) - 12;
+            return fitClip({ x, y, width: Math.max(now.x + now.width, next.x + next.width) - x + 12, height: Math.max(now.y + now.height, next.y + next.height) - y + 12 });
+          },
+        },
+      ],
+    },
+    {
+      id: "share-pages",
+      keepScroll: true,
+      title: "Sharing with other DJs: a Share button on the pool toolbar (the read-only pool link) and the review’s “Share the tracklist” card — new public pages /s/<token> (the pool, no brief) and /t/<token> (the played set 1001Tracklists-style: timestamps, covers, BPM, Camelot + key, the mix badge into each track, the SoundCloud/Mixcloud player loaded only on press), one column on a phone",
+      viewport: "desktop",
+      beforeOnce: "Phase 5: the pool toolbar has Sort and Transitions but no Share, and a played set has no page of its own — nothing to send another DJ",
+      rows: [
+        {
+          label: "The pool toolbar’s Share: the read-only link with copy, open, new link and turn off",
+          async steps(page) {
+            await poolToolbar(page);
+            const share = page.getByRole("button", { name: "Share", exact: true });
+            if (await share.isVisible().catch(() => false)) {
+              await share.click(QUICK);
+              const popover = page.getByRole("dialog", { name: "Read-only pool link" });
+              await popover.getByRole("button", { name: "Share the pool" }).click(QUICK);
+              await popover.getByTestId("share-pool-url").waitFor(QUICK);
+            }
+          },
+          clip: async (page) => {
+            const head = await page.getByRole("heading", { name: /Track pool/ }).boundingBox();
+            if (!head) return undefined;
+            return fitClip({ x: head.x - 24, y: head.y - 24, width: 900, height: 360 });
+          },
+        },
+        {
+          label: "/s/<token>: the pool as a stranger sees it (no brief, no edit)",
+          steps: (page) => sharedPage(page, "Blue Light Friday", "pool"),
+        },
+        {
+          label: "/t/<token>: Sunset Terrace’s played set with its SoundCloud mix (player behind a play button)",
+          steps: (page) => sharedPage(page, "Sunset Terrace", "tracklist", "https://soundcloud.com/djkyn/sunset-terrace-live"),
+        },
+        {
+          label: "/t/<token> on a phone (390 × 844): one column",
+          async steps(page) {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await sharedPage(page, "Sunset Terrace", "tracklist");
+          },
+        },
+      ],
+    },
+    {
+      id: "settings-backup",
+      title: "Backup & restore: Settings joins the Tools (the phone’s Tools sheet and the sidebar) with a Backup & restore card — download everything as one file, restore a file or a backup link (merge, or replace after a confirmation), and a rotatable backup link for another browser",
+      viewport: "desktop",
+      beforeOnce: "Phase 5: the phone’s Tools sheet ends at Taste — no Settings, no backup; a visitor’s gigs, sets, logs and taste lived in one browser’s id",
+      rows: [
+        {
+          label: "The phone’s Tools sheet (390 × 844) gains Settings",
+          async steps(page) {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto("/gigs");
+            await page.getByRole("heading", { level: 1, name: "Gigs" }).waitFor(QUICK).catch(() => undefined);
+            await page.getByRole("button", { name: "Tools" }).click(QUICK);
+            await page.getByRole("dialog", { name: "Tools" }).waitFor(QUICK);
+          },
+          clip: async (page) => {
+            const sheet = await page.getByRole("dialog", { name: "Tools" }).boundingBox();
+            return sheet ? { x: sheet.x - 12, y: sheet.y - 12, width: sheet.width + 24, height: sheet.height + 24 } : undefined;
+          },
+        },
+        {
+          label: "/settings: Backup & restore with a backup link made",
+          async steps(page) {
+            await page.goto("/settings");
+            const make = page.getByRole("button", { name: "Make a backup link" });
+            await make.waitFor(QUICK).catch(() => undefined);
+            if (await make.isVisible().catch(() => false)) {
+              await make.click(QUICK);
+              await page.getByTestId("backup-url").waitFor(QUICK).catch(() => undefined);
+            }
+          },
+        },
+      ],
+    },
+  ],
+};
+
+/** Phase 8a: pipeline reliability (slow lookups, rate-limited search). The base is Phase 7 in mock mode. */
+const PHASE_8A = {
+  labels: {
+    before: "Before — Phase 7 (mock mode)",
+    after: "After — Phase 8a (mock mode)",
+  },
+  scenes: [
+    {
+      id: "still-analyzing",
+      live: true,
+      title: "A slow first lookup no longer looks stuck: 4 s in, Compatibility’s loading card says “Still analyzing…” and that first lookups can take up to 12 seconds (the server now waits 11 s instead of 6 before answering with what it has; the browser gives up at 12 s). Both halves: the same two tracks, 5 s after the second pick, with every features lookup held for 9 s",
+      viewport: "desktop",
+      async steps(page, h) {
+        await page.route("**/api/spotify/features", async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 9000));
+          await route.continue().catch(() => undefined);
+        });
+        await page.goto("/");
+        await h.settle(page);
+        await h.pickTrack(page, "Track 1", "low tide", "Low Tide Signals");
+        await h.pickTrack(page, "Track 2", "rubber floor", "Rubber Floor");
+        await page.getByText("Analyzing tracks…").waitFor(QUICK);
+        await page.mouse.move(5, 5);
+        await page.waitForTimeout(5000);
+      },
+      // The loading card only, right of the sidebar (at 1440×900 the page's content runs under it, on the base too).
+      clip: async (page) => {
+        const card = await page.getByText(/Analyzing tracks…|Still analyzing…/).locator("xpath=ancestor::div[contains(@class, 'p-12')][1]").boundingBox();
+        const left = 248;
+        return card ? fitClip({ x: left, y: card.y - 16, width: card.x + card.width + 16 - left, height: card.height + 32 }) : undefined;
+      },
+    },
+    {
+      id: "search-rate-limited",
+      live: true,
+      title: "A rate-limited search says so instead of “No tracks found”: Spotify search answers 429 (`Retry-After: 9`, injected) — the box says when to try again and keeps what it showed. Typeahead now waits 800 ms after the last key and remembers answers, so far fewer searches reach Spotify",
+      viewport: "desktop",
+      async steps(page) {
+        await page.route("**/api/spotify/search**", (route) =>
+          route.fulfill({
+            status: 429,
+            headers: { "Retry-After": "9" },
+            contentType: "application/json",
+            body: JSON.stringify({ error: "Too many searches. Try again in a moment.", code: "rate_limited", retry_after_ms: 9000 }),
+          })
+        );
+        await page.goto("/");
+        const input = page.getByLabel("Search for Track 1");
+        await input.click();
+        await input.fill("umoya");
+        await page.getByText(/Search is busy|No tracks found/).waitFor(QUICK);
+        await page.waitForTimeout(300);
+      },
+      clip: async (page) => {
+        const picks = await page.getByRole("region", { name: "Track selection" }).boundingBox();
+        const notice = await page.getByText(/Search is busy|No tracks found/).first().boundingBox();
+        return picks && notice ? fitClip({ x: picks.x - 16, y: picks.y - 16, width: picks.width + 32, height: Math.max(notice.y + notice.height + 40, picks.y + picks.height) - picks.y + 32 }) : undefined;
+      },
+    },
+  ],
+};
+
 export const PHASES = {
   "phase-0": PHASE_0,
   "phase-1": PHASE_1,
@@ -1545,4 +2248,9 @@ export const PHASES = {
   "phase-5b": PHASE_5B,
   "phase-5c": PHASE_5C,
   "phase-5c-dj": PHASE_5C_DJ,
+  "phase-6a": PHASE_6A,
+  "phase-6b": PHASE_6B,
+  "phase-7a": PHASE_7A,
+  "phase-7b": PHASE_7B,
+  "phase-8a": PHASE_8A,
 };

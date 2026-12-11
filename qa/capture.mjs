@@ -14,9 +14,13 @@
  * naming the phase that adds them; that phase replaces the stage's `path`,
  * `landmark` and `run` below with the real ones.
  *
- * Fixed inputs come from `qa/harness.mjs` (frozen clock, one client_id per
- * viewport, reduced motion, seeded Math.random). Unlike `qa/pairs.mjs` the app
- * runs "live" here (mosaic crossfades on) — this is a health check, not evidence.
+ * Fixed inputs come from `qa/harness.mjs` (frozen clock, reduced motion,
+ * seeded Math.random). Each run walks as a new visitor per viewport (the demo
+ * seed is the same for every visitor): a run leaves state behind (a share
+ * link, its visitor id claimed by an account in Settings), so a second run
+ * against the same server must not reuse its ids. Unlike `qa/pairs.mjs` the
+ * app runs "live" here (mosaic crossfades on) — this is a health check, not
+ * evidence.
  *
  * Outputs:
  *   qa/screenshots/<phase>/capture/<NN>-<step>-<viewport>.png   (gitignored, kept local)
@@ -127,19 +131,22 @@ const STEPS = [
   },
   {
     id: "taste",
-    title: "Dig — taste quiz, then what MixInKey knows about you",
+    title: "Dig — taste quiz, then the taste profile (what MixInKey knows about you)",
     addedIn: "Phase 2 (Dig)",
     path: "/taste",
-    landmark: /^(Taste quiz|What MixInKey knows about you)$/,
+    landmark: /^(Taste quiz|Taste profile)$/,
     fullPage: true,
     async run(page) {
+      // The page is titled "Taste profile" while it loads, and a tap before hydration is lost
+      // (seen on the phone run): let it settle before telling the quiz from the profile.
+      await page.waitForLoadState("networkidle");
       if (await page.getByRole("heading", { level: 1, name: "Taste quiz" }).isVisible()) {
         for (let i = 1; i <= 10; i++) {
           await page.getByText(`Taste profile · ${i} / 10`).waitFor();
           await page.getByRole("button", { name: i % 2 ? /^This/ : /^Or that/ }).click();
         }
       }
-      await page.getByRole("heading", { level: 1, name: "What MixInKey knows about you" }).waitFor();
+      await page.getByRole("heading", { level: 1, name: "Taste profile" }).waitFor();
     },
   },
   {
@@ -293,7 +300,95 @@ const STEPS = [
       await mode.getByTestId("chill-fits").locator(":scope > li").first().waitFor({ timeout: 20000 });
     },
   },
-  { id: "review", title: "Review — post-set review", addedIn: "Phase 6 (Review)", path: "/review", landmark: /review/i },
+  {
+    id: "review",
+    title: "Review — insight cards from every played set (the demo's past nights) and the played gigs",
+    addedIn: "Phase 6a (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("list", { name: "Insights" }).waitFor();
+    },
+  },
+  {
+    id: "gig-review",
+    title: "Review — a past night's post-set review (Halloween Warehouse: timelines, key journey, curves, transitions, crowd, rating)",
+    addedIn: "Phase 6a (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByTestId("played-gig").filter({ hasText: "Halloween Warehouse" }).click();
+      await page.getByRole("heading", { name: "Planned vs played" }).waitFor();
+    },
+  },
+  {
+    id: "share-tracklist",
+    title: "Review — Share the tracklist from a past night's review, then the public /t/<token> page a stranger sees",
+    addedIn: "Phase 6b (Review)",
+    path: "/review",
+    landmark: "Review",
+    fullPage: true,
+    async run(page) {
+      await page.getByTestId("played-gig").filter({ hasText: "Sunset Terrace" }).click();
+      const panel = page.getByTestId("share-tracklist");
+      await panel.getByRole("button", { name: "Share the tracklist" }).click();
+      const url = await panel.getByTestId("share-tracklist-url").textContent();
+      await page.goto(new URL(url).pathname);
+      await page.getByTestId("tracklist-row").first().waitFor();
+    },
+  },
+  {
+    id: "graveyard",
+    title: "Review — the track graveyard: never/always lists, iced / skipped / never-played plots, Bring back",
+    addedIn: "Phase 6b (Review)",
+    path: "/review/graveyard",
+    landmark: "Track graveyard",
+    fullPage: true,
+    async run(page) {
+      await page.locator("[data-plot]").first().waitFor();
+      await page.getByRole("button", { name: /^Bring back/ }).first().click();
+      await page.getByRole("menu").waitFor();
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    id: "settings",
+    title: "Settings — Account (sign in by email link, claim this browser's data with preview + confirm), Spotify, Last.fm, Backup & restore",
+    addedIn: "Phase 6b (Review); Account in Phase 7b",
+    path: "/settings",
+    landmark: "Settings",
+    fullPage: true,
+    async run(page) {
+      const card = page.getByTestId("account-card");
+      if (!(await card.waitFor({ timeout: 5000 }).then(() => true, () => false))) return log.note("no Account card (ACCOUNTS off)");
+      const clientId = await page.evaluate(() => localStorage.getItem("dj-companion-client-id"));
+      await card.getByLabel("Email").fill(`capture-${clientId.slice(0, 8)}@example.com`);
+      await card.getByRole("button", { name: "Email me a sign-in link" }).click();
+      await card.getByTestId("account-mock-link").click();
+      const step = card.getByTestId(/^account-step-/);
+      await step.waitFor();
+      if ((await step.getAttribute("data-testid")) === "account-step-claim") {
+        await step.getByRole("button", { name: "Claim this browser’s data" }).click();
+        await step.getByTestId("account-confirm").getByRole("button", { name: "Yes, claim it" }).click();
+        await card.getByTestId("account-linked").waitFor();
+      }
+    },
+  },
+  {
+    id: "festival",
+    title: "Tools — Festival Match: the example lineup → must-see / maybe / skip with reasons",
+    addedIn: "Phase 7b (Integrations)",
+    path: "/festival",
+    landmark: "Festival Match",
+    fullPage: true,
+    async run(page) {
+      await page.getByRole("button", { name: "Try an example" }).click();
+      await page.getByRole("button", { name: "Match the lineup" }).click();
+      await page.getByTestId("festival-results").waitFor({ timeout: 30000 });
+    },
+  },
   { id: "favorites", title: "Favorites", path: "/favorites", landmark: "Favorites", fullPage: true },
   { id: "recommendations", title: "Recommendations", path: "/recommendations", landmark: "Recommendations", fullPage: true },
   { id: "history", title: "History", path: "/history", landmark: "History", fullPage: true },
@@ -301,9 +396,11 @@ const STEPS = [
 
 const shotDir = ensureDir(resolve(REPO_ROOT, "qa/screenshots", phase, "capture"));
 const logPath = resolve(ensureDir(resolve(REPO_ROOT, "qa/console")), `${phase}.log`);
+const run = Date.now().toString(36);
+const clientIds = Object.fromEntries(viewports.map((viewport) => [viewport, clientIdFor(`capture:${run}:${viewport}`)]));
 const log = new ConsoleLog([
   `# capture ${phase} — ${baseURL} — viewports: ${viewports.join(", ")}`,
-  `# browser clock frozen at ${CLOCK}; client_id per viewport: ${viewports.map((v) => `${v}=${clientIdFor(`capture:${v}`)}`).join(", ")}`,
+  `# browser clock frozen at ${CLOCK}; client_id per viewport: ${viewports.map((v) => `${v}=${clientIds[v]}`).join(", ")}`,
 ]);
 const tally = { ok: 0, failed: 0, skipped: 0 };
 let crashed = false;
@@ -352,7 +449,7 @@ try {
   const probe = await fetch(baseURL).catch((err) => err);
   if (probe instanceof Error) throw new Error(`Server at ${baseURL} is unreachable (${probe.message}). Start it first (see qa/run-capture.sh).`);
   for (const viewport of viewports) {
-    const { context, page } = await openPage(browser, { baseURL, viewport, clientId: clientIdFor(`capture:${viewport}`) });
+    const { context, page } = await openPage(browser, { baseURL, viewport, clientId: clientIds[viewport] });
     log.attach(page);
     for (const [index, step] of STEPS.entries()) {
       await runStep(page, step, String(index + 1).padStart(2, "0"), viewport);

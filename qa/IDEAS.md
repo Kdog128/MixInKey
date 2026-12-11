@@ -33,3 +33,7 @@ Ideas that came up during the build but aren't part of any phase. Newest first.
 - **`getBpmCompatibility` in `lib/camelot.ts` treats any tempo ratio under 2.1 as half-time** (Phase 0; noticed in RECS_HANDOFF). Found by the recs agent (`qa/RECS_HANDOFF.md`); the engine works around it. Phase 1's `lib/camelot.ts` tests should pin the intended behaviour before anyone changes it, since Compatibility scores depend on it.
 
 - **A "reset demo data" action in mock mode** (Phase 0; noticed in the mock DB). Or `MOCK_SEED` per visitor via a query flag, so a reviewer can get back to the seeded state without clearing localStorage or restarting with `MOCK_DB_FILE` removed.
+
+- **Compare two sets in the review** (Phase 6a). Side by side, or "since last time at this venue": the same timelines, curves and key journey for two nights, so a residency's progress shows. Phase 13 (venues) would supply the pairing.
+
+- **Return keyboard focus to Perform mode when its side panel closes** (Phase 6a; seen while writing the review e2e). Closing the panel (Requests, Visuals, …) leaves focus outside the popup, so Space and the arrows do nothing until you click in it. Small, but it matters in a dark booth.

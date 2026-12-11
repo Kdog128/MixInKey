@@ -221,8 +221,10 @@ test("off-plan: the best fit from the gig's pool and bench goes in as up next, a
     const id = await page.evaluate(() => JSON.parse(localStorage.getItem("mixinkey:perform-outbox") ?? "{}"));
     assert.deepEqual(id, {}, "the outbox is empty once saved");
     const { sessions } = await (await fetch(`${BASE_URL}/api/perform/sessions`, { headers: { "x-client-id": clientId } })).json();
-    assert.equal(sessions.length, 1);
-    const { session, events } = await readSession(sessions[0].id, clientId);
+    // The demo seed's past nights have ended sessions too; this test's is the only one played from a saved set.
+    const ours = sessions.filter((s) => s.setlist_id);
+    assert.equal(ours.length, 1);
+    const { session, events } = await readSession(ours[0].id, clientId);
     assert.equal(session.status, "ended");
     assert.equal(session.plan.length, 8);
     assert.ok(session.gig_id && session.setlist_id);

@@ -20,9 +20,9 @@ describe("nav items", () => {
   it("groups the core tools first, then gigs, create and you", () => {
     expect(NAV_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
       ["Core", ["Compatibility", "Set Planner", "Recommendations", "Favorites", "History"]],
-      ["Gigs", ["Gigs", "Prep", "Perform"]],
+      ["Gigs", ["Gigs", "Prep", "Perform", "Review"]],
       ["Create", ["Studio", "Mashups"]],
-      ["You", ["Taste profile", "Venues"]],
+      ["You", ["Taste profile", "Venues", "Festival Match", "Settings"]],
     ]);
     expect(NAV_ITEMS.map((i) => i.href)).toEqual([
       "/",
@@ -33,18 +33,20 @@ describe("nav items", () => {
       "/gigs",
       "/prep",
       "/perform",
+      "/review",
       "/studio",
       "/mashups",
       "/taste",
       "/gigs/venues",
+      "/festival",
+      "/settings",
     ]);
   });
 
   it("only shows stages that have a route", () => {
     const built = CYCLE_STAGES.filter((s) => s.href).map((s) => s.label);
     expect(CYCLE_NAV_ITEMS).toHaveLength(built.length);
-    expect(built).toContain("Prep");
-    expect(built).not.toContain("Review");
+    expect(built).toEqual(["Dig", "Plan", "Prep", "Perform", "Review"]);
   });
 
   it.each([
@@ -63,6 +65,12 @@ describe("nav items", () => {
     ["/history", "/history"],
     ["/taste", "/taste"],
     ["/mashups", "/mashups"],
+    ["/review", "/review"],
+    ["/gigs/6f9a3c1e-2b7d-4e8a-9c41-0d5e7f3a1b2c/review", "/review"],
+    ["/gigs/6f9a3c1e-2b7d-4e8a-9c41-0d5e7f3a1b2c/reviewer", "/gigs"],
+    ["/review/graveyard", "/review"],
+    ["/festival", "/festival"],
+    ["/settings", "/settings"],
     ["/nowhere", null],
   ])("highlights %s as %s", (path, href) => {
     expect(getActiveNavHref(path)).toBe(href);
@@ -78,10 +86,13 @@ describe("mobileNavLayout", () => {
       "Favorites",
       "History",
       "Prep",
+      "Review",
       "Studio",
       "Mashups",
       "Taste profile",
       "Venues",
+      "Festival Match",
+      "Settings",
     ]);
   });
 

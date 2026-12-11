@@ -1,8 +1,8 @@
 /**
  * MusicBrainz recording search fixture
- * (`GET musicbrainz.org/ws/2/recording?query=recording:"…" AND artist:"…"&fmt=json`)
- * and AcousticBrainz, which was shut down in 2022: every lookup is a 404, so
- * the app's "MusicBrainz found the recording but has no BPM/key" path runs.
+ * (`GET musicbrainz.org/ws/2/recording?query=recording:"…" AND artist:"…"&fmt=json`).
+ * MusicBrainz has no BPM/key, so a hit gives the app an MBID only (the
+ * AcousticBrainz fixture went with the dead client in Phase 8).
  */
 import { MOCK_TRACKS, baseTitle, mockUuid, normalizeText, type MockTrack } from "@/lib/mock/catalog";
 import { json, type MockProvider, type MockRequest } from "@/lib/mock/http";
@@ -69,13 +69,4 @@ export const musicbrainz: MockProvider = {
       { error: "Your requests are exceeding the allowable rate limit. Please see https://wiki.musicbrainz.org/MusicBrainz_API/Rate_Limiting for more information." },
       status
     ),
-};
-
-export const acousticbrainz: MockProvider = {
-  name: "acousticbrainz",
-  hosts: ["acousticbrainz.org"],
-  latencyMs: 150,
-  failure: "timeout",
-  handle: () => json({ message: "Not found" }, 404),
-  error: (status) => json({ message: "Service unavailable" }, status),
 };

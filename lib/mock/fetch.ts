@@ -2,14 +2,17 @@
  * Server-side fetch interceptor for mock mode. `installMockFetch()` wraps
  * `globalThis.fetch` once per process: a request to a registered provider host
  * (`lib/mock/providers/index.ts`) gets that provider's fixture after simulated
- * latency, or a forced failure per `MOCK_FAIL`; loopback and non-HTTP URLs
+ * latency, or a forced failure per `MOCK_FAIL` (a forced 429 carries a
+ * `Retry-After` — the provider's own, else `MOCK_RETRY_AFTER` seconds,
+ * default 1 — so the backoff in `lib/http/backoff.ts` runs as it would
+ * against the real API); loopback and non-HTTP URLs
  * pass through untouched; any other host is refused like an unreachable
  * network and logged, so mock mode never touches the internet.
  *
  * Used by `lib/mock/install.ts` (from `instrumentation.ts`) and the provider
  * tests. Key exports: `installMockFetch`, `createMockFetch`.
  */
-import { mockFailureFor, mockLatencyFactor, mockLogEnabled } from "@/lib/mock/env";
+import { mockFailureFor, mockLatencyFactor, mockLogEnabled, mockRetryAfter } from "@/lib/mock/env";
 import { providerForHost } from "@/lib/mock/providers";
 
 type Fetch = typeof globalThis.fetch;
@@ -91,6 +94,7 @@ export function createMockFetch(realFetch: Fetch): Fetch {
             headers: request.headers,
             body: request.method === "GET" || request.method === "HEAD" ? null : await request.text(),
           });
+    if (failure === 429 && !response.headers.has("retry-after")) response.headers.set("retry-after", mockRetryAfter());
     Object.defineProperty(response, "url", { value: url.href });
     log(`${response.status}${failure != null ? " (forced)" : ""}`);
     return response;

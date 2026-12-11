@@ -10,7 +10,8 @@
  *
  * Key exports: `briefSettingsSchema`, `BriefSettings`, `WantedTrack`,
  * `THEMES`, `CROWD_TYPES`, `GENRE_CHIPS`, `EXAMPLE_BRIEFS`, `autoTitle`,
- * `settingsSummary`, `popularityLabel`, `DEFAULT_POPULARITY`, `cancelsBriefSubmit`.
+ * `settingsSummary`, `popularityLabel`, `DEFAULT_POPULARITY`, `MIN_BRIEF`,
+ * `canResearch`, `cancelsBriefSubmit`.
  */
 import { z } from "zod";
 
@@ -37,6 +38,12 @@ export const GENRE_CHIPS = [
 
 /** Underground (0) … mainstream (100); the middle when unset. */
 export const DEFAULT_POPULARITY = 50;
+
+/** The shortest brief research reads, in characters. */
+export const MIN_BRIEF = 5;
+
+/** Whether research can run for a gig: a brief of a few words, or tracks it already wants (`startResearch` and the Build button agree). */
+export const canResearch = (brief: string, settings: Pick<BriefSettings, "wanted">) => brief.trim().length >= MIN_BRIEF || (settings.wanted?.length ?? 0) > 0;
 
 const wantedTrackSchema = z.object({
   spotify_id: z.string().trim().min(1).max(64).nullable().optional(),

@@ -161,6 +161,63 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 - A DJ set's remix and the original song are no longer mixed up. When a set names "Late Checkout (Dub Remix)" and only the original is known, the original isn't shown as "Played right after it". A remix on Spotify is found as itself.
 - A big tempo change no longer comes with a loose key move. Picks a diagonal or two steps away on the wheel stay within ±6% of Track 2's BPM (±10% on a re-roll). Same-key, relative and ±1 moves keep the full ±10%.
 
+### Phase 7 — Integrations
+
+Kdog128/MixInKey#25, branch `murmur/phase-7-integrations` (stacked on Kdog128/MixInKey#24). Pass 7a: Spotify sign-in and listening-based personalization. Pass 7b: optional accounts with a one-time claim of your data, SoundCloud/Hypeddit links and Festival Match. Everything new that talks to an outside account is behind a flag and verified in mock mode only.
+
+#### Added
+
+- **Connect Spotify** (Settings, behind `SPOTIFY_OAUTH`): sign in with Spotify (authorization code + PKCE; the login stays on the server in a sealed cookie). Once connected, **recently played** fills the empty search box, your **top artists and their genres** join your taste profile (Taste → "From your listening"), your recent and top tracks seed Plan and Dig suggestions, and the export dialog can **send a set or pool to a Spotify playlist** — step one of Spotify → Soundiiz → Beatport. Tracks without a Spotify id are listed so you can find them yourself.
+- **Last.fm top artists** (Settings): enter your Last.fm username and a period; your most-scrobbled artists and their tags lean every new dig toward what you actually listen to. Read-only.
+- **Optional accounts** (Settings → Account, behind `ACCOUNTS`): guest mode stays the default and keeps working. Sign in with an emailed link (or Google and other providers if enabled), then **claim this browser's data** once — with a preview of what it holds and a confirm. On another device, sign in and either **use your account's data there** or **merge that device's guest data into it**. Signing out puts the browser back in guest mode.
+- **SoundCloud and Hypeddit links** on pool and bench rows, Set Planner rows of a gig's set, the review's transitions and the shared pool page, wherever research found the track's page there. Link out only — MixInKey never downloads.
+- **Festival Match** (Tools → Festival Match): paste a festival lineup — names on lines or separated by commas, with "b2b", day and stage headers and set times all understood — or give the festival's page and MixInKey researches the lineup (public pages only, never behind a login; it counts toward the day's research like a dig). Every act lands in **must-see**, **maybe** or **skip**, each with plain-English reasons ("Your #1 Last.fm artist", "You've played 2 of their tracks in all 5 of your sets", "Your crowds iced them", "On your never-play list", "Similar to …") and a confidence. Artists nobody knows anything about stay a low-confidence maybe rather than a skip.
+
+#### Changed
+
+- The buy list says why it's search links: Beatport has no public API that lets other apps add tracks to your cart or wishlist (export dialog, Prep's library panel, the buy-list page). A Beatport cart / exact-release list is the phases 10–18 track's Phase 15.
+
+#### Fixed
+
+- **Recently played no longer fails with a 401** every time you click into an empty search box: it's only asked for once Spotify is connected, and a connected session refreshes its token instead of losing it after an hour.
+
+#### For developers
+
+- 7a: `lib/spotify-oauth.ts`, `lib/sealed-cookie.ts`, `lib/spotify-session.ts` (`getUserAccessToken` kept for What's Next), `lib/spotify-user.ts`, `lib/spotify-playlist.ts`, `lib/spotify-client.ts`, `lib/lastfm-user.ts`; `learned.listening` in `lib/dig/taste.ts`; routes `/api/auth/spotify`, `/api/auth/callback/spotify`, `/api/me/spotify` (+ `/seeds`, `/playlist`), `/api/taste/listening`; personal seeds through `lib/recs-client.ts`; mock Spotify consent page, PKCE-checked token endpoint and user endpoints; `docs/SPOTIFY_SETUP.md`. No migration.
+- 7b: migration `supabase/migrations/20261209046000_accounts_claim.sql` (`account_links`, `client_claims`, security-definer `claim_client_data` / `account_claim_preview` / `client_data_counts` — serialised by advisory locks, idempotent, exclusive; `pnpm test:db` runs concurrent claims from two sessions); `lib/account/`, routes `/api/account`, `/api/account/claim`, `/api/auth/account`, `/api/auth/callback/account`; mock Supabase Auth and the mock DB's claim emulation; `docs/ACCOUNTS_SETUP.md`. `lib/track-links.ts` (strict SoundCloud/Hypeddit host checks; links live in the existing `sources` jsonb). Festival Match: `lib/festival/` (+ README; lineup parser, affinity, scoring, festival-page research), routes `GET /api/festival` and `POST /api/festival/match`, migration `20261209045000_festival_lookups.sql` (the lookup ledger + per-URL cache; the Dig caps count it), mock Last.fm `artist.getsimilar` and a mock festival page.
+- New env vars: `SPOTIFY_OAUTH`, `SPOTIFY_TOKEN_SECRET`, `SPOTIFY_REDIRECT_URI` (optional), `ACCOUNTS`, `ACCOUNT_SESSION_SECRET`, `ACCOUNT_OAUTH_PROVIDERS` (optional).
+
+### Phase 6 — Review
+
+Kdog128/MixInKey#24, branch `murmur/phase-6-review` (stacked on Kdog128/MixInKey#23). Pass 6a: the post-set review, pattern recognition and the gig's last two stages. Pass 6b: the graveyard, sharing a set or a pool, and backup & restore.
+
+#### Added
+
+- **Post-set review** (`/gigs/<id>/review`, or **Review the set** when a set ends in Perform mode): built from what actually happened at the decks — the set in numbers (length against the plan, tracks played of planned, off-plan picks, requests, crowd taps); **planned vs played** as two timelines on one clock, in the Energy Arc's colours, with a line from each planned track to where it was played (swaps cross, skipped tracks are hatched, off-plan picks and requests are marked); **every transition** with its mix badge and how it came about (as planned, swapped in, off-plan — with the mix the plan had — or a guest request); the **key journey** walked round the glowing Camelot wheel (it plays once; with reduced motion it stays still and you step through it); **BPM and energy, planned vs actual**, with when each peak landed; the **crowd's 🔥 ❄️ 🙌** per track and the transitions that got the biggest response; and the **requests** you took.
+- **Rate the set 1–5 and add notes** on the review. Saving moves the gig to Review.
+- **Review in the navigation** (sidebar and phone bar): `/review` lists your played gigs — waiting for a review or rated — and **what your sets say**: plain-English insight cards from every set you've played, like "You leave the plan most in the last 20 minutes.", "Your home keys are 8A and 9A." or "Your 5-star sets peak later.". MixInKey won't call a pattern on too little: nothing before two sets, and thin evidence is labelled an early read.
+- **Never play again / Always play:** a list menu on every track card — pool and bench rows, set rows, Perform mode's now playing and up next, the review's transitions — puts a track on one of your two standing lists. Digs and recommendations leave never-play tracks out; digs and the bench lean toward always-play tracks and their artists. The research log says which lists it used.
+- **The track graveyard** (`/review/graveyard`, from Review): your two lists, then every track you iced in Dig, skipped at the decks or left unplayed in a pool, as headstones in three plots. **Bring one back** — clear the ice, always play it, or add it to an upcoming gig's pool — or lay it to rest for good. The fog holds still with reduced motion.
+- **Share a played set** (1001Tracklists-style): "Share the tracklist" on the review makes a read-only link to `/t/<token>` — the night's tracks with timestamps, covers, BPM, key and the mix badge into each, plus your SoundCloud or Mixcloud recording behind a play button. New link or turn off any time.
+- **Share a pool:** a Share button on the gig page's pool toolbar makes a read-only link to `/s/<token>` (the tracks, without your brief).
+- **Backup & restore** (Tools → Settings): download everything as one file, restore it in another browser (merge, or replace after asking), or make a backup link you can pull from anywhere — and replace or turn off.
+- **Your sets teach your taste profile:** saving a review feeds what your sets show (go-to artists, home keys, your tempo ramp, when you leave the plan) into your taste profile, where research and the bench use it. The Taste page lists it under **From your sets**; **Reset** clears it with the rest.
+
+#### Changed
+
+- **Ending a set moves its gig to played**, and the gig page's Stage card offers **Review the set**; a gig played without Perform mode can be **marked as played** by hand.
+- The review uploads anything your browser still has from the set first, and when the site's database isn't updated yet it's built from the log kept in your browser.
+
+#### Fixed
+
+- **Perform mode:** closing the side panel (Running order, Requests, Controller, Visuals) puts keyboard focus back on Perform mode, so Space and the arrows work straight away instead of pressing a status chip.
+
+#### For developers
+
+- One migration (6b): `supabase/migrations/20261209040000_review_share.sql` (`shared_tracklist(token)`, a read-only security definer function). The rating and notes use Phase 1's `gigs.review_rating`, `review_notes`, `reviewed_at`; the taste feed is a new `sets` key in `taste_profiles.learned`; the lists are `track_reactions` rows; backup needs no schema.
+- New in 6b: `lib/graveyard/` (+ README), `lib/review/share.ts` + `share-store.ts`, `lib/mix-embed.ts`, `lib/backup/` (+ README); routes `/api/graveyard`, `/api/graveyard/archive`, `/api/gigs/[id]/share`, `/api/share/[token]`, `/api/backup`, `/api/backup/import`, `/api/backup/token`, `/api/backup/pull/[token]`; pages `/review/graveyard`, `/t/[token]`, `/s/[token]`, `/settings`.
+- New: `lib/review/` (`log.ts`, `review.ts`, `patterns.ts`, `feed.ts`, `store.ts`, `patterns-store.ts`, `client.ts`), routes `GET/PUT /api/gigs/[id]/review` and `GET /api/review`, `components/review/`, `flushPerformLog` in `lib/perform/use-perform-log.ts`, `CamelotWheel`'s `legend` / `children` props and `camelotWheelPoint`. Mock mode seeds five past nights with perform logs, reactions and ratings.
+
 ### Guest and crowd pages (release)
 
 #### Fixed

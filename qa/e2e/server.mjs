@@ -17,7 +17,7 @@ import { resolve } from "node:path";
 import { CLOCK, REPO_ROOT } from "../harness.mjs";
 
 /** Pages and API routes the e2e tests hit, compiled up front so the first test isn't racing `next dev`. */
-const WARM = ["/", "/setlist", "/favorites", "/recommendations", "/history", "/gigs", "/gigs/new", "/taste", "/prep", "/perform", "/mashups", "/perform/crowd?link=warm", "/crowd/warm-up-token-0000000000", "/api/perform/crowd/warm-up-token-0000000000", "/request/warm-up-token-0000000000", "/party/warm-up-token-0000000000", "/api/guest/warm-up-token-0000000000", "/api/gigs", "/api/setlists", "/api/dig/status", "/api/taste"];
+const WARM = ["/", "/setlist", "/favorites", "/recommendations", "/history", "/gigs", "/gigs/new", "/taste", "/prep", "/perform", "/mashups", "/perform/crowd?link=warm", "/crowd/warm-up-token-0000000000", "/api/perform/crowd/warm-up-token-0000000000", "/request/warm-up-token-0000000000", "/party/warm-up-token-0000000000", "/api/guest/warm-up-token-0000000000", "/api/gigs", "/api/setlists", "/api/dig/status", "/api/taste", "/review", "/gigs/00000000-0000-4000-8000-000000000000/review", "/api/review", "/settings", "/api/backup/token", "/t/warm-up-token-0000000000", "/s/warm-up-token-0000000000", "/api/share/warm-up-token-0000000000", "/review/graveyard", "/api/graveyard", "/api/graveyard/archive", "/api/me/spotify", "/api/spotify/recently-played", "/api/mock/spotify/authorize", "/api/me/spotify/seeds"];
 
 let server;
 
@@ -50,6 +50,8 @@ export async function globalSetup() {
       MOCK_NOW: CLOCK,
       MOCK_LATENCY: process.env.MOCK_LATENCY ?? "0",
       MOCK_DB_FILE: "",
+      // Every e2e request comes from 127.0.0.1: scale the route rate limits (mock mode only, lib/rate-limit.ts).
+      RATE_LIMIT_SCALE: process.env.RATE_LIMIT_SCALE ?? "20",
       NEXT_TELEMETRY_DISABLED: "1",
     },
   });

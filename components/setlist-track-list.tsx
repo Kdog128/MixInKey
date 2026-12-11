@@ -12,16 +12,19 @@ import {
 } from "@hello-pangea/dnd";
 import { GripVertical, Trash2, Heart, Music, Loader2 } from "lucide-react";
 import { ReactionButtons } from "@/components/dig/reaction-buttons";
+import { TrackMarkMenu } from "@/components/graveyard/track-mark-menu";
 import type { PlannerFeedback } from "@/components/use-planner-feedback";
 import type { SetlistTrack } from "@/lib/setlist";
 import { CamelotBadge, TransitionBadge } from "@/components/mix-badges";
 import { KeyShiftChip, KeyShiftNote } from "@/components/key-shift";
 import { TapTempo } from "@/components/tap-tempo";
+import { TrackLinkOuts } from "@/components/track-links";
 import { useWaveformReveal, WaveformPeek } from "@/components/waveform-peek";
 import { parseMusicalKeyString, type KeyCompatibility } from "@/lib/camelot";
 import { moveItem } from "@/lib/dig/view";
 import { transitionKeyShift } from "@/lib/key-shift";
 import { keyCompatBetween } from "@/lib/mix-badges";
+import { markInput } from "@/lib/graveyard/client";
 import { hydrateFavoritesFromServer, isFavorite, toggleFavorite } from "@/lib/favorites";
 import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -190,8 +193,11 @@ function SetlistTrackRow({
           >
             {track.name}
           </p>
-          <p className="text-sm text-muted-foreground truncate" title={track.artist}>
-            {track.artist}
+          <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+            <span className="truncate" title={track.artist}>
+              {track.artist}
+            </span>
+            <TrackLinkOuts links={feedback?.links.get(track.spotify_id) ?? {}} title={track.name} />
           </p>
           {audioAnalyzing && (
             <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
@@ -265,6 +271,8 @@ function SetlistTrackRow({
             className={cn("size-4", favoriteIds.has(track.spotify_id) && "fill-current")}
           />
         </button>
+
+        <TrackMarkMenu track={markInput(track)} context="set" className="order-last sm:order-none" />
 
         <button
           type="button"

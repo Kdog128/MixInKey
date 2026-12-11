@@ -3,7 +3,7 @@ import { digSummaries } from "@/lib/dig/store";
 import { parseJsonBody, withGigsDb } from "@/lib/gigs/http";
 import { createGigSchema } from "@/lib/gigs/model";
 import { createGig, listGigs } from "@/lib/gigs/store";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 /**
  * The visitor's gigs, newest first, each with its linked sets and its Dig
@@ -11,7 +11,8 @@ import { readVisitorClientId } from "@/lib/visitor-id";
  * migration). Tables: supabase/migrations/*_cycle_*.sql.
  */
 export async function GET(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ gigs: [] });
   return withGigsDb(async (db) => {
     const gigs = await listGigs(db, clientId);
@@ -21,7 +22,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   if (!clientId) return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
   const parsed = await parseJsonBody(request, createGigSchema);
   if ("response" in parsed) return parsed.response;

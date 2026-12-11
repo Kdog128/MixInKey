@@ -53,7 +53,7 @@ import {
   type ReactionCounts,
 } from "@/lib/requests/model";
 import { checkText, PROFANITY_MESSAGE } from "@/lib/requests/profanity";
-import { RateLimiter, type RateDecision } from "@/lib/requests/rate-limit";
+import { RateLimiter, type RateDecision } from "@/lib/rate-limit";
 import { addCounts, countsFromPayload } from "@/lib/requests/reactions";
 import { currentShareToken, liveShareToken, resolveShareToken, revokeShareTokens, type ResolvedShareToken } from "@/lib/share-tokens";
 import { getCachedTrackAnalysis, isFreshNegativeCache } from "@/lib/tracks-cache";

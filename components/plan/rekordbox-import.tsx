@@ -6,6 +6,8 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ArrowRight, CheckCircle2, FileUp, Folder, ListMusic, Loader2, X } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import { DigApiError, importToPool } from "@/lib/dig/client";
+import { POOL_IMPORT_MAX } from "@/lib/dig/model";
+import { fetchWaitingOutLimits, jsonOrEmpty, waitSeconds } from "@/lib/http/client-retry";
 import { fetchGigs } from "@/lib/gigs/client";
 import type { Gig } from "@/lib/gigs/model";
 import { enrichTrack, pickMatch, searchQuery, REKORDBOX_ID_PREFIX, type PipelineFeatures } from "@/lib/rekordbox/enrich";
@@ -28,24 +30,26 @@ export interface ImportSummary {
   added: number;
   benched: number;
   skipped: number;
+  /** Pool: tracks past `POOL_IMPORT_MAX`, left out before any lookup. */
+  leftOut: number;
 }
 
 /** How many tracks are looked up at once. */
 const CONCURRENCY = 3;
 
-async function lookUp(track: RekordboxTrack, signal: AbortSignal): Promise<{ track: Track; matched: boolean }> {
+/** Rate limited (429): the import waits out `Retry-After` and carries on, saying so (`onWait`). */
+async function lookUp(track: RekordboxTrack, signal: AbortSignal, onWait: (ms: number) => void): Promise<{ track: Track; matched: boolean }> {
   try {
-    const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(searchQuery(track))}`, { signal });
-    const results = ((await res.json().catch(() => ({}))) as { tracks?: TrackResult[] }).tracks ?? [];
+    const res = await fetchWaitingOutLimits(`/api/spotify/search?q=${encodeURIComponent(searchQuery(track))}`, { signal }, { onWait });
+    const results = (await jsonOrEmpty<{ tracks: TrackResult[] }>(res)).tracks ?? [];
     const match = pickMatch(track, results);
     if (!match) return { track: enrichTrack(track, null, null), matched: false };
-    const featuresRes = await fetch("/api/spotify/features", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tracks: [match] }),
-      signal,
-    });
-    const features = ((await featuresRes.json().catch(() => ({}))) as { features?: PipelineFeatures[] }).features?.[0] ?? null;
+    const featuresRes = await fetchWaitingOutLimits(
+      "/api/spotify/features",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tracks: [match] }), signal },
+      { onWait }
+    );
+    const features = (await jsonOrEmpty<{ features: PipelineFeatures[] }>(featuresRes)).features?.[0] ?? null;
     return { track: enrichTrack(track, match, features), matched: true };
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
@@ -54,7 +58,12 @@ async function lookUp(track: RekordboxTrack, signal: AbortSignal): Promise<{ tra
 }
 
 /** Search → features → Camelot for every track, `CONCURRENCY` at a time, in playlist order. */
-async function enrichAll(tracks: readonly RekordboxTrack[], onProgress: (done: number, current: RekordboxTrack) => void, signal: AbortSignal) {
+async function enrichAll(
+  tracks: readonly RekordboxTrack[],
+  onProgress: (done: number, current: RekordboxTrack) => void,
+  signal: AbortSignal,
+  onWait: (ms: number) => void
+) {
   const out: { track: Track; matched: boolean }[] = new Array(tracks.length);
   let next = 0;
   let done = 0;
@@ -63,7 +72,7 @@ async function enrichAll(tracks: readonly RekordboxTrack[], onProgress: (done: n
       while (next < tracks.length) {
         const i = next++;
         onProgress(done, tracks[i]);
-        out[i] = await lookUp(tracks[i], signal);
+        out[i] = await lookUp(tracks[i], signal, onWait);
         done += 1;
         onProgress(done, tracks[i]);
       }
@@ -77,7 +86,7 @@ const playlistLabel = (p: RekordboxPlaylist) => [...p.path, p.name].join(" / ");
 type Step =
   | { kind: "file"; error: string | null }
   | { kind: "choose"; library: RekordboxLibrary; fileName: string }
-  | { kind: "importing"; playlist: RekordboxPlaylist; done: number; current: string }
+  | { kind: "importing"; playlist: RekordboxPlaylist; done: number; current: string; waiting?: string }
   | { kind: "done"; summary: ImportSummary };
 
 /**
@@ -129,15 +138,20 @@ function ImportFlow({ defaultTarget, onDone, onClose }: { defaultTarget: ImportT
   async function run(playlist: RekordboxPlaylist, target: ImportTarget) {
     const controller = new AbortController();
     abort.current = controller;
-    setStep({ kind: "importing", playlist, done: 0, current: "" });
+    // A pool import takes at most POOL_IMPORT_MAX tracks: look up only those, not the whole playlist.
+    const picked = target.kind === "pool" ? playlist.tracks.slice(0, POOL_IMPORT_MAX) : playlist.tracks;
+    setStep({ kind: "importing", playlist: { ...playlist, tracks: picked }, done: 0, current: "" });
     try {
       const enriched = await enrichAll(
-        playlist.tracks,
-        (done, current) => setStep({ kind: "importing", playlist, done, current: `${current.artist} — ${current.name}` }),
-        controller.signal
+        picked,
+        (done, current) => setStep({ kind: "importing", playlist: { ...playlist, tracks: picked }, done, current: `${current.artist} — ${current.name}` }),
+        controller.signal,
+        (ms) => setStep((prev) => (prev.kind === "importing" ? { ...prev, waiting: `Lookups are busy — carrying on in ${waitSeconds(ms)}` } : prev))
       );
+      // Closed while looking up: nothing is written.
+      if (controller.signal.aborted) return;
       const matched = enriched.filter((e) => e.matched).length;
-      const base = { target, playlist: playlist.name, matched, unmatched: enriched.length - matched };
+      const base = { target, playlist: playlist.name, matched, unmatched: enriched.length - matched, leftOut: playlist.tracks.length - picked.length };
       let summary: ImportSummary;
       if (target.kind === "set") {
         const rows = enriched.map((e, i) => buildSetlistTrack(e.track, null, i + 1));
@@ -154,6 +168,7 @@ function ImportFlow({ defaultTarget, onDone, onClose }: { defaultTarget: ImportT
         const res = tracks.length > 0 ? await importToPool(target.gigId, tracks, playlist.name) : { added: 0, benched: 0, skipped: 0 };
         summary = { ...base, added: res.added, benched: res.benched, skipped: res.skipped + (enriched.length - tracks.length) };
       }
+      if (controller.signal.aborted) return;
       setStep({ kind: "done", summary });
       onDone?.(summary);
     } catch (err) {
@@ -178,7 +193,7 @@ function ImportFlow({ defaultTarget, onDone, onClose }: { defaultTarget: ImportT
       </div>
       {step.kind === "file" && <FileStep error={step.error} onFile={(f) => void readFile(f)} />}
       {step.kind === "choose" && <ChooseStep library={step.library} fileName={step.fileName} defaultTarget={defaultTarget} onBack={() => setStep({ kind: "file", error: null })} onImport={(p, t) => void run(p, t)} />}
-      {step.kind === "importing" && <ProgressStep playlist={step.playlist} done={step.done} current={step.current} />}
+      {step.kind === "importing" && <ProgressStep playlist={step.playlist} done={step.done} current={step.current} waiting={step.waiting} />}
       {step.kind === "done" && <DoneStep summary={step.summary} onClose={onClose} />}
     </>
   );
@@ -354,14 +369,18 @@ function ChooseStep({
           Another file
         </button>
         <button type="button" disabled={!playlist || !target} onClick={() => playlist && target && onImport(playlist, target)} className={cn(ACCENT_BUTTON_CLASS, "px-4 py-2.5")}>
-          Import {playlist ? `${playlist.tracks.length} ${playlist.tracks.length === 1 ? "track" : "tracks"}` : ""}
+          {!playlist
+            ? "Import"
+            : target?.kind === "pool" && playlist.tracks.length > POOL_IMPORT_MAX
+              ? `Import the first ${POOL_IMPORT_MAX} tracks`
+              : `Import ${playlist.tracks.length} ${playlist.tracks.length === 1 ? "track" : "tracks"}`}
         </button>
       </div>
     </div>
   );
 }
 
-function ProgressStep({ playlist, done, current }: { playlist: RekordboxPlaylist; done: number; current: string }) {
+function ProgressStep({ playlist, done, current, waiting }: { playlist: RekordboxPlaylist; done: number; current: string; waiting?: string }) {
   const total = playlist.tracks.length;
   return (
     <div className="flex flex-col gap-3" role="status" aria-live="polite">
@@ -375,12 +394,13 @@ function ProgressStep({ playlist, done, current }: { playlist: RekordboxPlaylist
       <p className="truncate text-xs text-muted-foreground">
         Search → BPM and key → Camelot · {current || "starting…"}
       </p>
+      {waiting && <p className="text-xs text-amber-300/90">{waiting}</p>}
     </div>
   );
 }
 
 function DoneStep({ summary, onClose }: { summary: ImportSummary; onClose: () => void }) {
-  const { target, matched, unmatched, added, benched, skipped } = summary;
+  const { target, matched, unmatched, added, benched, skipped, leftOut } = summary;
   const lines =
     target.kind === "set"
       ? [
@@ -392,6 +412,7 @@ function DoneStep({ summary, onClose }: { summary: ImportSummary; onClose: () =>
           `${added} added to ${target.gigName || "the gig"}'s pool${benched > 0 ? `, ${benched} on the bench` : ""}`,
           `${matched} matched with BPM, key and artwork`,
           ...(skipped > 0 ? [`${skipped} skipped (already in the pool, or not found by search)`] : []),
+          ...(leftOut > 0 ? [`Only the first ${POOL_IMPORT_MAX} were looked up; ${leftOut} more left out (import them in a second playlist)`] : []),
         ];
   return (
     <div className="flex flex-col gap-4">

@@ -74,7 +74,9 @@ export function OffPlanDialog({
 }) {
   const feedback = useSetFeedback();
   const [candidates, setCandidates] = useState<Candidates | null>(null);
-  const exclude = useMemo(() => order.map((t) => t.spotify_id), [order]);
+  // Keyed on the ids, not the array: a re-render with the same running order mustn't cancel a load in flight.
+  const excludeKey = order.map((t) => t.spotify_id).join(",");
+  const exclude = useMemo(() => (excludeKey ? excludeKey.split(",") : []), [excludeKey]);
   const key = playing ? `${playing.key}:${gigId}` : null;
 
   useEffect(() => {

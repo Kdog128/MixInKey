@@ -1,7 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/gigs/http";
+import { emptyGraveyard } from "@/lib/graveyard/model";
+import { loadGraveyard } from "@/lib/graveyard/store";
 import { getRecommendations } from "@/lib/recs-client";
+import { personalContext } from "@/lib/spotify-user";
+import { createSupabaseServerClient } from "@/lib/supabase";
+import { readVisitor } from "@/lib/account/visitor";
+import { limitRoute } from "@/lib/rate-limit";
 
 const seed = z.object({
   spotify_id: z.string().trim().min(1).max(120),
@@ -27,16 +33,34 @@ const bodySchema = z
  * fit your set", or both sides of a rough transition for gap filling. The
  * engine finds them (cache, Last.fm similar tracks, playlists); the planner
  * ranks and filters them (`lib/plan/fits.ts`, `lib/plan/gap-fill.ts`).
- * Answers `{ picks, skipped, notes }`.
+ * The visitor's never-play / always-play lists ride along (the adapter drops
+ * and lifts on our side); without a client id or the Dig tables they're
+ * empty. With Spotify connected, the DJ's listening rides along too (one
+ * personal seed and their token, `personalContext`). Answers
+ * `{ picks, skipped, notes }`.
  */
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   const parsed = await parseJsonBody(request, bodySchema);
   if ("response" in parsed) return parsed.response;
   const { seeds, exclude, count } = parsed.data;
+  const limited = limitRoute(request, "candidates");
+  if (limited) return limited;
   try {
-    return NextResponse.json(await getRecommendations({ seeds, exclude, count }));
+    const [lists, personal] = await Promise.all([visitorLists(request), personalContext()]);
+    return NextResponse.json(await getRecommendations({ seeds, exclude, count, lists, personal }));
   } catch (err) {
     console.warn("[plan] recommendation engine failed:", err);
     return NextResponse.json({ error: "The recommendation engine didn't answer", picks: [], skipped: [], notes: [] }, { status: 502 });
   }
+}
+
+async function visitorLists(request: NextRequest) {
+  // A claimed id without its account's session gets no lists (the picks still come).
+  const { clientId } = await readVisitor(request);
+  const db = clientId ? createSupabaseServerClient() : null;
+  if (!clientId || !db) return emptyGraveyard();
+  return loadGraveyard(db, clientId).catch((err) => {
+    console.warn("[plan] couldn't load the never/always lists:", err);
+    return emptyGraveyard();
+  });
 }

@@ -5,11 +5,13 @@
  *   passed through for Dig's pool cards, and instrumentalness for the
  *   mashup finder)
  * - Track metadata: GET https://api.reccobeats.com/v1/track?ids={spotifyIds}
+ * Both go through `providerFetch` (429 backoff + cooldown, `lib/http/backoff.ts`).
  *
  * Both take at most 40 ids per request; `fetchReccoBeatsBySpotifyIds` splits
  * longer lists into batches.
  */
 import { getCamelotKey, type CamelotKey } from "@/lib/camelot";
+import { providerFetch } from "@/lib/http/backoff";
 import type { AudioAnalysis } from "@/lib/audio-analysis";
 
 const AUDIO_FEATURES_URL = "https://api.reccobeats.com/v1/audio-features";
@@ -110,7 +112,7 @@ async function fetchReccoBeatsTrackMetadata(
   const url = `${TRACK_URL}?ids=${spotifyIds.map(encodeURIComponent).join(",")}`;
 
   try {
-    const res = await fetch(url, {
+    const res = await providerFetch("reccobeats", url, {
       headers: { Accept: "application/json" },
       cache: "no-store",
     });
@@ -157,7 +159,7 @@ export async function fetchReccoBeatsBySpotifyIds(
 
   try {
     const [audioRes, metadataMap] = await Promise.all([
-      fetch(audioUrl, {
+      providerFetch("reccobeats", audioUrl, {
         headers: { Accept: "application/json" },
         cache: "no-store",
       }),

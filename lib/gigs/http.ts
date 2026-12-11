@@ -1,12 +1,14 @@
 /**
  * Shared plumbing for the gig API routes (`app/api/gigs/**`) and the perform
  * log's (`app/api/perform/**`, whose store throws the same `GigStoreError`):
- * the database client, JSON body validation with Zod, and mapping store
- * errors to HTTP.
+ * the database client, input validation with Zod, and mapping store errors
+ * to HTTP. The validation helpers (`parseJsonBody`, `parseQuery`) are what
+ * every API route uses for its JSON body and query string.
  *
- * Responses: `{ error }` with 400 (invalid input), 404, 503 + `code:
- * "needs_migration" | "unconfigured"` (the database can't serve gigs yet) or
- * 500. Key exports: `withGigsDb`, `parseJsonBody`, `isGigId`.
+ * Responses: `{ error }` with 400 (invalid input, naming the first problem),
+ * 404, 503 + `code: "needs_migration" | "unconfigured"` (the database can't
+ * serve gigs yet) or 500. Key exports: `withGigsDb`, `parseJsonBody`,
+ * `parseQuery`, `isGigId`.
  */
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -32,17 +34,27 @@ export async function withGigsDb(handler: (db: SupabaseClient) => Promise<Respon
   }
 }
 
-/** The request's JSON body parsed with `schema`, or a 400 response naming the first problem. */
-export async function parseJsonBody<T extends z.ZodType>(
-  request: Request,
-  schema: T
-): Promise<{ data: z.infer<T> } | { response: Response }> {
-  const body = await request.json().catch(() => undefined);
-  const result = schema.safeParse(body);
+type Parsed<T extends z.ZodType> = { data: z.infer<T> } | { response: Response };
+
+function parsed<T extends z.ZodType>(result: z.ZodSafeParseResult<z.infer<T>>): Parsed<T> {
   if (result.success) return { data: result.data };
   const issue = result.error.issues[0];
   const where = issue?.path.length ? `${issue.path.join(".")}: ` : "";
   return { response: NextResponse.json({ error: `${where}${issue?.message ?? "Invalid request"}` }, { status: 400 }) };
+}
+
+/** The request's JSON body parsed with `schema`, or a 400 response naming the first problem. */
+export async function parseJsonBody<T extends z.ZodType>(request: Request, schema: T): Promise<Parsed<T>> {
+  return parsed<T>(schema.safeParse(await request.json().catch(() => undefined)));
+}
+
+/**
+ * The request's query string (each name's last value) parsed with `schema`,
+ * or a 400 response naming the first problem. Use a non-strict object: the
+ * legacy `client_id` parameter may ride along.
+ */
+export function parseQuery<T extends z.ZodType>(request: { nextUrl: URL }, schema: T): Parsed<T> {
+  return parsed<T>(schema.safeParse(Object.fromEntries(request.nextUrl.searchParams)));
 }
 
 const gigId = z.uuid();

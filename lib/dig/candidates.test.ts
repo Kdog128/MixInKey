@@ -70,6 +70,28 @@ describe("parseCandidates", () => {
     expect(candidates[2]).toMatchObject({ wildcard: true, readings: [{ label: "Web research", bpm: 62, camelot: "8A" }] });
   });
 
+  it("keeps a SoundCloud or Hypeddit page when trimming sources to four, upgraded to https", () => {
+    const page = (label: string, n: number) => ({ label, url: `https://www.${label.toLowerCase()}.com/track/${n}` });
+    const { candidates } = parseCandidates(
+      {
+        tracks: [
+          item({
+            sources: [
+              page("Beatport", 1),
+              page("Traxsource", 2),
+              page("Discogs", 3),
+              page("Juno", 4),
+              { label: "SoundCloud", url: "http://soundcloud.com/amani-sol/umoya#t=0:30" },
+              { label: "Hypeddit", url: "https://hypeddit.com.evil.io/amanisol/umoya" },
+            ],
+          }),
+        ],
+      },
+      "underground"
+    );
+    expect(candidates[0].sources).toEqual([page("Beatport", 1), page("Traxsource", 2), page("Discogs", 3), { label: "SoundCloud", url: "https://soundcloud.com/amani-sol/umoya" }]);
+  });
+
   it("throws when the answer isn't a track list", () => {
     expect(() => parseCandidates({ songs: [] }, "era")).toThrow();
     expect(() => parseCandidates("nope", "era")).toThrow();
@@ -130,5 +152,15 @@ describe("dedupe", () => {
     });
     expect(merged[0].readings).toHaveLength(2);
     expect(dedupeCandidates([])).toEqual([]);
+  });
+
+  it("keeps link-out pages when merged sources pass six", () => {
+    const pages = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => ({ label: `${prefix}${i}`, url: `https://${prefix}.example/${i}` }));
+    const merged = dedupeCandidates([
+      [c("A", "One", null, { sources: pages("a", 4) })],
+      [c("A", "One", null, { sources: [...pages("b", 3), { label: "Hypeddit", url: "https://hypeddit.com/a/one" }] })],
+    ]);
+    expect(merged[0].sources).toHaveLength(6);
+    expect(merged[0].sources.at(-1)).toEqual({ label: "Hypeddit", url: "https://hypeddit.com/a/one" });
   });
 });

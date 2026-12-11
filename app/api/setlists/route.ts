@@ -1,19 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readVisitor } from "@/lib/account/visitor";
+import { parseJsonBody } from "@/lib/gigs/http";
+import { savedSetlistSchema } from "@/lib/setlist";
 import { createSupabaseServerClient } from "@/lib/supabase";
-import {
-  isMissingClientIdColumnError,
-  readVisitorClientId,
-} from "@/lib/visitor-id";
-
-interface SaveSetlistTrackInput {
-  spotify_id: string;
-  position: number;
-}
-
-interface SaveSetlistBody {
-  name?: string;
-  tracks?: SaveSetlistTrackInput[];
-}
+import { isMissingClientIdColumnError } from "@/lib/visitor-id";
 
 /**
  * Expected Supabase tables:
@@ -42,21 +32,16 @@ interface SaveSetlistBody {
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as SaveSetlistBody;
-    const name = body.name?.trim();
-    const tracks = body.tracks ?? [];
-    const clientId = readVisitorClientId(request);
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
 
     if (!clientId) {
       return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
     }
 
-    if (!name) {
-      return NextResponse.json({ error: "Setlist name is required" }, { status: 400 });
-    }
-    if (tracks.length === 0) {
-      return NextResponse.json({ error: "At least one track is required" }, { status: 400 });
-    }
+    const parsed = await parseJsonBody(request, savedSetlistSchema);
+    if ("response" in parsed) return parsed.response;
+    const { name, tracks } = parsed.data;
 
     const supabase = createSupabaseServerClient();
     if (!supabase) {
@@ -110,7 +95,8 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const clientId = readVisitorClientId(request);
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
     if (!clientId) {
       return NextResponse.json({ setlists: [] });
     }

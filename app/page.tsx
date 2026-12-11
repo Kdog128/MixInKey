@@ -20,6 +20,9 @@ import { metadataToTrackResult } from "@/lib/compatibility-pair";
 import { computeOverallCompatibility } from "@/lib/compatibility-score";
 import { getVisitorClientId, visitorRequestHeaders } from "@/lib/visitor-id";
 import { analyzeTrackWithEssentia } from "@/lib/essentia-client";
+import { STILL_ANALYZING_COPY } from "@/lib/analysis-timing";
+import { requestFeatures } from "@/lib/features-client";
+import { useStillAnalyzing } from "@/lib/use-still-analyzing";
 import {
   DEFAULT_EXAMPLE_ARTIST_PAIR,
   PLACEHOLDER_ROTATE_MS,
@@ -97,6 +100,7 @@ export default function Home() {
   const [trackA, setTrackA] = useState<TrackResult | null>(null);
   const [trackB, setTrackB] = useState<TrackResult | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisState>(emptyAnalysis);
+  const stillAnalyzing = useStillAnalyzing(analysis.loading);
   const [setlistMessage, setSetlistMessage] = useState<string | null>(null);
   const [exampleArtistPair, setExampleArtistPair] = useState<[string, string]>(
     DEFAULT_EXAMPLE_ARTIST_PAIR
@@ -210,31 +214,17 @@ export default function Home() {
 
     async function fetchFeatures() {
       const seq = ++requestSeq;
-      try {
-        const res = await fetch("/api/spotify/features", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tracks: [a, b] }),
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          features?: TrackFeatures[];
-          error?: string;
-          timed_out?: boolean;
-          partial?: boolean;
-        };
-        const fA = data.features?.[0];
-        const fB = data.features?.[1];
-        if (fA && fB) return { seq, features: [fA, fB] as const, timedOut: Boolean(data.timed_out) };
-        console.warn("[features] No feature pair in response, using unavailable state:", {
-          seq,
-          ok: res.ok,
-          error: data.error,
-          timedOut: data.timed_out,
-          partial: data.partial,
-        });
-      } catch (err) {
-        console.warn("[features] Request failed, using unavailable state:", err);
-      }
+      // Waits up to CLIENT_ANALYSIS_TIMEOUT_MS (~12 s); the loading card says "Still analyzing…" meanwhile.
+      const reply = await requestFeatures<TrackFeatures>([a, b]);
+      const fA = reply.features?.[0];
+      const fB = reply.features?.[1];
+      if (fA && fB) return { seq, features: [fA, fB] as const, timedOut: reply.timedOut };
+      console.warn("[features] No feature pair in response, using unavailable state:", {
+        seq,
+        error: reply.error,
+        timedOut: reply.timedOut,
+        rateLimited: reply.rateLimited,
+      });
       return {
         seq,
         features: [unavailableTrackFeatures(a), unavailableTrackFeatures(b)] as const,
@@ -584,10 +574,12 @@ export default function Home() {
                     >
                       <Loader2 className="size-7 animate-spin" style={{ color: "#a855f7" }} />
                     </div>
-                    <div className="text-center">
-                      <p className="text-sm font-medium text-foreground">Analyzing tracks&hellip;</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Fetching Spotify metadata and GetSongBPM analysis
+                    <div className="text-center" role="status" aria-live="polite">
+                      <p className="text-sm font-medium text-foreground">
+                        {stillAnalyzing ? STILL_ANALYZING_COPY.title : "Analyzing tracks…"}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+                        {stillAnalyzing ? STILL_ANALYZING_COPY.detail : "Fetching Spotify metadata and GetSongBPM analysis"}
                       </p>
                     </div>
                   </div>

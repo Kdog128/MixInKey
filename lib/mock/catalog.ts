@@ -200,7 +200,7 @@ type TrackRow = [
   options?: RowOptions,
 ];
 
-/** Unknown to the fast providers → MusicBrainz finds the recording, AcousticBrainz 404s, Essentia decides. */
+/** Unknown to the fast providers → MusicBrainz finds the recording (no BPM/key), Essentia decides. */
 const ESSENTIA_ONLY: MockProviderName[] = ["reccobeats", "getsongbpm", "soundnet"];
 /** Unknown everywhere except Spotify/iTunes → BPM/key stays unavailable. */
 const UNKNOWN_EVERYWHERE: MockProviderName[] = [

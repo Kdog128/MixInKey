@@ -1,3 +1,17 @@
+/**
+ * The anonymous visitor id (`client_id`) that scopes history, setlists,
+ * favorites and every Phase 1+ table: a UUID kept in localStorage
+ * (`dj-companion-client-id`) and sent as `x-client-id`.
+ *
+ * Browser: `getVisitorClientId`, `peekVisitorClientId` (without making one),
+ * `setVisitorClientId` (accounts switch it),
+ * `visitorRequestHeaders`, `visitorFetch` (adds the header, and fires
+ * `ACCOUNT_REQUIRED_EVENT` once per page when an API refuses an account's
+ * claimed id). Server: `readVisitorClientId` parses the id from the header,
+ * `?client_id=` or a legacy body field — routes call it through
+ * `readVisitor` (`lib/account/visitor.ts`), which binds claimed ids to their
+ * account. `isMissingClientIdColumnError` spots the pre-migration schema.
+ */
 export const VISITOR_ID_STORAGE_KEY = "dj-companion-client-id";
 export const VISITOR_ID_HEADER = "x-client-id";
 
@@ -81,6 +95,34 @@ export function getVisitorClientId(): string {
   }
 }
 
+/** Browser-only. This browser's visitor id if it has one already, else null (makes none). */
+export function peekVisitorClientId(): string | null {
+  if (memoryVisitorId) return memoryVisitorId;
+  if (typeof window === "undefined") return null;
+  try {
+    return parseVisitorClientId(localStorage.getItem(VISITOR_ID_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Browser-only. Points this browser at another visitor id — an account's
+ * canonical id after sign-in, or a fresh guest id (`null`) after sign-out —
+ * and answers the id it used before. Callers reload so every module reads it.
+ */
+export function setVisitorClientId(next: string | null): string {
+  const previous = getVisitorClientId();
+  const id = parseVisitorClientId(next) ?? createVisitorId();
+  memoryVisitorId = id;
+  try {
+    localStorage.setItem(VISITOR_ID_STORAGE_KEY, id);
+  } catch {
+    // Storage blocked: this tab keeps the id in memory.
+  }
+  return previous;
+}
+
 function logVisitorId(id: string): void {
   if (loggedVisitorId || typeof window === "undefined") return;
   loggedVisitorId = true;
@@ -94,9 +136,32 @@ export function visitorRequestHeaders(init?: HeadersInit): Headers {
   return headers;
 }
 
-export function visitorFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  return fetch(input, {
+/**
+ * Fired on `window`, once per page, when an API answers that this browser's
+ * visitor id belongs to an account it isn't signed in to (401 `{ code:
+ * "account_required" }`, `lib/account/visitor.ts`).
+ */
+export const ACCOUNT_REQUIRED_EVENT = "mixinkey:account-required";
+let announcedAccountRequired = false;
+
+function announceAccountRequired(res: Response): void {
+  if (res.status !== 401 || announcedAccountRequired || typeof window === "undefined") return;
+  res
+    .clone()
+    .json()
+    .then((body: { code?: unknown } | null) => {
+      if (body?.code !== "account_required" || announcedAccountRequired) return;
+      announcedAccountRequired = true;
+      window.dispatchEvent(new Event(ACCOUNT_REQUIRED_EVENT));
+    })
+    .catch(() => {});
+}
+
+export async function visitorFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, {
     ...init,
     headers: visitorRequestHeaders(init?.headers),
   });
+  announceAccountRequired(res);
+  return res;
 }

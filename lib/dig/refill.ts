@@ -5,7 +5,8 @@
  *
  * A refill asks the recommendation engine (`lib/recs-client.ts`, seeded by
  * the gig's 🔥/locked tracks) and applies Dig's filters (no 🧊 artists,
- * nothing already in the gig) and ranking; when that falls short it checks
+ * nothing already in the gig) and ranking — with Spotify connected, one
+ * seed slot goes to the DJ's own listening (`personalContext`); when that falls short it checks
  * unverified leftovers from the last dig, and only then runs one small
  * Perplexity search (counted against the caps). It tops the pool back up to
  * 50 from the bench. Nothing found → failed with `bench_stuck`.
@@ -24,8 +25,11 @@ import { scoreTrack } from "@/lib/dig/rank";
 import { getTaste, gigReactions, insertRun, latestRuns, loadGig, poolRows, type Db } from "@/lib/dig/store";
 import { foldText } from "@/lib/dig/text";
 import { readLearned, splitArtistNames, tasteFragments } from "@/lib/dig/taste";
+import { emptyGraveyard, graveyardFragments, graveyardNote } from "@/lib/graveyard/model";
+import { loadGraveyard } from "@/lib/graveyard/store";
 import { recommendationRow } from "@/lib/dig/verify";
 import { getRecommendations } from "@/lib/recs-client";
+import { personalContext } from "@/lib/spotify-user";
 
 type Row = Record<string, unknown>;
 
@@ -75,7 +79,9 @@ async function gatherRefill(job: Job, deadline: number): Promise<boolean> {
 
   job.stage = "Asking the recommendation engine for more like your 🔥 tracks";
   const exclude = [...state.poolIds, ...state.benchIds, ...state.removed];
-  const result = await getRecommendations({ seeds, exclude, count: Math.min(10, need) });
+  // The DJ's Spotify listening when this step runs in their request (empty otherwise).
+  const personal = await personalContext();
+  const result = await getRecommendations({ seeds, exclude, count: Math.min(10, need), lists: job.input.graveyard ?? emptyGraveyard(), personal });
   const learned = readLearned(job.input.learned);
   const ctx = job.rankContext();
   let added = 0;
@@ -150,14 +156,17 @@ async function gatherRefill(job: Job, deadline: number): Promise<boolean> {
 export async function stepRefill(job: Job, deadline: number): Promise<boolean> {
   if (!job.input.brief) {
     const gig = await loadGig(job.db, job.clientId, job.gigId);
-    const taste = await getTaste(job.db, job.clientId);
+    const [taste, graveyard] = await Promise.all([getTaste(job.db, job.clientId), loadGraveyard(job.db, job.clientId)]);
     Object.assign(job.input, {
       brief: String(gig.brief ?? ""),
       settings: readBriefSettings(gig.brief_settings),
-      taste: tasteFragments(taste.answers, taste.learned),
+      taste: [...tasteFragments(taste.answers, taste.learned), ...graveyardFragments(graveyard)],
       answers: taste.answers,
       learned: taste.learned,
+      graveyard,
     });
+    const note = graveyardNote(graveyard);
+    if (note) job.note("info", note);
   }
   if (!job.input.gathered && !(await gatherRefill(job, deadline))) return true;
   if (!(await verifyFromCursor(job, deadline, BENCH_MAX))) return false;

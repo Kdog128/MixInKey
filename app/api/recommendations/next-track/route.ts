@@ -9,7 +9,7 @@ import type { NextTrackOutcome, NextTrackSeed, PairedTrack } from "@/lib/recs/ne
 import { getProviders } from "@/lib/recs/providers";
 import { getUserAccessToken } from "@/lib/spotify-session";
 import { createSupabaseServerClient } from "@/lib/supabase";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 export const maxDuration = 60;
 
@@ -179,10 +179,14 @@ function parseReactions(raw: unknown, rawAt: unknown): { reactions: Record<strin
   };
 }
 
-/** The visitor's 🔥/🧊 and learned taste; only the browser's record without a client id or database. */
+/**
+ * The visitor's 🔥/🧊 and learned taste; only the browser's record without a
+ * client id or database, or for an account's id this request isn't signed in
+ * to (`readVisitor`: the picks still come, without the account's taste).
+ */
 async function personalSignals(request: NextRequest, local: Record<string, PersonalReaction>, localAt: Record<string, string>): Promise<PersonalSignals> {
   const browserOnly = { ...noSignals(), ids: local, localAt };
-  const clientId = readVisitorClientId(request);
+  const { clientId } = await readVisitor(request);
   const db = clientId ? createSupabaseServerClient() : null;
   if (!clientId || !db) return browserOnly;
   return loadPersonalSignals(db, clientId, local, localAt).catch((err) => {

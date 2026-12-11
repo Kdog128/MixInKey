@@ -4,6 +4,13 @@
 #   pnpm test:db            (= bash qa/db/test-migrations.sh)
 #   KEEP_PGDATA=1 pnpm test:db   leave the cluster on disk for debugging
 #
+# Release check (qa/RELEASE_PLAN.md) — same run with overrides:
+#   MIGRATIONS_DIR=<dir>     apply <dir>/*.sql instead of supabase/migrations/
+#   BASELINE_SQL=<file>      the pre-existing schema; default qa/db/baseline-inferred.sql.
+#                            Point it at a real `supabase db dump --schema public`
+#                            of production to check against the live schema.
+#   EXTRA_ASSERTIONS="a.sql b.sql"  more assertion files, applied after assertions.sql
+#
 # 1. initdb a fresh cluster under /home/murmur/pgdata-phase1-<random>
 #    (PG_BIN, default /usr/lib/postgresql/15/bin), listening only on a unix
 #    socket inside that directory.
@@ -72,7 +79,7 @@ apply "${BASELINE_SQL:-$DB_DIR/baseline-inferred.sql}"
 apply "$DB_DIR/snapshot.sql"
 
 shopt -s nullglob
-migrations=("$REPO"/supabase/migrations/*.sql)
+migrations=("${MIGRATIONS_DIR:-$REPO/supabase/migrations}"/*.sql)
 [ "${#migrations[@]}" -gt 0 ] || { echo "test-db: no migrations found" >&2; exit 1; }
 echo "Applying ${#migrations[@]} migration(s) in order:"
 for file in "${migrations[@]}"; do
@@ -86,9 +93,66 @@ for file in "${migrations[@]}"; do
 done
 
 assert_status=0
-for file in "$DB_DIR"/assertions.sql "$DB_DIR"/assertions-*.sql; do
+for file in "$DB_DIR"/assertions.sql "$DB_DIR"/assertions-*.sql ${EXTRA_ASSERTIONS:-}; do
+  [ -f "$file" ] || continue
   apply "$file" || { assert_status=$?; break; }
 done
+
+# ─── Concurrent claims (Phase 7b): two sessions at the same moment ──────────
+# A holder session claims inside an open transaction and keeps it open for a
+# second; once its advisory locks are granted, a contender session makes a
+# conflicting claim. The contender must wait for the holder's commit and then
+# see its result: two accounts on one visitor id → 'taken'; one account's two
+# devices claiming first at once → 'needs_merge'; two tabs merging the same
+# device → 'already' with the rows moved exactly once.
+race() { # holder statement, contender query → "<contender output>|<ms the contender took>"
+  "${PSQL[@]}" -At -c "begin; set local role service_role; $1; select pg_sleep(1); commit;" >"$ROOT/holder.out" 2>&1 &
+  local holder=$! tries=0
+  until [ "$("${PSQL[@]}" -At -c "select count(*) from pg_locks where locktype = 'advisory' and granted")" -ge 2 ]; do
+    tries=$((tries + 1)); [ "$tries" -lt 100 ] || break; sleep 0.05
+  done
+  local start end out
+  start=$(date +%s%N)
+  out=$("${PSQL[@]}" -At -c "set role service_role; $2" 2>&1)
+  end=$(date +%s%N)
+  wait "$holder" || true
+  echo "${out//$'\n'/ }|$(((end - start) / 1000000))"
+}
+record() { # name, ok (SQL boolean), detail
+  "${PSQL[@]}" -o /dev/null -c "select qa.ok('${1//\'/\'\'}', $2, '${3//\'/}')"
+}
+if [ "$assert_status" = 0 ]; then
+  "${PSQL[@]}" -o /dev/null -c "
+    insert into auth.users (id, email) values
+      ('bbbbbbbb-0000-4000-8000-000000000001', 'r1@example.com'),
+      ('bbbbbbbb-0000-4000-8000-000000000002', 'r2@example.com'),
+      ('bbbbbbbb-0000-4000-8000-000000000003', 'r3@example.com');
+    insert into public.gigs (client_id, name) values
+      ('66666666-6666-4666-8666-666666666666', 'F gig'), ('77777777-7777-4777-8777-777777777777', 'G gig'),
+      ('88888888-8888-4888-8888-888888888888', 'H gig'), ('99999999-9999-4999-8999-999999999999', 'J gig');"
+
+  IFS='|' read -r status ms < <(race \
+    "select public.claim_client_data('bbbbbbbb-0000-4000-8000-000000000001', '66666666-6666-4666-8666-666666666666')" \
+    "select public.claim_client_data('bbbbbbbb-0000-4000-8000-000000000002', '66666666-6666-4666-8666-666666666666') ->> 'status'")
+  record "concurrency: two accounts claiming one visitor id at once — the second waits, then gets taken" \
+    "'$status' = 'taken' and $ms >= 500" "$status after $ms ms"
+  record "concurrency: … and exactly one account holds it" \
+    "(select count(*) from public.client_claims where client_id = '66666666-6666-4666-8666-666666666666') = 1 and (select user_id from public.account_links where client_id = '66666666-6666-4666-8666-666666666666') = 'bbbbbbbb-0000-4000-8000-000000000001'" ""
+
+  IFS='|' read -r status ms < <(race \
+    "select public.claim_client_data('bbbbbbbb-0000-4000-8000-000000000003', '77777777-7777-4777-8777-777777777777')" \
+    "select r ->> 'status' || ' ' || coalesce(r ->> 'canonical_client_id', '') from (select public.claim_client_data('bbbbbbbb-0000-4000-8000-000000000003', '88888888-8888-4888-8888-888888888888') r) x")
+  record "concurrency: one account's two devices claiming first at once — one canonical id, the other device is asked to merge" \
+    "'$status' = 'needs_merge 77777777-7777-4777-8777-777777777777' and $ms >= 500 and (select count(*) from public.account_links where user_id = 'bbbbbbbb-0000-4000-8000-000000000003') = 1" "$status after $ms ms"
+
+  IFS='|' read -r status ms < <(race \
+    "select public.claim_client_data('bbbbbbbb-0000-4000-8000-000000000001', '99999999-9999-4999-8999-999999999999', 'merge')" \
+    "select r ->> 'status' || ' ' || coalesce(r #>> '{moved,gigs}', '') from (select public.claim_client_data('bbbbbbbb-0000-4000-8000-000000000001', '99999999-9999-4999-8999-999999999999', 'merge') r) x")
+  record "concurrency: two tabs merging the same device at once — the second is a no-op with the same result" \
+    "'$status' = 'already 1' and $ms >= 500" "$status after $ms ms"
+  record "concurrency: … and the device's rows moved exactly once" \
+    "(select count(*) from public.gigs where client_id = '66666666-6666-4666-8666-666666666666') = 2 and (select count(*) from public.gigs where client_id = '99999999-9999-4999-8999-999999999999') = 0 and (select count(*) from public.client_claims where client_id = '99999999-9999-4999-8999-999999999999') = 1" ""
+fi
 
 echo
 echo "Assertions:"

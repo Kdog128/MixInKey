@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Loader2, Trash2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
 import { DigSection } from "@/components/dig/dig-section";
 import { useGigDig } from "@/components/dig/use-gig-dig";
@@ -21,6 +21,7 @@ import { CYCLE_STAGES, type GigStatus } from "@/lib/cycle";
 import { deleteGig, updateGig } from "@/lib/gigs/client";
 import { formatGigDate, formatGigTimes, type Gig, type UpdateGigInput } from "@/lib/gigs/model";
 import {
+  ACCENT_BUTTON_CLASS,
   COHESIVE_CARD_CLASS,
   FIELD_CLASS,
   PAGE_CONTENT_CLASS,
@@ -34,8 +35,8 @@ import { cn } from "@/lib/utils";
 const NEXT_STEP: Record<GigStatus, string> = {
   digging: "Link a saved set below and the gig moves to Plan.",
   planned: "The set is linked. Get it ready for the decks in Prep below, then open it in Perform.",
-  prepped: "Ready for the decks. Open the set in Perform.",
-  played: "Played. Set the stage to Review once you've looked back on the night.",
+  prepped: "Ready for the decks. Open the set in Perform; ending the set there marks the gig as played.",
+  played: "Played. Look back on the set in its review, then rate it.",
   reviewed: "Reviewed. This gig has been through the whole cycle.",
 };
 
@@ -152,7 +153,20 @@ function StageCard({ gig, onChange }: { gig: Gig; onChange: (patch: UpdateGigInp
         </label>
       </div>
       <CycleIndicator status={gig.status} />
-      <p className="text-xs text-muted-foreground">{NEXT_STEP[gig.status]}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">{NEXT_STEP[gig.status]}</p>
+        {gig.status === "played" || gig.status === "reviewed" ? (
+          <Link href={`/gigs/${gig.id}/review`} className={cn(ACCENT_BUTTON_CLASS, "py-1.5 text-xs")}>
+            {gig.status === "played" ? "Review the set" : "Open the review"}
+            <ArrowRight className="size-3.5" />
+          </Link>
+        ) : (
+          <button type="button" onClick={() => void changeStage("played")} disabled={saving} className={cn(SECONDARY_BUTTON_CLASS, "py-1.5 text-xs")} style={cohesiveSurfaceStyle()}>
+            <Check className="size-3.5" />
+            Mark as played
+          </button>
+        )}
+      </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
     </section>
   );

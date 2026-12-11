@@ -17,6 +17,7 @@ import { MAX_POOL_WILDCARDS, POOL_SIZE, trackLine, type RunCounts, type RunLogLi
 import { PerplexityError, searchPerplexity } from "@/lib/dig/perplexity";
 import type { ResearchSearch } from "@/lib/dig/prompts";
 import { rankContext, scoreTrack, type RankContext } from "@/lib/dig/rank";
+import { emptyGraveyard, type GraveyardLists } from "@/lib/graveyard/model";
 import { benchRows, gigReactions, heartbeatRun, latestRuns, poolRows, updateRun, type Db } from "@/lib/dig/store";
 import { readAnswers, readLearned, type LearnedSignals, type QuizAnswers } from "@/lib/dig/taste";
 import { verifyCandidates, VERIFY_CHUNK, type VerifyOutcome } from "@/lib/dig/verify";
@@ -38,9 +39,11 @@ export interface RunInput {
   taste: string[];
   answers: QuizAnswers;
   learned: LearnedSignals;
+  /** The DJ's never-play / always-play lists when the run was queued (ranking reads them). */
+  graveyard?: GraveyardLists;
   /** "Artist — Title" not to suggest. */
   avoid: string[];
-  /** Candidate keys and Spotify ids never to add (kept tracks, iced/skipped in this gig). */
+  /** Candidate keys and Spotify ids never to add (kept tracks, iced/skipped in this gig, the never-play list). */
   avoid_keys: string[];
   avoid_ids: string[];
   /** Re-dig: pool rows to keep (locked or 🔥). */
@@ -205,7 +208,7 @@ export class Job {
   }
 
   rankContext(): RankContext {
-    return rankContext(readAnswers(this.input.answers), readLearned(this.input.learned), readBriefSettings(this.input.settings));
+    return rankContext(readAnswers(this.input.answers), readLearned(this.input.learned), readBriefSettings(this.input.settings), this.input.graveyard ?? emptyGraveyard());
   }
 }
 

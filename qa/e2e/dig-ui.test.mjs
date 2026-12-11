@@ -128,7 +128,7 @@ test("brief → research → pool of 50 → reactions → bench keeps it at 50 �
     await page.keyboard.press("Escape");
 
     // The gig list shows the pool size.
-    await page.getByRole("link", { name: "All gigs" }).click();
+    await page.locator('a[href="/gigs"]').filter({ visible: true }).first().click(); // the nav's Gigs (the page's "All gigs" link went in the UI cleanup)
     await page.getByRole("link", { name: /E2E Rooftop/ }).getByText(/50\s+in pool/).waitFor();
   } finally {
     await context.close();
@@ -299,14 +299,16 @@ test("taste quiz → profile → reset", async () => {
       await page.getByText(`Taste profile · ${i} / 10`).waitFor();
       await page.getByRole("button", { name: /^Or that/ }).click();
     }
-    await page.getByRole("heading", { level: 1, name: "What MixInKey knows about you" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Taste profile" }).waitFor();
     await toast(page, "Saved. Every new dig is tuned to you.").waitFor();
     const answers = page.getByRole("region", { name: "Quiz answers" });
     await answers.getByText("Keep it four-on-the-floor").waitFor();
 
     await page.getByRole("button", { name: "Reset" }).click();
     await toast(page, "Learned signals cleared").waitFor();
-    assert.equal(await page.getByText("Nothing yet.").count(), 2);
+    assert.equal(await page.getByText("Nothing yet.", { exact: true }).count(), 2);
+    // Phase 6: what played sets taught is cleared too (a fresh visitor has none yet).
+    await page.getByRole("group", { name: "From your sets" }).getByText(/^Nothing yet\. Once two played sets are reviewed/).waitFor();
 
     await page.getByRole("button", { name: "Retake" }).click();
     await page.getByText("Taste profile · 1 / 10").waitFor();

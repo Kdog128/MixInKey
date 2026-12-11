@@ -4,7 +4,7 @@ import { DIG_ERRORS } from "@/lib/dig/copy";
 import { hasPerplexityKey, perplexityModel } from "@/lib/dig/perplexity";
 import { DigError } from "@/lib/dig/store";
 import { withDigDb } from "@/lib/dig/http";
-import { readVisitorClientId } from "@/lib/visitor-id";
+import { readVisitor } from "@/lib/account/visitor";
 
 /**
  * Research availability for the visitor: `{ ai, paused, code, reason,
@@ -12,7 +12,8 @@ import { readVisitorClientId } from "@/lib/visitor-id";
  * Before the Dig migration: `paused: true`, `code: "needs_migration"`.
  */
 export async function GET(request: NextRequest) {
-  const clientId = readVisitorClientId(request);
+  const { clientId, denied } = await readVisitor(request);
+  if (denied) return denied;
   return withDigDb(async (db) => {
     try {
       return NextResponse.json(await digStatus(db, clientId));

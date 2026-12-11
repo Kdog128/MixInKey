@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { readVisitor } from "@/lib/account/visitor";
+import { parseJsonBody } from "@/lib/gigs/http";
+import { savedSetlistSchema } from "@/lib/setlist";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { getCachedTracksAnalysis } from "@/lib/tracks-cache";
 import { resolveTrackMetadataByIds } from "@/lib/track-metadata";
-import {
-  isMissingClientIdColumnError,
-  readVisitorClientId,
-} from "@/lib/visitor-id";
+import { isMissingClientIdColumnError } from "@/lib/visitor-id";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -16,22 +17,17 @@ interface SetlistTrackRow {
   position: number;
 }
 
-interface UpdateSetlistBody {
-  name?: string;
-  tracks?: SetlistTrackRow[];
-}
+/** Saved set ids are uuids; anything else can't be one (and would make Postgres error). */
+const setlistIdSchema = z.uuid();
+
+const notFound = () => NextResponse.json({ error: "Setlist not found" }, { status: 404 });
 
 export async function GET(request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
-    if (!id?.trim()) {
-      return NextResponse.json({ error: "Setlist ID is required" }, { status: 400 });
-    }
-
-    const clientId = readVisitorClientId(request);
-    if (!clientId) {
-      return NextResponse.json({ error: "Setlist not found" }, { status: 404 });
-    }
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
+    if (!clientId || !setlistIdSchema.safeParse(id).success) return notFound();
 
     const supabase = createSupabaseServerClient();
     if (!supabase) {
@@ -109,28 +105,14 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 export async function PUT(request: NextRequest, context: RouteContext) {
   try {
-    const { id } = await context.params;
-    const setlistId = id?.trim();
+    const { id: setlistId } = await context.params;
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
+    if (!clientId || !setlistIdSchema.safeParse(setlistId).success) return notFound();
 
-    if (!setlistId) {
-      return NextResponse.json({ error: "Setlist ID is required" }, { status: 400 });
-    }
-
-    const body = (await request.json()) as UpdateSetlistBody;
-    const name = body.name?.trim();
-    const tracks = body.tracks ?? [];
-    const clientId = readVisitorClientId(request);
-
-    if (!clientId) {
-      return NextResponse.json({ error: "Setlist not found" }, { status: 404 });
-    }
-
-    if (!name) {
-      return NextResponse.json({ error: "Setlist name is required" }, { status: 400 });
-    }
-    if (tracks.length === 0) {
-      return NextResponse.json({ error: "At least one track is required" }, { status: 400 });
-    }
+    const parsed = await parseJsonBody(request, savedSetlistSchema);
+    if ("response" in parsed) return parsed.response;
+    const { name, tracks } = parsed.data;
 
     const supabase = createSupabaseServerClient();
     if (!supabase) {
@@ -199,19 +181,10 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
-    const { id } = await context.params;
-    const setlistId = id?.trim();
-
-    console.log("[setlists/id] DELETE request received for setlist ID:", setlistId);
-
-    if (!setlistId) {
-      return NextResponse.json({ error: "Setlist ID is required" }, { status: 400 });
-    }
-
-    const clientId = readVisitorClientId(request);
-    if (!clientId) {
-      return NextResponse.json({ error: "Setlist not found" }, { status: 404 });
-    }
+    const { id: setlistId } = await context.params;
+    const { clientId, denied } = await readVisitor(request);
+    if (denied) return denied;
+    if (!clientId || !setlistIdSchema.safeParse(setlistId).success) return notFound();
 
     const supabase = createSupabaseServerClient();
     if (!supabase) {

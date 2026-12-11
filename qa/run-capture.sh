@@ -70,7 +70,7 @@ SECRETS=()
 for name in $(compgen -e); do
   case "$name" in
     SPOTIFY_* | SUPABASE_* | NEXT_PUBLIC_SUPABASE_* | RAPIDAPI_* | GETSONGBPM_* | LASTFM_* | PERPLEXITY_* | \
-    MUSICBRAINZ_* | ACOUSTICBRAINZ_* | ORPHAN_SETLISTS_* | MOCK_APIS | MOCK_DB_FILE | MOCK_NOW)
+    MUSICBRAINZ_* | ORPHAN_SETLISTS_* | MOCK_APIS | MOCK_DB_FILE | MOCK_NOW)
       value="${!name}"
       [ "${#value}" -ge 8 ] && SECRETS+=("$value")
       unset "$name" ;;
@@ -169,7 +169,7 @@ start() { # tree port log [env…]
   die "server in $tree not ready after 60s — see ${log#"$REPO"/}"
 }
 
-HEAD_ENV=(MOCK_APIS=1 "MOCK_NOW=$CLOCK" "MOCK_SEED=${MOCK_SEED:-demo}")
+HEAD_ENV=(MOCK_APIS=1 "MOCK_NOW=$CLOCK" "MOCK_SEED=${MOCK_SEED:-demo}" "RATE_LIMIT_SCALE=${RATE_LIMIT_SCALE:-20}")
 : >"$HEAD_LOG"
 build "$REPO" "$HEAD_LOG" "${HEAD_ENV[@]}"
 start "$REPO" "$HEAD_PORT" "$HEAD_LOG" "${HEAD_ENV[@]}"

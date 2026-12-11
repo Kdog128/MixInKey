@@ -2,9 +2,11 @@
 
 import { SkipForward } from "lucide-react";
 import { Artwork } from "@/components/artwork";
+import { TrackMarkMenu } from "@/components/graveyard/track-mark-menu";
 import { KeyShiftNote } from "@/components/key-shift";
 import { TransitionBadge } from "@/components/mix-badges";
 import { TapTempo } from "@/components/tap-tempo";
+import { markInput } from "@/lib/graveyard/client";
 import { transitionKeyShift } from "@/lib/key-shift";
 import { FIT_SOURCE_LABELS } from "@/lib/plan/fits";
 import type { PerformTrack } from "@/lib/perform/state";
@@ -69,9 +71,12 @@ export function NowPlaying({ track, elapsedMs, cue, onTaps }: { track: PerformTr
   const backdrop = artworkBackdrop(track?.image, { blur: 40, opacity: 0.18 });
   return (
     <section aria-labelledby="now-playing-label" className={cn(CARD, backdrop.className)} style={{ ...cohesiveSurfaceStyle(), ...backdrop.style }}>
-      <p id="now-playing-label" className={cn(EYEBROW_CLASS, "text-xs text-foreground/70")}>
-        Now playing
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p id="now-playing-label" className={cn(EYEBROW_CLASS, "text-xs text-foreground/70")}>
+          Now playing
+        </p>
+        {track && <TrackMarkMenu track={markInput(track)} context="perform" className="-my-1.5 size-10" />}
+      </div>
       {track ? (
         <>
           <div className="flex min-w-0 items-start gap-4 md:gap-6">
@@ -142,10 +147,13 @@ export function UpNext({
           Up next
         </p>
         {track && (
-          <button type="button" onClick={onSkip} className={cn(SECONDARY_BUTTON_CLASS, "px-2.5 py-1 text-xs")} style={cohesiveSurfaceStyle()}>
-            <SkipForward className="size-3.5" />
-            Skip it
-          </button>
+          <div className="-my-1.5 flex items-center gap-1">
+            <TrackMarkMenu track={markInput(track)} context="perform" className="size-10" />
+            <button type="button" onClick={onSkip} className={cn(SECONDARY_BUTTON_CLASS, "px-2.5 py-1 text-xs")} style={cohesiveSurfaceStyle()}>
+              <SkipForward className="size-3.5" />
+              Skip it
+            </button>
+          </div>
         )}
       </div>
       {track ? (
