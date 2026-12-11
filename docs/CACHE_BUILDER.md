@@ -71,7 +71,7 @@ Without Supabase credentials the builder can't read production, so dedupe agains
 
 ## Safety
 
-`db.ts` writes only through `table()`, which refuses anything but `tracks_cache`, `dj_sets`, `recs_research_cache`, `playlist_scan_cache`, `bridge_cache` and `next_track_cache`. There is no delete anywhere. New rows are inserted with `ignoreDuplicates`, so a row the app wrote meanwhile is never overwritten. On existing rows, BPM/key change only on a high-confidence reading that disagrees, and every such change is logged. Other fields are only filled in when empty. Quality columns (`20261210030000_tracks_cache_quality.sql`) are written only once the migration is applied.
+`db.ts` writes only through `table()`, which refuses anything but `tracks_cache`, `dj_sets`, `recs_research_cache`, `playlist_scan_cache`, `bridge_cache` and `next_track_cache`. There is no delete anywhere. New rows are inserted with `ignoreDuplicates`, so a row the app wrote meanwhile is never overwritten. On existing rows, BPM/key change only on a high-confidence reading that disagrees, and every such change is logged. Other fields are only filled in when empty. Quality columns (`20261210060000_tracks_cache_quality.sql`) are written only once the migration is applied.
 
 ## The recommendation panel (`panel.ts`, `panel.json`)
 

@@ -1,7 +1,7 @@
 -- Cache-builder round audit for the live tracks_cache (read-only).
 -- Run in the Supabase SQL editor after a round. Queries that use the quality
 -- columns (confidence, canonical_id, isrc) need migration
--- 20261210030000_tracks_cache_quality.sql; the first three work without it.
+-- 20261210060000_tracks_cache_quality.sql; the first three work without it.
 
 -- 1. Total rows, rows with BPM + key, and rows still missing them.
 select count(*) as total,

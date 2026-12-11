@@ -325,7 +325,7 @@ export const CACHE_PAGE_SIZE = 1000;
 
 /**
  * Merged duplicates (`canonical_id` set by the cache builder, see
- * `20261210030000_tracks_cache_quality.sql`) stay in the table but leave the
+ * `20261210060000_tracks_cache_quality.sql`) stay in the table but leave the
  * pool. Off once a read shows the column doesn't exist yet.
  */
 let skipMergedDuplicates = true;
