@@ -1,6 +1,6 @@
 # Code review report: Dec 8–9 merges
 
-About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 244 are real and 4 are not. Reviewing the fixes turned up 5 more, including a Critical: deleting a gig refunded its paid research, so the Dig caps never bound. Every real Critical and High is either fixed in one of 61 small PRs into `main`, or handed to the agent whose PR changes that code. **Two fixes come with migrations you need to apply soon (see risk 1).** **Macroscope spend: $223.38** ($106.06 for the area reviews, $63.72 for reviewing the fixes, $53.60 for the report PR).
+About 47,000 lines of production code merged to `main` on Dec 8–9 (`7b8a93d..525930c`) without a correctness review. Macroscope reviewed all of it in 22 review-only PRs, and I read the code behind every finding. Of 232 Macroscope findings plus 16 found while reading, 244 are real and 4 are not. Reviewing the fixes turned up 5 more, including a Critical: deleting a gig refunded its paid research, so the Dig caps never bound. Every real Critical and High is either fixed in one of 61 small PRs into `main`, or handed to the agent whose PR changes that code. **Two fixes come with migrations you need to apply soon (see risk 1).** **Macroscope spend: $226.76** ($106.06 for the area reviews, $65.72 for reviewing the fixes, $54.98 for the report PR).
 
 Triage of every finding: `qa/CODE_REVIEW.md`. How the review was run: `qa/REVIEW_LOG.md`. How to pick it up: `qa/REVIEW_HANDOFF.md`.
 
@@ -29,7 +29,7 @@ Our ratings run lower than Macroscope's. It called many narrow races and UI edge
 
 61 PRs into `main` fix 176 findings: all 3 Criticals, 14 Highs, 57 Mediums and 102 Lows. Each PR has a test that fails on `main` and passes on its branch, and each was reviewed by Macroscope. Every comment was either fixed in a follow-up commit with its own test or, for the one narrower follow-up still open above, answered on the PR. All are marked ready to merge once their latest review is clean. Merge Kdog128/MixInKey#73 before #88, which is stacked on it.
 
-**Merged so far (Dec 10, 22:52–22:58 UTC):** 26 of the 61, Kdog128/MixInKey#62, #63, #70–#89, #91, #92, #94 and #95. Each production deploy after them succeeded; one was cancelled because a newer merge superseded it. #128, #142 and #149 then conflicted with `main` on README tables only. I merged `main` into each, and their tests and end-to-end flows pass. The other 35, including the migration PRs #144, #145 and #147, are open and mergeable.
+**All merged:** every one of the 61 fix PRs is on `main`, merged between Dec 10, 22:52 UTC and Dec 11, 00:10 UTC. Each production deploy that ran succeeded; the others were cancelled when a newer merge superseded them. The last one, `e55fb75`, includes all 61 fixes and deployed fine. Five PRs (#128, #139, #142, #149, #150) conflicted with `main` on README tables or appended tests along the way. I merged `main` into each without a rebase, and their tests and end-to-end flows passed before they merged. Two migrations briefly shared version `20261210030000`: #144's `perform_sessions_setlist_owner` and the cache builder's `tracks_cache_quality`. The release agent's Kdog128/MixInKey#155 renames the latter to `060000`, following `docs/MIGRATIONS.md`'s merged-second rule. Until it merges, `qa/db/migration-versions.test.ts` fails on `main`.
 
 | PR | Fixes | What |
 | --- | --- | --- |
@@ -135,10 +135,12 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 
 ## Still open: top 5 risks
 
-1. **Migrations waiting on you, two of them urgent.** I applied none of them. The code in each PR works with or without its migration.
-   - `20261210040000_data_api_grants.sql` (#145): since Supabase's Oct 30, 2026 change, tables created without explicit grants are closed to the Data API. If the Dec 9 migrations are on the project, gigs, Dig, Perform, sharing, venues and the paid-call counters are failing with 42501 now. #145 has a read-only query to check.
-   - `20261210050000_research_runs_outlive_gig.sql` (#147): until #147 is merged and this is applied, deleting a gig refunds its research, so the Dig caps don't bind.
-   - The Studio, guest and research caps rely on `recs_ai_usage` (`20261209030000`); confirm it is applied. `20261210000000_dig_renumber.sql` (#91) and `20261210030000_perform_sessions_setlist_owner.sql` (#144) can wait.
+1. **Migrations to apply, all now on `main`.** I applied none of them. The app works with or without each one, and each is safe to re-run. In order:
+   - `20261210000000_dig_renumber.sql` (#91): atomic Dig reorders. Until it's applied, two reorders at once can interleave.
+   - `20261210030000_perform_sessions_setlist_owner.sql` (#144): a Perform session can only point at the visitor's own saved set.
+   - `20261210040000_data_api_grants.sql` (#145): explicit Data API grants for the Dec 9 tables, and visitor writes revoked on `research_runs`. Production's `/api/mashup-ideas` answers 200 (`docs/MIGRATIONS.md`), so the project still grants new tables by default and the app isn't blocked today. Apply it anyway, soon: until then anyone with the anon key can rewrite `research_runs`, which the Dig spend caps count. #145's description has a read-only query to check the grants.
+   - `20261210050000_research_runs_outlive_gig.sql` (#147): until it's applied, deleting a gig still deletes its research runs, and the Dig caps stop counting them.
+   - The Studio, guest and research caps rely on `recs_ai_usage` (`20261209030000`); confirm it's applied (`qa/db/check-schema.sql`).
 2. **The account claim and sign-in in Kdog128/MixInKey#31.** None of this is on `main` yet, but it's being rescued:
    - Seven routes skip the claimed-id lock, so a claimed id still opens the account's feed, venues and mashup ideas without signing in.
    - `return_to=/%09/evil.com` redirects off-site after sign-in.
@@ -154,8 +156,8 @@ One more High needed no PR: `venues-11` (venue learning read the wrong fields fr
 | What | Reviews | KB billed | $ |
 | --- | ---: | ---: | ---: |
 | 22 area review PRs | 22 | 2,120.4 | 106.06 |
-| 61 fix PRs, every push re-reviewed | 125 | 1,274.4 | 63.72 |
-| Report PR Kdog128/MixInKey#99, every push | 43 | 1,071.4 | 53.60 |
-| **Total** | **190** | **4,466.2** | **223.38** |
+| 61 fix PRs, every push re-reviewed | 129 | 1,314.4 | 65.72 |
+| Report PR Kdog128/MixInKey#99, every push | 45 | 1,098.9 | 54.98 |
+| **Total** | **196** | **4,533.7** | **226.76** |
 
 All reviews ran in Balanced mode at $0.05/KB, with a $0.50 minimum per review. Each check run's "Billed Total" line gives the actual figure. Macroscope reviewed every PR on its own once the limit was raised, so I posted no `@macroscope-app review this PR` comments: on a PR it had already reviewed, a manual trigger would have billed a second review. Further pushes are billed only on the change since the last review, with the same $0.50 minimum; this table doesn't include the review of the commit that adds it. On Kdog128/MixInKey#132, Macroscope skipped the correctness check ("All code in this push has already been reviewed") and ran only its approvability check, which billed nothing. A `@macroscope-app review this PR` comment didn't start a review: the integration posts comments under Macroscope's own app identity.
