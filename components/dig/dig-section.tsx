@@ -13,13 +13,13 @@ import type { Gig } from "@/lib/gigs/model";
 import { EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
-/** Krate's header: the meta line and the brief, clamped to two lines until expanded. */
+/** Krate's header: the meta line and the brief, clamped to two lines (three on phones) until expanded. On a card like the research bar below, not on the artwork wall. */
 function BriefSummary({ gig }: { gig: Gig }) {
   const [expanded, setExpanded] = useState(false);
   const settings = readBriefSettings(gig.brief_settings);
   const wanted = settings.wanted ?? [];
   return (
-    <div className="flex flex-col gap-1.5 px-1">
+    <div className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-1.5 py-4 md:py-4")} style={cohesiveCardStyle()}>
       <p className={cn(EYEBROW_CLASS, "text-[#c084fc]")}>{gigMetaLine(settings, gig.gig_date)}</p>
       {gig.brief && (
         <button
@@ -28,7 +28,7 @@ function BriefSummary({ gig }: { gig: Gig }) {
           aria-expanded={expanded}
           className="max-w-3xl rounded text-left text-sm leading-relaxed text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
         >
-          <span className={cn(!expanded && "line-clamp-2")}>{gig.brief}</span>
+          <span className={cn(!expanded && "line-clamp-3 sm:line-clamp-2")}>{gig.brief}</span>
           <span className="sr-only">{expanded ? " (show less)" : " (show the whole brief)"}</span>
         </button>
       )}

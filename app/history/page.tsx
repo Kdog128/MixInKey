@@ -39,7 +39,7 @@ function Artwork({ image, name }: { image: string | null; name: string }) {
   return (
     <div
       className={cn(
-        "relative size-12 flex-shrink-0 overflow-hidden rounded-lg border border-border",
+        "relative size-10 flex-shrink-0 overflow-hidden rounded-lg border border-border sm:size-12",
         COHESIVE_INNER_CARD_CLASS
       )}
       style={cohesiveSurfaceStyle()}
@@ -70,24 +70,25 @@ function HistoryRow({
     <button
       type="button"
       onClick={() => onOpen(item)}
-      className="flex w-full items-center gap-3 border-b border-border/50 px-4 py-3 text-left last:border-b-0 transition-colors hover:bg-white/[0.03]"
+      className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-b border-border/50 px-4 py-3 text-left last:border-b-0 transition-colors hover:bg-white/[0.03] sm:flex sm:gap-3"
     >
-      <div className="flex flex-shrink-0 items-center">
+      {/* Phones: the keys, score and time go under the titles, so the titles get the row's width instead of a third of it. */}
+      <div className="row-span-2 flex flex-shrink-0 items-center sm:row-span-1">
         <Artwork image={item.track1.image} name={item.track1.name} />
         <div className="-ml-2">
           <Artwork image={item.track2.image} name={item.track2.name} />
         </div>
       </div>
 
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground" title={item.track1.name}>
+      <div className="min-w-0 sm:flex-1">
+        <p className="line-clamp-2 text-sm font-medium break-words text-foreground" title={item.track1.name}>
           {item.track1.name}
         </p>
         <p className="truncate text-xs text-muted-foreground" title={item.track1.artist}>
           {item.track1.artist}
         </p>
         <p
-          className="mt-1 truncate text-sm font-medium text-foreground"
+          className="mt-1 line-clamp-2 text-sm font-medium break-words text-foreground"
           title={item.track2.name}
         >
           {item.track2.name}
@@ -95,25 +96,12 @@ function HistoryRow({
         <p className="truncate text-xs text-muted-foreground" title={item.track2.artist}>
           {item.track2.artist}
         </p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:hidden">
-          {item.track1.camelot ? (
-            <CamelotBadge label={item.track1.camelot} />
-          ) : (
-            <span className="text-xs font-mono text-muted-foreground">—</span>
-          )}
-          <span className="text-[11px] text-muted-foreground">/</span>
-          {item.track2.camelot ? (
-            <CamelotBadge label={item.track2.camelot} />
-          ) : (
-            <span className="text-xs font-mono text-muted-foreground">—</span>
-          )}
-        </div>
       </div>
 
-      <div className="flex flex-shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:flex-shrink-0 sm:flex-nowrap sm:gap-4">
         {scoreStyle && item.score != null ? (
           <span
-            className="inline-flex min-w-[2.5rem] items-center justify-center rounded-full border px-2 py-0.5 text-sm font-semibold tabular-nums"
+            className="ml-auto inline-flex min-w-[2.5rem] items-center justify-center rounded-full border px-2 py-0.5 text-sm font-semibold tabular-nums sm:ml-0"
             style={{
               color: scoreStyle.color,
               borderColor: `${scoreStyle.color}55`,
@@ -124,10 +112,10 @@ function HistoryRow({
             {item.score}
           </span>
         ) : (
-          <span className="text-sm text-muted-foreground">—</span>
+          <span className="ml-auto text-sm text-muted-foreground sm:ml-0">—</span>
         )}
 
-        <div className="hidden items-center gap-1.5 sm:flex">
+        <div className="order-first flex items-center gap-1.5 sm:order-none">
           {item.track1.camelot ? (
             <CamelotBadge label={item.track1.camelot} />
           ) : (
@@ -141,7 +129,7 @@ function HistoryRow({
           )}
         </div>
 
-        <span className="w-[6.5rem] text-right text-[11px] text-muted-foreground">
+        <span className="text-right text-[11px] text-muted-foreground sm:w-[6.5rem]">
           {formatRelativeTime(item.compared_at)}
         </span>
       </div>
