@@ -236,8 +236,10 @@ export async function getVenueDetail(db: Db, clientId: string, id: string): Prom
 
 /**
  * The venue list with what each room has seen: its gig count, its last gig
- * (the latest on or before `today`, `YYYY-MM-DD`, UTC by default) and next
- * one, and the peak tempo and top three genres of its profile, when known.
+ * (the latest before `today`, `YYYY-MM-DD`: the visitor's date, UTC by
+ * default) and next one (the soonest from today on, so tonight's gig is next,
+ * as in the gig list), and its profile's peak tempo and top three genres,
+ * when known.
  */
 export async function listVenueSummaries(
   db: Db,
@@ -253,8 +255,8 @@ export async function listVenueSummaries(
       ...venue,
       stats: {
         gigs: mine.length,
-        last_gig_date: mine.find((g) => g.gig_date && g.gig_date <= today)?.gig_date ?? null,
-        next_gig_date: mine.findLast((g) => g.gig_date && g.gig_date > today)?.gig_date ?? null,
+        last_gig_date: mine.find((g) => g.gig_date && g.gig_date < today)?.gig_date ?? null,
+        next_gig_date: mine.findLast((g) => g.gig_date && g.gig_date >= today)?.gig_date ?? null,
         peak_bpm: profile.peak_bpm,
         genres: profile.genres.slice(0, 3),
       },

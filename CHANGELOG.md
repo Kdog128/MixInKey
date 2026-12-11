@@ -9,7 +9,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 #### Changed
 
 - **Sub-pages** (a venue, a gig, New gig) get a compact header card with a breadcrumb (Venues ›, Gigs ›) and a smaller title, instead of the big gradient pill and a back chip. The pill stays on the pages in the nav. Nothing in a header sits straight on the artwork wall, and the Studio's privacy note now has its own surface too.
-- **Venue rows** show the last and next gig, how many gigs, the peak BPM range and top genres when they're known. A room with no gigs says how it starts learning; one with gigs but no reviewed gig says where tempo and genres come from.
+- **Venue rows** show the last and next gig (tonight's gig counts as next, as in the gig list), how many gigs, the peak BPM range and top genres when they're known. A room with no gigs says how it starts learning; one with gigs but no reviewed gig says where tempo and genres come from.
 - **Manage venues** sits next to the gig page's venue picker (it replaces the small "All venues" link).
 - The peak BPM range is one **Peak BPM** field with matching *from* and *to* inputs in the same style.
 - `/plan` and `/set-planner` open the Set Planner and `/venues` opens Venues, the way `/dig` opens Gigs.

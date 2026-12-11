@@ -115,8 +115,8 @@ describe("venue list", () => {
       const dates = detail.gigs.flatMap((g) => (g.gig_date ? [g.gig_date] : [])).sort();
       expect(venue.stats).toEqual({
         gigs: detail.gigs.length,
-        last_gig_date: dates.filter((d) => d <= "2026-12-09").at(-1) ?? null,
-        next_gig_date: dates.find((d) => d > "2026-12-09") ?? null,
+        last_gig_date: dates.filter((d) => d < "2026-12-09").at(-1) ?? null,
+        next_gig_date: dates.find((d) => d >= "2026-12-09") ?? null,
         peak_bpm: detail.profile.peak_bpm,
         genres: detail.profile.genres.slice(0, 3),
       });
@@ -127,6 +127,11 @@ describe("venue list", () => {
     expect(tavern.stats.peak_bpm).not.toBeNull();
     expect(tavern.stats.genres).toHaveLength(3);
     expect(blueLight.stats).toMatchObject({ gigs: 1, last_gig_date: null, peak_bpm: null, genres: [] });
+
+    // On the day, the gig is still next, as in the gig list.
+    const tonight = blueLight.stats.next_gig_date!;
+    const onTheDay = (await listVenueSummaries(db, A, { today: tonight })).find((v) => v.id === blueLight.id)!;
+    expect(onTheDay.stats).toMatchObject({ last_gig_date: null, next_gig_date: tonight });
   });
 
   it("shows the DJ's read of a new room, and nothing else until it has gigs", async () => {

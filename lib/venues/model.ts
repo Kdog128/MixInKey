@@ -93,7 +93,7 @@ export interface VenueDetail {
 export interface VenueSummary extends Venue {
   stats: {
     gigs: number;
-    /** The latest gig on or before today, and the soonest after it; `YYYY-MM-DD`. */
+    /** The latest gig before the visitor's today, and the soonest from today on; `YYYY-MM-DD`. */
     last_gig_date: string | null;
     next_gig_date: string | null;
     peak_bpm: { min: number; max: number } | null;
