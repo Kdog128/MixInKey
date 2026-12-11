@@ -4,6 +4,12 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### The recs lab can read and write its tables again (release)
+
+#### Fixed
+
+- On a Supabase project created or switched after Supabase stopped granting new tables to its API by default, the server got "permission denied" on the recs lab's golden set, ratings and runs. Kdog128/MixInKey#145's grants covered only the tables from the day before. New migration `20261210070000_recs_golden_grants.sql` grants them to the server alone.
+
 ### Unique migration versions (release)
 
 #### For developers
