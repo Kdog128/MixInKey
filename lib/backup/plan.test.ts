@@ -4,6 +4,7 @@ import { MOCK_TABLES } from "@/lib/mock/db/schema";
 import { derivedId, mergeTaste, planRestore, UNLEARNED, uniqueKey, type ExistingRows } from "@/lib/backup/plan";
 
 const ME = "11111111-1111-4111-8111-111111111111";
+const NOW = new Date("2026-12-11T00:00:00.000Z");
 const id = (prefix: string, n: number) => `${prefix}000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const GIG = id("a1", 1);
 const GIG2 = id("a1", 2);
@@ -155,14 +156,13 @@ describe("planRestore", () => {
     const mine = { answers: { q1: "b" }, learned: { artists: {}, styles: {}, notes: [] }, export_settings: { library: "/Music" }, quiz_completed_at: null };
     const backup = backupWith({ taste_profiles: [incoming] });
     expect(planRestore({ backup, clientId: ME, mode: "replace", existing: {}, taste: mine }).taste).toEqual(incoming);
-    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: mine });
+    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: mine, now: NOW });
     expect(merged.taste).toEqual({
       answers: { q1: "b", q2: "b" },
       learned: { artists: { x: 2 }, styles: {}, notes: [] },
-      // A file from before the recs migration: what the cap held back starts empty, and its reactions were learned under
-      // no reset, rather than the visitor's.
+      // A file from before the recs migration: what the cap held back starts empty; the learning gets a generation of its own.
       learned_overflow: { artists: {}, styles: {} },
-      learned_reset_at: null,
+      learned_reset_at: NOW.toISOString(),
       export_settings: { dj_name: "KYN", library: "/Music" },
       quiz_completed_at: "2026-01-01T00:00:00Z",
     });
@@ -182,24 +182,51 @@ describe("planRestore: reactions and the learning they went into", () => {
   const backup = backupWith({ track_reactions: reactions, taste_profiles: [file] });
   const under = (plan: ReturnType<typeof planRestore>) => plan.inserts.track_reactions.map((row) => (row.track as { taste_reset_at?: unknown } | undefined)?.taste_reset_at);
 
-  it("keeps the reset each 🔥/🧊 was learned under when the file's learning comes too", () => {
-    const reset = { answers: {}, learned: { artists: {}, styles: {}, notes: [] }, learned_reset_at: "2026-12-09T00:00:00.000Z" };
+  it("a replace keeps each 🔥/🧊's reset; a merge that takes the learning moves the ones that counted to a fresh one", () => {
     expect(under(planRestore({ backup, clientId: ME, mode: "replace", existing: {}, taste: null }))).toEqual([null, undefined, undefined]);
-    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: reset });
-    expect(under(merged)).toEqual([null, undefined, undefined]);
-    // The file's learning comes with the reset it was learned under, null included, so taking those reactions back is exact.
-    expect(merged.taste).toMatchObject({ learned: file.learned, learned_reset_at: null });
+    const reset = { answers: {}, learned: { artists: {}, styles: {}, notes: [] }, learned_reset_at: "2026-12-09T00:00:00.000Z" };
+    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: reset, now: NOW });
+    // Fresh, not the file's (null): the visitor's own 🧊s from before their reset were learned under null too, and mustn't start counting.
+    expect(under(merged)).toEqual([NOW.toISOString(), NOW.toISOString(), undefined]);
+    expect(merged.taste).toMatchObject({ learned: file.learned, learned_reset_at: NOW.toISOString() });
+  });
+
+  it("a merge takes back what the counted 🔥/🧊 the visitor already has taught (they don't count under the new generation)", () => {
+    // Merged once into a profile with its own learning (the 🧊 came in UNLEARNED), reset, then merged again.
+    const ice = { id: id("73", 1), reaction: "ice", title: "Drop", artist: "Big Room Bro", track: { genres: ["big room"] } };
+    const learned = { artists: { "big room bro": -1 }, styles: { "big room": -1 }, notes: ["🧊 Less like Big Room Bro — Drop (big room)"] };
+    const again = backupWith({ track_reactions: [ice], taste_profiles: [{ answers: {}, learned }] });
+    const existing = { track_reactions: { own: new Set([ice.id]), taken: new Set<string>(), keys: new Set<string>() } };
+    const reset = { answers: {}, learned: { artists: {}, styles: {}, notes: [] }, learned_reset_at: "2026-12-09T00:00:00.000Z" };
+    const plan = planRestore({ backup: again, clientId: ME, mode: "merge", existing, taste: reset, now: NOW });
+    expect(plan.inserts.track_reactions).toEqual([]);
+    expect(plan.taste).toMatchObject({ learned: { artists: {}, styles: {}, notes: learned.notes }, learned_reset_at: NOW.toISOString() });
   });
 
   it("stamps a 🔥/🧊 as learned under no profile when the visitor keeps their own learning (or the file has none)", () => {
     const mine = { answers: {}, learned: { artists: { kept: 2 }, styles: {}, notes: ["🔥 More like Kept"] }, learned_reset_at: null };
-    const kept = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: mine });
+    const kept = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: mine, now: NOW });
     expect(under(kept)).toEqual([UNLEARNED, UNLEARNED, undefined]);
     expect(kept.inserts.track_reactions[0].track).toEqual({ genres: ["big room"], taste_reset_at: UNLEARNED });
     expect(kept.taste).toMatchObject({ learned: mine.learned, learned_reset_at: null });
     const noTaste = backupWith({ track_reactions: reactions });
     expect(under(planRestore({ backup: noTaste, clientId: ME, mode: "replace", existing: {}, taste: null }))).toEqual([UNLEARNED, UNLEARNED, undefined]);
     expect(under(planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: null, skipTables: ["taste_profiles"] }))).toEqual([UNLEARNED, UNLEARNED, undefined]);
+  });
+});
+
+describe("planRestore: a row restored before under a derived id", () => {
+  it("lands on that copy again once the original's owner has deleted it, instead of a second copy", () => {
+    const GIG = id("74", 1);
+    const backup = backupWith({ gigs: [{ id: GIG, name: "Friday" }], gig_pool_tracks: [{ id: id("74", 2), gig_id: GIG, title: "One", artist: "A" }] });
+    // The first restore found GIG taken (someone else's) and wrote it as derivedId; GIG is free now.
+    const existing = { gigs: { own: new Set([derivedId(ME, GIG)]), taken: new Set<string>(), keys: new Set<string>() } };
+    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing, taste: null });
+    expect(merged.inserts.gigs).toEqual([]);
+    expect(merged.counts.gigs).toEqual({ added: 0, skipped: 1 });
+    const replaced = planRestore({ backup, clientId: ME, mode: "replace", existing, taste: null });
+    expect(replaced.inserts.gigs.map((g) => g.id)).toEqual([derivedId(ME, GIG)]);
+    expect(replaced.inserts.gig_pool_tracks.map((p) => p.gig_id)).toEqual([derivedId(ME, GIG)]);
   });
 });
 

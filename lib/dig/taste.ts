@@ -31,7 +31,7 @@
  * (`rank.ts`) and the brief cache (`tasteFingerprint`). Key exports: `QUIZ`,
  * `QuizAnswers`, `quizAnswersSchema`, `LearnedSignals`, `emptyLearned`,
  * `readLearned`, `learnFromReaction`, `LearnedScores`, `Learning`, `readOverflow`,
- * `relearn`, `forgotten`, `tasteFragments`, `tasteWeights`,
+ * `relearn`, `forgotten`, `ReactionRow`, `learnedUnder`, `takeBack`, `tasteFragments`, `tasteWeights`,
  * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`,
  * `tasteBody`, `ListeningSource`, `LISTENING_SOURCES`, `ListeningSignals`,
  * `listeningSignals`, `applyListening`, `LASTFM_PERIODS`, `LastfmPeriod`,
@@ -378,6 +378,31 @@ export function relearn(
 export function forgotten(learnedUnder: string | null | undefined, resetAt: string | null | undefined): boolean {
   const when = (at: string | null | undefined) => (at ? Date.parse(at) : null);
   return when(learnedUnder) !== when(resetAt);
+}
+
+/** A `track_reactions` row as far as its learning goes. */
+export interface ReactionRow {
+  reaction?: unknown;
+  artist?: unknown;
+  title?: unknown;
+  /** The track snapshot: `genres`, and `taste_reset_at`, the `learned_reset_at` it was learned under. */
+  track?: unknown;
+}
+
+/** The `learned_reset_at` a reaction row was learned under (`track.taste_reset_at`); null for one from before that was noted. */
+export function learnedUnder(row: ReactionRow | undefined): string | null {
+  const at = (row?.track as { taste_reset_at?: unknown } | null | undefined)?.taste_reset_at;
+  return typeof at === "string" ? at : null;
+}
+
+/** `state` with what these 🔥/🧊 rows taught taken back, each once (other reactions teach nothing). */
+export function takeBack(state: Learning, rows: readonly ReactionRow[]): Learning {
+  return rows.reduce<Learning>((acc, row) => {
+    if (row.reaction !== "fire" && row.reaction !== "ice") return acc;
+    const genres = (row.track as { genres?: unknown } | null | undefined)?.genres;
+    const track = { artist: String(row.artist ?? ""), title: String(row.title ?? ""), genres: Array.isArray(genres) ? genres.map(String) : [] };
+    return relearn(acc, { undo: { track, reaction: row.reaction } });
+  }, state);
 }
 
 export interface LearnedEntry {

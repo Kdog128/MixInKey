@@ -224,6 +224,40 @@ describe("a merge restore and the learned taste", () => {
     expect(await artistScore(db, LAPTOP)).toBeUndefined();
   });
 
+  it("merged into kept learning, then reset and merged again: thawing the 🧊 leaves the scores in step", async () => {
+    const db = createMockSupabaseClient() as unknown as Db;
+    const backup = await phoneBackup(db);
+    await saveTaste(db, LAPTOP, { learned: { ...emptyLearned(), artists: { kept: 2 }, notes: ["🔥 More like Kept"] } });
+    await restoreBackup(db, LAPTOP, backup, "merge");
+    await resetLearned(db, LAPTOP);
+    await restoreBackup(db, LAPTOP, backup, "merge");
+    // The 🧊 is the one from the first merge (counting for no profile), so the second takes its −1 back out.
+    expect(await artistScore(db, LAPTOP)).toBeUndefined();
+    expect(await thawTrack(db, LAPTOP, "sp-drop")).toBe(1);
+    expect(await artistScore(db, LAPTOP)).toBeUndefined();
+  });
+
+  it("the visitor's own 🧊s from before their reset don't start counting when the file's learning comes in", async () => {
+    const db = createMockSupabaseClient() as unknown as Db;
+    const backup = await phoneBackup(db);
+    const { data: gig } = await db.from("gigs").insert({ client_id: LAPTOP, name: "Saturday" }).select("id").single();
+    const gigId = String((gig as { id: string }).id);
+    const { data: pooled } = await db
+      .from("gig_pool_tracks")
+      .insert({ client_id: LAPTOP, gig_id: gigId, position: 0, spotify_id: "sp-mine", title: "Mine", artist: "Big Room Bro", genres: ["big room"] })
+      .select("id")
+      .single();
+    await reactToTrack(db, LAPTOP, gigId, String((pooled as { id: string }).id), "ice");
+    await resetLearned(db, LAPTOP);
+    await restoreBackup(db, LAPTOP, backup, "merge");
+    expect(await artistScore(db, LAPTOP)).toBe(-1);
+    // Learned under "never reset", like the phone's 🧊, but cleared by the laptop's reset: thawing it takes nothing.
+    expect(await thawTrack(db, LAPTOP, "sp-mine")).toBe(1);
+    expect(await artistScore(db, LAPTOP)).toBe(-1);
+    expect(await thawTrack(db, LAPTOP, "sp-drop")).toBe(1);
+    expect(await artistScore(db, LAPTOP)).toBeUndefined();
+  });
+
   it("into a profile that keeps its own learning: thawing the restored 🧊 adds nothing it never took", async () => {
     const db = createMockSupabaseClient() as unknown as Db;
     const backup = await phoneBackup(db);

@@ -9,7 +9,7 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `model.ts` | both | API shapes (`DigView`, `PoolTrack`, `BenchTrack`, `ResearchRunView`), row mapping, sizes | `POOL_SIZE`, `BENCH_TARGET`, `BENCH_MIN`, `POLL_MS`, `toDigTrack`, `toRunView`, `trackLine` |
 | `copy.ts` | both | Error codes (status + "research is paused" copy) and Krate-voice toasts | `DIG_ERRORS`, `digError`, `TOASTS` |
 | `brief.ts` | both | Brief settings schema (Krate's + popularity + wanted tracks), chips, example briefs, auto-title, summary, the wanted-track search's Enter guard, when research can run | `briefSettingsSchema`, `EXAMPLE_BRIEFS`, `autoTitle`, `settingsSummary`, `cancelsBriefSubmit`, `canResearch` |
-| `taste.ts` | both | Krate's 10 quiz questions, learned signals (🔥/🧊 reactions plus the played sets' feed from `lib/review/feed.ts`), prompt lines, ranking weights, fingerprint | `QUIZ`, `learnFromReaction`, `relearn`, `forgotten`, `tasteFragments`, `tasteWeights`, `learnedView`, `tasteBody` |
+| `taste.ts` | both | Krate's 10 quiz questions, learned signals (🔥/🧊 reactions plus the played sets' feed from `lib/review/feed.ts`), prompt lines, ranking weights, fingerprint | `QUIZ`, `learnFromReaction`, `relearn`, `forgotten`, `takeBack`, `tasteFragments`, `tasteWeights`, `learnedView`, `tasteBody` |
 | `vibe.ts` | both | Seed-one-track flow: 6 emoji questions → brief + settings | `VIBE_QUESTIONS`, `vibeBrief` |
 | `sort.ts` | both | The pool's four orders | `sortPool`, `POOL_SORTS` |
 | `rank.ts` | both | Dig's preferences: candidate order before verification, bench ranking | `rankContext`, `scoreTrack`, `rankTracks`, `orderCandidates` |
@@ -21,7 +21,7 @@ Dig turns a gig brief into a pool of 50 verified tracks plus a bench of replacem
 | `research.ts` | server | Durable runs: start a dig/re-dig, one worker step (dispatches refills) | `startResearch`, `stepRun`, `isStalled` |
 | `job.ts` | server | The worker's machinery: claimed-run state with lease-checked saves, verification into pool/bench, searches with heartbeats (saved on the run, then checked against the caps, before they're paid for), mock pacing | `Job`, `verifyFromCursor`, `runSearches`, `CapReached` |
 | `refill.ts` | server | Bench refills: recommendation engine → leftovers → one small search; pool top-up | `queueRefill`, `stepRefill` |
-| `pool.ts` | server | Reactions (saved with their learning in one transaction, `recs_record_reaction`), lock, promote, reorder/sort | `reactToTrack`, `setLocked`, `promoteFromBench`, `reorderPool`, `learnedUnder` |
+| `pool.ts` | server | Reactions (saved with their learning in one transaction, `recs_record_reaction`), lock, promote, reorder/sort | `reactToTrack`, `setLocked`, `promoteFromBench`, `reorderPool` |
 | `bench.ts` | server | Pool stays at 50, bench stays ranked; reorders write positions only, in one statement (`dig_renumber`) | `topUpPool`, `rankBench`, `renumber` |
 | `caps.ts` | server | Daily caps (checked when a dig starts, and again with the run counted just before it searches), `GET /api/dig/status`, brief cache | `digStatus`, `checkCaps`, `overCaps`, `briefHash`, `findCachedRun` |
 | `store.ts` | server | Data access, always scoped by client_id; `needs_migration` errors; learned taste changes (`saveReactionAtomically`, `updateLearned`, `resetLearned`, `patchLearned`) | `loadDigView`, `getTaste`, `claimRun`, `digSummaries`, `saveReactionAtomically`, `patchLearned` |

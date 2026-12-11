@@ -23,9 +23,9 @@
  * `thawTrack`, `reviveToPool`.
  */
 import { isMissingSchemaError, warnMissingSchemaOnce } from "@/lib/db-errors";
-import { importToPool, learnedUnder } from "@/lib/dig/pool";
+import { importToPool } from "@/lib/dig/pool";
 import { DigError, fail, inTurn, readLearnedProfile, saveReactionAtomically, updateLearned, type Db, type LearnedProfile } from "@/lib/dig/store";
-import { forgotten, relearn, type Learning } from "@/lib/dig/taste";
+import { forgotten, learnedUnder, takeBack, type Learning } from "@/lib/dig/taste";
 import { REKORDBOX_ID_PREFIX } from "@/lib/rekordbox/enrich";
 import { buildArchive, type GraveTrack, type GraveyardArchive } from "@/lib/graveyard/archive";
 import { loadGraveyard } from "@/lib/graveyard/store";
@@ -120,12 +120,7 @@ const THAW_ATTEMPTS = 5;
 /** `profile` with what `ices` taught taken back (each once, unless a Reset has cleared it since), or null when there's nothing to take. */
 function unlearn(profile: LearnedProfile, ices: Row[]): Learning | null {
   const standing = ices.filter((row) => !forgotten(learnedUnder(row), profile.resetAt));
-  if (standing.length === 0) return null;
-  return standing.reduce<Learning>((state, row) => {
-    const genres = (row.track as { genres?: unknown } | null)?.genres;
-    const track = { artist: String(row.artist), title: String(row.title), genres: Array.isArray(genres) ? genres.map(String) : [] };
-    return relearn(state, { undo: { track, reaction: "ice" } });
-  }, profile);
+  return standing.length === 0 ? null : takeBack(profile, standing);
 }
 
 /**
@@ -141,7 +136,7 @@ export async function thawTrack(db: Db, clientId: string, spotifyId: string): Pr
     let thawed = 0;
     for (let stale = 0; stale < THAW_ATTEMPTS; ) {
       const [reactions, taste] = await Promise.all([
-        db.from("track_reactions").select("id, gig_id, title, artist, track").eq("client_id", clientId).eq("context", "dig").eq("reaction", "ice").eq("spotify_id", spotifyId),
+        db.from("track_reactions").select("id, gig_id, reaction, title, artist, track").eq("client_id", clientId).eq("context", "dig").eq("reaction", "ice").eq("spotify_id", spotifyId),
         db.from("taste_profiles").select("*").eq("client_id", clientId).maybeSingle(),
       ]);
       if (reactions.error) fail(reactions.error, "thaw the track");

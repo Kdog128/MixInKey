@@ -19,10 +19,16 @@
  *   yours).
  *   The taste profile is merged field by field (`mergeTaste`).
  * - `replace` writes every row (the store deletes the visitor's rows first).
- * A file's 🔥/🧊 were learned into the file's taste profile. When that
- * learning doesn't come too (a merge keeps the visitor's own), they're
- * stamped as learned under no profile (`UNLEARNED`), so taking one back
- * later takes nothing from scores it never added to.
+ * Learning: a 🔥/🧊 row notes the reset generation it was learned under
+ * (`track.taste_reset_at`, compared with the profile's `learned_reset_at`),
+ * so scores and the reactions that still count stay in step. A replace
+ * writes the file's profile and every row as they were. A merge that takes
+ * the file's learning (yours is empty) gives it a fresh generation: the
+ * file's rows that counted there are written under it, so none of your
+ * older rows suddenly count, and what the counted rows you already have
+ * (skipped) taught is taken back out of the scores. Every other 🔥/🧊 row
+ * it writes counts for no profile (`UNLEARNED`), so taking one back takes
+ * nothing from scores it never added to.
  * A reference into a table the database can't take yet is left out of the
  * row (a gig's `venue_id` before the venues migration).
  * Both are idempotent: restoring the same file again changes nothing.
@@ -32,6 +38,7 @@
  */
 import { createHash } from "node:crypto";
 import { BACKUP_TABLES, TABLE_SPECS, type Backup, type BackupRow, type BackupTable } from "@/lib/backup/format";
+import { forgotten, learnedUnder, readLearned, readOverflow, takeBack } from "@/lib/dig/taste";
 
 export type RestoreMode = "merge" | "replace";
 
@@ -79,8 +86,8 @@ function isEmptyLearned(value: unknown): boolean {
   return !Object.values(value).some(filled);
 }
 
-/** Whether a merge takes the file's learned signals: only into an empty profile (none, or nothing learned). */
-const takesLearning = (existing: BackupRow | null, incoming: BackupRow) => isEmptyLearned(existing?.learned) && incoming.learned != null;
+/** Whether a merge takes the file's learned signals: only into an empty profile (none, or nothing learned), and only when there are some. */
+const takesLearning = (existing: BackupRow | null, incoming: BackupRow) => isEmptyLearned(existing?.learned) && !isEmptyLearned(incoming.learned);
 
 /**
  * A reset generation no profile has (`resetLearned` stamps the moment of the
@@ -94,8 +101,8 @@ const LEARNING_REACTIONS = new Set(["fire", "ice"]);
  * The visitor's taste profile after merging in a backup's: their own quiz
  * answers and export settings win key by key, learned signals come from the
  * backup only when theirs are empty (with what the ±5 cap holds back and the
- * reset they were learned under, so undoing a restored reaction stays exact),
- * and the earlier quiz date stays.
+ * reset they were learned under; `planRestore` moves them to a fresh
+ * generation), and the earlier quiz date stays.
  */
 export function mergeTaste(existing: BackupRow | null, incoming: BackupRow): BackupRow {
   if (!existing) return incoming;
@@ -123,6 +130,7 @@ export function planRestore({
   existing,
   taste,
   skipTables = [],
+  now = new Date(),
 }: {
   backup: Backup;
   clientId: string;
@@ -132,6 +140,8 @@ export function planRestore({
   taste: BackupRow | null;
   /** Tables the database can't take yet. */
   skipTables?: readonly BackupTable[];
+  /** A merge that takes the file's learning starts its reset generation at this moment. */
+  now?: Date;
 }): RestorePlan {
   const inserts = {} as Record<BackupTable, BackupRow[]>;
   const counts = {} as Record<BackupTable, TableCounts>;
@@ -142,8 +152,14 @@ export function planRestore({
   const none: ExistingRows = { own: new Set(), taken: new Set(), keys: new Set() };
   let tasteRow: BackupRow | null = null;
   const fileTaste = skipTables.includes("taste_profiles") ? undefined : backup.data.taste_profiles[0];
-  // The file's 🔥/🧊 count toward the visitor's scores only if the learning they went into comes with them.
+  // The file's 🔥/🧊 count toward the visitor's scores only if the learning they went into comes with them:
+  // the ones that counted in the file, under the file's reset (a replace) or a fresh one (a merge).
   const learningComes = fileTaste != null && takesLearning(mode === "replace" ? null : taste, fileTaste);
+  const fileResetAt = typeof fileTaste?.learned_reset_at === "string" ? fileTaste.learned_reset_at : null;
+  const generation = mode === "merge" ? now.toISOString() : fileResetAt;
+  const counted = (row: BackupRow) => learningComes && !forgotten(learnedUnder(row), fileResetAt);
+  /** Counted 🔥/🧊 of the file this restore doesn't write (a merge: the visitor already has them). */
+  const kept: BackupRow[] = [];
 
   for (const table of BACKUP_TABLES) {
     const spec = TABLE_SPECS[table];
@@ -161,7 +177,12 @@ export function planRestore({
     if (table === "taste_profiles") {
       const incoming = rows[0];
       if (!incoming) continue;
-      const next = mode === "merge" ? mergeTaste(taste, incoming) : incoming;
+      let next = mode === "merge" ? mergeTaste(taste, incoming) : incoming;
+      if (mode === "merge" && learningComes) {
+        // The rows it counted that stay as the visitor's don't count under the new generation: their part comes out of the scores.
+        const learning = kept.length > 0 ? takeBack({ learned: readLearned(next.learned), overflow: readOverflow(next.learned_overflow) }, kept) : null;
+        next = { ...next, ...(learning && { learned: learning.learned, learned_overflow: learning.overflow }), learned_reset_at: generation };
+      }
       if (mode === "merge" && taste && sameTaste(taste, next)) counts[table].skipped = 1;
       else {
         // An explicit null stays (a merge's `learned_reset_at: null` replaces the visitor's reset); a column left out takes its default.
@@ -174,14 +195,17 @@ export function planRestore({
     for (const row of rows) {
       if (spec.id) {
         const id = row.id as string;
-        map.set(id, seen.own.has(id) || !seen.taken.has(id) ? id : derivedId(clientId, id));
+        const derived = derivedId(clientId, id);
+        // The visitor's copy from an earlier restore wins, even once the original id is free again (its owner deleted it).
+        map.set(id, seen.own.has(id) ? id : seen.own.has(derived) || seen.taken.has(id) ? derived : id);
       }
     }
 
     for (const row of rows) {
       const next: BackupRow = { ...row };
-      if (table === "track_reactions" && !learningComes && LEARNING_REACTIONS.has(String(row.reaction))) {
-        next.track = { ...(isRecord(row.track) ? row.track : {}), taste_reset_at: UNLEARNED };
+      const learning = table === "track_reactions" && LEARNING_REACTIONS.has(String(row.reaction));
+      if (learning && (!counted(row) || mode === "merge")) {
+        next.track = { ...(isRecord(row.track) ? row.track : {}), taste_reset_at: counted(row) ? generation : UNLEARNED };
       }
       let dropped = false;
       for (const ref of spec.refs) {
@@ -217,6 +241,7 @@ export function planRestore({
         (mode === "merge" && ((id != null && seen.own.has(id)) || !ownerWritten));
 
       if (skip) {
+        if (learning && counted(row)) kept.push(row);
         // A duplicate of a row that stays (the visitor's, or the file's first): references follow it there.
         const survivor = key != null && !dropped ? keyIds.get(key) : undefined;
         if (spec.id && survivor) ids.get(table)!.set(row.id as string, survivor);

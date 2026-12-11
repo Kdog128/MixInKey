@@ -30,8 +30,7 @@
  * id. `setReading` (Phase 4) saves a BPM/key the DJ confirmed from their own
  * file. Key exports: `reactToTrack`, `setLocked`, `setReading`,
  * `promoteFromBench`, `reorderPool`, `importToPool`, `ImportTrack`,
- * `ConfirmedReading`, `ActionResult`, `learnedUnder` (also read by the
- * graveyard's thaw).
+ * `ConfirmedReading`, `ActionResult`.
  */
 import { candidateKey } from "@/lib/dig/candidates";
 import { TOASTS, type Toast } from "@/lib/dig/copy";
@@ -55,7 +54,7 @@ import {
   type Db,
   type GigReactions,
 } from "@/lib/dig/store";
-import { forgotten, relearn, type Learning } from "@/lib/dig/taste";
+import { forgotten, learnedUnder, relearn, type Learning } from "@/lib/dig/taste";
 
 type Row = Record<string, unknown>;
 
@@ -85,12 +84,6 @@ async function withRefill(db: Db, clientId: string, gigId: string, seeds: string
 const STANDING: readonly string[] = ["fire", "keep"];
 /** Tries at a reaction change before giving up on a visitor whose reactions or taste keep changing underneath. */
 const SAVE_ATTEMPTS = 5;
-
-/** The `learned_reset_at` a reaction row was learned under (`track.taste_reset_at`). */
-export const learnedUnder = (row: Row | undefined) => {
-  const at = (row?.track as { taste_reset_at?: unknown } | null | undefined)?.taste_reset_at;
-  return typeof at === "string" ? at : null;
-};
 
 /**
  * Saves 🔥/👍/👎/🧊 (or `null`) on a pool track and its learning: undo a
