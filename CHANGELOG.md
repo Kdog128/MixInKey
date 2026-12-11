@@ -8,7 +8,7 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 #### For developers
 
-- `20261210010000_tracks_cache_quality.sql` (cache builder, #112) reused version `20261210010000`, which `recs_golden` (#120) already had. It's renamed to `20261210030000_tracks_cache_quality.sql` with the SQL unchanged, and its references are updated.
+- `20261210010000_tracks_cache_quality.sql` (cache builder, #112) reused version `20261210010000`, which `recs_golden` (#120) already had. It's now `20261210060000_tracks_cache_quality.sql`, with the SQL unchanged and its references updated. #154 first moved it to `20261210030000`, which #144's `perform_sessions_setlist_owner` took in the same minute.
 - A new unit test (`qa/db/migration-versions.test.ts`) fails if two migration files ever share a version. `qa/db/check-schema.sql` now covers the cache builder's 11 `tracks_cache` columns.
 
 ### Ranking fixes from the code review
