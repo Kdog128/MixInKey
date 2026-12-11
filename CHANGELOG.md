@@ -6,6 +6,23 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 `main` deploys to production on every merge, so every entry under this heading is live at mixinkey.vercel.app once its PR is merged. Open PRs add their entries at the top.
 
+### Ranking fixes from the code review
+
+Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/MixInKey#52 and #53).
+
+#### Fixed
+
+- A track played after an unreleased "ID" in a set is no longer described as played right after the seed: ID rows keep their place in pasted and fetched tracklists.
+- A collaboration credited in a different artist order in another set, or a song's original and remix on one Beatport chart, now counts once, so its reason no longer shows a split score or a phantom extra chart.
+- A UK garage seed no longer matches garage rock, and a similar artist is credited at its strongest match.
+- Mashups with an unbracketed "feat." in the first title ("Song feat. X / Other Song") are recognised. A slash inside a credit ("(A/B Remix)") is no longer taken for one.
+- A remix is no longer given the original mix's Beatport release (title, BPM, key, link), or the other way round.
+- "Song - Artist-X Remix" is recognised as a remix of "Song", and so are credits with words after the remix word ("(X Remix Edit)", "[X Remix Extended]"). What's Next no longer suggests Track 2's own remix under such a credit.
+- A track whose ReccoBeats data has only its BPM or only its key gets the other half from SoundNet, instead of being dropped.
+- Own-playlist picks no longer lose playlists for half an hour after one failed to load.
+- A 1001Tracklists row with an apostrophe in a double-quoted title ("Don't Stop") is no longer cut short.
+- **Bridge Tracks** through the cache keeps to the pair's style: among equally short paths it takes the one whose tracks share the two tracks' genres or artists, then the smoothest key moves. An amapiano pair no longer bridges through whichever house tracks were cached first, so the same few tracks stop turning up in most bridges.
+
 ### AI picks and MCP review fixes (release)
 
 Kdog128/MixInKey#108, for the review findings on Kdog128/MixInKey#50 that Kdog128/MixInKey#102 and #65 (via #120) didn't cover. Those already fixed the deadline, the up-front key check, the refusal reason, the MCP header check and the re-ask `exclude`.
@@ -175,6 +192,11 @@ From the retroactive review of the code that shipped without a correctness revie
   - Studio keeps Track A's edits when Track B changes.
   - Recommended Next hides its pick as soon as the set changes (#35).
   - Eleven mashup finder fixes (#67).
+- **Second batch:** Kdog128/MixInKey#113, #114, #117, #119, #121–#124, #126, #128–#132, #134–#138, #140–#143, #146, #148, #151 and #152.
+  - **Perform and Chill:** one wake lock request at a time; honest blend bars; an ended set shows nothing playing; remote crowd screens follow a reloaded Perform mode; Space works on a Tab-focused button; Chill mode waits for the next track instead of stalling, can be started with a tap after a reload, and pauses during its fade.
+  - **Guests and the visualizer:** per-track tap totals, with taps for an ended track dropped; safe mode catches inverting patterns and saturated red; the beat locks onto kicks.
+  - **Dig, Plan and Prep:** a hung provider can't stall research; previews retry; the Prep checklist only counts a set that loaded; a set length can be typed; and the Energy Arc's keyboard focus skips tracks without a point.
+  - **Shared helpers:** text folding keeps non-Latin letters; waveforms retry; tap tempo never shows NaN; share-link rotations end on one live token; library tag reading handles large cover art and FLAC comments.
 
 ### Guest and crowd pages (release)
 

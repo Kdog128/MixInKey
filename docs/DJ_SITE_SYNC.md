@@ -23,7 +23,7 @@ Only gigs you tick appear. Turning the feed off stops both URLs; which gigs are 
 
 - **Public and read-only.** Anyone with the URL can read it. The token is 32 random characters (192 bits), so the URL can't be guessed. No login or API key.
 - **CORS is open** (`Access-Control-Allow-Origin: *`), so a site can fetch the JSON from the browser.
-- **Cached** for 5 minutes (`Cache-Control: public, max-age=300`). A change shows on your site within about 5 minutes. Calendar apps poll on their own schedule; the file asks for hourly refreshes, and Google Calendar can take up to a day.
+- **Cached** for a minute (`Cache-Control: public, max-age=60, s-maxage=60`), never served stale. A change shows on your site within about a minute, and a replaced or turned-off URL stops working within a minute. Calendar apps poll on their own schedule; the file asks for hourly refreshes, and Google Calendar can take up to a day.
 - Kept out of search engines (`X-Robots-Tag: noindex`).
 - An unknown, replaced or turned-off URL returns **404** with `{ "error": … }`. If the database update hasn't been applied to the site yet, it returns 503.
 

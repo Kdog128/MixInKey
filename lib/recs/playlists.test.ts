@@ -144,6 +144,18 @@ describe("scanOwnPlaylists", () => {
     expect(spotify.getUserPlaylists).toHaveBeenCalledTimes(1);
   });
 
+  it("doesn't memoize a scan where a playlist read failed", async () => {
+    spotify.getUserPlaylists.mockResolvedValue([
+      { id: "a", name: "A", owner: "me", readable: true },
+      { id: "b", name: "B", owner: "me", readable: true },
+    ]);
+    spotify.getSpotifyPlaylistTracks.mockResolvedValueOnce([track("t1", "Song")]).mockResolvedValueOnce(null);
+    expect((await scanOwnPlaylists("token"))?.map((p) => p.id)).toEqual(["a"]);
+
+    spotify.getSpotifyPlaylistTracks.mockResolvedValue([track("t2", "Other")]);
+    expect((await scanOwnPlaylists("token"))?.map((p) => p.id)).toEqual(["a", "b"]);
+  });
+
   it("returns null when the token can't list playlists (missing scope)", async () => {
     spotify.getUserPlaylists.mockResolvedValue(null);
     expect(await scanOwnPlaylists("old-token")).toBeNull();

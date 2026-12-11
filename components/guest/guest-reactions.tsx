@@ -1,13 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { sendReactions } from "@/components/guest/use-guest-api";
-import { EMPTY_COUNTS, MAX_TAPS_PER_SEND, REACTIONS, type ReactionCounts, type ReactionKind } from "@/lib/requests/model";
+import { REACTIONS, type ReactionCounts, type ReactionKind } from "@/lib/requests/model";
 import { totalTaps } from "@/lib/requests/reactions";
+import { tapSender } from "@/lib/requests/tap-sender";
 import { cn } from "@/lib/utils";
-
-/** Taps wait this long for company before they go, so a burst is one request. */
-const BATCH_MS = 1200;
 
 const GLOW: Record<ReactionKind, string> = {
   fire: "active:shadow-[0_0_36px_rgba(251,146,60,0.55)] data-[hot=true]:shadow-[0_0_36px_rgba(251,146,60,0.55)]",
@@ -17,44 +15,38 @@ const GLOW: Record<ReactionKind, string> = {
 
 /**
  * The crowd's tap reactions on the request page: three big buttons (🔥 / ❄️
- * / 🙌) for the track playing now. Taps batch for `BATCH_MS` (at most
- * `MAX_TAPS_PER_SEND` of each per batch) and go to the DJ's live meter; the
- * room's totals come back. Off until the music is on.
+ * / 🙌) for the track playing now. Taps go to the DJ's live meter in
+ * batches, paced to the server's limit (`tapSender`); the room's totals come
+ * back. Off until the music is on.
  */
-export function GuestReactions({ token, live }: { token: string; live: boolean }) {
-  const pending = useRef<ReactionCounts>({ ...EMPTY_COUNTS });
-  const timer = useRef<number | null>(null);
+export function GuestReactions({ token, live, position = null }: { token: string; live: boolean; position?: number | null }) {
   const [room, setRoom] = useState<ReactionCounts | null>(null);
   const [mine, setMine] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const [hot, setHot] = useState<ReactionKind | null>(null);
-
-  const flush = useCallback(async () => {
-    timer.current = null;
-    const counts = pending.current;
-    pending.current = { ...EMPTY_COUNTS };
-    if (totalTaps(counts) === 0) return;
-    const result = await sendReactions(token, counts);
-    if ("reactions" in result) {
-      setRoom(result.reactions);
-      setNote(null);
-    } else setNote(result.error);
-  }, [token]);
-
-  useEffect(
-    () => () => {
-      if (timer.current != null) window.clearTimeout(timer.current);
-    },
-    []
+  // Batching, pacing and retries (`tapSender`); a new track remounts this, so `token` and `position` are fixed here.
+  const [sender] = useState(() =>
+    tapSender(
+      (counts) => sendReactions(token, counts, position),
+      (answer) => {
+        if ("reactions" in answer) {
+          setRoom(answer.reactions);
+          setNote(null);
+        } else setNote(answer.error);
+      }
+    )
   );
+  useEffect(() => {
+    sender.start();
+    return () => sender.stop();
+  }, [sender]);
 
   function tap(kind: ReactionKind) {
-    if (pending.current[kind] < MAX_TAPS_PER_SEND) pending.current = { ...pending.current, [kind]: pending.current[kind] + 1 };
+    sender.tap(kind);
     setMine((n) => n + 1);
     setHot(kind);
     window.setTimeout(() => setHot((current) => (current === kind ? null : current)), 220);
     navigator.vibrate?.(12);
-    timer.current ??= window.setTimeout(() => void flush(), BATCH_MS);
   }
 
   return (
