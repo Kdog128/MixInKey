@@ -51,7 +51,7 @@ export function NextTrackEvidence({
   return (
     <>
       {reason && (
-        <p className="mt-0.5 truncate text-[11px] leading-snug text-muted-foreground/80" title={reason}>
+        <p className="mt-0.5 truncate text-[11px] leading-snug text-subtle-foreground" title={reason}>
           {reason}
         </p>
       )}

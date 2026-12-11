@@ -143,7 +143,7 @@ export function GigMashupIdeasCard({
         <h2 id="gig-mashups-title" className="flex-1 text-sm font-semibold tracking-wide text-foreground">
           Mashup ideas
         </h2>
-        <Link href={`/mashups?gig=${encodeURIComponent(gigId)}`} className="inline-flex items-center gap-1 text-xs font-medium text-[#c084fc] hover:underline">
+        <Link href={`/mashups?gig=${encodeURIComponent(gigId)}`} className="-my-1 inline-flex items-center gap-1 py-1 text-xs font-medium text-[#c084fc] hover:underline">
           Find mashups
           <ArrowRight className="size-3.5" />
         </Link>

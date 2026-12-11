@@ -107,7 +107,8 @@ export const SECONDARY_BUTTON_CLASS = cn(
 export const FIELD_CLASS = cn(
   "w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none transition-colors",
   NEUTRAL_FIELD_SURFACE_CLASS,
-  "focus:border-[#a855f7]/60 focus:ring-2 focus:ring-[#a855f7]/20 disabled:opacity-60"
+  // A 3:1 boundary and a 5:1 placeholder (WCAG 1.4.11 / 1.4.3); the focus ring from globals.css.
+  "border-border-control placeholder:text-subtle-foreground focus:border-[#a855f7]/60 focus-visible:focus-ring disabled:opacity-60"
 );
 
 /** Small uppercase label above a list or field group. */

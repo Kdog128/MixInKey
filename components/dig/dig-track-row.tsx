@@ -31,7 +31,7 @@ function PlayArtwork({ track }: { track: DigTrack }) {
       disabled={!playable}
       aria-label={!playable ? "No preview available" : playing ? "Pause preview" : "Play 30-second preview"}
       className={cn(
-        "group/play relative size-12 flex-shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/60 disabled:cursor-default",
+        "group/play relative z-[1] size-12 flex-shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/60 disabled:cursor-default",
         current && "ring-2 ring-[#3b82f6]/70"
       )}
     >

@@ -550,7 +550,7 @@ function BridgeTracksSection({
       {loading ? (
         <ListLoading>Finding bridge tracks…</ListLoading>
       ) : path.length === 0 ? (
-        <p className="py-4 text-center text-xs text-muted-foreground/70">
+        <p className="py-4 text-center text-xs text-subtle-foreground">
           Couldn’t find a mixable path toward Track 2 in the cache.
         </p>
       ) : (
@@ -980,7 +980,7 @@ function NextTrackSection({
       <TracklistImport onAdded={() => void reload()} />
       {!loading &&
         result?.notes?.map((note) => (
-          <p key={note} className="text-[11px] leading-snug text-muted-foreground/70">
+          <p key={note} className="text-[11px] leading-snug text-subtle-foreground">
             {note}
           </p>
         ))}

@@ -5,6 +5,7 @@ import { headers } from 'next/headers'
 import { AppMobileNav } from '@/components/app-mobile-nav'
 import { AppShell } from '@/components/app-shell'
 import { AppSidebar } from '@/components/app-sidebar'
+import { SkipLink } from '@/components/skip-link'
 import { Toaster } from '@/components/ui/toast'
 import './globals.css'
 
@@ -53,6 +54,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} bg-background`}>
       <body className="font-sans antialiased">
+        <SkipLink />
         <AppSidebar initialPathname={initialPathname} />
         <AppMobileNav initialPathname={initialPathname} />
         <AppShell>{children}</AppShell>

@@ -56,7 +56,7 @@ export default function GigsPage() {
                 <h2 id="new-gig-title" className="text-sm font-semibold tracking-wide text-foreground">
                   Dig a new gig
                 </h2>
-                <Link href="/taste" className="text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
+                <Link href="/taste" className="-my-1 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-[#c084fc]">
                   Your taste profile →
                 </Link>
               </div>

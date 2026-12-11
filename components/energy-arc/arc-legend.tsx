@@ -91,7 +91,7 @@ export function ArcLegend({ mode }: { mode: ArcLineMode }) {
           <Popover.Popup className="w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-popover shadow-2xl outline-none">
             <div className={cn("border-b border-border/50 px-3.5 py-2.5", COHESIVE_SURFACE_CLASS)} style={cohesiveSurfaceStyle()}>
               <Popover.Title className={EYEBROW_CLASS}>Reading the arc</Popover.Title>
-              <Popover.Description className="mt-0.5 text-[11px] leading-snug text-muted-foreground/80">
+              <Popover.Description className="mt-0.5 text-[11px] leading-snug text-subtle-foreground">
                 Height is BPM. Each cover is a track; drag it up or down (or focus it and press ↑ ↓) to change its BPM. A white tick marks the original BPM.
               </Popover.Description>
             </div>
@@ -121,7 +121,7 @@ export function ArcLegend({ mode }: { mode: ArcLineMode }) {
                   <li className="flex items-center gap-2"><span aria-hidden="true" className="h-2 w-4 rounded-full" style={{ background: PHASE_COLORS.comedown }} />Comedown — after the peak</li>
                 </ul>
               )}
-              <p className="mt-3 text-[11px] text-muted-foreground/80">Switch the line with the Line menu; Perform mode uses the same colours.</p>
+              <p className="mt-3 text-[11px] text-subtle-foreground">Switch the line with the Line menu; Perform mode uses the same colours.</p>
             </div>
           </Popover.Popup>
         </Popover.Positioner>

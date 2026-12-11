@@ -174,7 +174,7 @@ export function GigPlanCard({ gig, pool, onImported }: { gig: Gig; pool: readonl
               <ol className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground" aria-label="Built set">
                 {result.tracks.map((t, i) => (
                   <li key={t.id} className="max-w-[12rem] truncate">
-                    <span className="tabular-nums text-muted-foreground/70">{i + 1}.</span> {t.track.title}
+                    <span className="tabular-nums text-subtle-foreground">{i + 1}.</span> {t.track.title}
                   </li>
                 ))}
               </ol>

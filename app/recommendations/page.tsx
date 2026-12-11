@@ -167,7 +167,7 @@ export default function RecommendationsPage() {
                   <h2 className="text-sm font-semibold tracking-wide text-foreground">
                     Based on your favorites
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground/80">
+                  <p className="mt-0.5 text-[11px] text-subtle-foreground">
                     Top mix matches from your track cache
                   </p>
                 </div>

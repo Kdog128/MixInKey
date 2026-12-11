@@ -429,12 +429,12 @@ export function ArcChart({ tracks, height, lineMode, onBpmChange }: ArcChartProp
           {points.map(({ track, index, x }) => (
             <span
               key={`x-${track.spotify_id}`}
-              className="absolute -translate-x-1/2 whitespace-nowrap text-[11px] font-mono font-medium text-muted-foreground/80"
+              className="absolute -translate-x-1/2 whitespace-nowrap text-[11px] font-mono font-medium text-subtle-foreground"
               style={{ left: x, top: height + 4 }}
               aria-hidden="true"
             >
               {index + 1}
-              <span className="ml-1.5 text-muted-foreground/60">{keyLabel(track)}</span>
+              <span className="ml-1.5 text-subtle-foreground">{keyLabel(track)}</span>
             </span>
           ))}
         </div>

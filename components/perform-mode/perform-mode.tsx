@@ -289,7 +289,7 @@ export function PerformMode({
                         <button
                           type="button"
                           onClick={() => setPanel({ open: true, tab: "visuals" })}
-                          className="flex items-center justify-between gap-2 rounded-md px-1 text-left text-xs text-foreground/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+                          className="-my-1 flex items-center justify-between gap-2 rounded-md px-1 py-1 text-left text-xs text-foreground/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
                         >
                           <span className="truncate">
                             {PRESETS[choice.preset].label} · {audio.analyser ? AUDIO_SOURCE_LABELS[choice.source].label : "BPM clock"}
@@ -391,7 +391,7 @@ export function PerformMode({
 
 function HeaderButton({ label, onClick, count = 0, className, children }: { label: string; onClick: () => void; count?: number; className?: string; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className={cn(SECONDARY_BUTTON_CLASS, "relative size-9 p-0 md:size-10", className)} style={cohesiveSurfaceStyle()}>
+    <button type="button" onClick={onClick} aria-label={label} title={label} className={cn(SECONDARY_BUTTON_CLASS, "relative size-9 p-0 md:size-10 pointer-coarse:size-11", className)} style={cohesiveSurfaceStyle()}>
       {children}
       {count > 0 && (
         <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-[#a855f7] px-1 text-center font-mono text-[11px] font-bold leading-5 text-white shadow-[0_0_12px_rgba(168,85,247,0.6)]" aria-hidden="true">

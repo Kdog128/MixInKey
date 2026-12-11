@@ -148,7 +148,7 @@ function Labeled({ label, hint, children }: { label: string; hint?: string; chil
     <label className="flex min-w-0 flex-col gap-1.5">
       <span className="text-xs text-muted-foreground">{label}</span>
       {children}
-      {hint && <span className="text-[11px] leading-snug text-muted-foreground/70">{hint}</span>}
+      {hint && <span className="text-[11px] leading-snug text-subtle-foreground">{hint}</span>}
     </label>
   );
 }

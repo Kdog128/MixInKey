@@ -316,7 +316,7 @@ export function TrackSearch({
     purple: {
       ring: "focus-within:ring-[#a855f7]/40",
       border: "focus-within:border-[#a855f7]/60",
-      label: "text-[#a855f7]",
+      label: "text-[#c084fc]",
       badge: "bg-[#a855f7]/20 text-[#c084fc] border-[#a855f7]/30",
       hover: "hover:bg-[#a855f7]/10",
     },
@@ -386,7 +386,7 @@ export function TrackSearch({
                 </p>
                 {selectedTrack.spotify_id === null && (
                   <span
-                    className="flex-shrink-0 rounded px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-muted-foreground/70 ring-1 ring-border/60"
+                    className="flex-shrink-0 rounded px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-subtle-foreground ring-1 ring-border/60"
                     title="Selected from iTunes — BPM may resolve after Spotify lookup"
                   >
                     iTunes
@@ -400,7 +400,7 @@ export function TrackSearch({
                 {selectedTrack.artist}
               </p>
               <p
-                className="truncate text-xs leading-snug text-muted-foreground/70"
+                className="truncate text-xs leading-snug text-subtle-foreground"
                 title={selectedTrack.album || undefined}
               >
                 {selectedTrack.album || "\u00A0"}
@@ -461,7 +461,7 @@ export function TrackSearch({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center truncate px-3 text-sm text-zinc-400/90 transition-opacity",
+                    "pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center truncate px-3 text-sm text-subtle-foreground transition-opacity",
                     placeholderFaded ? "opacity-0" : "opacity-100"
                   )}
                   style={{ transitionDuration: `${PLACEHOLDER_FADE_MS}ms` }}
@@ -493,9 +493,7 @@ export function TrackSearch({
                 placeholder={animatePlaceholder ? "" : placeholder}
                 className={cn(
                   "w-full bg-transparent px-3 py-2 text-sm text-foreground outline-none min-w-0",
-                  animatePlaceholder
-                    ? "placeholder:text-zinc-400/90"
-                    : "placeholder:text-muted-foreground/70",
+                  "placeholder:text-subtle-foreground",
                   enableFavoritesFilter ? "pr-1" : query ? "pr-1" : ""
                 )}
                 aria-label={`Search for ${label}`}
@@ -616,7 +614,7 @@ export function TrackSearch({
                         {track.artist}
                       </p>
                     </div>
-                    <span className="text-xs text-muted-foreground/50 flex-shrink-0">
+                    <span className="text-xs text-subtle-foreground flex-shrink-0">
                       {formatDuration(track.duration_ms)}
                     </span>
                   </button>

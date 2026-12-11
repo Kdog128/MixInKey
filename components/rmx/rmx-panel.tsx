@@ -163,7 +163,7 @@ function MomentRow({
           type="button"
           aria-label={`Dismiss: ${moment.title}`}
           onClick={() => onStatus("dismissed")}
-          className="rounded-md p-1 text-muted-foreground hover:bg-white/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
+          className="rounded-md p-1.5 text-muted-foreground hover:bg-white/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]/50"
         >
           <X className="size-3.5" />
         </button>

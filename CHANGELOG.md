@@ -4,6 +4,19 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Accessibility pass (release)
+
+#### Fixed
+
+- **Secondary text is readable.** Artists, meta lines, labels and hints were grey at 3.8:1 on the cards, and form hints as low as 1.5:1. Secondary text is now 6.9:1, with a slightly dimmer grey (5.0:1) for timestamps, units, counts and hints.
+- **Fields have a visible edge.** Input outlines are 3.3:1 (they were 1.2:1) and placeholders 5:1. The rotating artist name in the track search now looks like a placeholder, not like something you typed.
+- **One focus ring you can see.** Tabbing to any control shows the same 2 px light-purple outline (6.9:1). Before, most controls had a faint 2.1:1 ring in one of 11 styles. Studio's drop zones showed nothing on focus; they now show the ring too.
+- **Skip to content.** The first Tab on every page shows "Skip to content", so keyboard users no longer Tab through the sidebar's 13 links first.
+- **Bigger tap targets on phones.** The BPM in every track row (tap tempo) was a 21×16 px target. It is now 24 px, and on a touch screen you can tap anywhere in a 44 px square around it. Also bigger: slider thumbs, the Perform mode header buttons, the dismiss button on prep tips, the set's reorder handles and a few small links. Nothing on the page moves.
+- **Reduced motion.** With reduced motion turned on, gradient titles stop shimmering, the save toast's glow runs once instead of pulsing, and loading placeholders stop pulsing.
+- Native date pickers, select menus and scrollbars use their dark versions.
+- On a gig's Public feed card, **Show this gig on my public feed** is locked while a save is in flight. Unchecking it mid-save used to be undone when the save came back (from the review agent's `venues-3`).
+
 ### Unique migration versions (release)
 
 #### For developers
