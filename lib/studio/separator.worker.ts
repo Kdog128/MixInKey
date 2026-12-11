@@ -2,7 +2,8 @@
 /**
  * Stem separation worker: HTDemucs (ONNX) through onnxruntime-web, WebGPU
  * when the browser has an adapter, WASM otherwise. The model is downloaded
- * once, checked against its SHA-256 and kept in Cache Storage. Audio never
+ * once, checked against its SHA-256 and kept in Cache Storage when there's
+ * room (`model-download.ts`). Audio never
  * leaves the browser.
  */
 import * as ort from "onnxruntime-web/webgpu";
@@ -16,6 +17,7 @@ import {
   segmentOffsets,
   segmentWeight,
 } from "@/lib/studio/separation";
+import { modelBytes } from "@/lib/studio/model-download";
 import type { Backend, SeparateRequest, SeparatorMessage, Stems } from "@/lib/studio/separator-protocol";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -23,45 +25,9 @@ declare const self: DedicatedWorkerGlobalScope;
 ort.env.wasm.wasmPaths = "/ort/";
 ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
 
-const MODEL_CACHE = "mixinkey-stem-models";
 let session: { url: string; backend: Backend; session: ort.InferenceSession } | null = null;
 
 const post = (message: SeparatorMessage, transfer: Transferable[] = []) => self.postMessage(message, transfer);
-
-async function sha256(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function modelBytes(id: number, url: string, expected: string): Promise<ArrayBuffer> {
-  const cache = await caches.open(MODEL_CACHE);
-  const cached = await cache.match(url);
-  if (cached) return cached.arrayBuffer();
-
-  const response = await fetch(url);
-  if (!response.ok || !response.body) throw new Error(`Model download failed (${response.status})`);
-  const total = Number(response.headers.get("Content-Length")) || 0;
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let done = 0;
-  for (;;) {
-    const { done: finished, value } = await reader.read();
-    if (finished) break;
-    chunks.push(value);
-    done += value.length;
-    post({ type: "progress", id, phase: "download", done, total });
-  }
-  const bytes = new Uint8Array(done);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  const hash = await sha256(bytes.buffer);
-  if (hash !== expected) throw new Error("The stem model didn't match its checksum, so it wasn't used.");
-  await cache.put(url, new Response(bytes.buffer, { headers: { "Content-Type": "application/octet-stream" } }));
-  return bytes.buffer;
-}
 
 interface Adapter {
   isFallbackAdapter?: boolean;
@@ -78,7 +44,7 @@ async function pickBackend(): Promise<Backend> {
 
 async function getSession(id: number, url: string, sha: string) {
   if (session?.url === url) return session;
-  const bytes = await modelBytes(id, url, sha);
+  const bytes = await modelBytes(url, sha, (done, total) => post({ type: "progress", id, phase: "download", done, total }));
   const backend = await pickBackend();
   post({ type: "progress", id, phase: "load", backend });
   const created = await ort.InferenceSession.create(bytes, {
