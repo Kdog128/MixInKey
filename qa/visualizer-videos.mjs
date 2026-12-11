@@ -74,7 +74,7 @@ async function crowdScreen(browser, { preset, source, viewport, record }) {
   );
   const dj = await context.newPage();
   dj.setDefaultTimeout(30_000);
-  await dj.goto("/perform");
+  await dj.goto("/perform?set=local");
   await dj.getByRole("radio", { name: /Blue Light Friday/ }).check();
   await dj.getByRole("button", { name: "Start Perform mode" }).click();
   await dj.getByRole("dialog", { name: /^Perform mode/ }).waitFor();

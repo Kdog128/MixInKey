@@ -5,12 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MixInKeyLogo } from "@/components/mixinkey-logo";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
-import {
-  getActiveNavHref,
-  handleNavClick,
-  NAV_GROUPS,
-  type NavItem,
-} from "@/lib/nav-items";
+import { NavLink } from "@/components/nav-link";
+import { getActiveNavHref, handleNavClick, NAV_GROUPS, type NavGroup } from "@/lib/nav-items";
 import { resolveNavPathname } from "@/lib/nav-active";
 import { isFullScreenPath } from "@/lib/full-screen-routes";
 import { getVisitorClientId } from "@/lib/visitor-id";
@@ -19,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 /** Shared icon bubble — active nav items use the same purple ring + glow as page headers. */
 const NAV_ICON_WRAPPER_CLASS =
-  "flex size-8 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 ease-in-out [@media(max-height:760px)]:size-7";
+  "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 ease-in-out";
 
 const NAV_ICON_ACTIVE_CLASS = cn(
   "border-[#a855f7]/60 nav-icon-active-surface",
@@ -30,15 +26,18 @@ const NAV_ICON_INACTIVE_CLASS =
   "border-transparent bg-transparent group-hover/sidebar:group-hover/nav:border-[#a855f7]/20 group-hover/sidebar:group-hover/nav:bg-[#a855f7]/10";
 
 const labelRevealClass =
-  "max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-300 ease-in-out group-hover/sidebar:max-w-full group-hover/sidebar:flex-1 group-hover/sidebar:overflow-visible group-hover/sidebar:opacity-100";
-
-const logoWordmarkRevealClass =
-  "max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-300 ease-in-out group-hover/sidebar:max-w-[5.75rem] group-hover/sidebar:overflow-visible group-hover/sidebar:opacity-100";
+  "max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-300 ease-in-out group-hover/sidebar:max-w-full group-hover/sidebar:opacity-100";
 
 interface AppSidebarProps {
   initialPathname: string;
 }
 
+/**
+ * The desktop rail: icons only, opening on hover to `w-64` — wide enough for
+ * the longest label ("Recommendations") with room to spare. Icons sit at the
+ * same x in both states, so nothing jumps as it opens. Every group fits a
+ * 1280×720 window; below that the list scrolls without a scrollbar.
+ */
 export function AppSidebar({ initialPathname }: AppSidebarProps) {
   const clientPathname = usePathname();
   const pathname = resolveNavPathname(clientPathname, initialPathname);
@@ -64,37 +63,22 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
         className="pointer-events-none absolute left-full top-0 z-40 h-full w-10 bg-gradient-to-r from-black/40 to-transparent"
         aria-hidden="true"
       />
-      <div className="flex h-full flex-col items-center gap-1 p-3 group-hover/sidebar:items-stretch group-hover/sidebar:px-4 [@media(max-height:760px)]:py-2">
+      <div className="flex h-full flex-col p-3">
         <Link
           href="/"
           aria-label="MixInKey home"
           className={cn(
-            "flex w-full items-center justify-center gap-2 rounded-xl border border-transparent p-2.5 transition-all duration-300 ease-in-out",
-            "group-hover/sidebar:justify-start group-hover/sidebar:px-3",
+            "flex h-11 w-full shrink-0 items-center rounded-xl border border-transparent px-2.5 transition-all duration-300 ease-in-out",
             "group-hover/sidebar:hover:border-[rgba(168,85,247,0.3)] group-hover/sidebar:hover:bg-[rgba(168,85,247,0.1)]",
             "group-hover/sidebar:hover:shadow-[0_0_24px_rgba(168,85,247,0.15)]"
           )}
         >
-          <MixInKeyLogo
-            showIcon
-            className="shrink-0"
-            wordmarkClassName={cn(
-              "text-[#c084fc] group-hover/sidebar:overflow-visible",
-              logoWordmarkRevealClass
-            )}
-          />
+          <MixInKeyLogo showIcon className="shrink-0" wordmarkClassName={cn("text-[#c084fc]", labelRevealClass)} />
         </Link>
 
-        <nav className="scrollbar-hide mt-2 flex w-full flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-clip">
-          {NAV_GROUPS.map((group, index) => (
-            <NavGroup
-              key={group.id}
-              label={group.label}
-              items={group.items}
-              activeHref={activeHref}
-              pathname={pathname}
-              divider={index > 0}
-            />
+        <nav className="scrollbar-hide mt-1 flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
+          {NAV_GROUPS.map((group, i) => (
+            <SidebarGroup key={group.id} group={group} first={i === 0} activeHref={activeHref} pathname={pathname} />
           ))}
         </nav>
       </div>
@@ -102,50 +86,54 @@ export function AppSidebar({ initialPathname }: AppSidebarProps) {
   );
 }
 
-/** A labelled group. The label slot keeps its height when collapsed (a short divider shows instead), so nothing shifts on hover. */
-function NavGroup({
-  label,
-  items,
+/**
+ * A group of links under a fixed-height slot, so nothing shifts as the rail
+ * opens: a hairline between groups while collapsed, the group's name once
+ * open — unless that would repeat its only link (Gigs), where the hairline
+ * stays. You sits at the bottom of the rail.
+ */
+function SidebarGroup({
+  group,
+  first,
   activeHref,
   pathname,
-  divider = false,
 }: {
-  label: string;
-  items: readonly NavItem[];
+  group: NavGroup;
+  first: boolean;
   activeHref: string | null;
   pathname: string;
-  divider?: boolean;
 }) {
-  const labelId = `nav-group-${label.toLowerCase()}`;
+  const heading = group.items.length > 1 || group.items[0].label !== group.label ? group.label : null;
   return (
-    <div role="group" aria-labelledby={labelId} className="flex w-full flex-col gap-0.5">
-      <div className="relative flex h-6 w-full items-end px-3 pb-1 [@media(max-height:760px)]:h-4">
-        {divider && (
+    <div role="group" aria-label={group.label} className={cn("flex w-full flex-col gap-0.5", group.id === "you" && "mt-auto")}>
+      <div className="relative flex h-6 w-full shrink-0 items-end px-2.5 pb-1" aria-hidden="true">
+        {!first && (
           <span
-            className="absolute left-1/2 top-1/2 h-px w-6 -translate-x-1/2 bg-border transition-opacity duration-300 group-hover/sidebar:opacity-0"
-            aria-hidden="true"
+            className={cn(
+              "absolute left-1/2 top-1/2 h-px w-6 -translate-x-1/2 bg-border transition-all duration-300 ease-in-out",
+              heading ? "group-hover/sidebar:opacity-0" : "group-hover/sidebar:w-full"
+            )}
           />
         )}
-        <span
-          id={labelId}
-          className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70 opacity-0 transition-opacity duration-300 group-hover/sidebar:opacity-100"
-        >
-          {label}
-        </span>
+        {heading && (
+          <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70 opacity-0 transition-opacity duration-300 group-hover/sidebar:opacity-100">
+            {heading}
+          </span>
+        )}
       </div>
-      {items.map(({ href, label: itemLabel, icon }) => {
+      {group.items.map((item) => {
+        const { href, label, icon } = item;
         const active = activeHref === href;
 
         return (
-          <Link
+          <NavLink
             key={href}
-            href={href}
+            item={item}
             aria-current={active ? "page" : undefined}
-            title={itemLabel}
+            title={label}
             onClick={() => handleNavClick(href, pathname)}
             className={cn(
-              "group/nav flex w-full items-center rounded-lg border border-transparent bg-transparent px-2.5 py-1.5 transition-colors duration-300 ease-in-out [@media(max-height:760px)]:py-1",
-              "justify-center gap-0 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3",
+              "group/nav flex w-full items-center gap-0 rounded-lg border border-transparent bg-transparent px-0.5 py-0.5 transition-colors duration-300 ease-in-out group-hover/sidebar:gap-3",
               !active && "group-hover/sidebar:group-hover/nav:bg-[#a855f7]/10"
             )}
           >
@@ -159,9 +147,9 @@ function NavGroup({
                 active ? "text-[#c084fc]" : "text-muted-foreground"
               )}
             >
-              {itemLabel}
+              {label}
             </span>
-          </Link>
+          </NavLink>
         );
       })}
     </div>

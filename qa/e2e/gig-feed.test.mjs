@@ -42,6 +42,7 @@ test("turn the feed on, publish gigs, read them as JSON and iCal, replace the li
 
     // An upcoming gig: venue and flyer, times shown.
     await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+    await page.getByRole("navigation", { name: "Gig stages" }).getByRole("link", { name: /^Dig\b/ }).click();
     const blueLight = await publish(page, {
       "Venue (public)": "The Blue Light, San Francisco",
       "Flyer link": "https://example.com/flyers/blue-light-friday.jpg",

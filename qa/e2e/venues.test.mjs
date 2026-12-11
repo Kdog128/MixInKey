@@ -102,9 +102,13 @@ test("a gig picks its venue and starts its brief from the venue's profile", asyn
     await pick.selectOption({ label: "Question Mark Tavern · residency" });
     await card.getByText("Learned from 1 reviewed gig").waitFor();
 
+    // A name typed but not saved survives the brief changing underneath the form.
+    const details = page.getByRole("form", { name: "Details" });
+    await details.getByLabel("Name").fill("Rooftop Day Party (late)");
     await card.getByRole("button", { name: "Add the venue to the brief" }).click();
     await card.getByRole("status").filter({ hasText: "The brief starts from this venue" }).waitFor();
-    const brief = await page.getByRole("form", { name: "Details" }).getByLabel("Brief").inputValue();
+    assert.equal(await details.getByLabel("Name").inputValue(), "Rooftop Day Party (late)");
+    const brief = await details.getByLabel("Brief").inputValue();
     assert.match(brief, /^Question Mark Tavern, San Francisco, a room of about 90 \(residency\)\. .*Peaks around 23:30 at \d+–\d+ BPM\./);
     assert.match(brief, /\n\nRooftop day party for about 80 friends/);
 
@@ -129,7 +133,7 @@ test("add a venue, then archive it", async () => {
 
     await page.getByRole("button", { name: "Archive venue" }).click();
     await page.getByText(/^Archived: hidden from venue lists/).waitFor();
-    await page.getByRole("link", { name: "All venues" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Venues", exact: true }).click();
     const list = page.getByRole("list", { name: "Your venues" });
     await list.getByRole("link", { name: /The Blue Light/ }).waitFor();
     assert.equal(await list.getByRole("link", { name: /Warehouse 9/ }).count(), 0);

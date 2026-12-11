@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
+import { NavLink } from "@/components/nav-link";
 import type { GradientFlowIconName } from "@/lib/gradient-flow-masks";
 import {
   getActiveNavHref,
@@ -28,7 +28,7 @@ const NAV_ICON_INACTIVE_CLASS = "border-transparent bg-transparent";
 
 const SLOT_CLASS = "flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 px-1";
 
-const { bar: BAR_ITEMS, sheet: SHEET_ITEMS } = mobileNavLayout();
+const { bar: BAR_ITEMS, sheet: SHEET_GROUPS } = mobileNavLayout();
 
 interface AppMobileNavProps {
   initialPathname: string;
@@ -38,10 +38,10 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
   const clientPathname = usePathname();
   const pathname = resolveNavPathname(clientPathname, initialPathname);
   const activeHref = getActiveNavHref(pathname);
-  const toolsActive = SHEET_ITEMS.some((item) => item.href === activeHref);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const moreActive = SHEET_GROUPS.some((group) => group.items.some((item) => item.href === activeHref));
+  const [moreOpen, setMoreOpen] = useState(false);
   const sheetId = useId();
-  const toolsButtonRef = useRef<HTMLButtonElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,19 +49,19 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
   }, []);
 
   useEffect(() => {
-    if (!toolsOpen) return;
+    if (!moreOpen) return;
     sheetRef.current?.querySelector<HTMLElement>("a")?.focus();
 
     function close(returnFocus: boolean) {
-      setToolsOpen(false);
-      if (returnFocus) toolsButtonRef.current?.focus();
+      setMoreOpen(false);
+      if (returnFocus) moreButtonRef.current?.focus();
     }
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") close(true);
     }
     function onPointerDown(e: PointerEvent) {
       const target = e.target as Node;
-      if (!sheetRef.current?.contains(target) && !toolsButtonRef.current?.contains(target)) close(false);
+      if (!sheetRef.current?.contains(target) && !moreButtonRef.current?.contains(target)) close(false);
     }
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
@@ -69,7 +69,7 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [toolsOpen]);
+  }, [moreOpen]);
 
   if (isFullScreenPath(pathname)) return null;
 
@@ -79,58 +79,64 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
       aria-label="Main navigation"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      {toolsOpen && (
+      {moreOpen && (
         <div
           ref={sheetRef}
           id={sheetId}
           role="dialog"
           aria-label="More"
-          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] rounded-2xl border border-border bg-popover p-2 shadow-2xl"
+          className="absolute inset-x-3 bottom-[calc(100%+0.5rem)] max-h-[calc(100dvh-100%-1rem)] overflow-y-auto rounded-2xl border border-border bg-popover p-2 shadow-2xl"
         >
-          <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            More
-          </p>
-          <ul className="flex flex-col">
-            {SHEET_ITEMS.map(({ href, label, icon, description }) => {
-              const active = activeHref === href;
-              return (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => {
-                      handleNavClick(href, pathname);
-                      setToolsOpen(false);
-                    }}
-                    className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
-                      "hover:bg-[#a855f7]/10 focus-visible:bg-[#a855f7]/10 focus-visible:outline-none",
-                      active && "bg-[#a855f7]/10"
-                    )}
-                  >
-                    <NavIcon icon={icon} active={active} />
-                    <span className="min-w-0">
-                      <span className={cn("block text-sm font-medium", active ? "text-[#c084fc]" : "text-foreground")}>
-                        {label}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">{description}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {SHEET_GROUPS.map((group) => (
+            <div key={group.id} role="group" aria-labelledby={`${sheetId}-${group.id}`}>
+              <p id={`${sheetId}-${group.id}`} className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                {group.label}
+              </p>
+              <ul className="flex flex-col">
+                {group.items.map((item) => {
+                  const { href, label, icon, description } = item;
+                  const active = activeHref === href;
+                  return (
+                    <li key={href}>
+                      <NavLink
+                        item={item}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => {
+                          handleNavClick(href, pathname);
+                          setMoreOpen(false);
+                        }}
+                        className={cn(
+                          "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                          "hover:bg-[#a855f7]/10 focus-visible:bg-[#a855f7]/10 focus-visible:outline-none",
+                          active && "bg-[#a855f7]/10"
+                        )}
+                      >
+                        <NavIcon icon={icon} active={active} />
+                        <span className="min-w-0">
+                          <span className={cn("block text-sm font-medium", active ? "text-[#c084fc]" : "text-foreground")}>
+                            {label}
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">{description}</span>
+                        </span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
 
       <ul className="grid h-[4.25rem]" style={{ gridTemplateColumns: `repeat(${BAR_ITEMS.length + 1}, minmax(0, 1fr))` }}>
-        {BAR_ITEMS.map(({ href, label, mobileLabel, icon }) => {
+        {BAR_ITEMS.map((item) => {
+          const { href, label, mobileLabel, icon } = item;
           const active = activeHref === href;
 
           return (
             <li key={href} className="min-w-0">
-              <Link
-                href={href}
+              <NavLink
+                item={item}
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
                 title={label}
@@ -139,22 +145,22 @@ export function AppMobileNav({ initialPathname }: AppMobileNavProps) {
               >
                 <NavIcon icon={icon} active={active} />
                 <SlotLabel active={active}>{mobileLabel}</SlotLabel>
-              </Link>
+              </NavLink>
             </li>
           );
         })}
         <li className="min-w-0">
           <button
-            ref={toolsButtonRef}
+            ref={moreButtonRef}
             type="button"
-            aria-expanded={toolsOpen}
-            aria-controls={toolsOpen ? sheetId : undefined}
+            aria-expanded={moreOpen}
+            aria-controls={moreOpen ? sheetId : undefined}
             aria-haspopup="dialog"
-            onClick={() => setToolsOpen((open) => !open)}
+            onClick={() => setMoreOpen((open) => !open)}
             className={SLOT_CLASS}
           >
-            <NavIcon icon="layout-grid" active={toolsActive || toolsOpen} />
-            <SlotLabel active={toolsActive || toolsOpen}>More</SlotLabel>
+            <NavIcon icon="layout-grid" active={moreActive || moreOpen} />
+            <SlotLabel active={moreActive || moreOpen}>More</SlotLabel>
           </button>
         </li>
       </ul>

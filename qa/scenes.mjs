@@ -1033,7 +1033,7 @@ async function performPage(page, { midi = false } = {}) {
 }
 
 async function launcherOnGig(page) {
-  await page.goto("/perform");
+  await page.goto("/perform?set=local");
   await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
   await page.getByRole("region", { name: "UKG Peak Hour" }).waitFor(QUICK);
 }

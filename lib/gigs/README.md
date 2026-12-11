@@ -4,7 +4,7 @@ A gig has a name, a brief, a date with start/peak/end times, venue and vibe note
 
 | Module | What it does | Key exports |
 | --- | --- | --- |
-| `model.ts` | API shape, Zod schemas, row mapping, display helpers. Client + server. | `Gig`, `GigSet`, `GIG_COLUMNS`, `createGigSchema`, `updateGigSchema`, `toGig`, `splitGigsByDate`, `formatGigDate`, `formatGigTimes`, `localIsoDate` |
+| `model.ts` | API shape, Zod schemas, row mapping, display helpers. Client + server. | `Gig`, `GigSet`, `GIG_COLUMNS`, `createGigSchema`, `updateGigSchema`, `toGig`, `splitGigsByDate`, `currentGig`, `formatGigDate`, `formatGigTimes`, `localIsoDate` |
 | `store.ts` | Server data access, always filtered by the visitor's client_id. Linking a set to a digging gig moves it to planned. | `listGigs`, `getGig`, `createGig`, `updateGig`, `deleteGig`, `GigStoreError` |
 | `http.ts` | Route plumbing: DB client, Zod body parsing, error → HTTP mapping. | `withGigsDb`, `parseJsonBody`, `isGigId` |
 | `client.ts` | Browser calls to `/api/gigs` with the visitor header. | `fetchGigs`, `fetchGig`, `createGig`, `updateGig`, `deleteGig`, `isGigsUnavailable` |

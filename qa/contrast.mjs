@@ -49,6 +49,7 @@ const SURFACES = [
     async open(page) {
       await page.goto("/gigs");
       await page.getByRole("link", { name: /Blue Light Friday/ }).click();
+      await page.getByRole("navigation", { name: "Gig stages" }).getByRole("link", { name: /^Dig\b/ }).click();
       await page.locator("[data-track-id]").first().waitFor();
       await settle(page);
     },

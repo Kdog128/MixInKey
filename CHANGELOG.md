@@ -4,6 +4,22 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Navigation: Gigs as one link, a gig's stages as tabs
+
+#### Changed
+
+- **Gigs is one link in the sidebar.** Prep and Perform no longer have their own entries. The groups are now Core (Compatibility, Set Planner, Recommendations, Favorites, History), Gigs, Create (Studio, where RMX tasks open, and Mashups) and You (Taste profile and Venues), with You pinned to the bottom.
+- **A gig's stages are tabs on its page.** Dig, Plan, Prep and Perform are tabs on the cycle indicator, which still shows the gig's own stage. Review stays dimmed until it's built. Opening a gig from the list lands on its current stage. Dig (`/gigs/<id>`) has the pool, the party playlist, the details, the venue, the public listing and Delete. Plan (`/gigs/<id>/plan`) has the set builder and the linked set. Prep (`/gigs/<id>/prep`) has the checklist, exports and mashup ideas. Perform (`/gigs/<id>/perform`) opens the gig's set in Perform mode.
+- **The old URLs still work.** `/dig`, `/prep` and `/perform` open that tab on your current gig (the next one you play, otherwise the most recent), or the gig list if you have no gigs. `/perform?set=…` and `/perform?gig=…` still open the Perform launcher. The `/prep` overview of every upcoming gig is gone. Each gig's Prep tab replaces it.
+- **On phones**, the bottom bar has Compatibility, Set Planner, Recommendations, Favorites, History and Gigs. **More** lists Create and You under their own headings.
+
+#### Fixed
+
+- Sidebar labels have more room (168 px; "Recommendations" needs about 129 px), and the icons stay in place when the sidebar opens. All links fit without scrolling at 1440×900, 1280×800 and 1280×720, with room for two more, so there's no shrinking for short windows anymore. On shorter windows the list scrolls, with the scrollbar hidden.
+- On a landscape phone the More sheet no longer runs off the top of the screen. Its height is capped above the bar, and it scrolls (code review `shared-2-3`).
+- Adding the venue to a gig's brief no longer wipes unsaved changes to its name, date, times or notes. The details form takes the new brief only if you haven't edited the brief yourself (code review `api-5`).
+- Opening the Studio from the sidebar, the phone nav or the 404 page loads it as a full page, so its cross-origin isolation headers apply and stem separation can use several threads (code review `api-8`).
+
 ### Unique migration versions (release)
 
 #### For developers

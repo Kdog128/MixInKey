@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createGigSchema,
+  currentGig,
   formatGigDate,
   formatGigTimes,
   localIsoDate,
@@ -122,6 +123,14 @@ describe("splitGigsByDate", () => {
     );
     expect(upcoming.map((g) => g.id)).toEqual(["today", "later", "undated-new", "undated-old"]);
     expect(past.map((g) => g.id)).toEqual(["yesterday", "last-month"]);
+  });
+});
+
+describe("currentGig", () => {
+  it("is the next gig to play, else the last one played, else none", () => {
+    expect(currentGig([gig("yesterday", "2026-12-08"), gig("undated", null), gig("later", "2026-12-26")], "2026-12-09")?.id).toBe("later");
+    expect(currentGig([gig("last-month", "2026-11-14"), gig("yesterday", "2026-12-08")], "2026-12-09")?.id).toBe("yesterday");
+    expect(currentGig([], "2026-12-09")).toBeNull();
   });
 });
 

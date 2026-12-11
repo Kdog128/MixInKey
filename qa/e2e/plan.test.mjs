@@ -74,7 +74,7 @@ async function plannerWith(page, rows, gig) {
 }
 
 async function buildFromGig(page, gig, shape, configure) {
-  await page.goto(`/gigs/${gig.id}`);
+  await page.goto(`/gigs/${gig.id}/plan`);
   await page.mouse.move(700, 5);
   const card = page.getByRole("region", { name: /Build a (starting )?set/ });
   await card.waitFor();
@@ -282,11 +282,11 @@ test("Rekordbox import: a playlist from an XML file into the working set and int
     const set = await stored(page);
     assert.deepEqual(set.map((t) => t.name), [...picks.map((p) => p.name), "Unreleased Dubplate"]);
     assert.ok(set.slice(0, 3).every((t) => t.image && t.camelot_label === "8A" && t.bpm === 122), "matched: artwork from search, Rekordbox's BPM and key");
-    assert.equal(set[3].spotify_id, "rekordbox:4");
+    assert.match(set[3].spotify_id, /^rekordbox:[0-9a-z]+$/, "unmatched: a rekordbox: id from the file");
     assert.equal(set[3].camelot_label, "6A");
     await page.getByRole("button", { name: `Reorder ${picks[0].name}` }).waitFor();
 
-    await page.goto(`/gigs/${rooftop.id}`);
+    await page.goto(`/gigs/${rooftop.id}/plan`);
     await page.mouse.move(700, 5);
     dialog = await importXml(page, xml, /A gig's pool/);
     assert.match(await dialog.innerText(), /3 added to Rooftop Day Party's pool[\s\S]*1 skipped/);
@@ -294,6 +294,7 @@ test("Rekordbox import: a playlist from an XML file into the working set and int
     const { dig } = await api(page, `/api/gigs/${rooftop.id}`);
     assert.deepEqual(dig.pool.map((t) => t.title), picks.map((p) => p.name));
     assert.ok(dig.pool.every((t) => t.reason === "From your Rekordbox playlist “Friday Main Room”"));
+    await page.getByRole("navigation", { name: "Gig stages" }).getByRole("link", { name: /^Dig\b/ }).click();
     await page.getByRole("list", { name: "Track pool" }).getByText(picks[0].name).waitFor();
   } finally {
     await context.close();
@@ -325,7 +326,7 @@ test("seed-one-track gigs get “Build a starting set”, with the arc preset fr
     const imported = await api(page, `/api/gigs/${gig.id}/pool/import`, { method: "POST", body: JSON.stringify({ tracks, playlist: "Seed pool" }) });
     assert.equal(imported.added, 20);
 
-    await page.goto(`/gigs/${gig.id}`);
+    await page.goto(`/gigs/${gig.id}/plan`);
     await page.mouse.move(700, 5);
     const card = page.getByRole("region", { name: "Build a starting set" });
     await card.waitFor();

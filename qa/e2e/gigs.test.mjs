@@ -12,6 +12,7 @@ import { clientIdFor, openPage } from "../harness.mjs";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const GIG_URL = /\/gigs\/[0-9a-f-]{36}$/;
+const GIG_ID = /\/gigs\/([0-9a-f-]{36})/;
 
 let browser;
 before(async () => {
@@ -21,6 +22,10 @@ after(() => browser?.close());
 
 const open = (viewport, key) => openPage(browser, { baseURL: BASE_URL, viewport, clientId: clientIdFor(`e2e-gigs:${key}`) });
 const stage = (page) => page.getByRole("list", { name: /^Gig stage:/ });
+const openTab = async (page, name) => {
+  await page.getByRole("navigation", { name: "Gig stages" }).getByRole("link", { name: new RegExp(`^${name}\\b`) }).click();
+  await page.waitForURL(name === "Dig" ? GIG_URL : new RegExp(`/${name.toLowerCase()}$`));
+};
 
 test("lists the visitor's gigs with their sets and stages", async () => {
   const { context, page } = await open("desktop", "list");
@@ -72,26 +77,28 @@ test("create → edit → link a set → change stage → delete", async () => {
     assert.equal(await details.getByLabel("Venue notes").inputValue(), "Warehouse, 400 cap, two CDJ-3000s");
     await page.getByText("Thu, Dec 31, 2026 · 23:00–04:00 · peak 01:30").waitFor();
 
+    await openTab(page, "Plan");
     const setCard = page.getByRole("region", { name: "Set" });
-    await setCard.getByLabel("Saved set").selectOption({ label: "Friday Warm-up — Deep & Afro · 6 tracks" });
+    await setCard.getByRole("combobox", { name: "Saved set" }).selectOption({ label: "Friday Warm-up — Deep & Afro · 6 tracks" });
     await setCard.getByRole("button", { name: "Link set" }).click();
     await setCard.getByText("Friday Warm-up — Deep & Afro", { exact: true }).waitFor();
     await page.getByRole("list", { name: "Gig stage: Plan, 2 of 5" }).waitFor();
     assert.match(await stage(page).getByRole("listitem").first().innerText(), /Dig\s*, done/);
     assert.equal(
       await setCard.getByRole("link", { name: "Perform this set" }).getAttribute("href"),
-      `/perform?gig=${page.url().split("/").pop()}`
+      `/perform?gig=${GIG_ID.exec(page.url())[1]}`
     );
 
     await page.getByLabel("Move to stage").selectOption("prepped");
     await page.getByRole("list", { name: "Gig stage: Prep, 3 of 5" }).waitFor();
 
-    await page.getByRole("link", { name: "All gigs" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Gigs", exact: true }).click();
     const card = page.getByRole("link", { name: /Warehouse New Year's Eve/ });
     assert.equal(await card.getByRole("list").getAttribute("aria-label"), "Gig stage: Prep, 3 of 5");
     await card.click();
-    await page.waitForURL(GIG_URL);
+    await page.waitForURL(/\/gigs\/[0-9a-f-]{36}\/prep$/); // a gig opens on its stage's tab
 
+    await openTab(page, "Dig");
     await page.getByRole("button", { name: "Delete gig" }).click();
     const dialog = page.getByRole("dialog", { name: "Delete this gig?" });
     await dialog.getByRole("button", { name: "Delete gig" }).click();
@@ -103,7 +110,7 @@ test("create → edit → link a set → change stage → delete", async () => {
   }
 });
 
-test("missing gig tables: a clear notice, and /perform still works without gigs", async () => {
+test("missing gig tables: a clear notice, /perform opens the gig list, and the launcher still works", async () => {
   const { context, page } = await open("mobile", "no-migration");
   try {
     await context.route("**/api/gigs**", (route) =>
@@ -118,8 +125,11 @@ test("missing gig tables: a clear notice, and /perform still works without gigs"
     assert.equal(await page.getByRole("navigation", { name: "Ways to start a gig" }).count(), 0);
 
     await page.goto("/perform");
-    await page.getByRole("radiogroup", { name: "Set to perform" }).waitFor();
-    assert.equal(await page.getByText("Gigs", { exact: true }).count(), 0);
+    await page.waitForURL(/\/gigs$/);
+    await page.goto("/perform?set=local");
+    const picker = page.getByRole("radiogroup", { name: "Set to perform" });
+    await picker.waitFor();
+    assert.equal(await picker.getByText("Gigs", { exact: true }).count(), 0);
     await page.getByRole("radio", { name: /UKG Peak Hour/ }).check();
     await page.getByRole("heading", { name: "UKG Peak Hour" }).waitFor();
   } finally {
@@ -204,7 +214,7 @@ test("saved sets that fail to load say so, with Try again, instead of 'No saved 
 
     const setlists = (url) => new URL(url).pathname === "/api/setlists";
     await page.route(setlists, (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Database unavailable." }) }));
-    await page.goto(`/gigs/${gig.id}`);
+    await page.goto(`/gigs/${gig.id}/plan`); // the Set card is on the Plan tab
     const setCard = page.getByRole("region", { name: "Set", exact: true });
     await setCard.getByRole("alert").getByText("Couldn't load your saved sets.").waitFor();
     assert.equal(await setCard.getByText("No saved sets yet").count(), 0);
@@ -235,7 +245,7 @@ test("a gig with two linked sets: each row's Perform this set opens that set", a
   const { context, page } = await open("desktop", key);
   try {
     for (const name of names) {
-      await page.goto(`/gigs/${gig.id}`);
+      await page.goto(`/gigs/${gig.id}/plan`);
       const row = page.getByRole("region", { name: "Set", exact: true }).getByRole("listitem").filter({ hasText: name });
       await row.getByRole("link", { name: "Perform this set" }).click();
       await page.waitForURL("**/perform?**");

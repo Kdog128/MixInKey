@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { GradientFlowIcon } from "@/components/gradient-flow-icon";
+import { NavLink } from "@/components/nav-link";
 import { NAV_ITEMS } from "@/lib/nav-items";
 import {
   COHESIVE_INNER_CARD_CLASS,
@@ -24,8 +24,8 @@ export default function NotFound() {
           <ul className="grid gap-2 sm:grid-cols-2">
             {NAV_ITEMS.map((item) => (
               <li key={item.href}>
-                <Link
-                  href={item.href}
+                <NavLink
+                  item={item}
                   className={cn(
                     COHESIVE_INNER_CARD_CLASS,
                     "flex items-center gap-3 px-3 py-2.5 transition-colors hover:border-[#a855f7]/40 hover:bg-[#a855f7]/5",
@@ -37,7 +37,7 @@ export default function NotFound() {
                     <span className="block text-sm font-medium text-foreground">{item.label}</span>
                     <span className="block truncate text-xs text-muted-foreground">{item.description}</span>
                   </span>
-                </Link>
+                </NavLink>
               </li>
             ))}
           </ul>

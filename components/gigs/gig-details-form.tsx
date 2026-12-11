@@ -24,15 +24,23 @@ const formFrom = (gig: Gig): Form =>
 /**
  * Name, date, times and notes for a gig. Saves only the fields that differ
  * from the `gig` prop; once the parent passes the saved gig back, nothing
- * differs and "Saved" shows.
+ * differs and "Saved" shows. A brief changed elsewhere (the venue card adds
+ * the venue to it) replaces the brief here unless it's been edited, and
+ * leaves the other unsaved fields alone.
  */
 export function GigDetailsForm({ gig, onSave }: { gig: Gig; onSave: (patch: UpdateGigInput) => Promise<void> }) {
   const initial = formFrom(gig);
   const [form, setForm] = useState(initial);
+  const [briefFrom, setBriefFrom] = useState(gig.brief);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const changed = FIELDS.filter((field) => form[field].trim() !== initial[field].trim());
+
+  if (gig.brief !== briefFrom) {
+    setBriefFrom(gig.brief);
+    if (form.brief.trim() === briefFrom.trim()) setForm((current) => ({ ...current, brief: gig.brief }));
+  }
 
   const set = (field: Field) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm((current) => ({ ...current, [field]: e.target.value }));

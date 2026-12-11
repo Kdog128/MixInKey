@@ -41,7 +41,7 @@ for (const [name, viewport] of [
       }
 
       // The app pages still have their nav.
-      await page.goto("/perform");
+      await page.goto("/perform?set=local");
       await page.getByRole("heading", { level: 1, name: "Perform" }).waitFor();
       const nav = name === "desktop"
         ? page.getByRole("complementary", { name: "Main navigation" })

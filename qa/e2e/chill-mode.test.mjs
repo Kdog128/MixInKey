@@ -35,7 +35,7 @@ async function open(key, viewport = "desktop") {
 }
 
 async function startChill(page) {
-  await page.goto("/perform");
+  await page.goto("/perform?set=local");
   await page.getByRole("radio", { name: /Blue Light Friday/ }).check();
   await page.getByRole("button", { name: "Start Chill mode" }).click();
   const mode = page.getByRole("dialog", { name: "Chill mode: UKG Peak Hour" });

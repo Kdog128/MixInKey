@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, Layers, ListMusic } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
+import { gigHref } from "@/lib/cycle";
 import { formatGigDate, formatGigTimes, type Gig } from "@/lib/gigs/model";
 import { COHESIVE_INNER_CARD_CLASS, artworkBackdrop, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export function GigCard({ gig }: { gig: Gig }) {
 
   return (
     <Link
-      href={`/gigs/${gig.id}`}
+      href={gigHref(gig)}
       className={cn(
         COHESIVE_INNER_CARD_CLASS,
         "group flex flex-col gap-2 px-4 py-3.5 transition-colors sm:flex-row sm:items-center sm:gap-4",
