@@ -248,7 +248,7 @@ export function RecsLab() {
       <PageHeader
         icon="star"
         title="Recs lab"
-        description="Rate the engine's What's Next picks for the golden set. Every engine change is scored against your 👍 and 👎."
+        meta="Rate the engine's What's Next picks for the golden set. Every engine change is scored against your 👍 and 👎."
       />
       {error && (
         <p role="alert" className="text-sm text-rose-300">

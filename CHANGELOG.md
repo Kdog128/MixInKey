@@ -4,6 +4,23 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+### Gigs and venues: sub-page headers, venue rows, a faster venue page, titles
+
+#### Changed
+
+- **Sub-pages** (a venue, a gig, New gig) get a compact header card with a breadcrumb (Venues ›, Gigs ›) and a smaller title, instead of the big gradient pill and a back chip. The pill stays on the pages in the nav. Nothing in a header sits straight on the artwork wall, and the Studio's privacy note now has its own surface too.
+- **Venue rows** show the last and next gig (tonight's gig counts as next, as in the gig list), how many gigs, the peak BPM range and top genres when they're known. A room with no gigs says how it starts learning; one with gigs but no reviewed gig says where tempo and genres come from.
+- **Manage venues** sits next to the gig page's venue picker (it replaces the small "All venues" link).
+- The peak BPM range is one **Peak BPM** field with matching *from* and *to* inputs in the same style.
+- `/plan` and `/set-planner` open the Set Planner and `/venues` opens Venues, the way `/dig` opens Gigs.
+- Every tab title ends in "| MixInKey": the 404 is "Page not found | MixInKey", a gig or venue is "<name> | MixInKey", Compatibility, Studio, Mashups and the other client pages get theirs from the server, and the Set Planner's "DJ Mix Compatibility" suffix is gone.
+
+#### Fixed
+
+- **A venue page sat blank while it loaded.** Its header, breadcrumb and section outlines now show at once, and the venue loads in at most four database round trips instead of six (the gig page's venue card in six instead of nine): independent reads run side by side.
+- Titles set in the browser (Gigs, Venues, Perform, Taste, Mashups) were overwritten by the default "MixInKey" once the page's metadata streamed in.
+- Saving a venue's read of the room or its details never showed "Saved", and saving one form threw away unsaved edits in the other.
+
 ### Unique migration versions (release)
 
 #### For developers

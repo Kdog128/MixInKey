@@ -6,6 +6,7 @@ import { AppMobileNav } from '@/components/app-mobile-nav'
 import { AppShell } from '@/components/app-shell'
 import { AppSidebar } from '@/components/app-sidebar'
 import { Toaster } from '@/components/ui/toast'
+import { TITLE_TEMPLATE } from '@/lib/page-title'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -21,7 +22,8 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
-  title: { default: 'MixInKey', template: '%s | MixInKey' },
+  // Every tab reads "<page> | MixInKey"; a layout that sets its own title repeats the template for the pages below it.
+  title: { default: 'MixInKey', template: TITLE_TEMPLATE },
   description: 'Plan DJ sets in key: check track compatibility, build setlists, prep gigs and perform.',
   icons: {
     icon: [

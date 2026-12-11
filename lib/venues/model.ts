@@ -4,7 +4,7 @@
  * for every visitor. Safe to import from client and server code.
  *
  * Key exports: `Venue`, `VenueOverrides`, `LearnedProfile`, `VenueProfile`,
- * `VenueDetail`, `GigVenue`, `VENUE_COLUMNS`, `SEED_VENUES`, `toVenue`,
+ * `VenueDetail`, `VenueSummary`, `GigVenue`, `VENUE_COLUMNS`, `SEED_VENUES`, `toVenue`,
  * `effectiveProfile`, `createVenueSchema`, `updateVenueSchema`,
  * `setGigVenueSchema`.
  */
@@ -87,6 +87,19 @@ export interface VenueDetail {
   profile: VenueProfile;
   /** Gigs at this venue, newest first. */
   gigs: VenueGig[];
+}
+
+/** `GET /api/venues`: a venue with what it has seen. Peak tempo and genres are the effective profile's. */
+export interface VenueSummary extends Venue {
+  stats: {
+    gigs: number;
+    /** The latest gig before the visitor's today, and the soonest from today on; `YYYY-MM-DD`. */
+    last_gig_date: string | null;
+    next_gig_date: string | null;
+    peak_bpm: { min: number; max: number } | null;
+    /** Top three. */
+    genres: string[];
+  };
 }
 
 /** `GET /api/gigs/[id]/venue`: the gig's venue (with its profile) and the venues to pick from. */

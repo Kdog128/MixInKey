@@ -59,6 +59,7 @@ import {
   cohesiveSurfaceStyle,
 } from "@/lib/ui-surfaces";
 import { analyzeTrackWithEssentia } from "@/lib/essentia-client";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { cn } from "@/lib/utils";
 
@@ -277,12 +278,7 @@ export default function SetlistPage() {
   const undoRows = pacingUndoRows(pacingUndo, generation);
   const hasNamedSet = setlistName.trim().length > 0;
 
-  useEffect(() => {
-    document.title =
-      pageTitle === "Set Planner"
-        ? "Set Planner | DJ Mix Compatibility"
-        : `${pageTitle} | Set Planner`;
-  }, [pageTitle]);
+  useDocumentTitle(hasNamedSet ? `${pageTitle} · Set Planner` : "Set Planner");
 
   /** Stores the working set and shows it, positions renumbered from its order. */
   const persistTracks = useCallback(

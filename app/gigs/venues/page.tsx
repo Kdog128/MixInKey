@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, MapPin, Plus } from "lucide-react";
+import { CalendarDays, ChevronRight, Gauge, Loader2, MapPin, Music, Plus, Ticket } from "lucide-react";
 import { GigsUnavailable } from "@/components/gigs/gigs-unavailable";
 import { LabeledField } from "@/components/labeled-field";
 import { PageHeader } from "@/components/page-header";
 import { venueLine } from "@/components/venues/venue-detail";
 import { GigsApiError, isGigsUnavailable } from "@/lib/gigs/client";
+import { formatGigDate } from "@/lib/gigs/model";
 import {
   ACCENT_BUTTON_CLASS,
   COHESIVE_INNER_CARD_CLASS,
@@ -16,21 +17,21 @@ import {
   FIELD_CLASS,
   PAGE_CONTENT_CLASS,
   PAGE_SECTION_CARD_CLASS,
+  SKELETON_CLASS,
   cohesiveCardStyle,
   cohesiveSurfaceStyle,
 } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 import { createVenue, fetchVenues } from "@/lib/venues/client";
-import type { Venue } from "@/lib/venues/model";
+import type { VenueSummary } from "@/lib/venues/model";
 
 export default function VenuesPage() {
-  const [venues, setVenues] = useState<Venue[] | null>(null);
+  const [venues, setVenues] = useState<VenueSummary[] | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [unavailable, setUnavailable] = useState<GigsApiError | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Venues | MixInKey";
     fetchVenues({ archived: true })
       .then(setVenues)
       .catch((err: unknown) => {
@@ -58,9 +59,21 @@ export default function VenuesPage() {
                 Your venues
               </h2>
               {venues == null ? (
-                <Loader2 className="mx-auto my-6 size-5 animate-spin text-muted-foreground" aria-label="Loading venues" />
+                <ul className="flex flex-col gap-2" aria-label="Loading venues" aria-busy="true">
+                  {[0, 1].map((i) => (
+                    <li key={i} className={cn(COHESIVE_INNER_CARD_CLASS, "flex items-center gap-3 px-4 py-3.5")}>
+                      <span className={cn(SKELETON_CLASS, "size-4 rounded-full")} />
+                      <span className="flex flex-1 flex-col gap-2">
+                        <span className={cn(SKELETON_CLASS, "h-4 w-40")} />
+                        <span className={cn(SKELETON_CLASS, "h-3 w-64 max-w-full")} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               ) : error ? (
                 <p className="text-sm text-red-400">{error}</p>
+              ) : active.length === 0 && !showArchived ? (
+                <p className="text-sm text-muted-foreground">No venues yet. Add the rooms you play above, then pick one on a gig&rsquo;s page.</p>
               ) : (
                 <ul aria-labelledby="venues-title" className="flex flex-col gap-2">
                   {[...active, ...(showArchived ? archived : [])].map((venue) => (
@@ -83,7 +96,8 @@ export default function VenuesPage() {
   );
 }
 
-function VenueRow({ venue }: { venue: Venue }) {
+function VenueRow({ venue }: { venue: VenueSummary }) {
+  const details = [venueLine(venue), venue.archived ? "Archived" : null].filter(Boolean).join(" · ");
   return (
     <Link
       href={`/gigs/venues/${venue.id}`}
@@ -95,12 +109,52 @@ function VenueRow({ venue }: { venue: Venue }) {
       )}
       style={cohesiveSurfaceStyle()}
     >
-      <MapPin className="size-4 flex-shrink-0 text-muted-foreground group-hover:text-[#c084fc]" />
+      <MapPin className="size-4 flex-shrink-0 self-start mt-0.5 text-muted-foreground group-hover:text-[#c084fc]" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-foreground group-hover:text-[#c084fc]">{venue.name}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{[venueLine(venue), venue.archived ? "Archived" : null].filter(Boolean).join(" · ") || "Add details"}</p>
+        {details && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{details}</p>}
+        <VenueStats stats={venue.stats} />
       </div>
+      <ChevronRight className="size-4 flex-shrink-0 text-muted-foreground/60 group-hover:text-[#c084fc]" aria-hidden="true" />
     </Link>
+  );
+}
+
+const shortDate = (iso: string) => formatGigDate(iso)?.replace(/, \d{4}$/, "") ?? iso;
+
+/**
+ * What the room has seen, each fact when known: last and next gig, gig count,
+ * peak tempo, top genres. A new room says how it starts learning; a room
+ * with gigs but no reviewed one says where tempo and genres come from.
+ */
+function VenueStats({ stats }: { stats: VenueSummary["stats"] }) {
+  const profileKnown = stats.peak_bpm != null || stats.genres.length > 0;
+  const facts = [
+    stats.last_gig_date && { icon: CalendarDays, label: "Last gig", value: shortDate(stats.last_gig_date) },
+    stats.next_gig_date && { icon: CalendarDays, label: "Next gig", value: shortDate(stats.next_gig_date) },
+    stats.gigs > 0 && { icon: Ticket, label: null, value: `${stats.gigs} ${stats.gigs === 1 ? "gig" : "gigs"}` },
+    stats.peak_bpm && { icon: Gauge, label: "Peak", value: `${stats.peak_bpm.min}–${stats.peak_bpm.max} BPM` },
+    stats.genres.length > 0 && { icon: Music, label: "Genres", value: stats.genres.join(", ") },
+  ].filter((fact) => !!fact);
+
+  if (stats.gigs === 0 && !profileKnown) {
+    return <p className="mt-2 text-xs text-muted-foreground/80">No gigs here yet. Pick it on a gig&rsquo;s page and it starts learning the room.</p>;
+  }
+  return (
+    <>
+      <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        {facts.map(({ icon: Icon, label, value }) => (
+          <div key={label ?? value} className="flex min-w-0 items-center gap-1.5">
+            <dt className="flex flex-shrink-0 items-center gap-1.5 text-muted-foreground">
+              <Icon className="size-3.5" aria-hidden="true" />
+              {label ?? <span className="sr-only">Gigs</span>}
+            </dt>
+            <dd className="truncate text-foreground/90">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {!profileKnown && <p className="mt-1 text-xs text-muted-foreground/70">Tempo and genres show once a gig here is reviewed.</p>}
+    </>
   );
 }
 

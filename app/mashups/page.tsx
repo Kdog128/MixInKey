@@ -21,7 +21,6 @@ export default function MashupsPage() {
   const savedIds = useMemo(() => new Set((ideas ?? []).map((i) => i.id)), [ideas]);
 
   useEffect(() => {
-    document.title = "Mashups | MixInKey";
     const gig = new URLSearchParams(window.location.search).get("gig");
     Promise.all([fetchGigs().catch(() => []), fetchSavedSets().catch(() => [])]).then(([gigs, sets]) =>
       setTargets({
@@ -49,10 +48,7 @@ export default function MashupsPage() {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
-        <PageHeader
-          icon="blend"
-          title="Mashups"
-        />
+        <PageHeader icon="blend" title="Mashups" />
         <MashupFinder
           targets={targets}
           savedIds={savedIds}

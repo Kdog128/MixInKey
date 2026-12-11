@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { PerformLauncher } from "@/components/perform-launcher/perform-launcher";
 import { parsePerformMode, parsePerformPick } from "@/lib/perform-pick";
+
+export const metadata: Metadata = { title: "Perform" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

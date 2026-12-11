@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { fetchTaste, resetTaste, saveTaste, type TasteResponse } from "@/lib/dig/client";
 import type { LearnedEntry } from "@/lib/dig/taste";
 import { EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 
 const score = (n: number) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -112,9 +113,7 @@ export function TasteProfile() {
   }, []);
 
   const quizMode = taste != null && (!taste.complete || retaking);
-  useEffect(() => {
-    document.title = `${quizMode ? "Taste quiz" : "Taste"} | MixInKey`;
-  }, [quizMode]);
+  useDocumentTitle(quizMode ? "Taste quiz" : "Taste profile");
 
   async function save(answers: TasteResponse["answers"]) {
     const next = await saveTaste(answers);

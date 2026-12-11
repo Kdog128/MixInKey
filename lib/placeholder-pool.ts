@@ -15,7 +15,7 @@
  * picker adds the randomness.
  *
  * Used by the Set Planner's Add Track search. Compatibility's artist
- * placeholders (`app/page.tsx`, the Compatibility dashboard agent's page) can
+ * placeholders (`components/compatibility-page.tsx`, the Compatibility dashboard agent's page) can
  * take `GET /api/placeholders?kind=artists` the same way.
  * Key exports: `hybridPlaceholderPool`, `hybridArtistPool`, `PLACEHOLDER_POOL_SIZE`.
  */

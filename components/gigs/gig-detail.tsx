@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import { CycleIndicator } from "@/components/cycle-indicator";
@@ -26,9 +25,11 @@ import {
   PAGE_CONTENT_CLASS,
   PAGE_SECTION_CARD_CLASS,
   SECONDARY_BUTTON_CLASS,
+  SKELETON_CLASS,
   cohesiveCardStyle,
   cohesiveSurfaceStyle,
 } from "@/lib/ui-surfaces";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 
 const NEXT_STEP: Record<GigStatus, string> = {
@@ -43,9 +44,7 @@ const NEXT_STEP: Record<GigStatus, string> = {
 export function GigDetail({ id }: { id: string }) {
   const { gig, setGig, dig, digError, load, stale, busy, highlight, react, lock, promote, move, sort, research, refresh } = useGigDig(id);
 
-  useEffect(() => {
-    if (gig) document.title = `${gig.name} | Gigs`;
-  }, [gig]);
+  useDocumentTitle(gig?.name);
 
   const save = useCallback(
     async (patch: UpdateGigInput) => {
@@ -57,24 +56,12 @@ export function GigDetail({ id }: { id: string }) {
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "max-w-7xl gap-4")}>
-
-        {load.kind === "loading" && (
-          <div className="flex justify-center py-16">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Loading gig" />
-          </div>
-        )}
+        <PageHeader icon="calendar" breadcrumbs={GIGS_CRUMB} {...headerFor(load, gig)} />
+        {load.kind === "loading" && <span className={cn(SKELETON_CLASS, "block h-40 rounded-2xl")} aria-label="Loading gig" />}
         {load.kind === "unavailable" && <GigsUnavailable error={load.error} />}
-        {load.kind === "missing" && <Notice title="Gig not found" body="It may have been deleted, or it belongs to another browser." />}
-        {load.kind === "error" && <Notice title="Couldn't load the gig" body={load.message} />}
 
         {load.kind === "ready" && gig && (
           <>
-            <PageHeader
-              icon="calendar"
-              title={gig.name}
-              back={{ href: "/gigs", label: "Gigs" }}
-              meta={[formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet"}
-            />
             <StageCard gig={gig} onChange={save} />
             {dig && <GigPlanCard gig={gig} pool={dig.pool} onImported={() => void refresh()} />}
             <PrepSection gig={gig} pool={dig?.pool ?? null} onSave={save} onDigChanged={() => void refresh()} />
@@ -103,13 +90,15 @@ export function GigDetail({ id }: { id: string }) {
   );
 }
 
-function Notice({ title, body }: { title: string; body: string }) {
-  return (
-    <section className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()} role="status">
-      <h1 className="text-sm font-semibold text-foreground">{title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{body}</p>
-    </section>
-  );
+const GIGS_CRUMB = [{ href: "/gigs", label: "Gigs" }];
+
+/** The header says what loaded: the gig and when it is, why it didn't, or placeholder bars while it loads. */
+function headerFor(load: ReturnType<typeof useGigDig>["load"], gig: Gig | null): { title: string | null; meta?: string | null } {
+  if (load.kind === "ready" && gig) return { title: gig.name, meta: [formatGigDate(gig.gig_date), formatGigTimes(gig)].filter(Boolean).join(" · ") || "No date yet" };
+  if (load.kind === "missing") return { title: "Gig not found", meta: "It may have been deleted, or it belongs to another browser." };
+  if (load.kind === "error") return { title: "Couldn't load the gig", meta: load.message };
+  if (load.kind === "unavailable") return { title: "Gig" };
+  return { title: null, meta: null };
 }
 
 function StageCard({ gig, onChange }: { gig: Gig; onChange: (patch: UpdateGigInput) => Promise<void> }) {

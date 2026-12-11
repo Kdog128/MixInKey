@@ -56,7 +56,6 @@ export function PerformLauncher({
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
-    document.title = "Perform | MixInKey";
     // Gigs and saved sets are optional extras here: if the database can't serve them, the group just doesn't show.
     fetchGigs()
       .then((list) => {

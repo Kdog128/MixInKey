@@ -18,9 +18,11 @@ import {
   PAGE_CONTENT_CLASS,
   PAGE_SECTION_CARD_CLASS,
   SECONDARY_BUTTON_CLASS,
+  SKELETON_CLASS,
   cohesiveCardStyle,
   cohesiveSurfaceStyle,
 } from "@/lib/ui-surfaces";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { fetchVenue, updateVenue } from "@/lib/venues/client";
 import type { UpdateVenueInput, Venue, VenueDetail as Detail } from "@/lib/venues/model";
@@ -38,7 +40,13 @@ export function venueLine(venue: Venue): string {
     .join(" · ");
 }
 
-/** A venue: what its reviewed gigs taught, the DJ's read of the room, its details, its gigs, tracks that fit. */
+const VENUES_CRUMB = [{ href: "/gigs/venues", label: "Venues" }];
+
+/**
+ * A venue: what its reviewed gigs taught, the DJ's read of the room, its
+ * details, its gigs, tracks that fit. The header and section outlines render
+ * at once; the venue fills them in.
+ */
 export function VenueDetail({ id }: { id: string }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
@@ -56,45 +64,32 @@ export function VenueDetail({ id }: { id: string }) {
       });
   }, [id]);
 
-  useEffect(() => {
-    if (detail) document.title = `${detail.venue.name} | Venues`;
-  }, [detail]);
+  useDocumentTitle(detail?.venue.name);
 
   async function save(patch: UpdateVenueInput) {
     await updateVenue(id, patch);
     setDetail(await fetchVenue(id));
   }
 
+  const venue = load.kind === "ready" ? detail?.venue : undefined;
+
   return (
     <main className="min-h-screen font-sans">
       <div className={cn(PAGE_CONTENT_CLASS, "gap-4")}>
+        <PageHeader
+          icon="map-pin"
+          breadcrumbs={VENUES_CRUMB}
+          {...headerFor(load, venue)}
+          titleExtra={venue?.archived && <span className="flex-shrink-0 rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">Archived</span>}
+        />
 
-        {load.kind === "loading" && (
-          <div className="flex flex-col gap-4" role="status" aria-label="Loading venue">
-            <div className="h-[60px] w-64 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />
-            <div className="h-48 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" />
-            <div className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" />
-          </div>
-        )}
+        {load.kind === "loading" && <VenueSkeleton />}
         {load.kind === "unavailable" && <GigsUnavailable error={load.error} />}
-        {(load.kind === "missing" || load.kind === "error") && (
-          <section className={PAGE_SECTION_CARD_CLASS} style={cohesiveCardStyle()} role="status">
-            <h1 className="text-sm font-semibold text-foreground">{load.kind === "missing" ? "Venue not found" : "Couldn't load the venue"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{load.kind === "error" ? load.message : "It may belong to another browser."}</p>
-          </section>
-        )}
 
         {load.kind === "ready" && detail && (
           <>
-            <PageHeader icon="map-pin" title={detail.venue.name} meta={venueLine(detail.venue) || undefined} back={{ href: "/gigs/venues", label: "Venues" }} />
-            {detail.venue.archived && <p className="text-xs text-amber-300">Archived: hidden from venue lists. Its gigs keep it.</p>}
             <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()} aria-labelledby="venue-profile-title">
-              <div className="flex items-center gap-2.5">
-                <Gauge className="size-5 flex-shrink-0 text-[#a855f7]" />
-                <h2 id="venue-profile-title" className="text-sm font-semibold tracking-wide text-foreground">
-                  The room
-                </h2>
-              </div>
+              <RoomHeading />
               <VenueProfileSummary profile={detail.profile} learnedFrom={detail.learned.gigs} />
               {detail.learned.gigs === 0 && (
                 <p className="text-xs text-muted-foreground">
@@ -102,14 +97,58 @@ export function VenueDetail({ id }: { id: string }) {
                 </p>
               )}
             </section>
-            <ReadOfTheRoom key={detail.venue.updated_at} detail={detail} onSave={save} />
+            {/* Not keyed on updated_at: remounting after a save would drop its "Saved" and the other form's unsaved edits. */}
+            <ReadOfTheRoom detail={detail} onSave={save} />
             <VenueFitTracks profile={detail.profile} />
             <GigsHere gigs={detail.gigs} />
-            <VenueDetailsForm key={`details-${detail.venue.updated_at}`} venue={detail.venue} onSave={save} />
+            <VenueDetailsForm venue={detail.venue} onSave={save} />
           </>
         )}
       </div>
     </main>
+  );
+}
+
+/** The header says what loaded: the venue and its details, why it didn't, or placeholder bars while it loads. */
+function headerFor(load: LoadState, venue: Venue | undefined): { title: string | null; meta?: string | null } {
+  if (venue) return { title: venue.name, meta: venueLine(venue) || "Add its city, room size and usual times under Details." };
+  if (load.kind === "missing") return { title: "Venue not found", meta: "It may belong to another browser." };
+  if (load.kind === "error") return { title: "Couldn't load the venue", meta: load.message };
+  if (load.kind === "unavailable") return { title: "Venue" };
+  return { title: null, meta: null };
+}
+
+function RoomHeading() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <Gauge className="size-5 flex-shrink-0 text-[#a855f7]" />
+      <h2 id="venue-profile-title" className="text-sm font-semibold tracking-wide text-foreground">
+        The room
+      </h2>
+    </div>
+  );
+}
+
+/** The page's outline while the venue loads: the room's card and the form below it, as placeholder bars. */
+function VenueSkeleton() {
+  const bar = (width: string) => <span className={cn(SKELETON_CLASS, "block h-3.5", width)} />;
+  return (
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading venue">
+      <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()}>
+        <RoomHeading />
+        {bar("w-32")}
+        {bar("w-56")}
+        {bar("w-48")}
+        {bar("w-64")}
+      </section>
+      <section className={cn(PAGE_SECTION_CARD_CLASS, "flex flex-col gap-3")} style={cohesiveCardStyle()}>
+        <h2 className="text-sm font-semibold tracking-wide text-foreground">Your read of the room</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[15rem_minmax(0,1fr)]">
+          <span className={cn(SKELETON_CLASS, "h-9")} />
+          <span className={cn(SKELETON_CLASS, "h-9")} />
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -163,9 +202,17 @@ function ReadOfTheRoom({ detail, onSave }: { detail: Detail; onSave: (patch: Upd
   };
   const [form, setForm] = useState(initial);
   const { saving, saved, error, run } = useSave(onSave);
-  const changed = (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k].trim() !== initial[k].trim());
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const bpm = (value: string) => (value.trim() ? Number(value) : null);
+  const toProfile = (f: typeof form) => ({
+    peak_bpm_min: bpm(f.min),
+    peak_bpm_max: bpm(f.max),
+    genres: f.genres.split(",").map((g) => g.trim()).filter(Boolean),
+    works: f.works.trim(),
+    avoid: f.avoid.trim(),
+  });
+  // Compares what would be saved, so "house,garage" matches the stored "house, garage" once it's saved.
+  const changed = JSON.stringify(toProfile(form)) !== JSON.stringify(toProfile(initial));
 
   return (
     <form
@@ -174,15 +221,7 @@ function ReadOfTheRoom({ detail, onSave }: { detail: Detail; onSave: (patch: Upd
       aria-labelledby="venue-read-title"
       onSubmit={(e) => {
         e.preventDefault();
-        void run({
-          profile: {
-            peak_bpm_min: bpm(form.min),
-            peak_bpm_max: bpm(form.max),
-            genres: form.genres.split(",").map((g) => g.trim()).filter(Boolean),
-            works: form.works.trim(),
-            avoid: form.avoid.trim(),
-          },
-        });
+        void run({ profile: toProfile(form) });
       }}
     >
       <div>
@@ -191,18 +230,20 @@ function ReadOfTheRoom({ detail, onSave }: { detail: Detail; onSave: (patch: Upd
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">Anything you set here wins over what reviewed gigs taught. Briefs and recommendations use it.</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[7rem_7rem_minmax(0,1fr)]">
-        <LabeledField label="Peak BPM from">
-          <input type="number" inputMode="numeric" min={40} max={250} value={form.min} onChange={set("min")} placeholder={learned.peak_bpm?.min.toString() ?? "e.g. 124"} className={FIELD_CLASS} />
+      <div className="grid gap-3 sm:grid-cols-[15rem_minmax(0,1fr)]">
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-xs text-muted-foreground">Peak BPM</legend>
+          <div className="flex items-center gap-2">
+            <input aria-label="Peak BPM from" type="number" inputMode="numeric" min={40} max={250} value={form.min} onChange={set("min")} placeholder={learned.peak_bpm?.min.toString() ?? "e.g. 124"} className={cn(FIELD_CLASS, "tabular-nums")} />
+            <span className="flex-shrink-0 text-sm text-muted-foreground" aria-hidden="true">
+              –
+            </span>
+            <input aria-label="Peak BPM to" type="number" inputMode="numeric" min={40} max={250} value={form.max} onChange={set("max")} placeholder={learned.peak_bpm?.max.toString() ?? "e.g. 128"} className={cn(FIELD_CLASS, "tabular-nums")} />
+          </div>
+        </fieldset>
+        <LabeledField label="Genres that work" hint="Comma-separated.">
+          <input value={form.genres} onChange={set("genres")} placeholder={learned.genres.map((g) => g.name).join(", ") || "e.g. UK garage, house"} className={FIELD_CLASS} />
         </LabeledField>
-        <LabeledField label="to">
-          <input type="number" inputMode="numeric" min={40} max={250} value={form.max} onChange={set("max")} placeholder={learned.peak_bpm?.max.toString() ?? "e.g. 128"} className={FIELD_CLASS} />
-        </LabeledField>
-        <div className="col-span-2 sm:col-span-1">
-          <LabeledField label="Genres that work" hint="Comma-separated.">
-            <input value={form.genres} onChange={set("genres")} placeholder={learned.genres.map((g) => g.name).join(", ") || "e.g. UK garage, house"} className={FIELD_CLASS} />
-          </LabeledField>
-        </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <LabeledField label="What works">
@@ -262,8 +303,17 @@ function VenueDetailsForm({ venue, onSave }: { venue: Venue; onSave: (patch: Upd
   const [form, setForm] = useState(initial);
   const [residency, setResidency] = useState(venue.residency);
   const { saving, saved, error, run } = useSave(onSave);
-  const changed = residency !== venue.residency || (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k].trim() !== initial[k].trim());
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const toDetails = (f: typeof form) => ({
+    name: f.name.trim(),
+    city: f.city.trim() || null,
+    room_size: f.room_size.trim() ? Number(f.room_size) : null,
+    typical_crowd: f.typical_crowd.trim(),
+    usual_start: f.usual_start || null,
+    usual_end: f.usual_end || null,
+  });
+  // Compares what would be saved, so "090" matches the stored 90 once it's saved.
+  const changed = residency !== venue.residency || JSON.stringify(toDetails(form)) !== JSON.stringify(toDetails(initial));
 
   return (
     <form
@@ -273,15 +323,7 @@ function VenueDetailsForm({ venue, onSave }: { venue: Venue; onSave: (patch: Upd
       onSubmit={(e) => {
         e.preventDefault();
         if (!form.name.trim()) return;
-        void run({
-          name: form.name.trim(),
-          city: form.city.trim() || null,
-          room_size: form.room_size.trim() ? Number(form.room_size) : null,
-          typical_crowd: form.typical_crowd.trim(),
-          usual_start: form.usual_start || null,
-          usual_end: form.usual_end || null,
-          residency,
-        });
+        void run({ ...toDetails(form), residency });
       }}
     >
       <h2 id="venue-details-title" className="text-sm font-semibold tracking-wide text-foreground">
@@ -317,6 +359,7 @@ function VenueDetailsForm({ venue, onSave }: { venue: Venue; onSave: (patch: Upd
         <input type="checkbox" checked={residency} onChange={(e) => setResidency(e.target.checked)} className="size-4 accent-[#a855f7] [color-scheme:dark]" />
         Residency
       </label>
+      {venue.archived && <p className="text-xs text-amber-300">Archived: hidden from venue lists. Its gigs keep it.</p>}
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"

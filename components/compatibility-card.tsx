@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Compatibility results for two tracks, laid out as a dashboard (`app/page.tsx`).
+ * Compatibility results for two tracks, laid out as a dashboard (`components/compatibility-page.tsx`).
  *
  * - A sticky header keeps both tracks in view (artwork, title, BPM, key, Add to Set)
  *   with the Expand all / Collapse all / Reset layout control.

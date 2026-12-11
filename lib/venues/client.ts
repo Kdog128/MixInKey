@@ -8,13 +8,17 @@
  * `setGigVenue`.
  */
 import { callGigsApi } from "@/lib/gigs/client";
-import type { CreateVenueInput, GigVenue, UpdateVenueInput, Venue, VenueDetail } from "@/lib/venues/model";
+import { localIsoDate } from "@/lib/gigs/model";
+import type { CreateVenueInput, GigVenue, UpdateVenueInput, Venue, VenueDetail, VenueSummary } from "@/lib/venues/model";
 
 const venuePath = (id: string) => `/api/venues/${encodeURIComponent(id)}`;
 const gigVenuePath = (gigId: string) => `/api/gigs/${encodeURIComponent(gigId)}/venue`;
 
+/** With each venue's stats; last and next gig are split at the browser's date, like the gig list. */
 export const fetchVenues = ({ archived = false } = {}) =>
-  callGigsApi<{ venues: Venue[] }>(`/api/venues${archived ? "?archived=1" : ""}`).then((data) => data.venues);
+  callGigsApi<{ venues: VenueSummary[] }>(`/api/venues?${new URLSearchParams({ today: localIsoDate(), ...(archived && { archived: "1" }) })}`).then(
+    (data) => data.venues
+  );
 
 export const createVenue = (input: CreateVenueInput) =>
   callGigsApi<{ venue: Venue }>("/api/venues", {

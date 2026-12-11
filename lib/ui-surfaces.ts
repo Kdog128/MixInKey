@@ -7,7 +7,7 @@
  * `cohesiveSurfaceStyle`, `cohesiveCardStyle`, `COHESIVE_CARD_CLASS`,
  * `COHESIVE_INNER_CARD_CLASS`, `PAGE_CONTENT_CLASS`, `PAGE_SECTION_CARD_CLASS`,
  * `ACCENT_BUTTON_CLASS`, `SECONDARY_BUTTON_CLASS`, `FIELD_CLASS`,
- * `EYEBROW_CLASS`, `artworkBackdrop`.
+ * `EYEBROW_CLASS`, `SKELETON_CLASS`, `artworkBackdrop`.
  */
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
@@ -112,6 +112,9 @@ export const FIELD_CLASS = cn(
 
 /** Small uppercase label above a list or field group. */
 export const EYEBROW_CLASS = "text-[10px] font-semibold uppercase tracking-widest text-muted-foreground";
+
+/** A pulsing placeholder bar while content loads; give it a size. */
+export const SKELETON_CLASS = "animate-pulse rounded-md bg-white/[0.07] motion-reduce:animate-none";
 
 /**
  * Album artwork as a faint card background (`.artwork-backdrop` in
