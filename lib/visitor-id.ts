@@ -3,7 +3,8 @@
  * favorites and every Phase 1+ table: a UUID kept in localStorage
  * (`dj-companion-client-id`) and sent as `x-client-id`.
  *
- * Browser: `getVisitorClientId`, `setVisitorClientId` (accounts switch it),
+ * Browser: `getVisitorClientId`, `peekVisitorClientId` (without making one),
+ * `setVisitorClientId` (accounts switch it),
  * `visitorRequestHeaders`, `visitorFetch` (adds the header, and fires
  * `ACCOUNT_REQUIRED_EVENT` once per page when an API refuses an account's
  * claimed id). Server: `readVisitorClientId` parses the id from the header,
@@ -91,6 +92,17 @@ export function getVisitorClientId(): string {
     if (!memoryVisitorId) memoryVisitorId = createVisitorId();
     logVisitorId(memoryVisitorId);
     return memoryVisitorId;
+  }
+}
+
+/** Browser-only. This browser's visitor id if it has one already, else null (makes none). */
+export function peekVisitorClientId(): string | null {
+  if (memoryVisitorId) return memoryVisitorId;
+  if (typeof window === "undefined") return null;
+  try {
+    return parseVisitorClientId(localStorage.getItem(VISITOR_ID_STORAGE_KEY));
+  } catch {
+    return null;
   }
 }
 

@@ -75,6 +75,7 @@ with expected(version, kind, name) as (
     ('20261209140000', 'function', 'restore_backup_merge(text,jsonb)'),
     ('20261209170000', 'function', 'start_research_run(text,uuid,jsonb)'),
     ('20261209180000', 'function', 'patch_taste_learned(text,jsonb,jsonb)'),
+    ('20261211000000', 'table', 'visitor_claim_keys'),
     ('20261210000000', 'function', 'dig_renumber(text,text,jsonb)'),
     ('20261210010000', 'table', 'recs_golden_seeds'),
     ('20261210010000', 'table', 'recs_golden_ratings'),

@@ -7,7 +7,7 @@
  * `supabase/migrations/2026120902*_cycle_*.sql`, Phase 2's
  * `20261209030500_dig_research_state.sql`, Phase 7b's
  * `20261209045000_festival_lookups.sql` and
- * `20261209046000_accounts_claim.sql`, and the phases 10–18 track's public
+ * `20261209046000_accounts_claim.sql` (with `20261211000000_visitor_claim_keys.sql`), and the phases 10–18 track's public
  * gigs feed (`20261209050000_gig_feed.sql`), venues
  * (`20261209060000_venues.sql`) and mashup ideas
  * (`20261209070000_mashup_ideas.sql`), plus the recs engine's
@@ -332,6 +332,14 @@ export const MOCK_TABLES = {
     notNull: ["user_id", "canonical_client_id", "mode", "moved", "kept", "claimed_at"],
     defaults: { moved: emptyObject, kept: emptyObject, claimed_at: now },
     references: { canonical_client_id: { table: "account_links", column: "client_id", onDelete: "cascade" } },
+  },
+
+  // ─── Claim keys (supabase/migrations/20261211000000_visitor_claim_keys.sql) ─
+  visitor_claim_keys: {
+    columns: ["visitor_id", "key_hash", "created_at"],
+    primaryKey: ["visitor_id"],
+    notNull: ["key_hash", "created_at"],
+    defaults: { created_at: now },
   },
 
   // ─── Public gigs feed (supabase/migrations/20261209050000_gig_feed.sql) ────

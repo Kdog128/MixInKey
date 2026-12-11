@@ -49,10 +49,13 @@ async function device(clientId) {
   return { context, page, errors };
 }
 
+/** A request as the app makes it: the browser's visitor id, and on account routes its claim key (`lib/visitor-claim-key.ts`). */
 const api = (page, path, init) =>
   page.evaluate(
     async ({ path, init }) => {
-      const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", "x-client-id": localStorage.getItem("dj-companion-client-id") } });
+      const id = localStorage.getItem("dj-companion-client-id");
+      const key = path.startsWith("/api/account") ? localStorage.getItem(`mixinkey:claim-key:${id}`) : null;
+      const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", "x-client-id": id, ...(key && { "x-claim-key": key }) } });
       return { status: res.status, body: await res.json() };
     },
     { path, init }
@@ -197,5 +200,34 @@ test("a claimed id is bound to its account: a stranger replaying it gets nothing
     assert.deepEqual(owner.errors, []);
   } finally {
     await Promise.all([owner, stranger].map(({ context }) => context.close()));
+  }
+});
+
+test("someone who learns a guest's visitor id can't claim it from their own browser (claim key, pr31-3)", async () => {
+  const guestId = clientIdFor(`e2e-accounts-key:${RUN}`);
+  const guest = await device(guestId);
+  const thief = await device(guestId); // the same id in localStorage, but its own claim key
+  try {
+    await guest.page.goto("/settings");
+    await guest.page.waitForLoadState("networkidle"); // the app shell has registered the guest's key
+    await api(guest.page, "/api/gigs", { method: "POST", body: JSON.stringify({ name: `Keyed gig ${RUN}` }) });
+
+    const card = await signIn(thief.page, `thief-${RUN}@example.com`);
+    await thief.page.waitForLoadState("networkidle");
+    assert.equal(await card.getByTestId("account-step-claim").count(), 0, "no claim offered, and no counts shown");
+    for (const mode of ["claim", "merge"]) {
+      const res = await api(thief.page, "/api/account/claim", { method: "POST", body: JSON.stringify({ mode }) });
+      assert.equal(res.status, 403, mode);
+      assert.equal(res.body.code, "claim_key");
+    }
+
+    // The guest's own browser still claims it.
+    const ownCard = await signIn(guest.page, `keyed-${RUN}@example.com`);
+    await ownCard.getByTestId("account-step-claim").getByTestId("account-preview").waitFor();
+    assert.equal((await api(guest.page, "/api/account/claim", { method: "POST", body: JSON.stringify({ mode: "claim" }) })).body.status, "claimed");
+    assert.ok((await gigNames(guest.page)).includes(`Keyed gig ${RUN}`));
+    assert.deepEqual(guest.errors, []);
+  } finally {
+    await Promise.all([guest, thief].map(({ context }) => context.close()));
   }
 });

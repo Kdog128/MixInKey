@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as status, DELETE as signOut } from "@/app/api/account/route";
 import { POST as claim } from "@/app/api/account/claim/route";
+import { POST as registerKey } from "@/app/api/account/key/route";
 import { GET as startProvider, POST as startEmail } from "@/app/api/auth/account/route";
 import { GET as callback } from "@/app/api/auth/callback/account/route";
 import { GET as verify } from "@/app/api/mock/account/verify/route";
@@ -12,6 +13,7 @@ import { POST as makeBackupLink } from "@/app/api/backup/token/route";
 import { GET as pullBackup } from "@/app/api/backup/pull/[token]/route";
 import { GET as listIdeas } from "@/app/api/mashup-ideas/route";
 import { GET as listVenues, POST as createVenue } from "@/app/api/venues/route";
+import { POST as react } from "@/app/api/recommendations/react/route";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { POST as tick } from "@/app/api/dig/runs/[id]/tick/route";
@@ -49,19 +51,26 @@ const device = (id: string) => {
   jars.set(id, jar);
 };
 
+/** Each browser's claim key (`lib/visitor-claim-key.ts`), 43 base64url characters: the device's own, whatever id it sends. */
+const keyOf = (device: string) => Buffer.from(device.replace(/-/g, "")).toString("base64url");
+
 const req = (url: string, init: RequestInit = {}) =>
   new NextRequest(url.startsWith("http") ? url : `${ORIGIN}${url}`, {
     ...init,
-    headers: { host: "127.0.0.1:3300", "x-client-id": clientId, "content-type": "application/json", ...init.headers },
+    headers: { host: "127.0.0.1:3300", "x-client-id": clientId, "x-claim-key": keyOf(clientId), "content-type": "application/json", ...init.headers },
   } as never);
 
 /** Magic link end to end: ask → the mock "email" link → callback. */
-async function signIn(email: string) {
-  const sent = await (await startEmail(req("/api/auth/account", { method: "POST", body: JSON.stringify({ email, return_to: "/settings" }) }))).json();
+async function signIn(email: string, returnTo = "/settings") {
+  const sent = await (await startEmail(req("/api/auth/account", { method: "POST", body: JSON.stringify({ email, return_to: returnTo }) }))).json();
   const click = (await verify(req(sent.mock_link))).headers.get("location")!;
   return callback(req(click));
 }
-const account = async () => (await (await status(req("/api/account"))).json()) as AccountStatus;
+/** Settings' status, as the browser asks for it: claim key registered first (`lib/account/client.ts`). */
+const account = async () => {
+  await registerKey(req("/api/account/key", { method: "POST" }));
+  return (await (await status(req("/api/account"))).json()) as AccountStatus;
+};
 const claimAs = async (mode: "claim" | "merge") => {
   const res = await claim(req("/api/account/claim", { method: "POST", body: JSON.stringify({ mode }) }));
   return { status: res.status, body: await res.json() };
@@ -240,6 +249,89 @@ const gigsAs = async (as: string, path = "/api/gigs") => {
 };
 const DENIED = { status: 401, code: "account_required", names: null };
 
+describe("account sign-in lands back on this site only (pr31-2)", () => {
+  it("whatever return_to says: tabs, newlines, backslashes, protocol-relative, dot segments", async () => {
+    for (const [i, returnTo] of ["/\t/evil.example", "/\n/evil.example", "/\r\\evil.example", "//evil.example", "/\\evil.example", "/a/..//evil.example"].entries()) {
+      jar.clear();
+      resetRouteLimits(); // six sign-in emails in a row
+      const location = (await signIn(`dj${i}@example.com`, returnTo)).headers.get("location")!;
+      expect(new URL(location).origin, JSON.stringify(returnTo)).toBe(ORIGIN);
+      expect(location, JSON.stringify(returnTo)).not.toContain("evil.example/");
+    }
+    // The provider start reads return_to from the query, decoded: /%09/ arrives as a tab.
+    for (const payload of ["/%09/evil.example", "/%0a/evil.example", "/%0d%5Cevil.example", "//evil.example"]) {
+      const res = await startProvider(req(`/api/auth/account?provider=google&return_to=${payload}`));
+      expect(res.status, payload).toBe(307);
+    }
+  });
+});
+
+describe("a visitor id can be claimed only by the browser that holds it (claim key, pr31-3)", () => {
+  /** The laptop's browser has registered its key, as the app shell does on every page. */
+  const laptopRegisters = async () => expect((await (await registerKey(req("/api/account/key", { method: "POST" }))).json())).toEqual({ registered: true });
+
+  it("an account that learns the laptop's id can neither claim nor merge it, nor see what it holds", async () => {
+    await laptopRegisters();
+    device(STRANGER);
+    await signIn("thief@example.com");
+    const asLaptop = { headers: { "x-client-id": LAPTOP } };
+    for (const mode of ["claim", "merge"] as const) {
+      const res = await claim(req("/api/account/claim", { method: "POST", ...asLaptop, body: JSON.stringify({ mode }) }));
+      expect(res.status, mode).toBe(403);
+      expect((await res.json()).code).toBe("claim_key");
+    }
+    expect((await (await status(req("/api/account", asLaptop))).json()).preview).toBeNull();
+    // Nothing changed hands: the laptop's data is still the laptop's guest data.
+    expect((await createMockSupabaseClient().from("client_claims").select("client_id")).data).toEqual([]);
+    device(LAPTOP);
+    expect(await gigsAs(LAPTOP)).toEqual({ status: 200, code: null, names: ["Laptop gig"] });
+    await signIn("dj@example.com");
+    expect((await account()).preview).not.toBeNull();
+    expect((await claimAs("claim")).body).toMatchObject({ status: "claimed" });
+  });
+
+  it("the first key registered for an id stays; the same key again is fine, another is refused", async () => {
+    await laptopRegisters();
+    await laptopRegisters();
+    device(STRANGER);
+    const res = await registerKey(req("/api/account/key", { method: "POST", headers: { "x-client-id": LAPTOP } }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("claim_key_taken");
+    const rows = (await createMockSupabaseClient().from("visitor_claim_keys").select("visitor_id, key_hash")).data as { visitor_id: string; key_hash: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0].visitor_id).toBe(LAPTOP);
+    expect(rows[0].key_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(rows)).not.toContain(keyOf(LAPTOP));
+  });
+
+  it("a claim without a key is refused; an id nobody registered takes the claiming browser's key", async () => {
+    await signIn("dj@example.com");
+    const bare = await claim(req("/api/account/claim", { method: "POST", headers: { "x-claim-key": "" }, body: JSON.stringify({ mode: "claim" }) }));
+    expect(bare.status).toBe(403);
+    expect((await claimAs("claim")).body).toMatchObject({ status: "claimed" });
+    expect((await createMockSupabaseClient().from("visitor_claim_keys").select("visitor_id")).data).toEqual([{ visitor_id: LAPTOP }]);
+  });
+
+  it("registers no key for an id an account already claimed", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    device(STRANGER);
+    const res = await registerKey(req("/api/account/key", { method: "POST", headers: { "x-client-id": PHONE } }));
+    expect(await res.json()).toEqual({ registered: true });
+    const claimed = await registerKey(req("/api/account/key", { method: "POST", headers: { "x-client-id": LAPTOP } }));
+    expect(await claimed.json()).toEqual({ registered: false, claimed: true });
+  });
+
+  it("What's Next's routes are bound too: a stranger's 🔥 on the account's id is refused", async () => {
+    await signIn("dj@example.com");
+    await claimAs("claim");
+    device(STRANGER);
+    const res = await react(req("/api/recommendations/react", { method: "POST", headers: { "x-client-id": LAPTOP }, body: JSON.stringify({ track: { spotify_id: "sp1", name: "Song", artist: "Artist" }, reaction: "fire" }) }));
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe("account_required");
+  });
+});
+
 describe("claimed visitor ids are bound to their account (Phase 8)", () => {
   it("a claimed id opens its data only with that account's session", async () => {
     await signIn("dj@example.com");
@@ -283,9 +375,6 @@ describe("claimed visitor ids are bound to their account (Phase 8)", () => {
       });
     // The account routes read the raw id on purpose (the claim itself); these routes use it only as a rate-limit key and read no visitor data.
     const allowed = new Set(["app/api/recommendations/agent/route.ts", "app/api/recommendations/tracklists/route.ts", "app/api/studio/suggest/route.ts"]);
-    // What's Next's (the recs agent's) routes landed on main before readVisitor existed there; they move over before ACCOUNTS
-    // is turned on (qa/HANDOFF.md). Nothing else may join this list.
-    for (const pending of ["app/api/recommendations/next-track/route.ts", "app/api/recommendations/react/route.ts"]) allowed.add(pending);
     const raw = routes("app/api").filter((path) => !path.startsWith(join("app", "api", "account")) && !allowed.has(path) && readFileSync(path, "utf8").includes("readVisitorClientId("));
     expect(raw).toEqual([]);
   });

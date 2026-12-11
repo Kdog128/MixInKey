@@ -5,7 +5,8 @@
  * Switching ids: after a claim or merge, or when the DJ chooses to use the
  * account's data on this device, the browser's visitor id becomes the
  * account's canonical id (`setVisitorClientId`) and the page reloads, so
- * every request carries it. Adopting remembers the device's own guest id
+ * every request carries it. The claim and its preview carry this browser's
+ * claim key too (`lib/visitor-claim-key.ts`). Adopting remembers the device's own guest id
  * (`GUEST_ID_KEY`); signing out goes back to it — or to a fresh, empty guest
  * id when the device's data now lives in the account.
  *
@@ -16,6 +17,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { ACCOUNT_RETURN_PARAM, accountReturnMessage, type AccountStatus, type ClaimMode, type ClaimResult } from "@/lib/account/model";
+import { claimKeyHeaders, registerClaimKey } from "@/lib/visitor-claim-key";
 import { getVisitorClientId, setVisitorClientId, visitorFetch } from "@/lib/visitor-id";
 
 /** The guest id this browser used before it adopted an account's id. */
@@ -31,8 +33,10 @@ export class AccountApiError extends Error {
   }
 }
 
+/** An account route, with this browser's claim key (`lib/visitor-claim-key.ts`) registered first: the claim and its preview need it. */
 async function call<T>(input: string, init?: RequestInit): Promise<T> {
-  const res = await visitorFetch(input, { cache: "no-store", ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  await registerClaimKey();
+  const res = await visitorFetch(input, { cache: "no-store", ...init, headers: claimKeyHeaders({ "content-type": "application/json", ...Object.fromEntries(new Headers(init?.headers)) }) });
   const body = (await res.json().catch(() => ({}))) as T & { error?: string; needs_update?: boolean };
   if (!res.ok) throw new AccountApiError(body.error ?? `Request failed (${res.status})`, res.status, Boolean(body.needs_update));
   return body;

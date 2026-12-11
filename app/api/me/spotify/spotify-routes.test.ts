@@ -28,9 +28,9 @@ const SECRET = "mock-mode-only-spotify-token-secret";
 /** Requests carry the Host header a browser sends (Next's nextUrl would say localhost). */
 const req = (url: string, init: RequestInit = {}) => new NextRequest(url.startsWith("http") ? url : `${ORIGIN}${url}`, { ...init, headers: { host: "127.0.0.1:3300", ...init.headers } } as never);
 
-/** The whole sign-in: start → the mock consent page's Agree link → callback. */
-async function connect(returnTo = "/settings") {
-  const authorize = (await start(req(`/api/auth/spotify?return_to=${encodeURIComponent(returnTo)}`))).headers.get("location")!;
+/** The whole sign-in: start → the mock consent page's Agree link → callback. `raw`: `returnTo` goes into the query as typed. */
+async function connect(returnTo = "/settings", { raw = false } = {}) {
+  const authorize = (await start(req(`/api/auth/spotify?return_to=${raw ? returnTo : encodeURIComponent(returnTo)}`))).headers.get("location")!;
   const page = await (await consent(req(authorize))).text();
   const agree = page.match(/class="ok" href="([^"]+)"/)![1].replace(/&#38;/g, "&");
   return callback(req(agree));
@@ -61,6 +61,15 @@ describe("Spotify sign-in (PKCE, mock mode)", () => {
     const body = await (await status()).json();
     expect(body).toMatchObject({ enabled: true, connected: true, user: { id: "mockdj", name: "DJ KYN (mock)" }, missing_scopes: [], mock: true });
     expect(JSON.stringify(body)).not.toMatch(/mock-user-|mock-refresh-|access_token/);
+  });
+
+  it("never sends the browser off-site after sign-in (the review's return_to payloads, as a link would carry them)", async () => {
+    for (const payload of ["/%09/evil.example", "/%0a/evil.example", "/%0d%5Cevil.example", "//evil.example", "/%5Cevil.example", "/%5C%5Cevil.example", "/a/..//evil.example"]) {
+      jar.clear();
+      const location = (await connect(payload, { raw: true })).headers.get("location")!;
+      expect(new URL(location).origin, payload).toBe(ORIGIN);
+      expect(location, payload).not.toContain("evil.example/");
+    }
   });
 
   it("refuses a callback whose state doesn't match, and a denied consent", async () => {

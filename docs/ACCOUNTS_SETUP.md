@@ -55,8 +55,9 @@ this run. The first real sign-in is the test.
 The claim runs in Postgres as `claim_client_data(user_id, client_id, mode)`
 (security definer, `search_path ''`, executable by `service_role` only). The
 route `POST /api/account/claim` validates its body with Zod, takes the
-visitor id from the `x-client-id` header, verifies the user's session with
-Supabase, and calls the function with the secret key and the verified user id.
+visitor id from the `x-client-id` header, checks the browser's claim key (below),
+verifies the user's session with Supabase, and calls the function with the
+secret key and the verified user id.
 
 | Guarantee | How | Tested by |
 | --- | --- | --- |
@@ -66,6 +67,7 @@ Supabase, and calls the function with the secret key and the verified user id.
 | Exclusive | `client_claims` has one row per claimed visitor id, ever (primary key); another account gets `taken`; `account_links` has unique keys on both the account and the canonical id — these hold even if something bypassed the locks | `pnpm test:db` |
 | Covers everything | every per-visitor table: the backup's tables (`lib/backup/format.ts` `BACKUP_TABLES`; set tracks follow their set) plus `share_tokens`, `research_runs` and `festival_lookups` | `pnpm test:db` checks that every `public` table with a `client_id` column is covered |
 | Private | RLS on both new tables: a signed-in user reads only their own link and claims; anon reads nothing; nobody but the function writes; the preview never reveals another account's counts | `pnpm test:db` |
+| Only the id's own browser | a visitor id is a bearer id, so knowing one isn't enough to claim it. Each browser keeps a random claim key next to its id (localStorage, never in a URL) and registers its SHA-256 in `visitor_claim_keys` (`20261211000000`) on its first page; the first key registered for an id stays. The claim, a merge and the preview need the matching `x-claim-key`, else 403 and nothing changes. An id that hasn't been back since this shipped is registered by the first claim that brings a key | Vitest (routes: a stranger's account with the id gets 403 for claim and merge and no preview), `pnpm test:db` (server-only table, first registration stays) |
 
 Mock mode runs the same rules in `lib/mock/db/claim.ts` (one synchronous call
 can't interleave with another, which stands in for the locks), unit-tested

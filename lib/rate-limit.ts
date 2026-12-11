@@ -188,6 +188,12 @@ export const ROUTE_LIMITS = {
     ip: [{ limit: 20, windowMs: 10 * MINUTE }],
     message: "Too many backup link changes. Try again in a few minutes.",
   },
+  /** `POST /api/account/key` (a browser registering its claim key; once per visitor id). */
+  claimKey: {
+    ip: [{ limit: 30, windowMs: 10 * MINUTE }],
+    global: [{ limit: 3000, windowMs: MINUTE }],
+    message: "Too many requests from this network. Try again in a few minutes.",
+  },
 } as const satisfies Record<string, RoutePolicy>;
 
 export type RouteLimitName = keyof typeof ROUTE_LIMITS;

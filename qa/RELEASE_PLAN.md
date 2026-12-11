@@ -76,6 +76,7 @@ Never touch `sf7x7_*` tables; none of these files do.
 22. `20261209160000_change_dig_reactions.sql`. **Retired 2026-12-10 23:40 UTC**: it now only drops `change_dig_reactions()` and `thaw_track()` if an earlier version created them. Dig reactions and the graveyard thaw are saved through `main`'s `recs_record_reaction()` (9c) instead, so What's Next and Dig learn into one taste profile without overwriting each other. Applying it on a database that never had the drafts changes nothing. If you applied an earlier version, apply this one.
 23. `20261209170000_start_research_run.sql`. Adds `start_research_run()`: two simultaneous Dig starts on one gig start one dig. Until it's applied, starts work as before.
 24. `20261209180000_taste_learned_merge.sql` (**renamed 2026-12-10 23:40 UTC** from `…180000_learned_merge_and_notes.sql`). Adds `patch_taste_learned()`: a Spotify and a Last.fm sync at the same moment no longer erase each other's listening signals, and a review's feed lands in place. It drops `update_taste_learned()` (16) and any `change_dig_reactions()`. Until it's applied, it falls back to 16. If you applied the old file, apply this one: it removes what the old one added.
+24a. `20261211000000_visitor_claim_keys.sql` (**new 2026-12-11**, code review `pr31-3`). Adds the server-only `visitor_claim_keys` table: a visitor id can be claimed or merged only by the browser holding its claim key, so an account that learns an id can't take it. Until it's applied, the claim answers "needs the database update" (guest use is unaffected).
 
 **C. Mashups (Kdog128/MixInKey#37, merged to `main` 2026-12-10) — apply now:**
 
@@ -140,7 +141,7 @@ Set before or with the merge that uses them. Values are never in the repo; `docs
 | Variable | Needed for |
 | --- | --- |
 | `SPOTIFY_OAUTH=1`, `SPOTIFY_TOKEN_SECRET` (32+ chars), optional `SPOTIFY_REDIRECT_URI` | Spotify sign-in, recently played, export to playlist. Also add the redirect URIs and allow-list users in the Spotify dashboard (`docs/SPOTIFY_SETUP.md`). |
-| `ACCOUNTS=1`, `ACCOUNT_SESSION_SECRET`, optional `ACCOUNT_OAUTH_PROVIDERS` | Optional accounts. Also configure Supabase Auth (`docs/ACCOUNTS_SETUP.md`). **Leave `ACCOUNTS` unset until the claim-key follow-up lands** (code review `pr31-3`): today any signed-in account that learns a visitor id can claim it, which locks the real owner out of their data. Also first: What's Next's `/api/recommendations/react` and `next-track` (recs agent, #120) read the visitor's taste and reactions by the raw visitor id, not through `readVisitor`, so they'd ignore the account binding. |
+| `ACCOUNTS=1`, `ACCOUNT_SESSION_SECRET`, optional `ACCOUNT_OAUTH_PROVIDERS` | Optional accounts. Also configure Supabase Auth (`docs/ACCOUNTS_SETUP.md`). The three account findings from the code review are fixed on #31 (2026-12-11): every visitor-data route, What's Next's included, binds claimed ids to their account (`pr31-1`); sign-in returns only to this site (`pr31-2`); a claim needs the browser's claim key (`pr31-3`, migration 24a). Turn it on only after 24a is applied. |
 
 **Remove:** `ACOUSTICBRAINZ_API_URL` (dead provider, code removed in #31).
 
