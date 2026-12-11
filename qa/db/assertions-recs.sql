@@ -168,10 +168,13 @@ reset role;
 
 set role anon;
 
-select qa.row_count('recs anon: reads no golden seeds', $$select * from public.recs_golden_seeds$$, 0);
-select qa.row_count('recs anon: reads no ratings', $$select * from public.recs_golden_ratings$$, 0);
-select qa.row_count('recs anon: reads no runs', $$select * from public.recs_golden_runs$$, 0);
-select qa.row_count('recs anon: reads no AI usage', $$select * from public.recs_ai_usage$$, 0);
+-- Server-only tables: the API roles have no privileges on them at all (grants in
+-- 20261210040000_data_api_grants.sql and 20261210070000_recs_golden_grants.sql;
+-- bootstrap.sql gives new tables no default grants, as Supabase does now).
+select qa.denied('recs anon: reads no golden seeds', $$select * from public.recs_golden_seeds$$);
+select qa.denied('recs anon: reads no ratings', $$select * from public.recs_golden_ratings$$);
+select qa.denied('recs anon: reads no runs', $$select * from public.recs_golden_runs$$);
+select qa.denied('recs anon: reads no AI usage', $$select * from public.recs_ai_usage$$);
 select qa.denied(
   'recs anon: can''t rate a pick',
   $$insert into public.recs_golden_ratings (seed_id, pick_key, pick_name, pick_artist, rating)
@@ -181,7 +184,7 @@ select qa.denied(
   'recs anon: can''t record a score',
   $$insert into public.recs_golden_runs (engine, score, liked, disliked, unrated, seeds) values ('qa', 1, 1, 0, 0, 1)$$
 );
-select qa.row_count('recs anon: deleting ratings changes 0 rows', $$delete from public.recs_golden_ratings$$, 0);
+select qa.denied('recs anon: can''t delete ratings', $$delete from public.recs_golden_ratings$$);
 select qa.denied('recs anon: can''t take an AI run', $$select public.recs_ai_take_run('qa-scope', 100)$$);
 select qa.denied(
   'recs anon: can''t save a reaction through the server''s function',
@@ -191,7 +194,7 @@ select qa.denied(
 reset role;
 set role authenticated;
 
-select qa.row_count('recs authenticated: reads no ratings', $$select * from public.recs_golden_ratings$$, 0);
+select qa.denied('recs authenticated: reads no ratings', $$select * from public.recs_golden_ratings$$);
 select qa.denied(
   'recs authenticated: can''t rate a pick',
   $$insert into public.recs_golden_ratings (seed_id, pick_key, pick_name, pick_artist, rating)
