@@ -5,6 +5,7 @@ import {
   arrange,
   arrangedBars,
   describeEdit,
+  drumLoopBars,
   echoTail,
   editsFor,
   radioToExtended,
@@ -214,6 +215,29 @@ describe("loop rolls and echo-outs", () => {
     ]);
     expect(arrangedBars(segments)).toBe(40);
     expect(rollIntoDrop(16).map(describeEdit)).toEqual(["Loop roll on bar 15 (1 beat)", "Loop roll on bar 16 (½ beat)"]);
+  });
+
+  it("never loops a drum intro past the track's end", () => {
+    // From bar 63 of 64 only that bar exists: loop it, don't read three bars of silence after it.
+    const segments = arrange(64, [{ kind: "drum-intro", from: 63, bars: 16 }]).filter((s) => s.source === "drums");
+    expect(segments).toHaveLength(16);
+    for (const s of segments) expect(s.from + s.bars).toBeLessThanOrEqual(64);
+    expect(arrange(64, [{ kind: "drum-intro", from: 64, bars: 16 }])).toEqual([{ source: "mix", from: 0, bars: 64 }]);
+    expect(drumLoopBars(64)).toBe(4);
+  });
+
+  it("ends on an echo-out after a roll on the same bar", () => {
+    expect(arrange(32, [{ kind: "loop-roll", bar: 10, beats: 1 }, { kind: "echo-out", bar: 10, source: "mix" }])).toEqual([
+      { source: "mix", from: 0, bars: 10 },
+      { source: "mix", from: 10, bars: 1, roll: 1, echo: { source: "mix", bars: ECHO_TAIL_BARS } },
+    ]);
+  });
+
+  it("keeps an echo-out's tail when a roll is added on that bar", () => {
+    expect(arrange(32, [{ kind: "echo-out", bar: 10, source: "vocals" }, { kind: "loop-roll", bar: 10, beats: 0.5 }])).toEqual([
+      { source: "mix", from: 0, bars: 10 },
+      { source: "mix", from: 10, bars: 1, echo: { source: "vocals", bars: ECHO_TAIL_BARS }, roll: 0.5 },
+    ]);
   });
 
   it("skips a roll on a bar that was cut", () => {

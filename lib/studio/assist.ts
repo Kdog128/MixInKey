@@ -6,7 +6,8 @@
  * in mock mode, without a key, or when Claude is unavailable.
  */
 import { z } from "zod";
-import type { EditOp } from "@/lib/studio/edits";
+import { drumLoopBars, type EditOp } from "@/lib/studio/edits";
+import { barsOnB, tempoMatch } from "@/lib/studio/mashup";
 import type { SectionLabel } from "@/lib/studio/structure";
 
 const SECTION_LABELS = ["intro", "groove", "build", "drop", "breakdown", "outro"] as const;
@@ -85,8 +86,15 @@ const ClaudeSuggestion = z.object({
   editTo: z.number().int().nullable(),
 });
 
+/** Bars of B that `bars` of A's vocal cover once it's tempo-matched as the mashup editor does (`lib/studio/mashup.ts`). */
+const vocalSpanOnB = (input: AssistInput, bars: number) => barsOnB(bars, tempoMatch(input.a.bpm, input.b.bpm).mode);
+
+/** Most bars of A's vocal that fit on B from bar `landing` to B's end. */
+const barsToEndOfB = (input: AssistInput, landing: number) => Math.floor((input.b.bars - landing) / vocalSpanOnB(input, 1));
+
 /**
- * Keeps only suggestions that fit the tracks: pairs inside A and B, edits with
+ * Keeps only suggestions that fit the tracks: pairs inside A and B (the whole
+ * tempo-matched vocal, not just where it lands), edits with
  * sane lengths and ranges. Anything else is dropped, never "fixed".
  */
 export function validateSuggestions(raw: unknown, input: AssistInput): AssistSuggestion[] {
@@ -100,7 +108,7 @@ export function validateSuggestions(raw: unknown, input: AssistInput): AssistSug
     if (v.kind === "pair") {
       const { vocalStart, bars, landing } = v;
       if (vocalStart == null || bars == null || landing == null || bars < 1) continue;
-      if (vocalStart < 0 || vocalStart + bars > input.a.bars || landing < 0 || landing >= input.b.bars) continue;
+      if (vocalStart < 0 || vocalStart + bars > input.a.bars || landing < 0 || landing + vocalSpanOnB(input, bars) > input.b.bars) continue;
       out.push({ kind: "pair", title: v.title, reason: v.reason, vocalStart, bars, landing });
     } else {
       const track = v.track ? input[v.track] : null;
@@ -119,7 +127,7 @@ function toEdit(v: z.infer<typeof ClaudeSuggestion>, total: number): EditOp | nu
   }
   if (v.edit === "drum-intro") {
     const from = v.editFrom ?? 0;
-    return n && n > 0 && n <= 64 && from >= 0 && from < total ? { kind: "drum-intro", bars: n, from } : null;
+    return n && n > 0 && n <= 64 && from >= 0 && from + drumLoopBars(total) <= total ? { kind: "drum-intro", bars: n, from } : null;
   }
   if (v.edit === "cut") {
     const { editFrom: from, editTo: to } = v;
@@ -138,8 +146,8 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
   const vocal =
     [...a.sections].filter((s) => s.vocals).sort((x, y) => y.bars - x.bars)[0] ?? first(a, "drop", "groove");
   const drop = first(b, "drop", "groove");
-  if (vocal && drop) {
-    const bars = Math.min(vocal.bars, b.bars - drop.start);
+  if (vocal && drop && barsToEndOfB(input, drop.start) >= 1) {
+    const bars = Math.min(vocal.bars, barsToEndOfB(input, drop.start));
     out.push({
       kind: "pair",
       title: `Drop A's vocal (bars ${vocal.start + 1}–${vocal.start + bars}) on bar ${drop.start + 1} of B`,
@@ -149,7 +157,7 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
       landing: drop.start,
     });
     const build = first(b, "build");
-    if (build && build.start + 4 <= b.bars) {
+    if (build && vocal.bars >= 4 && barsToEndOfB(input, build.start) >= 4) {
       out.push({
         kind: "pair",
         title: `Tease 4 bars of A's vocal at bar ${build.start + 1} of B`,
@@ -163,7 +171,7 @@ export function ruleBasedSuggestions(input: AssistInput): AssistSuggestion[] {
   for (const [key, t] of [["a", a], ["b", b]] as const) {
     const intro = t.sections[0];
     const firstDrums = t.sections.find((s) => s.drums);
-    if (firstDrums && (!intro || intro.label !== "intro" || intro.bars < 16)) {
+    if (firstDrums && firstDrums.start + drumLoopBars(t.bars) <= t.bars && (!intro || intro.label !== "intro" || intro.bars < 16)) {
       out.push({
         kind: "edit",
         title: `16-bar drum intro on ${key.toUpperCase()}`,
