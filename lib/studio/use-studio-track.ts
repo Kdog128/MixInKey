@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { parseMusicalKeyString, type CamelotKey } from "@/lib/camelot";
 import { detectBpmAndKey } from "@/lib/essentia-client";
 import { decodeAudioFile, type StudioAudio } from "@/lib/studio/audio";
+import { loadGate } from "@/lib/studio/load-gate";
 import { separateStems, type SeparationProgress } from "@/lib/studio/separator";
 import type { Backend, Stems } from "@/lib/studio/separator-protocol";
 import { fileHash, loadStems, saveStems } from "@/lib/studio/stems-cache";
@@ -48,7 +49,8 @@ export function useStudioTrack() {
   const [track, setTrack] = useState<StudioTrack | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const current = useRef<string | null>(null);
+  // A slower earlier load (or one still running when the deck is cleared) must not replace the latest.
+  const [gate] = useState(loadGate);
 
   const update = useCallback((hash: string, patch: Partial<StudioTrack>) => {
     setTrack((t) => (t && t.hash === hash ? { ...t, ...patch } : t));
@@ -56,11 +58,12 @@ export function useStudioTrack() {
 
   const load = useCallback(
     async (file: File) => {
+      const live = gate.start();
       setLoading(true);
       setError(null);
       try {
         const [audio, hash] = await Promise.all([decodeAudioFile(file), fileHash(file)]);
-        current.current = hash;
+        if (!live()) return;
         const duration = audio.left.length / audio.sampleRate;
         setTrack({
           hash,
@@ -95,16 +98,16 @@ export function useStudioTrack() {
           .catch(() => update(hash, { analysis: "failed" }));
 
         const cached = await loadStems(hash);
-        if (cached && current.current === hash) {
+        if (cached && live()) {
           update(hash, { stems: cached, separation: { status: "done", source: "cache", ms: 0 } });
         }
       } catch {
-        setError("This file couldn't be read. Try a WAV, MP3, AIFF or FLAC.");
+        if (live()) setError("This file couldn't be read. Try a WAV, MP3, AIFF or FLAC.");
       } finally {
-        setLoading(false);
+        if (live()) setLoading(false);
       }
     },
-    [update]
+    [update, gate]
   );
 
   const separate = useCallback(async () => {
@@ -131,9 +134,10 @@ export function useStudioTrack() {
   );
 
   const clear = useCallback(() => {
-    current.current = null;
+    gate.cancel();
     setTrack(null);
-  }, []);
+    setLoading(false);
+  }, [gate]);
 
   return { track, loading, error, load, separate, correct, clear };
 }

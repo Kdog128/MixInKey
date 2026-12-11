@@ -25,7 +25,8 @@ export async function stretch(
   const node = await SignalsmithStretch(context);
   node.connect(context.destination);
   await node.addBuffers([audio.left, audio.right]);
-  node.schedule({ active: true, input: 0, output: 0, rate, semitones, formantCompensation: true, formantBaseHz: 0 });
+  // schedule is a message to the worklet: wait for it to land, or the first quanta render inactive (silence).
+  await node.schedule({ active: true, input: 0, output: 0, rate, semitones, formantCompensation: true, formantBaseHz: 0 });
   const rendered = await context.startRendering();
   return { left: rendered.getChannelData(0).slice(), right: rendered.getChannelData(1).slice() };
 }

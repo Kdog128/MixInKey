@@ -172,6 +172,15 @@ export async function updateGig(db: Db, clientId: string, id: string, patch: Upd
 }
 
 export async function deleteGig(db: Db, clientId: string, id: string): Promise<{ id: string; name: string }> {
+  // Its research runs stay (gig_id set null) so the spend caps still count them; stop the unfinished ones first.
+  const { error: cancelError } = await db
+    .from("research_runs")
+    .update({ status: "cancelled", finished_at: new Date().toISOString(), lease_owner: null, lease_expires_at: null, stage: "Gig deleted" })
+    .eq("gig_id", id)
+    .eq("client_id", clientId)
+    .in("status", ["queued", "running"]);
+  // Without Dig's tables (its migration not applied) there's nothing to stop.
+  if (cancelError && !isMissingSchemaError(cancelError)) fail(cancelError, "delete");
   const { data, error } = await db
     .from("gigs")
     .delete()
