@@ -22,11 +22,12 @@
  * Learning: a 🔥/🧊 row notes the reset generation it was learned under
  * (`track.taste_reset_at`, compared with the profile's `learned_reset_at`),
  * so scores and the reactions that still count stay in step. A replace
- * writes the file's profile and every row as they were. A merge that takes
- * the file's learning (yours is empty) gives it a fresh generation: the
- * file's rows that counted there are written under it, so none of your
- * older rows suddenly count, and what the counted rows you already have
- * (skipped) taught is taken back out of the scores. Every other 🔥/🧊 row
+ * writes the file's profile and every row as they were, and so does a merge
+ * that takes the file's learning (yours is empty) into an account with no
+ * reactions. With reactions of yours there, it gives the learning a fresh
+ * generation instead: the file's rows that counted there are written under
+ * it, so none of your older rows suddenly count, and what the counted rows
+ * you already have (skipped) taught is taken back out of the scores. Every other 🔥/🧊 row
  * it writes counts for no profile (`UNLEARNED`), so taking one back takes
  * nothing from scores it never added to.
  * A reference into a table the database can't take yet is left out of the
@@ -140,7 +141,7 @@ export function planRestore({
   taste: BackupRow | null;
   /** Tables the database can't take yet. */
   skipTables?: readonly BackupTable[];
-  /** A merge that takes the file's learning starts its reset generation at this moment. */
+  /** A merge that takes the file's learning into an account with reactions starts its reset generation at this moment. */
   now?: Date;
 }): RestorePlan {
   const inserts = {} as Record<BackupTable, BackupRow[]>;
@@ -156,7 +157,9 @@ export function planRestore({
   // the ones that counted in the file, under the file's reset (a replace) or a fresh one (a merge).
   const learningComes = fileTaste != null && takesLearning(mode === "replace" ? null : taste, fileTaste);
   const fileResetAt = typeof fileTaste?.learned_reset_at === "string" ? fileTaste.learned_reset_at : null;
-  const generation = mode === "merge" ? now.toISOString() : fileResetAt;
+  // The visitor's own rows could carry the file's generation (two profiles' "never reset" look alike): then a fresh one.
+  const theirs = mode === "merge" && (existing.track_reactions?.own.size ?? 0) > 0;
+  const generation = theirs ? now.toISOString() : fileResetAt;
   const counted = (row: BackupRow) => learningComes && !forgotten(learnedUnder(row), fileResetAt);
   /** Counted 🔥/🧊 of the file this restore doesn't write (a merge: the visitor already has them). */
   const kept: BackupRow[] = [];
@@ -204,7 +207,7 @@ export function planRestore({
     for (const row of rows) {
       const next: BackupRow = { ...row };
       const learning = table === "track_reactions" && LEARNING_REACTIONS.has(String(row.reaction));
-      if (learning && (!counted(row) || mode === "merge")) {
+      if (learning && (!counted(row) || generation !== fileResetAt)) {
         next.track = { ...(isRecord(row.track) ? row.track : {}), taste_reset_at: counted(row) ? generation : UNLEARNED };
       }
       let dropped = false;

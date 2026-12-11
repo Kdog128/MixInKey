@@ -67,10 +67,11 @@ Rows never carry `client_id`: a backup belongs to whoever restores it.
   point at yours). The taste profile merges field by field: your quiz answers and
   export settings win key by key, learned signals come from the file only when
   yours are empty, with what the cap held back. Each 🔥/🧊 notes the reset
-  generation it was learned under, so scores and reactions stay in step: the
-  merged learning gets a fresh generation, the file's reactions that counted
-  come under it (your older ones stay cleared), and what counted reactions you
-  already have taught is taken back out. When you keep your own learning, the
+  generation it was learned under, so scores and reactions stay in step. Into
+  an account that already has reactions, the merged learning gets a fresh
+  generation: the file's reactions that counted come under it (your older ones
+  stay cleared), and what counted reactions you already have taught is taken
+  back out. When you keep your own learning, the
   file's 🔥/🧊 come as learned under no profile (`UNLEARNED`), so taking one
   back changes none of your scores. A row an earlier restore wrote under a
   derived id is found there again, even once the original id is free.

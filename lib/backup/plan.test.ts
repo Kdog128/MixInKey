@@ -160,9 +160,9 @@ describe("planRestore", () => {
     expect(merged.taste).toEqual({
       answers: { q1: "b", q2: "b" },
       learned: { artists: { x: 2 }, styles: {}, notes: [] },
-      // A file from before the recs migration: what the cap held back starts empty; the learning gets a generation of its own.
+      // A file from before the recs migration: what the cap held back starts empty, and its reactions were learned under no reset.
       learned_overflow: { artists: {}, styles: {} },
-      learned_reset_at: NOW.toISOString(),
+      learned_reset_at: null,
       export_settings: { dj_name: "KYN", library: "/Music" },
       quiz_completed_at: "2026-01-01T00:00:00Z",
     });
@@ -182,11 +182,19 @@ describe("planRestore: reactions and the learning they went into", () => {
   const backup = backupWith({ track_reactions: reactions, taste_profiles: [file] });
   const under = (plan: ReturnType<typeof planRestore>) => plan.inserts.track_reactions.map((row) => (row.track as { taste_reset_at?: unknown } | undefined)?.taste_reset_at);
 
-  it("a replace keeps each 🔥/🧊's reset; a merge that takes the learning moves the ones that counted to a fresh one", () => {
+  it("keeps each 🔥/🧊's reset in a replace, and in a merge into an account with no reactions", () => {
     expect(under(planRestore({ backup, clientId: ME, mode: "replace", existing: {}, taste: null }))).toEqual([null, undefined, undefined]);
     const reset = { answers: {}, learned: { artists: {}, styles: {}, notes: [] }, learned_reset_at: "2026-12-09T00:00:00.000Z" };
-    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: reset, now: NOW });
-    // Fresh, not the file's (null): the visitor's own 🧊s from before their reset were learned under null too, and mustn't start counting.
+    const fresh = planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: reset, now: NOW });
+    expect(under(fresh)).toEqual([null, undefined, undefined]);
+    expect(fresh.taste).toMatchObject({ learned: file.learned, learned_reset_at: null });
+  });
+
+  it("a merge into an account with reactions moves the file's counted 🔥/🧊 to a fresh reset", () => {
+    // The visitor's own 🧊 from before their reset was learned under null too, like the file's: it mustn't start counting.
+    const reset = { answers: {}, learned: { artists: {}, styles: {}, notes: [] }, learned_reset_at: "2026-12-09T00:00:00.000Z" };
+    const existing = { track_reactions: { own: new Set([id("75", 1)]), taken: new Set<string>(), keys: new Set<string>() } };
+    const merged = planRestore({ backup, clientId: ME, mode: "merge", existing, taste: reset, now: NOW });
     expect(under(merged)).toEqual([NOW.toISOString(), NOW.toISOString(), undefined]);
     expect(merged.taste).toMatchObject({ learned: file.learned, learned_reset_at: NOW.toISOString() });
   });
