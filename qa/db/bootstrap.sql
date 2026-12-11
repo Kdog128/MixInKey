@@ -7,9 +7,12 @@
 --   * PostgREST's per-request settings: `request.headers` (JSON of the HTTP
 --     headers, e.g. {"x-client-id": "…"}) and `request.jwt.claim.sub`;
 --   * an auth.uid() stub reading that claim;
---   * Supabase's default privileges: every table, sequence and function that
---     the migration role creates in `public` is granted to all three API roles,
---     so RLS policies (not grants) are what keep visitors apart;
+--   * Supabase's default privileges since Oct 30, 2026: functions the
+--     migration role creates in `public` are granted to all three API roles,
+--     but new tables and sequences get nothing, so each migration must grant
+--     its tables (https://supabase.com/changelog/45329). Tables that existed
+--     before keep their grants (baseline-inferred.sql grants them). RLS
+--     policies, on top of those grants, keep visitors apart;
 --   * pgcrypto, as Supabase enables it.
 --
 -- Run as the cluster superuser `postgres`, which plays Supabase's `postgres`
@@ -33,10 +36,6 @@ $$;
 
 grant usage on schema public to anon, authenticated, service_role;
 
-alter default privileges for role postgres in schema public
-  grant all on tables to anon, authenticated, service_role;
-alter default privileges for role postgres in schema public
-  grant all on sequences to anon, authenticated, service_role;
 alter default privileges for role postgres in schema public
   grant all on functions to anon, authenticated, service_role;
 
