@@ -7,8 +7,8 @@
  * gets 'taken', a second device gets 'needs_merge' until it merges, and a
  * merge re-keys `client_id` on every per-visitor table while the account's
  * favorites and taste profile win over the device's duplicates (kept, not
- * deleted). The device's backup link is turned off and stays behind
- * (20261209150000).
+ * deleted; the device's 🔥/🧊 then come as learned under no profile). The
+ * device's backup link is turned off and stays behind (20261209150000).
  *
  * Postgres serialises claims with advisory locks; here each call runs to the
  * end synchronously on one thread, which gives the same guarantee: two
@@ -19,6 +19,7 @@
  */
 import { ensureClientSeeded, markDirty, mockDb } from "@/lib/mock/db/store";
 import { MOCK_TABLES, type MockTables, type Row, type TableName } from "@/lib/mock/db/schema";
+import { UNLEARNED } from "@/lib/dig/taste";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -131,6 +132,10 @@ export const CLAIM_RPC: Record<string, (args: Row) => unknown> = {
     if (accountHasTaste) {
       kept.taste_profiles = deviceTaste;
       moved.taste_profiles = 0;
+      // The device's 🔥/🧊 taught the profile that stays behind: under the account's they count for nothing (20261209150000).
+      const learned = (r: Row) => r.client_id === p_client_id && (r.reaction === "fire" || r.reaction === "ice");
+      const asObject = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
+      tables.track_reactions = tables.track_reactions.map((r) => (learned(r) ? { ...r, track: { ...asObject(r.track), taste_reset_at: UNLEARNED } } : r));
     } else {
       moved.taste_profiles = deviceTaste;
       tables.taste_profiles = tables.taste_profiles.map((t) => (t.client_id === p_client_id ? rekey(t) : t));

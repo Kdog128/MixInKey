@@ -108,6 +108,20 @@ describe("/api/graveyard/archive", () => {
     expect(grave).toMatchObject({ reason: "iced", count: 2, gigs: ["A deleted gig"] });
   });
 
+  it("lists every 🧊 a gig still holds: a later 🔥 doesn't hide one, and two aren't merged into one", async () => {
+    // The track was iced, brought back, iced again and then 🔥'd in one gig: both 🧊s still count until thawed.
+    await archive(); // seeds the demo gigs
+    const gig = mockDb().tables.gigs.find((g) => g.client_id === A)!.id as string;
+    const reaction = (reaction: string, at: string) => ({ client_id: A, gig_id: gig, context: "dig", reaction, spotify_id: "sp-again", title: "Again", artist: "Repeat Artist", track: {}, created_at: at });
+    await createMockSupabaseClient()
+      .from("track_reactions")
+      .insert([reaction("ice", "2026-11-01T00:00:00Z"), reaction("ice", "2026-11-02T00:00:00Z"), reaction("fire", "2026-11-03T00:00:00Z")]);
+    const grave = (await archive()).graves.find((g) => g.track.spotify_id === "sp-again");
+    expect(grave).toMatchObject({ reason: "iced", count: 2 });
+    const thaw = await bringBack(request("/api/graveyard/archive", { clientId: A, method: "POST", body: { action: "thaw", spotify_id: "sp-again" } }));
+    expect((await thaw.json()).thawed).toBe(2);
+  });
+
   it("says a track with no Spotify match can't join a pool, instead of 'already in'", async () => {
     const target = (await archive()).targets[0];
     const track = { spotify_id: "rekordbox:42", title: "Unreleased Dubplate", artist: "Nobody Knows" };

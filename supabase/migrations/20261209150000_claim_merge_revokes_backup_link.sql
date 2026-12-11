@@ -13,6 +13,14 @@
 -- with their gigs. The account's own backup link is untouched; the DJ makes
 -- a new one in Settings if they want one for the merged data.
 --
+-- A second change (2026-12-11): when the account's taste profile wins, the
+-- device's 🔥/🧊 rows move with `track.taste_reset_at` set to the epoch, a
+-- reset generation no profile has. They taught the device's profile, which
+-- stays behind; without this, taking one back under the account's profile
+-- (un-🔥, a graveyard thaw: recs_record_reaction, lib/dig/taste.ts
+-- forgotten) would change the account's scores by a reaction it never
+-- learned. If you applied this file before then, apply it again.
+--
 -- Additive in effect: one function replaced. Safe to re-run.
 
 create or replace function public.claim_client_data(p_user_id uuid, p_client_id text, p_mode text default 'claim')
@@ -86,6 +94,13 @@ begin
     select count(*) into n from public.taste_profiles where client_id = p_client_id;
     kept := kept || jsonb_build_object('taste_profiles', n);
     moved := moved || jsonb_build_object('taste_profiles', 0);
+    -- The device's 🔥/🧊 taught the profile that stays behind, not the account's. Noted as learned under a
+    -- reset generation no profile has (the epoch; lib/dig/taste.ts UNLEARNED), they move with the rest but
+    -- taking one back (un-🔥, a thaw) leaves the account's scores alone.
+    update public.track_reactions r
+       set track = case when jsonb_typeof(r.track) = 'object' then r.track else '{}'::jsonb end
+                   || jsonb_build_object('taste_reset_at', '1970-01-01T00:00:00.000Z')
+     where r.client_id = p_client_id and r.reaction in ('fire', 'ice');
   else
     update public.taste_profiles set client_id = canonical where client_id = p_client_id;
     get diagnostics n = row_count;

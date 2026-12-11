@@ -10,6 +10,12 @@
  * the app shell calls it on every page, and the account calls await it.
  * `claimKeyHeaders` adds `x-claim-key` for the account routes only.
  *
+ * Tabs share the key: it's read from storage each time, made and registered
+ * under a Web Lock per visitor id, so two tabs opening at once register one
+ * key between them, and a key the server accepts is written back, so it's
+ * the one every tab sends even if another tab overwrote it meanwhile (a
+ * browser without Web Locks).
+ *
  * Browser only. Key exports: `claimKeyHeaders`, `registerClaimKey`,
  * `ClaimKeyRegistrar`.
  */
@@ -20,6 +26,7 @@ import { peekVisitorClientId, visitorRequestHeaders } from "@/lib/visitor-id";
 
 const KEY_PREFIX = "mixinkey:claim-key:";
 const REGISTERED_PREFIX = "mixinkey:claim-key-registered:";
+/** Keys of a tab whose storage is blocked (no other tab can share them then). */
 const memory = new Map<string, string>();
 const pending = new Map<string, Promise<void>>();
 
@@ -45,12 +52,20 @@ function store(name: string, value: string): void {
   }
 }
 
-/** `visitorId`'s key, made the first time it's asked for. */
+/** `visitorId`'s key as every tab sees it (storage first), made when there's none. */
 function keyFor(visitorId: string): string {
-  const key = memory.get(visitorId) ?? stored(KEY_PREFIX + visitorId) ?? newKey();
+  const existing = stored(KEY_PREFIX + visitorId) ?? memory.get(visitorId);
+  if (existing) return existing;
+  const key = newKey();
   memory.set(visitorId, key);
   store(KEY_PREFIX + visitorId, key);
   return key;
+}
+
+/** Runs `work` while no other tab of this browser runs it for `name` (Web Locks; just runs it without them). */
+function exclusively(name: string, work: () => Promise<void>): Promise<void> {
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  return locks ? locks.request(name, work) : work();
 }
 
 /** `x-claim-key` (with the visitor id) for this browser's current id; for the account routes only. */
@@ -72,13 +87,20 @@ export function registerClaimKey(): Promise<void> {
   if (!visitorId || stored(REGISTERED_PREFIX + visitorId)) return Promise.resolve();
   const running = pending.get(visitorId);
   if (running) return running;
-  const run = fetch("/api/account/key", { method: "POST", cache: "no-store", headers: claimKeyHeaders() })
-    .then(async (res) => {
-      // Read to the end: Chrome keeps a fetch with an unread body open.
-      await res.text().catch(() => "");
-      // 409: another browser holds the id's key; asking again won't change that.
-      if (res.ok || res.status === 409) store(REGISTERED_PREFIX + visitorId, "1");
-    })
+  const run = exclusively(KEY_PREFIX + visitorId, async () => {
+    // Another tab may have registered while this one waited for the lock.
+    if (stored(REGISTERED_PREFIX + visitorId)) return;
+    const key = keyFor(visitorId);
+    const headers = visitorRequestHeaders();
+    headers.set("x-claim-key", key);
+    const res = await fetch("/api/account/key", { method: "POST", cache: "no-store", headers });
+    // Read to the end: Chrome keeps a fetch with an unread body open.
+    await res.text().catch(() => "");
+    // The server holds this key now: make it the one every tab sends.
+    if (res.ok) store(KEY_PREFIX + visitorId, key);
+    // 409: another browser holds the id's key; asking again won't change that.
+    if (res.ok || res.status === 409) store(REGISTERED_PREFIX + visitorId, "1");
+  })
     .catch(() => {})
     .finally(() => pending.delete(visitorId));
   pending.set(visitorId, run);

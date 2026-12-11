@@ -5,13 +5,14 @@
  * Every query is filtered by the visitor's client_id (the route uses the
  * service key).
  *
- * - `loadArchive`: played sets (`playedSets`), their pools, standing Dig
- *   🧊s across every gig (a deleted gig's too: its 🧊s still steer research,
- *   so they stay findable and thawable), the never/always lists, and the upcoming gigs
+ * - `loadArchive`: played sets (`playedSets`), their pools, every Dig 🧊
+ *   across every gig (each counts until thawed, whatever came after it; a
+ *   deleted gig's too: its 🧊s still steer research, so they stay findable
+ *   and thawable), the never/always lists, and the upcoming gigs
  *   (digging, planned, prepped) with what's back in their pools and
  *   benches. Before the Dig tables exist it answers what it can (no ices,
  *   pools or lists) rather than failing.
- * - `thawTrack`: deletes the track's standing Dig 🧊s (every gig) and takes
+ * - `thawTrack`: deletes the track's Dig 🧊s (every gig) and takes
  *   what they taught back out of the learned taste, so research stops
  *   steering away: a gig's 🧊s and their learning go together, in one
  *   transaction with Dig's and What's Next's reactions
@@ -87,12 +88,10 @@ export async function loadArchive(db: ArchiveDb, clientId: string): Promise<Grav
   const pools = new Map<string, GraveTrack[]>();
   for (const row of poolRows) pools.set(String(row.gig_id), [...(pools.get(String(row.gig_id)) ?? []), graveTrack(row)]);
 
-  // The newest reaction per gig and track stands. A deleted gig's reactions (gig_id null) can't be told
-  // apart by gig, and every 🧊 of theirs still counts in the taste profile, so each is kept on its own.
-  const latest = new Map<string, Row>();
-  for (const [index, row] of reactionRows.entries()) if (row.spotify_id) latest.set(`${row.gig_id ?? `deleted:${index}`}\u0000${row.spotify_id}`, row);
-  const iced = [...latest.values()]
-    .filter((row) => row.reaction === "ice")
+  // Every 🧊 row: a later 🔥/👍 on the track doesn't replace a 🧊 (only 🔥/👍 stand in for each other), so each
+  // still counts in the taste profile until thawed, and `thawTrack` removes them all.
+  const iced = reactionRows
+    .filter((row) => row.spotify_id && row.reaction === "ice")
     .map((row) => ({
       gig: (row.gig_id != null && names.get(String(row.gig_id))) || "A deleted gig",
       at: String(row.created_at),

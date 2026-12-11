@@ -187,6 +187,23 @@ describe("a 🧊 in Dig and a thaw at the same moment", () => {
   });
 });
 
+describe("thawTrack after a device was merged into an account", () => {
+  it("thawing the device's 🧊 leaves the account's scores alone when the account kept its own profile", async () => {
+    const DEVICE = "33333333-3333-4333-8333-333333333333";
+    const USER = "44444444-4444-4444-8444-444444444444";
+    // The account's own 🧊 (−1) and the device's 🧊 of the same artist, learned into the device's profile.
+    await db.from("track_reactions").insert([ice("sp-account", "Account", times(1, 0)[0]), { ...ice("sp-device", "Device", times(1, 5)[0]), client_id: DEVICE }]);
+    await saveLearning(iced(1));
+    await saveTaste(db, DEVICE, { learned: iced(1).learned });
+    expect((await db.rpc("claim_client_data", { p_user_id: USER, p_client_id: A, p_mode: "claim" })).error).toBeNull();
+    expect(((await db.rpc("claim_client_data", { p_user_id: USER, p_client_id: DEVICE, p_mode: "merge" })).data as { status: string }).status).toBe("merged");
+    expect(await thawTrack(db, A, "sp-device")).toBe(1);
+    expect((await getTaste(db, A)).learned.artists["big room bro"]).toBe(-1);
+    expect(await thawTrack(db, A, "sp-account")).toBe(1);
+    expect((await getTaste(db, A)).learned.artists["big room bro"]).toBeUndefined();
+  });
+});
+
 describe("thawTrack before the database update", () => {
   it("still thaws without recs_record_reaction (the learning, then the rows)", async () => {
     await db.from("track_reactions").insert(times(2, 0).map((at) => ice("sp-drop", "Drop", at)));

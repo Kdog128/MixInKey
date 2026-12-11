@@ -35,11 +35,11 @@
  * Both are idempotent: restoring the same file again changes nothing.
  *
  * Used by `lib/backup/store.ts`. Key exports: `planRestore`, `RestorePlan`,
- * `ExistingRows`, `RestoreMode`, `derivedId`, `mergeTaste`, `UNLEARNED`.
+ * `ExistingRows`, `RestoreMode`, `derivedId`, `mergeTaste`.
  */
 import { createHash } from "node:crypto";
 import { BACKUP_TABLES, TABLE_SPECS, type Backup, type BackupRow, type BackupTable } from "@/lib/backup/format";
-import { forgotten, learnedUnder, readLearned, readOverflow, takeBack } from "@/lib/dig/taste";
+import { forgotten, learnedUnder, readLearned, readOverflow, takeBack, UNLEARNED } from "@/lib/dig/taste";
 
 export type RestoreMode = "merge" | "replace";
 
@@ -90,12 +90,6 @@ function isEmptyLearned(value: unknown): boolean {
 /** Whether a merge takes the file's learned signals: only into an empty profile (none, or nothing learned), and only when there are some. */
 const takesLearning = (existing: BackupRow | null, incoming: BackupRow) => isEmptyLearned(existing?.learned) && !isEmptyLearned(incoming.learned);
 
-/**
- * A reset generation no profile has (`resetLearned` stamps the moment of the
- * reset): a reaction learned under it counts toward no profile's scores
- * (`forgotten`), so taking it back takes nothing.
- */
-export const UNLEARNED = new Date(0).toISOString();
 const LEARNING_REACTIONS = new Set(["fire", "ice"]);
 
 /**
@@ -161,8 +155,8 @@ export function planRestore({
   const theirs = mode === "merge" && (existing.track_reactions?.own.size ?? 0) > 0;
   const generation = theirs ? now.toISOString() : fileResetAt;
   const counted = (row: BackupRow) => learningComes && !forgotten(learnedUnder(row), fileResetAt);
-  /** Counted 🔥/🧊 of the file this restore doesn't write (a merge: the visitor already has them). */
-  const kept: BackupRow[] = [];
+  /** Counted 🔥/🧊 of the file the visitor already has (a merge skips them), once per id: never one this restore writes. */
+  const held = new Map<string, BackupRow>();
 
   for (const table of BACKUP_TABLES) {
     const spec = TABLE_SPECS[table];
@@ -183,7 +177,7 @@ export function planRestore({
       let next = mode === "merge" ? mergeTaste(taste, incoming) : incoming;
       if (mode === "merge" && learningComes) {
         // The rows it counted that stay as the visitor's don't count under the new generation: their part comes out of the scores.
-        const learning = kept.length > 0 ? takeBack({ learned: readLearned(next.learned), overflow: readOverflow(next.learned_overflow) }, kept) : null;
+        const learning = held.size > 0 ? takeBack({ learned: readLearned(next.learned), overflow: readOverflow(next.learned_overflow) }, [...held.values()]) : null;
         next = { ...next, ...(learning && { learned: learning.learned, learned_overflow: learning.overflow }), learned_reset_at: generation };
       }
       if (mode === "merge" && taste && sameTaste(taste, next)) counts[table].skipped = 1;
@@ -244,7 +238,8 @@ export function planRestore({
         (mode === "merge" && ((id != null && seen.own.has(id)) || !ownerWritten));
 
       if (skip) {
-        if (learning && counted(row)) kept.push(row);
+        // A repeat of a row this restore writes is that row: only the visitor's own copies stop counting.
+        if (learning && counted(row) && id != null && seen.own.has(id) && !added.has(id)) held.set(id, row);
         // A duplicate of a row that stays (the visitor's, or the file's first): references follow it there.
         const survivor = key != null && !dropped ? keyIds.get(key) : undefined;
         if (spec.id && survivor) ids.get(table)!.set(row.id as string, survivor);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BACKUP_APP, BACKUP_TABLES, BACKUP_VERSION, emptyBackupData, NOT_NULL, parseBackup, TABLE_SPECS, type Backup, type BackupRow, type BackupTable } from "@/lib/backup/format";
 import { MOCK_TABLES } from "@/lib/mock/db/schema";
-import { derivedId, mergeTaste, planRestore, UNLEARNED, uniqueKey, type ExistingRows } from "@/lib/backup/plan";
+import { derivedId, mergeTaste, planRestore, uniqueKey, type ExistingRows } from "@/lib/backup/plan";
+import { UNLEARNED } from "@/lib/dig/taste";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const NOW = new Date("2026-12-11T00:00:00.000Z");
@@ -220,6 +221,29 @@ describe("planRestore: reactions and the learning they went into", () => {
     const noTaste = backupWith({ track_reactions: reactions });
     expect(under(planRestore({ backup: noTaste, clientId: ME, mode: "replace", existing: {}, taste: null }))).toEqual([UNLEARNED, UNLEARNED, undefined]);
     expect(under(planRestore({ backup, clientId: ME, mode: "merge", existing: {}, taste: null, skipTables: ["taste_profiles"] }))).toEqual([UNLEARNED, UNLEARNED, undefined]);
+  });
+});
+
+describe("planRestore: a counted 🔥/🧊 listed twice in the file", () => {
+  const ice = (n: number) => ({ id: id("76", n), reaction: "ice", title: `Drop ${n}`, artist: "Big Room Bro", track: { genres: [] } });
+  const learned = { artists: { "big room bro": -2 }, styles: {}, notes: [] };
+  const reset = { answers: {}, learned: { artists: {}, styles: {}, notes: [] }, learned_reset_at: "2026-12-09T00:00:00.000Z" };
+  const score = (plan: ReturnType<typeof planRestore>) => (plan.taste?.learned as { artists: Record<string, number> }).artists["big room bro"];
+
+  it("is written once and still counts: its repeat isn't taken back out of the scores", () => {
+    const backup = backupWith({ track_reactions: [ice(1), ice(1), ice(2)], taste_profiles: [{ answers: {}, learned }] });
+    const theirs = { track_reactions: { own: new Set([id("75", 1)]), taken: new Set<string>(), keys: new Set<string>() } };
+    const plan = planRestore({ backup, clientId: ME, mode: "merge", existing: theirs, taste: reset, now: NOW });
+    expect(plan.inserts.track_reactions.map((r) => r.id)).toEqual([id("76", 1), id("76", 2)]);
+    expect(score(plan)).toBe(-2);
+  });
+
+  it("is taken back once when the visitor already has it, however often the file lists it", () => {
+    const backup = backupWith({ track_reactions: [ice(1), ice(1), ice(2)], taste_profiles: [{ answers: {}, learned }] });
+    const theirs = { track_reactions: { own: new Set([id("76", 1)]), taken: new Set<string>(), keys: new Set<string>() } };
+    const plan = planRestore({ backup, clientId: ME, mode: "merge", existing: theirs, taste: reset, now: NOW });
+    expect(plan.inserts.track_reactions.map((r) => r.id)).toEqual([id("76", 2)]);
+    expect(score(plan)).toBe(-1);
   });
 });
 

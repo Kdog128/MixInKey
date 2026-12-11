@@ -31,7 +31,7 @@
  * (`rank.ts`) and the brief cache (`tasteFingerprint`). Key exports: `QUIZ`,
  * `QuizAnswers`, `quizAnswersSchema`, `LearnedSignals`, `emptyLearned`,
  * `readLearned`, `learnFromReaction`, `LearnedScores`, `Learning`, `readOverflow`,
- * `relearn`, `forgotten`, `ReactionRow`, `learnedUnder`, `takeBack`, `tasteFragments`, `tasteWeights`,
+ * `relearn`, `forgotten`, `UNLEARNED`, `ReactionRow`, `learnedUnder`, `takeBack`, `tasteFragments`, `tasteWeights`,
  * `tasteFingerprint`, `learnedView`, `isQuizComplete`, `splitArtistNames`,
  * `tasteBody`, `ListeningSource`, `LISTENING_SOURCES`, `ListeningSignals`,
  * `listeningSignals`, `applyListening`, `LASTFM_PERIODS`, `LastfmPeriod`,
@@ -379,6 +379,15 @@ export function forgotten(learnedUnder: string | null | undefined, resetAt: stri
   const when = (at: string | null | undefined) => (at ? Date.parse(at) : null);
   return when(learnedUnder) !== when(resetAt);
 }
+
+/**
+ * A reset generation no profile has (`resetLearned` stamps the moment of a
+ * reset): a 🔥/🧊 noted as learned under it counts toward no profile's scores
+ * (`forgotten`), so taking it back takes nothing. Set on reactions that join
+ * a profile they never taught: a backup's merged into kept learning
+ * (`lib/backup/plan.ts`), a device's merged into an account's (the claim).
+ */
+export const UNLEARNED = new Date(0).toISOString();
 
 /** A `track_reactions` row as far as its learning goes. */
 export interface ReactionRow {
