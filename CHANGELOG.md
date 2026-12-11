@@ -4,6 +4,8 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 ## Unreleased
 
+`main` deploys to production on every merge, so every entry under this heading is live at mixinkey.vercel.app once its PR is merged. Open PRs add their entries at the top.
+
 ### Unique migration versions (release)
 
 #### For developers
@@ -161,6 +163,48 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 - A DJ set's remix and the original song are no longer mixed up. When a set names "Late Checkout (Dub Remix)" and only the original is known, the original isn't shown as "Played right after it". A remix on Spotify is found as itself.
 - A big tempo change no longer comes with a loose key move. Picks a diagonal or two steps away on the wheel stay within ±6% of Track 2's BPM (±10% on a re-roll). Same-key, relative and ±1 moves keep the full ±10%.
 
+### Code-review fixes — Kdog128/MixInKey#62, #63, #70–#89, #91, #92, #94, #95 (review agent), #102, #35, #67
+
+From the retroactive review of the code that shipped without a correctness review (`qa/CODE_REVIEW.md`).
+
+#### Fixed
+
+- **Saves that lost work:**
+  - The Set Planner saves the order it shows, and a stale tab can't overwrite the set.
+  - Concurrent Prep saves no longer erase each other.
+  - Export settings save when the dialog closes.
+  - A BPM/key fix isn't reported as saved when it wasn't.
+  - Reordering the pool or bench no longer undoes a lock or brings back a removed track.
+  - Re-dig never loses the old pool.
+- **Perform:**
+  - The perform log survives a deleted set, blocked storage or full storage.
+  - Crowd-screen updates and guest requests no longer undo each other's now playing.
+  - Crowd and request links turn off only once the server confirms.
+  - The party playlist keeps showing new suggestions after 300.
+- **Guests:**
+  - The strong-language filter can't be dodged with trailing punctuation, and "Spicy" isn't flagged.
+  - Guest-sent media URLs are checked, and guests whose browser blocks storage get their own id.
+  - Paid BPM/key lookups a guest link can trigger are capped.
+- **Cost and privacy:**
+  - Studio AI assist calls count on the shared daily counter, and only the song structure is sent, as the panel says.
+  - One web research lookup isn't paid for twice.
+  - One visitor can't replace the tracklists everyone's picks use.
+  - Requests can't overwrite the shared track cache's titles and artwork.
+  - The GetSongBPM API key is no longer logged.
+- **Also:**
+  - AI picks and MCP guardrail gaps (#102).
+  - Spreadsheet formula starts guarded in CSV exports.
+  - MIDI learn keeps Load bindings.
+  - Enter in the brief's track search doesn't start research.
+  - Studio keeps Track A's edits when Track B changes.
+  - Recommended Next hides its pick as soon as the set changes (#35).
+  - Eleven mashup finder fixes (#67).
+- **Second batch:** Kdog128/MixInKey#113, #114, #117, #119, #121–#124, #126, #128–#132, #134–#138, #140–#143, #146, #148, #151 and #152.
+  - **Perform and Chill:** one wake lock request at a time; honest blend bars; an ended set shows nothing playing; remote crowd screens follow a reloaded Perform mode; Space works on a Tab-focused button; Chill mode waits for the next track instead of stalling, can be started with a tap after a reload, and pauses during its fade.
+  - **Guests and the visualizer:** per-track tap totals, with taps for an ended track dropped; safe mode catches inverting patterns and saturated red; the beat locks onto kicks.
+  - **Dig, Plan and Prep:** a hung provider can't stall research; previews retry; the Prep checklist only counts a set that loaded; a set length can be typed; and the Energy Arc's keyboard focus skips tracks without a point.
+  - **Shared helpers:** text folding keeps non-Latin letters; waveforms retry; tap tempo never shows NaN; share-link rotations end on one live token; library tag reading handles large cover art and FLAC comments.
+
 ### Guest and crowd pages (release)
 
 #### Fixed
@@ -169,7 +213,21 @@ Kdog128/MixInKey#65 (first merged as Kdog128/MixInKey#32, which never reached `m
 - The request and party pages a guest opens from a QR, and the crowd screens, no longer load the app's artwork wall behind the page. On a guest's phone that's about 60 cover images nobody could see.
 - Keyboard users on those pages no longer tab through the app's hidden navigation first.
 
-### AI picks and MCP server (recs part 3)
+### UI cleanup: grouped navigation, cleaner headers, a steadier artwork wall — Kdog128/MixInKey#68
+
+#### Changed
+
+- The sidebar is grouped as **Core** (Compatibility, Set Planner, Recommendations, Favorites, History), **Gigs** (Gigs, Prep, Perform), **Create** (Studio, Mashups) and **You** (Taste profile, Venues). It's more compact and has no gray scrollbar. On a phone, the bottom bar holds Compatibility, Set Planner, Gigs and Perform, and the rest are in **More**.
+- **Dig** is called **Gigs** and **Plan** is called **Set Planner**. `/dig` opens `/gigs`.
+- Page headers lost their tagline subtitles. Facts like a gig's date or a venue's city sit inside the title, and sub-pages have a back chip. Venues is in the nav instead of a floating link.
+- Page titles read "<page> | MixInKey".
+
+#### Fixed
+
+- The artwork wall fills the window, no longer flashes empty tiles, skips broken covers, and retries instead of staying empty after a failed load.
+- The venue page shows a skeleton while it loads. Number fields have no native spinners.
+
+### AI picks and MCP server (recs part 3) — Kdog128/MixInKey#50 (rescued from #28)
 
 Kdog128/MixInKey#50 (first merged as Kdog128/MixInKey#28, which never reached `main`).
 

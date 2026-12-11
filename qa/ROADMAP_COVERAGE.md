@@ -39,6 +39,16 @@ Phase 2a (backend) moved 12 rows from planned to partial: their APIs, research e
 
 Phase 1 shipped 6 rows (cycle navigation + indicator, gigs + migrations, shared track model, e2e + lib tests, the `/perform` launcher with Live sync moved out of the Set Planner, and the styled 404; the last two are new rows) and 1 partial (tsc: 8 of 11 errors fixed; the other 3 are in another agent's file). The Build Log's collapsible Compatibility headers shipped in Kdog128/MixInKey#10 by the Compatibility dashboard agent. Earlier: 7 Phase 0 rows in Kdog128/MixInKey#2, and 3 rows that were already on `main` (typeahead search, comparison history ×2).
 
+## What's live on production (release check, 2026-12-10 01:12Z)
+
+"Shipped" above means "in a pushed PR". What's actually on `main`, so live at mixinkey.vercel.app (production crawled read-only at ab1294e: 21 routes, desktop and phone, no crashes, failed requests or overflow):
+
+| Live on `main` | Not on `main` yet |
+| --- | --- |
+| Phases 0–5 (mock mode, gigs, Dig, Plan, Prep, Perform) via Kdog128/MixInKey#2, #8 and #12 (carrying #15, #21, #22, #23); the gigs feed and venues (#18, #19); Phases 10, 11, 17 and 18 (#7, #4, #13, #14); mashups (#37); the recs engine parts 1–3 (#3, #6, #9, #50: AI picks + MCP); the Compatibility dashboard (#10, #29); the owner's nav regroup (#68) | **Phases 6, 7 and 8** (Review, Integrations, Hardening): Kdog128/MixInKey#31, open, needs 7 migrations first. **Phase 8b and 9**: not started (the phases 0–9 agent's next PRs). **Recs part 4** (unified engine): Kdog128/MixInKey#65. **Recs lab**: #66 |
+
+Rows marked `shipped` with phase 6, 7 or 8 are therefore not live until #31 merges. Release status, merge order and migrations: `qa/RELEASE_HANDOFF.md` and `docs/MIGRATIONS.md`.
+
 ## From the Product Spec
 
 | Item | Source | Phase | PR | Status | Notes |
