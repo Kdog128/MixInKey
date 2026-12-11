@@ -12,6 +12,8 @@ import {
   nodeX,
   scrollToReveal,
   yAt,
+  focusTarget,
+  stepFocus,
 } from "@/lib/energy-arc";
 
 describe("computeYAxisRange", () => {
@@ -115,5 +117,24 @@ describe("yAt / bpmFromY", () => {
 describe("bezierPath", () => {
   it("runs from node to node with flat tangents", () => {
     expect(bezierPath(80, 300, 240, 200)).toBe("M 80 300 C 152 300, 168 200, 240 200");
+  });
+});
+
+describe("keyboard focus among drawn nodes", () => {
+  // Tracks 0 and 3 have no BPM, so no node.
+  const drawn = [1, 2, 4];
+
+  it("rests on a drawn node: the wanted one, else the nearest, none when nothing is drawn", () => {
+    expect(focusTarget(drawn, 0)).toBe(1);
+    expect(focusTarget(drawn, 2)).toBe(2);
+    expect(focusTarget(drawn, 3)).toBe(2);
+    expect(focusTarget([], 0)).toBeNull();
+  });
+
+  it("arrows skip the tracks without a node, and stop at the ends", () => {
+    expect(stepFocus(drawn, 2, 1)).toBe(4);
+    expect(stepFocus(drawn, 4, 1)).toBe(4);
+    expect(stepFocus(drawn, 1, -1)).toBe(1);
+    expect(stepFocus(drawn, 4, -1)).toBe(2);
   });
 });

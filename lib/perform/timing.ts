@@ -72,13 +72,16 @@ export interface MixCue {
   /** Where the cue sits in the playing track, and the track's planned length. */
   cueAtMs: number;
   durationMs: number;
+  /** Whole bars in the blend: the mix badge's count, or fewer when a short track caps the blend. */
   bars: number;
 }
 
 export function mixCue(playing: PerformTrack, upNext: PerformTrack | null, elapsedMs: number): MixCue {
   const durationMs = trackMs(playing);
-  const bars = blendBars(playing, upNext);
-  const blendMs = Math.min((bars * 4 * 60_000) / (playing.bpm && playing.bpm > 0 ? playing.bpm : FALLBACK_BPM), durationMs * MAX_BLEND_SHARE);
+  const barMs = (4 * 60_000) / (playing.bpm && playing.bpm > 0 ? playing.bpm : FALLBACK_BPM);
+  const planned = blendBars(playing, upNext);
+  const blendMs = Math.min(planned * barMs, durationMs * MAX_BLEND_SHARE);
+  const bars = blendMs < planned * barMs ? Math.floor(blendMs / barMs) : planned;
   const cueAtMs = durationMs - blendMs;
   const base = { cueAtMs, durationMs, bars };
   if (elapsedMs > durationMs) return { state: "over", ms: elapsedMs - durationMs, ...base };

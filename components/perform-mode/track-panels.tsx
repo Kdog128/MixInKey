@@ -122,7 +122,7 @@ function TrackProgress({ elapsedMs, cue }: { elapsedMs: number; cue: MixCue }) {
         </p>
         <span>{formatDuration(cue.durationMs)}</span>
       </div>
-      {cue.state !== "end" && <p className="text-right text-xs text-foreground/55">{cue.bars}-bar blend</p>}
+      {cue.state !== "end" && cue.bars > 0 && <p className="text-right text-xs text-foreground/55">{cue.bars}-bar blend</p>}
     </div>
   );
 }

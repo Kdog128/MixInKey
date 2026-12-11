@@ -10,6 +10,8 @@ import {
   savePublication,
 } from "@/lib/gig-feed/store";
 import { createGig, deleteGig, GigStoreError, listGigs } from "@/lib/gigs/store";
+import { NextRequest } from "next/server";
+import { serveGigFeed } from "@/lib/gig-feed/serve";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 
@@ -68,6 +70,33 @@ describe("feed settings", () => {
     await deleteFeed(db, A);
     expect((await getFeed(db, A, ORIGIN)).feed).toBeNull();
     expect(await loadPublicFeed(db, tokenOf(replaced.json_url), ORIGIN, NOW)).toBeNull();
+  });
+
+  it("a rename racing a new link from another tab doesn't bring the old link back", async () => {
+    const first = await saveFeed(db, A, { title: "DJ KYN" }, ORIGIN);
+    // This tab reads the feed, then another tab replaces the link before this rename writes.
+    let raced: Awaited<ReturnType<typeof saveFeed>> | null = null;
+    const racing = {
+      from: (table: string) => {
+        const query = db.from(table);
+        if (table !== "gig_feeds" || raced) return query;
+        return new Proxy(query, {
+          get(target, prop, receiver) {
+            const value = Reflect.get(target, prop, receiver);
+            if (prop !== "maybeSingle") return value;
+            return () =>
+              (value as () => Promise<unknown>).call(target).then(async (result) => {
+                raced = await saveFeed(db, A, { title: "DJ KYN", new_link: true }, ORIGIN);
+                return result;
+              });
+          },
+        });
+      },
+    } as unknown as SupabaseClient;
+    const renamed = await saveFeed(racing, A, { title: "KYN" }, ORIGIN);
+    expect(tokenOf(raced!.json_url)).not.toBe(tokenOf(first.json_url));
+    expect(tokenOf(renamed.json_url)).toBe(tokenOf(raced!.json_url));
+    expect((await getFeed(db, A, ORIGIN)).feed).toMatchObject({ title: "KYN", json_url: raced!.json_url });
   });
 
   it("gives each visitor their own feed", async () => {
@@ -170,5 +199,23 @@ describe("before the migration", () => {
     expect(await code(getPublication(noFeed, A, await gigId(A, "Blue Light Friday"), ORIGIN))).toBe("needs_migration");
     // Every demo gig still lists (the cycle track's seed adds five past nights to the three here).
     expect((await listGigs(noFeed, A)).length).toBe(8);
+  });
+});
+
+describe("serveGigFeed", () => {
+  it("lets caches keep the feed for a minute, never stale, so a replaced or turned-off link is gone within a minute", async () => {
+    vi.stubEnv("MOCK_APIS", "1");
+    const feed = await saveFeed(db, A, { title: "DJ KYN" }, ORIGIN);
+    const token = tokenOf(feed.json_url);
+    const res = await serveGigFeed(new NextRequest(`${ORIGIN}/feeds/${token}/gigs.json`), token, "json");
+    expect(res.status).toBe(200);
+    const cache = res.headers.get("Cache-Control")!;
+    expect(cache).not.toMatch(/stale-while-revalidate|stale-if-error/);
+    for (const [, seconds] of cache.matchAll(/max-age=(\d+)/g)) expect(Number(seconds)).toBeLessThanOrEqual(60);
+
+    await deleteFeed(db, A);
+    const gone = await serveGigFeed(new NextRequest(`${ORIGIN}/feeds/${token}/gigs.json`), token, "json");
+    expect(gone.status).toBe(404);
+    expect(gone.headers.get("Cache-Control")).toBe("no-store");
   });
 });

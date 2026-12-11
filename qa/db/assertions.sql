@@ -138,9 +138,12 @@ select qa.ok(
     or coalesce(c.column_default, '') <> b.column_default;
 
 select qa.ok(
-  'additive: the only new column on a baseline table is setlists.gig_id',
-  coalesce(string_agg(format('%s.%s', c.table_name, c.column_name), ', '), '') = 'setlists.gig_id',
-  string_agg(format('%s.%s', c.table_name, c.column_name), ', ')
+  'additive: the only new columns on baseline tables are setlists.gig_id and the tracks_cache quality columns',
+  coalesce(string_agg(format('%s.%s', c.table_name, c.column_name), ', ' order by c.table_name, c.column_name), '') =
+    'setlists.gig_id, tracks_cache.canonical_id, tracks_cache.checked_at, tracks_cache.confidence, tracks_cache.danceability, '
+    'tracks_cache.deezer_id, tracks_cache.duration_ms, tracks_cache.energy, tracks_cache.instrumental, tracks_cache.isrc, '
+    'tracks_cache.label, tracks_cache.sources',
+  string_agg(format('%s.%s', c.table_name, c.column_name), ', ' order by c.table_name, c.column_name)
 )
   from information_schema.columns c
  where c.table_schema = 'public'
@@ -162,9 +165,9 @@ select qa.ok(
  );
 
 select qa.ok(
-  'additive: the only new constraint on a baseline table is setlists_gig_id_fkey',
-  coalesce(string_agg(c.conname, ', '), '') = 'setlists_gig_id_fkey',
-  string_agg(c.conname, ', ')
+  'additive: the only new constraints on baseline tables are setlists_gig_id_fkey and tracks_cache_confidence_check',
+  coalesce(string_agg(c.conname, ', ' order by c.conname), '') = 'setlists_gig_id_fkey, tracks_cache_confidence_check',
+  string_agg(c.conname, ', ' order by c.conname)
 )
   from pg_constraint c
  where c.connamespace = 'public'::regnamespace

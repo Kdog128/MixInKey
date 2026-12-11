@@ -121,6 +121,11 @@ describe("dedupe", () => {
     expect(candidateKey(c("Yeah Yeah Yeahs", "Heads Will Roll", "A-Trak Remix"))).not.toBe(candidateKey(c("Yeah Yeah Yeahs", "Heads Will Roll", null)));
   });
 
+  it("keeps different non-Latin tracks apart instead of merging them", () => {
+    expect(candidateKey(c("サカナクション", "東京", null))).not.toBe(candidateKey(c("サカナクション", "大阪", null)));
+    expect(dedupeCandidates([[c("Кино", "Звезда", null), c("Кино", "Кукушка", null)]])).toHaveLength(2);
+  });
+
   it("takes the lists round-robin and merges duplicates into the first", () => {
     const edits = [
       c("A", "One", null, { sources: [{ label: "Beatport", url: "https://b/1" }], readings: [{ angle: "edits", label: "Beatport", bpm: 124, camelot: "8A" }] }),

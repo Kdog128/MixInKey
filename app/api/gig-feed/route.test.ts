@@ -94,7 +94,7 @@ describe("/feeds/[token]/gigs.{json,ics}", () => {
     const json = await jsonRoute(request(`/feeds/${token}/gigs.json`), params("token", token));
     expect(json.status).toBe(200);
     expect(json.headers.get("access-control-allow-origin")).toBe("*");
-    expect(json.headers.get("cache-control")).toMatch(/max-age=300/);
+    expect(json.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=60");
     const feed = await json.json();
     expect(feed).toMatchObject({ version: 1, title: "DJ KYN", past: [], ical_url: `https://mixinkey.test/feeds/${token}/gigs.ics` });
     expect(feed.upcoming.map((g: { title: string; venue: string }) => [g.title, g.venue])).toEqual([["Blue Light Friday", "The Blue Light"]]);

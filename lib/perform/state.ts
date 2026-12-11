@@ -33,7 +33,7 @@
  * left, anything after `end`) returns the same state and no events.
  *
  * Used by `lib/perform/use-perform-session.ts`. Key exports: `perform`,
- * `initialPerformState`, `toPerformTrack`, `requestStep`, `playingIndex`, `upNextIndex`,
+ * `initialPerformState`, `toPerformTrack`, `requestStep`, `playingIndex`, `upNextIndex`, `runningOrderMark`,
  * `PerformState`, `PerformTrack`, `PerformAction`, `StepContext`.
  */
 import { snapshotTrack, type PerformEventType, type PerformLogEvent, type PerformSource } from "@/lib/perform/model";
@@ -257,4 +257,17 @@ export function perform(state: PerformState, action: PerformAction, ctx: StepCon
     case "end":
       return end(state, ctx);
   }
+}
+
+/**
+ * How the running order marks a track: "Playing" and "Next" only while the
+ * set is going, "Played" for what came before the playing track (in an ended
+ * set, everything up to the last track started), else nothing.
+ */
+export function runningOrderMark(state: PerformState, position: number): "Playing" | "Next" | "Played" | null {
+  const playing = playingIndex(state);
+  const going = playing != null && state.endedAt == null;
+  if (going && position === playing) return "Playing";
+  if (going && position === upNextIndex(state)) return "Next";
+  return playing != null && (position < playing || (!going && position === playing)) ? "Played" : null;
 }

@@ -56,6 +56,7 @@ Never touch `sf7x7_*` tables; none of these files do.
 9. `20261209060000_venues.sql` (phases 10–18, #19)
 9a. `20261210000000_dig_renumber.sql` (Kdog128/MixInKey#91, on `main` since 2026-12-10). Adds `dig_renumber()`, so a pool or bench reorder is one statement. Until it's applied, reorders fall back to one update per row.
 9b. `20261210010000_recs_golden.sql` (recs agent, #120). The recs lab's golden set tables.
+9b′. `20261210010000_tracks_cache_quality.sql` (cache builder, on `main` since 2026-12-11). Nullable quality columns and indexes on `tracks_cache`. **It shares its version with 9b**: in the SQL editor apply both, in either order. `supabase db push` keys files by version, so it would trip on the pair; renaming is up to `main`'s owner of either file. It's not yet in `docs/MIGRATIONS.md` or `qa/db/check-schema.sql`.
 9c. `20261210020000_recs_record_reaction.sql` (recs agent, #120). Adds `taste_profiles.learned_overflow`, `learned_reset_at` and `recs_record_reaction()`: a 🔥/🧊 (What's Next's or Dig's) and what it teaches are saved in one transaction. #31's graveyard thaw goes through it too, and #31's backups carry the two columns, so apply it before merging #31 (a database without the columns backs up no taste profile).
 
 **B. Before merging Kdog128/MixInKey#31:**

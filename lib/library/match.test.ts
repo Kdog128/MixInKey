@@ -36,6 +36,9 @@ describe("matchLibrary versions", () => {
     ["Umoya (Black Coffee Remix)", "Umoya (Black Coffee Rmx)", "equivalent"],
     ["Umoya (Black Coffee Remix)", "Umoya (Extended Mix)", "different"],
     ["Umoya (Black Coffee Remix)", "Umoya (Shimza Remix)", "different"],
+    // Remixers told apart only by an initial.
+    ["Umoya (DJ A Remix)", "Umoya (DJ B Remix)", "different"],
+    ["Umoya (DJ A Remix)", "Umoya (DJ A Extended Remix)", "equivalent"],
     ["Umoya (Black Coffee Remix)", "Umoya (Black Coffee Dub)", "different"],
     ["Umoya (Radio Edit)", "Umoya", "different"],
     ["Umoya (Dub)", "Umoya (Dub Mix)", "equivalent"],
@@ -65,6 +68,11 @@ describe("matchLibrary titles and artists", () => {
     ["Various Artists", target("Umoya", "Amani Sol"), file("Umoya", "Various Artists")],
     ["non-Latin titles", target("東京", "坂本龍一"), file("東京", "坂本龍一")],
   ])("matches: %s", (_, t, f) => expect(matchOne(t, [f])?.version).toBe("exact"));
+
+  it("keeps mixed-script titles apart: 東京 Love is not 大阪 Love", () => {
+    expect(matchOne(target("東京 Love", "Neon Tokyo"), [file("大阪 Love", "Neon Tokyo")])).toBeNull();
+    expect(matchOne(target("東京 Love", "Neon Tokyo"), [file("東京 Love", "Neon Tokyo")])).not.toBeNull();
+  });
 
   it("treats trailing words of a longer (≥ 2-word) title as its version", () => {
     expect(matchOne(target("Move Your Body", "Marshall Jefferson"), [file("Move Your Body Extended Mix", "Marshall Jefferson")])?.version).toBe("equivalent");

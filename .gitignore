@@ -32,3 +32,10 @@ qa/**/*.webm
 # Vitest coverage reports (pnpm test:coverage)
 coverage/
 qa/bench/out/
+
+# Studio runtime assets copied at build time (the phases 10-18 track ignores these on main too)
+public/ort/
+public/studio/
+
+# Cache builder state (staged tracks, frontier, usage); see docs/CACHE_BUILDER.md
+scripts/cache-builder/.state/

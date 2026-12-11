@@ -105,7 +105,11 @@ export const MAX_TAPS_PER_SEND = 5;
 const tapCount = z.number().int().min(0).max(MAX_TAPS_PER_SEND).default(0);
 
 export const reactSchema = z
-  .object({ counts: z.object({ fire: tapCount, ice: tapCount, hands: tapCount }).strict() })
+  .object({
+    counts: z.object({ fire: tapCount, ice: tapCount, hands: tapCount }).strict(),
+    /** The track the taps were for, as the guest's page saw it; a batch for a track that has ended is dropped. */
+    position: z.number().int().min(0).max(999).nullable().optional(),
+  })
   .strict()
   .refine(({ counts }) => counts.fire + counts.ice + counts.hands > 0, "Tap at least once");
 
@@ -130,6 +134,8 @@ export interface GuestView {
   /** The set is running (requests) — reactions and "now playing" make sense. */
   live: boolean;
   now: { name: string; artist: string; image: string | null } | null;
+  /** Which track of the set is playing (its position) while live, also when the DJ hides its name: the page's tap totals are per track. */
+  position: number | null;
   /** This guest's own requests, newest first. */
   mine: { id: string; name: string; artist: string; status: GuestRequest["status"]; created_at: string }[];
 }

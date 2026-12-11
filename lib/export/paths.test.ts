@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { exportTrack, LIST, SETTINGS } from "@/lib/export/export.fixture";
 import { fileNameFor, filePathFor, kindFor, locationUri } from "@/lib/export/paths";
 import { DEFAULT_EXPORT_SETTINGS } from "@/lib/export/settings";
+import { AUDIO_EXTENSIONS } from "@/lib/library/scan";
 import { locationPath } from "@/lib/rekordbox/parse";
 
 const PATTERN = DEFAULT_EXPORT_SETTINGS.filenamePattern;
@@ -30,6 +31,10 @@ describe("fileNameFor", () => {
   ])("%#: %s", (track, pattern, name) => {
     expect(fileNameFor(track, pattern)).toBe(name);
     expect(fileNameFor(track, pattern)).toBe(fileNameFor(track, pattern).normalize("NFC"));
+  });
+
+  it("keeps every audio extension the library scan reads (.opus and .aifc too) instead of adding .mp3", () => {
+    for (const extension of AUDIO_EXTENSIONS) expect(fileNameFor(umoya, `{title}.${extension}`)).toBe(`Umoya.${extension}`);
   });
 
   it("never leaves a path-hostile character", () => {

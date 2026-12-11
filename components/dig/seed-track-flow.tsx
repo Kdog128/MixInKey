@@ -7,6 +7,7 @@ import { useDigStatus } from "@/components/dig/use-dig-status";
 import { useStartDig } from "@/components/dig/use-start-dig";
 import { TrackSearch, type TrackResult } from "@/components/track-search";
 import type { CamelotKey } from "@/lib/camelot";
+import { advancer } from "@/lib/dig/advance";
 import { VIBE_QUESTIONS, vibeBrief, type VibeAnswers, type VibeSeed } from "@/lib/dig/vibe";
 import { requestFeatures } from "@/lib/features-client";
 import { ACCENT_BUTTON_CLASS, EYEBROW_CLASS, PAGE_SECTION_CARD_CLASS, SECONDARY_BUTTON_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
@@ -35,6 +36,9 @@ export function SeedTrackFlow() {
   const [seed, setSeed] = useState<VibeSeed | null>(null);
   const [answers, setAnswers] = useState<VibeAnswers>({});
   const [step, setStep] = useState(0);
+  // One advance at a time: a double-click mustn't skip a question.
+  const [advance] = useState(() => advancer(ADVANCE_MS));
+  useEffect(() => () => advance.cancel(), [advance]);
 
   useEffect(() => {
     if (!track) return;
@@ -50,9 +54,9 @@ export function SeedTrackFlow() {
   const draft = seed && done ? vibeBrief(seed, answers) : null;
 
   function answer(id: string) {
-    if (!question) return;
+    if (!question || advance.pending) return;
     setAnswers((current) => ({ ...current, [question.id]: id }));
-    window.setTimeout(() => setStep((s) => s + 1), ADVANCE_MS);
+    advance.schedule(() => setStep((s) => s + 1));
   }
 
   return (
@@ -66,6 +70,7 @@ export function SeedTrackFlow() {
           setSeed(null);
         }}
         onClear={() => {
+          advance.cancel();
           setTrack(null);
           setSeed(null);
           setAnswers({});
@@ -84,7 +89,10 @@ export function SeedTrackFlow() {
             </p>
             <button
               type="button"
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
+              onClick={() => {
+                advance.cancel();
+                setStep((s) => Math.max(0, s - 1));
+              }}
               disabled={step === 0 || pending}
               className={cn(SECONDARY_BUTTON_CLASS, "px-2.5 py-1.5 text-xs")}
               style={cohesiveSurfaceStyle()}
