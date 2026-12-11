@@ -493,7 +493,7 @@ describe("DJ set cycle tables", () => {
     }
   });
 
-  it("deleting a gig cascades its rows and unlinks sets and reactions (set null)", async () => {
+  it("deleting a gig cascades its rows and unlinks sets, reactions and research runs (set null)", async () => {
     const created = await gig();
     const other = await gig(A, { name: "Other" });
     const set = ok(await db.from("setlists").insert({ name: "Set", client_id: A, gig_id: created.id }).select("id").single());
@@ -517,9 +517,11 @@ describe("DJ set cycle tables", () => {
     expect(tables.setlists).toEqual([expect.objectContaining({ id: set.id, gig_id: null })]);
     expect(tables.setlist_tracks).toHaveLength(1);
     expect(tables.gig_pool_tracks.map((r) => r.title)).toEqual(["Kept"]);
-    for (const table of ["gig_bench_tracks", "research_runs", "perform_events", "guest_requests", "share_tokens"] as const) {
+    for (const table of ["gig_bench_tracks", "perform_events", "guest_requests", "share_tokens"] as const) {
       expect(tables[table]).toEqual([]);
     }
+    // Research runs stay (the spend caps count them), unlinked.
+    expect(tables.research_runs).toEqual([expect.objectContaining({ gig_id: null })]);
     expect(tables.perform_sessions.map((r) => r.id)).toEqual([chill.id]);
     expect(tables.track_reactions).toEqual([expect.objectContaining({ reaction: "ice", gig_id: null })]);
 
@@ -723,13 +725,18 @@ describe("rpc (research run claims)", () => {
     ok(await db.from("research_runs").delete().eq("id", source.id).select("id"));
     expect(ok(await db.from("research_runs").select("cached_from").eq("id", cached.id).single())).toEqual({ cached_from: null });
 
-    // Deleting a gig removes a run and the run that cached from it together.
+    // Deleting a gig keeps its runs, unlinked, and the cache link between them.
     const again = await run();
     const reuse = ok(
       await db.from("research_runs").insert({ client_id: A, gig_id: again.gig_id, cached_from: again.id }).select("id").single()
     );
     ok(await db.from("gigs").delete().eq("id", again.gig_id).select("id"));
-    expect(ok(await db.from("research_runs").select("id").in("id", [again.id, reuse.id]))).toEqual([]);
+    expect(ok(await db.from("research_runs").select("id, gig_id, cached_from").in("id", [again.id, reuse.id]).order("created_at"))).toEqual(
+      expect.arrayContaining([
+        { id: again.id, gig_id: null, cached_from: null },
+        { id: reuse.id, gig_id: null, cached_from: again.id },
+      ])
+    );
   });
 
   it("claim_research_run: queued runs, then only expired leases, like the migration", async () => {

@@ -104,6 +104,16 @@ begin
   end if;
 end $$;
 
+-- Data API grants: since Supabase's Oct 30, 2026 switch a new table gets none
+-- (20261210040000_data_api_grants.sql). Only the server and the claim
+-- functions (security definer) write these; a signed-in account may read its
+-- own rows (the policies above), and the anon key nothing. Also tightens a
+-- project that had the old defaults.
+grant select, insert, update, delete on table public.account_links, public.client_claims to service_role;
+grant select on table public.account_links, public.client_claims to authenticated;
+revoke all on table public.account_links, public.client_claims from anon;
+revoke insert, update, delete, truncate on table public.account_links, public.client_claims from authenticated;
+
 -- ─── client_data_counts(client_id) ──────────────────────────────────────────
 
 create or replace function public.client_data_counts(p_client_id text)

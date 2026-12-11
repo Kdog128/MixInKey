@@ -241,10 +241,15 @@ select qa.succeeds('visitor A: adds a bench track', $sql$
   insert into public.gig_bench_tracks (client_id, gig_id, position, spotify_id, title, artist, rank_score, origin)
   values ('11111111-1111-4111-8111-111111111111', 'a1000000-0000-4000-8000-000000000001', 0, 'sp-b', 'Bench Only Track', 'Bench Artist', 0.9, 'recs')
 $sql$);
-select qa.succeeds('visitor A: queues a research run', $sql$
-  insert into public.research_runs (id, client_id, gig_id, created_at)
-  values ('a7000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'a1000000-0000-4000-8000-000000000001', now() - interval '1 hour')
+select qa.denied('visitor A: can''t queue a research run itself (only the server does, after the spend caps)', $sql$
+  insert into public.research_runs (client_id, gig_id)
+  values ('11111111-1111-4111-8111-111111111111', 'a1000000-0000-4000-8000-000000000001')
 $sql$);
+-- The server queues it.
+reset role;
+insert into public.research_runs (id, client_id, gig_id, created_at)
+values ('a7000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'a1000000-0000-4000-8000-000000000001', now() - interval '1 hour');
+set role anon;
 select qa.succeeds('visitor A: reacts to a track in its gig', $sql$
   insert into public.track_reactions (client_id, gig_id, reaction, spotify_id, title, artist)
   values ('11111111-1111-4111-8111-111111111111', 'a1000000-0000-4000-8000-000000000001', 'fire', 'sp-1', 'First Track', 'Artist One')
@@ -330,10 +335,18 @@ begin
   foreach t in array qa.cycle_tables() loop
     perform qa.scalar_is(format('visitor B: sees 0 of A''s %s rows', t),
       format('select count(*) from public.%I where client_id = %L', t, a), '0');
-    perform qa.row_count(format('visitor B: updating A''s %s changes 0 rows', t),
-      format('update public.%I set client_id = client_id where client_id = %L', t, a), 0);
-    perform qa.row_count(format('visitor B: deleting A''s %s removes 0 rows', t),
-      format('delete from public.%I where client_id = %L', t, a), 0);
+    if t = 'research_runs' then
+      -- Visitors can't write research runs at all (20261210040000_data_api_grants.sql).
+      perform qa.denied(format('visitor B: can''t update A''s %s', t),
+        format('update public.%I set client_id = client_id where client_id = %L', t, a));
+      perform qa.denied(format('visitor B: can''t delete A''s %s', t),
+        format('delete from public.%I where client_id = %L', t, a));
+    else
+      perform qa.row_count(format('visitor B: updating A''s %s changes 0 rows', t),
+        format('update public.%I set client_id = client_id where client_id = %L', t, a), 0);
+      perform qa.row_count(format('visitor B: deleting A''s %s removes 0 rows', t),
+        format('delete from public.%I where client_id = %L', t, a), 0);
+    end if;
   end loop;
 end
 $$;
@@ -569,16 +582,18 @@ select qa.ok('fk: deleting a gig removes its pool and share tokens',
   and not exists (select 1 from public.share_tokens where token = 'tok-a2-pool-0123456789abcdef'));
 
 delete from public.gigs where id = 'a1000000-0000-4000-8000-000000000001';
-select qa.scalar_is('fk: deleting a gig cascades pool, bench, runs, sessions, events, requests, tokens',
+select qa.scalar_is('fk: deleting a gig cascades pool, bench, sessions, events, requests, tokens',
   $sql$select concat_ws(',',
     (select count(*) from public.gig_pool_tracks where client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.gig_bench_tracks where client_id = '11111111-1111-4111-8111-111111111111'),
-    (select count(*) from public.research_runs where client_id = '11111111-1111-4111-8111-111111111111'),
+    (select count(*) from public.research_runs where gig_id is not null and client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.perform_sessions where gig_id is not null and client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.perform_events where client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.guest_requests where client_id = '11111111-1111-4111-8111-111111111111'),
     (select count(*) from public.share_tokens where gig_id is not null and client_id = '11111111-1111-4111-8111-111111111111'))$sql$,
   '0,0,0,0,0,0,0');
+select qa.ok('fk: research runs outlive a deleted gig (gig_id set null), so the spend caps still count them',
+  (select count(*) from public.research_runs where client_id = '11111111-1111-4111-8111-111111111111' and gig_id is null) > 0);
 select qa.ok('fk: reactions outlive a deleted gig (gig_id set null)',
   (select count(*) from public.track_reactions where client_id = '11111111-1111-4111-8111-111111111111' and gig_id is null) = 1);
 select qa.ok('fk: the backup token and taste profile survive gig deletion',
@@ -641,11 +656,18 @@ $$;
 
 set role anon;
 select qa.visitor('11111111-1111-4111-8111-111111111111');
-select qa.row_count('research state: a visitor can move the cursor of their own run (RLS covers the new columns)',
-  $sql$update public.research_runs set cursor = 1 where id = 'a8100000-0000-4000-8000-000000000001'$sql$, 1);
+select qa.row_count('research state: a visitor can read their own run, new columns included',
+  $sql$select 1 from public.research_runs where id = 'a8100000-0000-4000-8000-000000000001' and cursor = 0 and searches = 3$sql$, 1);
+select qa.denied('research state: a visitor can''t change their own run (its searches count toward the spend caps)',
+  $sql$update public.research_runs set searches = 0 where id = 'a8100000-0000-4000-8000-000000000001'$sql$);
+select qa.denied('research state: a visitor can''t delete their own run',
+  $sql$delete from public.research_runs where id = 'a8100000-0000-4000-8000-000000000001'$sql$);
 select qa.visitor('22222222-2222-4222-8222-222222222222');
-select qa.row_count('research state: another visitor can''t see or change it',
-  $sql$update public.research_runs set cursor = 0 where id = 'a8100000-0000-4000-8000-000000000001'$sql$, 0);
+select qa.row_count('research state: another visitor can''t see it',
+  $sql$select 1 from public.research_runs where id = 'a8100000-0000-4000-8000-000000000001'$sql$, 0);
+-- The server moves the cursor.
+reset role;
+update public.research_runs set cursor = 1 where id = 'a8100000-0000-4000-8000-000000000001';
 
 set role service_role;
 select qa.headers('{}');
@@ -1048,16 +1070,17 @@ select qa.scalar_is('accounts RLS: U2 reads only its own claims',
   $sql$select count(*)::text from public.client_claims where user_id <> 'aaaaaaaa-0000-4000-8000-000000000002'$sql$, '0');
 select qa.scalar_is('accounts RLS: U2 (signed in, own visitor header) can''t read U1''s gigs',
   $sql$select count(*)::text from public.gigs where client_id = '33333333-3333-4333-8333-333333333333'$sql$, '0');
-select qa.row_count('accounts RLS: U2 can''t re-point U1''s link at itself',
-  $sql$update public.account_links set user_id = 'aaaaaaaa-0000-4000-8000-000000000002' returning 1$sql$, 0);
+-- Only the server and the claim functions write account links (select is all a signed-in account is granted).
+select qa.denied('accounts RLS: U2 can''t re-point U1''s link at itself',
+  $sql$update public.account_links set user_id = 'aaaaaaaa-0000-4000-8000-000000000002'$sql$);
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', false);
 select qa.headers('{}');
 select qa.scalar_is('accounts RLS: U1 reads its link and both of its claims',
   $sql$select (select count(*) from public.account_links)::text || '/' || (select count(*) from public.client_claims)::text$sql$, '1/2');
 reset role;
 set role anon;
-select qa.scalar_is('accounts RLS: anon reads no links or claims',
-  $sql$select ((select count(*) from public.account_links) + (select count(*) from public.client_claims))::text$sql$, '0');
+select qa.denied('accounts RLS: anon reads no links', $sql$select count(*) from public.account_links$sql$);
+select qa.denied('accounts RLS: anon reads no claims', $sql$select count(*) from public.client_claims$sql$);
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 select qa.headers('{}');
@@ -1083,10 +1106,10 @@ select qa.scalar_is('festival_lookups: visitor A reads only their own lookup',
   $sql$select string_agg(url, ',') from public.festival_lookups$sql$, 'https://goldenhourfest.com/lineup');
 select qa.denied('festival_lookups: visitor A can''t add a lookup through the anon key (caps stay server-side)',
   $sql$insert into public.festival_lookups (client_id, url, url_hash) values ('11111111-1111-4111-8111-111111111111', 'https://x.org/', repeat('c', 64))$sql$);
-select qa.row_count('festival_lookups: visitor A can''t delete their own lookups to reset the caps',
-  $sql$delete from public.festival_lookups$sql$, 0);
-select qa.row_count('festival_lookups: visitor A can''t rewrite a lookup',
-  $sql$update public.festival_lookups set searches = 0$sql$, 0);
+select qa.denied('festival_lookups: visitor A can''t delete their own lookups to reset the caps',
+  $sql$delete from public.festival_lookups$sql$);
+select qa.denied('festival_lookups: visitor A can''t rewrite a lookup',
+  $sql$update public.festival_lookups set searches = 0$sql$);
 select qa.visitor('22222222-2222-4222-8222-222222222222');
 select qa.scalar_is('festival_lookups: visitor B never sees A''s lookup',
   $sql$select count(*) from public.festival_lookups where client_id = '11111111-1111-4111-8111-111111111111'$sql$, '0');

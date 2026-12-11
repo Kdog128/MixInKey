@@ -81,7 +81,18 @@ with expected(version, kind, name) as (
     ('20261210010000', 'table', 'recs_golden_runs'),
     ('20261210020000', 'column', 'taste_profiles.learned_overflow'),
     ('20261210020000', 'column', 'taste_profiles.learned_reset_at'),
-    ('20261210020000', 'function', 'recs_record_reaction(text,text,uuid,text,text[],uuid[],jsonb,jsonb,jsonb,timestamptz)')
+    ('20261210020000', 'function', 'recs_record_reaction(text,text,uuid,text,text[],uuid[],jsonb,jsonb,jsonb,timestamptz)'),
+    ('20261210030000', 'column', 'tracks_cache.isrc'),
+    ('20261210030000', 'column', 'tracks_cache.duration_ms'),
+    ('20261210030000', 'column', 'tracks_cache.energy'),
+    ('20261210030000', 'column', 'tracks_cache.danceability'),
+    ('20261210030000', 'column', 'tracks_cache.instrumental'),
+    ('20261210030000', 'column', 'tracks_cache.label'),
+    ('20261210030000', 'column', 'tracks_cache.deezer_id'),
+    ('20261210030000', 'column', 'tracks_cache.confidence'),
+    ('20261210030000', 'column', 'tracks_cache.sources'),
+    ('20261210030000', 'column', 'tracks_cache.canonical_id'),
+    ('20261210030000', 'column', 'tracks_cache.checked_at')
 )
 select
   e.version,

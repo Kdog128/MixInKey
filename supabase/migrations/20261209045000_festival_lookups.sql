@@ -62,3 +62,11 @@ begin
       using (client_id = public.mixinkey_client_id());
   end if;
 end $$;
+
+-- Data API grants: since Supabase's Oct 30, 2026 switch a new table gets none
+-- (20261210040000_data_api_grants.sql). The server reads and writes with the
+-- secret key; visitors may only read their own lookups (the policy above), so
+-- they get select and nothing else, also on a project that had the old defaults.
+grant select, insert, update, delete on table public.festival_lookups to service_role;
+grant select on table public.festival_lookups to anon, authenticated;
+revoke insert, update, delete, truncate on table public.festival_lookups from anon, authenticated;

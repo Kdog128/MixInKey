@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { briefHash, digLimits, digStatus, findCachedRun, utcDayStart } from "@/lib/dig/caps";
+import { deleteGig } from "@/lib/gigs/store";
 import { createMockSupabaseClient } from "@/lib/mock/db/client";
 import { resetMockDb } from "@/lib/mock/db/store";
 import type { Db } from "@/lib/dig/store";
@@ -92,5 +93,26 @@ describe("brief cache", () => {
     expect(await findCachedRun(db, "h", NOW)).toBeNull();
     vi.stubEnv("DIG_CACHE_TTL_HOURS", "0");
     expect(await findCachedRun(db, "h", NOW)).toBeNull();
+  });
+});
+
+describe("spend survives a deleted gig", () => {
+  it("deleting a gig doesn't give back the research it spent today, and stops its unfinished runs", async () => {
+    vi.stubEnv("DIG_DAILY_CAP_PER_VISITOR", "2");
+    const { data } = await db.from("gigs").insert({ client_id: A, name: "Throwaway" }).select("id").single();
+    const gigId = (data as { id: string }).id;
+    await db.from("research_runs").insert({ client_id: A, gig_id: gigId, searches: 3, status: "succeeded", created_at: "2026-12-09T20:00:00Z" });
+    await db.from("research_runs").insert({ client_id: A, gig_id: gigId, searches: 3, status: "running", lease_owner: "w1", created_at: "2026-12-09T21:00:00Z" });
+    expect(await digStatus(db, A, NOW)).toMatchObject({ paused: true, code: "cap_visitor" });
+
+    await deleteGig(db as unknown as Parameters<typeof deleteGig>[0], A, gigId);
+    expect(await digStatus(db, A, NOW)).toMatchObject({ paused: true, code: "cap_visitor", remaining: { visitor: 0 } });
+    const { data: runs } = await db.from("research_runs").select("gig_id, status, lease_owner").eq("client_id", A);
+    expect(runs).toEqual(
+      expect.arrayContaining([
+        { gig_id: null, status: "succeeded", lease_owner: null },
+        { gig_id: null, status: "cancelled", lease_owner: null },
+      ])
+    );
   });
 });
