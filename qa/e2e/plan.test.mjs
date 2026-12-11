@@ -282,7 +282,9 @@ test("Rekordbox import: a playlist from an XML file into the working set and int
     const set = await stored(page);
     assert.deepEqual(set.map((t) => t.name), [...picks.map((p) => p.name), "Unreleased Dubplate"]);
     assert.ok(set.slice(0, 3).every((t) => t.image && t.camelot_label === "8A" && t.bpm === 122), "matched: artwork from search, Rekordbox's BPM and key");
-    assert.equal(set[3].spotify_id, "rekordbox:4");
+    // Unmatched ids come from the file, not the collection's TrackID (which restarts at 1 in every collection; #113).
+    assert.match(set[3].spotify_id, /^rekordbox:[0-9a-z]+$/);
+    assert.notEqual(set[3].spotify_id, "rekordbox:4");
     assert.equal(set[3].camelot_label, "6A");
     await page.getByRole("button", { name: `Reorder ${picks[0].name}` }).waitFor();
 
