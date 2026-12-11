@@ -114,11 +114,18 @@ export function loadWaveform(source: WaveformSource): Promise<Uint8Array | null>
       });
       if (peaks) void store.set(source.id, peaks);
       return peaks;
-    })().then((peaks) => {
-      memory.set(source.id, peaks);
-      inFlight.delete(source.id);
-      return peaks;
-    });
+    })().then(
+      (peaks) => {
+        memory.set(source.id, peaks);
+        inFlight.delete(source.id);
+        return peaks;
+      },
+      // A failed read (a dropped connection mid-body) isn't remembered: the peek settles empty and the next ask retries.
+      () => {
+        inFlight.delete(source.id);
+        return null;
+      }
+    );
     inFlight.set(source.id, pending);
   }
   return pending;

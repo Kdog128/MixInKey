@@ -41,11 +41,19 @@ create index if not exists mashup_ideas_setlist_id_idx on public.mashup_ideas (s
 
 alter table public.mashup_ideas enable row level security;
 
-create policy mashup_ideas_visitor on public.mashup_ideas
-  for all to anon, authenticated
-  using (client_id = public.mixinkey_client_id())
-  with check (
-    client_id = public.mixinkey_client_id()
-    and (gig_id is null or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id()))
-    and (setlist_id is null or exists (select 1 from public.setlists s where s.id = setlist_id and s.client_id = public.mixinkey_client_id()))
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'mashup_ideas' and policyname = 'mashup_ideas_visitor'
+  ) then
+    create policy mashup_ideas_visitor on public.mashup_ideas
+      for all to anon, authenticated
+      using (client_id = public.mixinkey_client_id())
+      with check (
+        client_id = public.mixinkey_client_id()
+        and (gig_id is null or exists (select 1 from public.gigs g where g.id = gig_id and g.client_id = public.mixinkey_client_id()))
+        and (setlist_id is null or exists (select 1 from public.setlists s where s.id = setlist_id and s.client_id = public.mixinkey_client_id()))
+      );
+  end if;
+end $$;

@@ -13,6 +13,8 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+# Coding agents' git worktrees inside the repo
+.claude/worktrees/
 
 # Copied from node_modules/essentia.js at Next startup
 public/essentia/essentia-wasm.web.js
@@ -33,3 +35,6 @@ coverage/
 # Studio runtime assets copied at build time (the phases 10-18 track ignores these on main too)
 public/ort/
 public/studio/
+
+# Cache builder state (staged tracks, frontier, usage); see docs/CACHE_BUILDER.md
+scripts/cache-builder/.state/

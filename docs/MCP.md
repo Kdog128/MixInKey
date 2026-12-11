@@ -4,7 +4,7 @@ MixInKey's recommendation tools are available as an MCP server, so Claude apps a
 
 - **URL:** `https://mixinkey.vercel.app/api/mcp`. Locally it's `http://localhost:3000/api/mcp`.
 - **Transport:** Streamable HTTP, stateless. It serves MCP spec 2026-07-28 clients and 2025-era clients from the same endpoint. There's no SSE endpoint and no Redis.
-- **Auth:** `Authorization: Bearer <MCP_TOKEN>`. Every tool is read-only.
+- **Auth:** `Authorization: Bearer <MCP_TOKEN>`: one space, then the token and nothing after it. Any other `Authorization` header gets a 401. Every tool is read-only.
 - **Code:**
   - `app/api/mcp/route.ts`: auth and rate limits, using `mcp-handler` 2.x on MCP TypeScript SDK v2 (`@modelcontextprotocol/server`).
   - `lib/recs/mcp-server.ts`: the tools.

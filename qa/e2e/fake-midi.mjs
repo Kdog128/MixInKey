@@ -15,6 +15,7 @@ export async function installFakeMidi(context, { name = "DDJ-400" } = {}) {
       state: "connected",
       addEventListener: (type, fn) => type === "midimessage" && listeners.add(fn),
       removeEventListener: (_type, fn) => listeners.delete(fn),
+      close: async () => input,
     };
     const sent = [];
     const output = { id: "fake-output", name: portName, type: "output", send: (bytes) => sent.push([...bytes]) };

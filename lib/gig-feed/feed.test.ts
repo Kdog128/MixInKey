@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, buildGigFeed, zonedIso, type FeedSource } from "@/lib/gig-feed/feed";
+import { addDays, buildGigFeed, tracklistEditable, zonedIso, type FeedSource } from "@/lib/gig-feed/feed";
 
 const LA = "America/Los_Angeles";
 // 2026-12-09 13:30 in San Francisco.
@@ -84,6 +84,19 @@ describe("buildGigFeed", () => {
     expect(result).toMatchObject({ version: 1, title: "DJ KYN", ical_url: "https://x.test/feeds/t/gigs.ics", generated_at: NOW.toISOString() });
   });
 
+  it("orders gigs in different zones by when they really start, upcoming and past", () => {
+    const ny = source({ name: "New York 20:00", gig_date: "2026-12-11", start_time: "20:00", end_time: "23:00", timezone: "America/New_York" });
+    const la = source({ name: "Los Angeles 18:00", gig_date: "2026-12-11", start_time: "18:00", end_time: "21:00", timezone: LA });
+    // 20:00 in New York is 17:00 in Los Angeles: an hour before the LA set.
+    expect(feed([la, ny]).upcoming.map((g) => g.title)).toEqual(["New York 20:00", "Los Angeles 18:00"]);
+    const later = new Date("2026-12-12T12:00:00.000Z");
+    expect(feed([ny, la], later).past.map((g) => g.title)).toEqual(["Los Angeles 18:00", "New York 20:00"]);
+    // Hidden times still order correctly; undated gigs stay last.
+    const hidden = source({ name: "Hidden LA", gig_date: "2026-12-11", start_time: "18:00", end_time: "21:00", timezone: LA }, { show_times: false });
+    const undated = source({ name: "Undated", gig_date: null, start_time: null, end_time: null });
+    expect(feed([undated, hidden, ny]).upcoming.map((g) => g.title)).toEqual(["New York 20:00", "Hidden LA", "Undated"]);
+  });
+
   it("keeps last night's set upcoming until it ends, in the venue's zone", () => {
     const lastNight = source({ gig_date: "2026-12-08", start_time: "22:00", end_time: "02:00" });
     expect(feed([lastNight], new Date("2026-12-09T09:59:00Z")).upcoming).toHaveLength(1); // 01:59 in SF
@@ -132,5 +145,16 @@ describe("buildGigFeed", () => {
   it("keeps floating times for a gig without a time zone", () => {
     const [gig] = feed([source({ timezone: null })]).upcoming;
     expect(gig).toMatchObject({ starts_at: "2026-12-11T22:00:00", ends_at: "2026-12-12T02:00:00" });
+  });
+});
+
+describe("tracklistEditable", () => {
+  it("opens the tracklist link as soon as the show is over in its own zone, even the same day", () => {
+    // Ended at 13:00 in San Francisco; it's 13:30 there, still the same date.
+    const gig = { gig_date: "2026-12-09", start_time: "11:00", end_time: "13:00", timezone: LA, status: "prepped" };
+    expect(tracklistEditable(gig, NOW)).toBe(true);
+    expect(tracklistEditable({ ...gig, end_time: "15:00" }, NOW)).toBe(false);
+    expect(tracklistEditable({ ...gig, end_time: "15:00", status: "played" }, NOW)).toBe(true);
+    expect(tracklistEditable({ ...gig, gig_date: null, start_time: null, end_time: null }, NOW)).toBe(false);
   });
 });

@@ -13,6 +13,7 @@
  * `normalizeSetlistTrack`, `buildSetlistTrack`, `getSetlistTracks`,
  * `setSetlistTracks`, `addTrackToSetlist`, `removeTrackFromSetlist`,
  * `reorderSetlistTracks`, `clearSetlistTracks`, `formatSetDuration`,
+ * `setlistSavePayload`, `WorkingSet`, `applyBpmChange`, `PacingUndo`, `pacingUndoRows`,
  * `SetlistGig`, `SETLIST_GIG_KEY`, `parseSetlistGig`, `getSetlistGig`,
  * `setSetlistGig`.
  */
@@ -84,6 +85,19 @@ function readTracks(): SetlistTrack[] {
   }
 }
 
+/**
+ * The working set exactly as stored (for `useSyncExternalStore`, which needs
+ * a stable snapshot), or null when there's none or the browser blocks
+ * storage: a blocked read throws, and must never take a page down with it.
+ */
+export function readStoredSetlistRaw(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function writeTracks(tracks: SetlistTrack[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(tracks));
 }
@@ -100,6 +114,46 @@ export function setSetlistTracks(tracks: SetlistTrack[]): SetlistTrack[] {
   const normalized = withPositions(tracks);
   writeTracks(normalized);
   return normalized;
+}
+
+/** What `/api/setlists` stores for the set: positions from the order the planner shows, never the rows' own (an inserted row has 0, a reorder keeps old ones). */
+export function setlistSavePayload(tracks: SetlistTrack[]): { spotify_id: string; position: number }[] {
+  return tracks.map((t, index) => ({ spotify_id: t.spotify_id, position: index + 1 }));
+}
+
+/**
+ * The planner's working set as one generation: its rows, and a number that
+ * changes whenever rows are replaced, added, removed or reordered (a saved
+ * set loaded, New Set, an import, a planner link, a pacing fix, a drag in the
+ * list), but not when one row's BPM or key is edited in place. Anything
+ * worked out against an older generation (a late Energy Arc drag, the
+ * pacing undo) no longer applies, even if the new rows look the same.
+ */
+export interface WorkingSet {
+  rows: SetlistTrack[];
+  generation: number;
+}
+
+/**
+ * An Energy Arc BPM drag on row `index` of the generation the chart drew:
+ * the current rows with that row's new BPM (edits made in place since, like
+ * a background analysis, are kept), or null when the set has been replaced or
+ * reordered since and the index no longer points at the dragged row.
+ */
+export function applyBpmChange(set: WorkingSet, drag: { generation: number; index: number; bpm: number }): SetlistTrack[] | null {
+  if (drag.generation !== set.generation || !set.rows[drag.index]) return null;
+  return set.rows.map((track, i) => (i === drag.index ? { ...track, bpm: Math.max(1, Math.round(drag.bpm)), original_bpm: track.original_bpm ?? track.bpm } : track));
+}
+
+/** The last pacing fix: the set before it, and the generation the fix produced. */
+export interface PacingUndo {
+  before: SetlistTrack[];
+  generation: number;
+}
+
+/** The rows "Undo the last pacing fix" restores, or null once the working set has moved on from the generation the fix produced. */
+export function pacingUndoRows(undo: PacingUndo | null, generation: number): SetlistTrack[] | null {
+  return undo && undo.generation === generation ? undo.before : null;
 }
 
 /**

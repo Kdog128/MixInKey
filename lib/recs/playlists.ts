@@ -211,7 +211,8 @@ export async function scanOwnPlaylists(userToken: string): Promise<ScannedPlayli
     return Array.isArray(list) ? [{ id: p.id, source: "own" as const, name: p.name, tracks: spotifyTracks(list) }] : [];
   });
 
-  ownMemo.set(memoKey, { playlists, expires: Date.now() + OWN_MEMO_MS });
+  // A read that failed may work next time, so only a complete scan is remembered.
+  if (playlists.length === picked.length) ownMemo.set(memoKey, { playlists, expires: Date.now() + OWN_MEMO_MS });
   return playlists;
 }
 

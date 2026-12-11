@@ -89,3 +89,22 @@ describe("cachedScan", () => {
     expect(upserts).toHaveLength(0);
   });
 });
+
+describe("concurrent misses", () => {
+  it("share one computation per key", async () => {
+    const pending: ((value: string[]) => void)[] = [];
+    const compute = vi.fn(() => new Promise<string[]>((resolve) => pending.push(resolve)));
+    const both = Promise.all([cachedScan("playlist_search", "spotify", "k", TTL, compute), cachedScan("playlist_search", "spotify", "k", TTL, compute)]);
+    await vi.waitFor(() => expect(compute).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const resolve of pending) resolve(["a"]);
+    expect(await both).toEqual([["a"], ["a"]]);
+    expect(compute).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed computation isn't shared with the next call", async () => {
+    const compute = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(["b"]);
+    expect(await cachedScan("playlist_search", "spotify", "k", TTL, compute)).toBeNull();
+    expect(await cachedScan("playlist_search", "spotify", "k", TTL, compute)).toEqual(["b"]);
+  });
+});

@@ -4,15 +4,17 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { Tooltip } from "@base-ui/react/tooltip";
 import { ChevronLeft, ChevronRight, ChevronsUpDown, Music } from "lucide-react";
 import { ArcNodeCard } from "@/components/energy-arc/arc-node-card";
-import { TONE_COLORS, lineColors, type ArcLineMode } from "@/lib/arc-colors";
+import { lineColors, nodeRing, type ArcLineMode } from "@/lib/arc-colors";
 import {
   arcSlotWidth,
   bezierPath,
   bpmFromY,
   bpmTicks,
   computeYAxisRange,
+  focusTarget,
   nodeX,
   scrollToReveal,
+  stepFocus,
   yAt,
 } from "@/lib/energy-arc";
 import { mixBadge } from "@/lib/mix-badges";
@@ -104,6 +106,8 @@ export function ArcChart({ tracks, height, lineMode, onBpmChange }: ArcChartProp
       }),
     [displayTracks, slot, axis, height]
   );
+  // Tracks without a BPM get no node, so keyboard focus moves among the drawn ones.
+  const drawn = useMemo(() => points.flatMap((point) => (point.y != null ? [point.index] : [])), [points]);
 
   const colors = useMemo(() => lineColors(displayTracks.map((t) => t.bpm), lineMode), [displayTracks, lineMode]);
 
@@ -217,8 +221,7 @@ export function ArcChart({ tracks, height, lineMode, onBpmChange }: ArcChartProp
     setDrag(null);
   }
 
-  function focusNode(index: number) {
-    const target = Math.max(0, Math.min(tracks.length - 1, index));
+  function focusNode(target: number) {
     setFocusIndex(target);
     nodeRefs.current[target]?.focus({ preventScroll: true });
     reveal(target, true);
@@ -237,12 +240,12 @@ export function ArcChart({ tracks, height, lineMode, onBpmChange }: ArcChartProp
       case "ArrowLeft":
       case "ArrowRight":
         event.preventDefault();
-        focusNode(index + (event.key === "ArrowRight" ? 1 : -1));
+        focusNode(stepFocus(drawn, index, event.key === "ArrowRight" ? 1 : -1));
         return;
       case "Home":
       case "End":
         event.preventDefault();
-        focusNode(event.key === "Home" ? 0 : tracks.length - 1);
+        if (drawn.length > 0) focusNode(event.key === "Home" ? drawn[0] : drawn[drawn.length - 1]);
         return;
       case "Escape":
         setPinnedIndex(null);
@@ -260,7 +263,7 @@ export function ArcChart({ tracks, height, lineMode, onBpmChange }: ArcChartProp
     return () => document.removeEventListener("pointerdown", close);
   }, [pinnedIndex]);
 
-  const safeFocus = Math.min(focusIndex, Math.max(0, tracks.length - 1));
+  const safeFocus = focusTarget(drawn, focusIndex);
   const activeIndex = drag?.index ?? hoverIndex ?? pinnedIndex;
   const active = activeIndex != null ? points[activeIndex] : null;
   const canLeft = scroll.left > 1;
@@ -354,7 +357,7 @@ export function ArcChart({ tracks, height, lineMode, onBpmChange }: ArcChartProp
             if (y == null) return null;
             const isActive = activeIndex === index;
             const isDragging = drag?.index === index;
-            const ring = badge ? TONE_COLORS[badge.tone] : "rgba(255,255,255,0.22)";
+            const { ring, glow } = nodeRing(badge?.tone ?? null);
             return (
               <button
                 key={track.spotify_id}
@@ -392,7 +395,7 @@ export function ArcChart({ tracks, height, lineMode, onBpmChange }: ArcChartProp
                     boxShadow: [
                       `0 0 0 2px ${ring}`,
                       isActive || isDragging ? `0 0 0 5px rgba(168,85,247,${isDragging ? 0.75 : 0.45})` : null,
-                      `0 0 ${isDragging ? 18 : 10}px ${ring}66`,
+                      `0 0 ${isDragging ? 18 : 10}px ${glow}`,
                     ]
                       .filter(Boolean)
                       .join(", "),

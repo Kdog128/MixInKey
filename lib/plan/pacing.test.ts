@@ -80,6 +80,39 @@ describe("BPM fatigue", () => {
     expect(kinds(broken)).not.toContain("bpm");
   });
 
+  it("live (trailing): a long run that ends at the last track is reported even where it overlaps an earlier one", () => {
+    // 120–124 for 30+ min, then 124–128 for 30+ min ending now: the second run overlaps the first at the 124s.
+    const played = [120, 122, 124, 124, 124, 124, 126, 128, 128, 126, 128].map((bpm, i) => t(`p${i}`, bpm, "8A"));
+    const window = { ...DEFAULT_THRESHOLDS, keyMinutes: 999, setMinutes: 999 };
+    const last = played.length - 1;
+    expect(pacingAlerts(played, { thresholds: window }).some((a) => a.kind === "bpm" && a.to === last)).toBe(false);
+    const live = pacingAlerts(played, { thresholds: window, trailing: true }).filter((a) => a.kind === "bpm" && a.to === last);
+    expect(live).toHaveLength(1);
+    expect(live[0].from).toBeLessThan(last - 3);
+  });
+
+  it("live (trailing): the run ending at the last track is the longest one, not the forward scan's shorter tail", () => {
+    // 120s then 124s (one forward run), then 126–128 to the end: the forward scan's last run starts at the 126s,
+    // but the longest run ending now reaches back into the 124s.
+    const played = [120, 120, 120, 120, 120, 124, 124, 124, 124, 126, 128, 128, 126, 128, 128].map((bpm, i) => t(`p${i}`, bpm, "8A"));
+    const window = { ...DEFAULT_THRESHOLDS, keyMinutes: 999, setMinutes: 999 };
+    const last = played.length - 1;
+    const forward = pacingAlerts(played, { thresholds: window }).find((a) => a.kind === "bpm" && a.to === last);
+    expect(forward?.from).toBe(9);
+    const live = pacingAlerts(played, { thresholds: window, trailing: true }).filter((a) => a.kind === "bpm" && a.to === last);
+    expect(live).toHaveLength(1);
+    expect(live[0].from).toBe(5);
+  });
+
+  it("a suggested tempo change actually breaks the run (the same span limit detection uses)", () => {
+    const flat = Array.from({ length: 6 }, (_, i) => t(`f${i}`, 120, "8A"));
+    const [alert] = pacingAlerts(flat).filter((a) => a.kind === "bpm");
+    // ±2 BPM means a 4 BPM span: 123 would still sit inside it, 125 wouldn't.
+    expect(alert.contrast?.({ bpm: 123, camelot: "8A" })).toBe(false);
+    expect(alert.contrast?.({ bpm: 125, camelot: "8A" })).toBe(true);
+    expect(alert.contrast?.({ bpm: 115, camelot: "8A" })).toBe(true);
+  });
+
   it("a wider window catches more", () => {
     expect(kinds(SET.slice(0, 4).concat(SET.slice(9)), { thresholds: { ...DEFAULT_THRESHOLDS, bpmWindow: 2, bpmMinutes: 20 } })).toContain("bpm");
   });
@@ -140,6 +173,8 @@ describe("time awareness", () => {
   it("handles a slot past midnight and no gig times at all", () => {
     expect(pacingAlerts(SET, { gig: { start_time: "23:30", end_time: "01:30", peak_time: null } }).find((a) => a.id === "time-end")).toBeUndefined();
     expect(pacingAlerts(SET, { gig: { start_time: "23:30", end_time: "00:30", peak_time: null } }).find((a) => a.id === "time-end")?.title).toBe("6 min over");
+    // One track can already overrun a short slot: the panel shows it for a one-track set too.
+    expect(pacingAlerts([t("Long mix", 124, "8A", 75)], { gig: { start_time: "22:00", end_time: "23:00", peak_time: null } }).find((a) => a.id === "time-end")).toBeDefined();
     expect(kinds(SET, { gig: { start_time: null, end_time: "02:00", peak_time: "00:30" } })).not.toContain("time");
     expect(kinds(SET)).not.toContain("time");
   });

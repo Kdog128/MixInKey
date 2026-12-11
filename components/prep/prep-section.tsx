@@ -19,25 +19,30 @@ import { performHref } from "@/lib/perform-pick";
 import { plannerHref } from "@/lib/planner-link";
 import type { HardTransition, PrepItem, PrepItemId } from "@/lib/prep/checklist";
 import type { PrepTrack } from "@/lib/prep/model";
-import { REKORDBOX_ID_PREFIX } from "@/lib/rekordbox/enrich";
+import { saveConfirmedReading } from "@/lib/prep/reading";
 import type { RmxMoment } from "@/lib/rmx/moments";
 import { ACCENT_BUTTON_CLASS, COHESIVE_INNER_CARD_CLASS, PAGE_SECTION_CARD_CLASS, cohesiveCardStyle, cohesiveSurfaceStyle } from "@/lib/ui-surfaces";
 import { cn } from "@/lib/utils";
 
 const PROMOTE_FROM = new Set<Gig["status"]>(["digging", "planned"]);
 
-/** Saves a reading the DJ confirmed: the track cache (so the set and every later lookup get it) and the pool row. */
-async function saveReading(gigId: string, track: PrepTrack, result: FileAnalysis) {
-  if (track.spotify_id && !track.spotify_id.startsWith(REKORDBOX_ID_PREFIX)) {
-    const res = await fetch("/api/tracks/essentia", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ spotify_id: track.spotify_id, artist: track.artist, title: track.title, artwork_url: track.artwork_url, bpm: result.bpm, musical_key: result.key }),
-    });
-    if (!res.ok) throw new Error("Couldn't save the reading.");
-  }
-  if (track.poolRowId) await saveTrackReading(gigId, track.poolRowId, { bpm: result.bpm, musical_key: result.key });
-}
+/** Saves a reading the DJ confirmed: the track cache (so the set and every later lookup get it) and the pool row; fails when neither exists. */
+const saveReading = (gigId: string, track: PrepTrack, result: FileAnalysis) =>
+  saveConfirmedReading(
+    track,
+    { bpm: result.bpm, musical_key: result.key },
+    {
+      cache: async (t, reading) => {
+        const res = await fetch("/api/tracks/essentia", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ spotify_id: t.spotify_id, artist: t.artist, title: t.title, artwork_url: t.artwork_url, ...reading }),
+        });
+        if (!res.ok) throw new Error("Couldn't save the reading.");
+      },
+      poolRow: async (rowId, reading) => void (await saveTrackReading(gigId, rowId, reading)),
+    }
+  );
 
 /**
  * The gig page's Prep stage: the four-item checklist (every track owned, no
@@ -83,8 +88,8 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
   }, [checklist.complete, prep.loading, gig.status, onSave]);
 
   async function acknowledge(key: string, on: boolean) {
-    const next = on ? [...new Set([...gig.prep.acknowledged, key])] : gig.prep.acknowledged.filter((k) => k !== key);
-    await onSave({ prep: { acknowledged: next } }).catch((err: unknown) =>
+    // A delta, not the whole list: a second click before the first save returns would otherwise drop the first.
+    await onSave({ prep: on ? { acknowledge: [key] } : { unacknowledge: [key] } }).catch((err: unknown) =>
       toast({ title: "Couldn't save that", description: err instanceof Error ? err.message : undefined, variant: "destructive" })
     );
   }
@@ -128,7 +133,9 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
             Prep
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {subject.kind === "set" && set
+            {prep.setError && set
+              ? `The set “${set.name}” didn't load, so there's nothing to check yet.`
+              : subject.kind === "set" && set
               ? `Checking the set “${set.name}”, ${subject.tracks.length} tracks.`
               : subject.tracks.length > 0
                 ? `Checking the pool, ${subject.tracks.length} tracks. Link a set and Prep checks that instead.`
@@ -146,10 +153,13 @@ export function PrepSection({ gig, pool, onSave, onDigChanged }: { gig: Gig; poo
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3" role="status">
           <Check className="size-4 flex-shrink-0 text-emerald-300" />
           <p className="min-w-0 flex-1 text-sm text-emerald-200">Prepped. Every track owned, analysed and exported.</p>
-          <Link href={performHref({ kind: "gig", id: gig.id })} className={ACCENT_BUTTON_CLASS}>
-            Perform this set
-            <ArrowRight className="size-4" />
-          </Link>
+          {/* Perform mode plays a linked set; a pool-only gig has none to open yet. */}
+          {set && (
+            <Link href={performHref({ kind: "gig", id: gig.id })} className={ACCENT_BUTTON_CLASS}>
+              Perform this set
+              <ArrowRight className="size-4" />
+            </Link>
+          )}
         </div>
       )}
 

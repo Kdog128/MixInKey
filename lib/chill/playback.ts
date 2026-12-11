@@ -71,7 +71,9 @@ export class PreviewPlayback implements PlaybackEngine {
   private readonly listeners = new Set<() => void>();
   private url: string | null = null;
   private loadId = 0;
-  private fading = false;
+  /** The fade out under way (AudioContext times), and the gain the next one starts from. */
+  private fading: { from: number; at: number; until: number } | null = null;
+  private level = 1;
 
   constructor() {
     const ctx = audioContext();
@@ -93,13 +95,24 @@ export class PreviewPlayback implements PlaybackEngine {
   /** Starts the fade out once the last `FADE_S` seconds begin (timeupdate fires ~4 times a second). */
   private readonly fadeOut = () => {
     const { currentTime, duration } = this.element;
-    if (this.fading || !Number.isFinite(duration) || duration - currentTime > FADE_S) return;
-    this.fading = true;
-    const now = audioContext().currentTime;
-    this.gain.gain.cancelScheduledValues(now);
-    this.gain.gain.setValueAtTime(1, now);
-    this.gain.gain.linearRampToValueAtTime(0, now + Math.max(0.05, duration - currentTime));
+    if (this.fading || this.element.paused || !Number.isFinite(duration) || duration - currentTime > FADE_S) return;
+    const at = audioContext().currentTime;
+    this.fading = { from: this.level, at, until: at + Math.max(0.05, duration - currentTime) };
+    this.gain.gain.cancelScheduledValues(at);
+    this.gain.gain.setValueAtTime(this.level, at);
+    this.gain.gain.linearRampToValueAtTime(0, this.fading.until);
   };
+
+  /** Stops a fade out where it got to: its clock (the AudioContext's) would run on while the element is paused. */
+  private holdFadeOut() {
+    if (!this.fading) return;
+    const { from, at, until } = this.fading;
+    const now = audioContext().currentTime;
+    this.level = from * Math.min(1, Math.max(0, (until - now) / (until - at)));
+    this.gain.gain.cancelScheduledValues(now);
+    this.gain.gain.setValueAtTime(this.level, now);
+    this.fading = null;
+  }
 
   private load(track: PlaybackTrack): Promise<ArrayBuffer | null> {
     let pending = this.bytes.get(track.id);
@@ -124,7 +137,8 @@ export class PreviewPlayback implements PlaybackEngine {
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(new Blob([bytes]));
     this.element.src = this.url;
-    this.fading = false;
+    this.fading = null;
+    this.level = 1;
     const now = audioContext().currentTime;
     this.gain.gain.cancelScheduledValues(now);
     this.gain.gain.setValueAtTime(0, now);
@@ -144,10 +158,15 @@ export class PreviewPlayback implements PlaybackEngine {
 
   pause() {
     this.element.pause();
+    this.holdFadeOut();
   }
 
-  resume(): Promise<PlaybackStatus> {
-    return this.element.src ? this.start() : Promise.resolve("idle");
+  async resume(): Promise<PlaybackStatus> {
+    if (!this.element.src) return "idle";
+    const status = await this.start();
+    // Paused in the last seconds: the rest of the fade out starts again now.
+    this.fadeOut();
+    return status;
   }
 
   position() {

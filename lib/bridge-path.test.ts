@@ -1,7 +1,6 @@
 /**
  * Tests for the bridge-track path finder (`lib/bridge-path.ts`, owned by the
- * recs agent). Tests only: these pin today's behaviour, including two quirks
- * noted below, without changing the module.
+ * recs agent), including two quirks noted below.
  */
 import { describe, expect, it } from "vitest";
 import { parseMusicalKeyString } from "@/lib/camelot";
@@ -80,6 +79,33 @@ describe("findBridgePath", () => {
     const result = findBridgePath(nodes, "start", "end");
     expect(result).toMatchObject({ complete: true, bpmTolerance: 0.06 });
     expect(ids(result?.nodes)).toEqual(["start", "bridge", "end"]);
+  });
+
+  it("among equally short paths, takes the one in the ends' style", () => {
+    // From the cache builder's panel: an amapiano pair bridged through whichever house tracks came first.
+    const styled = (id: string, camelot: string, genres: string[]): BridgeGraphNode => ({ ...node(id, camelot, 117), artist: `Artist ${id}`, genres });
+    const nodes = [
+      styled("water", "2A", ["amapiano"]),
+      styled("end", "4A", ["amapiano", "afro house"]),
+      styled("house-first", "3A", ["deep house"]), // listed first: today's pick
+      styled("amapiano", "3A", ["amapiano"]),
+    ];
+    expect(ids(findBridgePath(nodes, "water", "end")?.nodes)).toEqual(["water", "amapiano", "end"]);
+    // A shared artist with an end counts too.
+    const byEndArtist = [...nodes.slice(0, 3), { ...styled("same-artist", "3A", []), artist: "Artist end" }];
+    expect(ids(findBridgePath(byEndArtist, "water", "end")?.nodes)).toEqual(["water", "same-artist", "end"]);
+  });
+
+  it("with no style to go on, takes the smoother key moves, and never a longer path", () => {
+    const nodes = [
+      node("start", "8A", 124),
+      node("end", "8B", 124),
+      node("diagonal", "9B", 124), // 8A → 9B → 8B: adjacent, then energy drop
+      node("same", "8A", 124), // 8A → 8A → 8B: perfect, then relative
+    ];
+    expect(ids(findBridgePath(nodes, "start", "end")?.nodes)).toEqual(["start", "end"]);
+    const twoSteps = [node("start", "8A", 124), node("end", "10A", 124), node("cross", "9B", 124), node("straight", "9A", 124)];
+    expect(ids(findBridgePath(twoSteps, "start", "end")?.nodes)).toEqual(["start", "straight", "end"]);
   });
 
   it("ramps the tempo through bridge tracks when the gap is too wide for one mix", () => {

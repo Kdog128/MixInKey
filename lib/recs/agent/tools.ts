@@ -23,6 +23,10 @@ export interface LedgerTrack {
   artist: string;
   image: string | null;
   album: string | null;
+  /** Spotify's 0–100, when the tool saw it: the popularity slider scores by it. */
+  popularity?: number;
+  /** Spotify's release date, when the tool saw it: "New this week" goes by it. */
+  release_date?: string | null;
 }
 
 /** What the tools returned during one run. */
@@ -31,7 +35,14 @@ export class ToolLedger {
   readonly analyses = new Map<string, { bpm: number; camelot: CamelotKey }>();
 
   noteTrack(track: LedgerTrack): void {
-    this.tracks.set(track.spotify_id, track);
+    // A tool that didn't see the album, popularity or release date keeps what an earlier one did.
+    const known = this.tracks.get(track.spotify_id);
+    this.tracks.set(track.spotify_id, {
+      ...track,
+      album: track.album ?? known?.album ?? null,
+      popularity: track.popularity ?? known?.popularity,
+      release_date: track.release_date ?? known?.release_date,
+    });
   }
 
   noteAnalysis(spotifyId: string, analysis: TrackAnalysis): void {
@@ -126,6 +137,13 @@ function compatibility(fromKey: CamelotKey, fromBpm: number, key: CamelotKey, te
   };
 }
 
+/** A track's BPM and key: the cached values, with whatever the cache lacks filled in by a lookup. */
+export async function completeAnalysis(providers: RecsProviders, spotifyId: string, cached?: TrackAnalysis): Promise<TrackAnalysis> {
+  if (cached?.camelot && cached.bpm != null) return cached;
+  const found = await providers.lookupAnalysis(spotifyId);
+  return { bpm: cached?.bpm ?? found.bpm, camelot: cached?.camelot ?? found.camelot };
+}
+
 function parseKey(value: string): CamelotKey {
   const key = parseMusicalKeyString(value);
   if (!key) throw new Error(`Unrecognised key "${value}"`);
@@ -147,7 +165,8 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
         results: tracks.map((query, i) => {
           const track = found[i];
           if (!track) return { query, found: false };
-          ledger.noteTrack({ spotify_id: track.id, name: track.name, artist: track.artist, image: track.image, album: track.album });
+          const { id, name, artist, image, album, popularity, release_date } = track;
+          ledger.noteTrack({ spotify_id: id, name, artist, image, album, popularity, release_date });
           return {
             query,
             found: true,
@@ -166,12 +185,7 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
     async get_bpm_key({ spotify_ids }: Input<"get_bpm_key">) {
       const ids = [...new Set(spotify_ids)];
       const cached = await providers.cachedAnalysis(ids);
-      const analyses = await Promise.all(
-        ids.map(async (id) => {
-          const hit = cached.get(id);
-          return hit?.camelot && hit.bpm != null ? hit : providers.lookupAnalysis(id);
-        })
-      );
+      const analyses = await Promise.all(ids.map((id) => completeAnalysis(providers, id, cached.get(id))));
       return {
         results: ids.map((id, i) => {
           ledger.noteAnalysis(id, analyses[i]);
@@ -205,7 +219,8 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
       const ranked = rankCooccurrence(playlists, [{ title, artist }]).slice(0, limit);
       for (const t of ranked) {
         if (t.spotify) {
-          ledger.noteTrack({ spotify_id: t.spotify.id, name: t.spotify.name, artist: t.spotify.artist, image: t.spotify.image, album: t.spotify.album });
+          const { id, name, artist, image, album, popularity, release_date } = t.spotify;
+          ledger.noteTrack({ spotify_id: id, name, artist, image, album, popularity, release_date });
         }
       }
       return {
@@ -253,7 +268,8 @@ export function createTools(providers: RecsProviders, { ledger = new ToolLedger(
 
     async cache_pool({ camelot, bpm, limit = 8, exclude_spotify_ids = [] }: Input<"cache_pool">) {
       const key = parseKey(camelot);
-      const rows = await providers.cachePool();
+      // Off-tempo rows out first: ranked with the rest, a close key at the wrong BPM can fill the limit.
+      const rows = (await providers.cachePool()).filter((row) => row.bpm != null && bpmGap(bpm, row.bpm) <= MAX_BPM_GAP);
       const ranked = rankNextTracksFromCacheRows(
         { spotify_id: "", camelot: key.label, bpm },
         key,

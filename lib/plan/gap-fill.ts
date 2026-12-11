@@ -60,9 +60,10 @@ export function bridgeCandidates<T extends MixBadgeTrack & { spotify_id?: string
     .flatMap(({ track, source }) => {
       const id = track.spotify_id ?? "";
       if (!id || seen.has(id)) return [];
-      seen.add(id);
       const [into, out] = [mixBadge(from, track), mixBadge(track, to)];
       if (!into || !out || isRoughTransition(from, track) || isRoughTransition(track, to)) return [];
+      // Only a usable copy claims the id: a pool copy without BPM/key mustn't hide the recs engine's complete one.
+      seen.add(id);
       return [{ track, source, into, out, cost: transitionCost(from, track) + transitionCost(track, to) }];
     })
     .sort((a, b) => SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source] || a.cost - b.cost)

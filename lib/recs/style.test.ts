@@ -39,6 +39,24 @@ describe("styleMatch", () => {
     expect(styleMatch(PROFILE, { artist: "Absolutely", genres: [] }).score).toBe(1);
   });
 
+  it("keeps garage rock out of the UK garage lane", () => {
+    const ukg = { ...PROFILE, genres: ["uk garage", "2 step"] };
+    expect(styleMatch(ukg, { artist: "X", genres: ["garage rock"] }).score).toBe(0);
+    expect(styleMatch(ukg, { artist: "X", genres: ["Garage-Punk"] }).score).toBe(0);
+    expect(styleMatch(ukg, { artist: "X", genres: ["speed garage"] })).toMatchObject({ score: 0.45, label: "garage" });
+  });
+
+  it("credits the strongest similar-artist match, whichever seed artist it came from", () => {
+    const profile = {
+      ...PROFILE,
+      similar: [
+        { name: "Dom Dolla", match: 0.1, seed: "Absolutely" },
+        { name: "Dom Dolla", match: 0.9, seed: "John Summit" },
+      ],
+    };
+    expect(styleMatch(profile, { artist: "Dom Dolla", genres: [] })).toMatchObject({ score: 0.95, label: "close to John Summit" });
+  });
+
   it("has no evidence for an untagged unknown", () => {
     expect(styleMatch(PROFILE, { artist: "Unknown Producer", genres: [] }).score).toBe(0);
   });

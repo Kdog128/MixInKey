@@ -6,7 +6,8 @@
  * recommendations keep three compatible tracks queued, and the session is
  * logged with `mode: "chill"` (read back through the API). Also a reload
  * coming back to it, Exit/Resume, End, the phone layout, and a guest
- * request from a phone joining the queue at its best slot. `pnpm test:e2e`
+ * request from a phone joining the queue at its best slot, also after
+ * Chill mode is started again (requests reopen on the new session's link). `pnpm test:e2e`
  * starts the app in mock mode (or uses BASE_URL).
  */
 import assert from "node:assert/strict";
@@ -114,6 +115,15 @@ test("plays the set's previews through the visualizer, moves on by itself, plays
     await page.keyboard.press("Space");
     await playing(page);
 
+    // Space on a button reached with Tab presses it: Tab from Pause to Skip, Space skips and the music plays on.
+    const skipped = await nowTitle(page);
+    await mode.getByRole("button", { name: "Pause" }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Skip");
+    await page.keyboard.press("Space");
+    await page.waitForFunction((t) => document.querySelector("[data-testid=chill-now-title]")?.textContent !== t, skipped);
+    await playing(page);
+
     // The log: a chill session, the auto advance, the off-plan pick and the rolling picks.
     await page.locator("[data-testid=log-status][data-log=saved]").waitFor();
     const { session, events } = await readSession(await chillSession(page), clientId);
@@ -144,6 +154,39 @@ test("plays the set's previews through the visualizer, moves on by itself, plays
     await again.getByRole("button", { name: "Tap again to end" }).click();
     await again.getByText("That’s the party").waitFor();
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("mixinkey:chill-live:"))), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("Chill mode waits when the queue runs out, then plays the next track queued by itself", async () => {
+  const { context, page, errors } = await open("queue-end");
+  try {
+    const mode = await startChill(page);
+    await playing(page);
+    // No rolling picks: skip to the set's last track and let it finish.
+    await mode.getByRole("switch", { name: "Rolling recommendations", checked: true }).click();
+    await mode.getByRole("switch", { name: "Rolling recommendations", checked: false }).waitFor();
+    for (let i = 0; i < 7; i++) {
+      const before = await nowTitle(page);
+      await mode.getByRole("button", { name: "Skip" }).click();
+      await page.waitForFunction((t) => document.querySelector("[data-testid=chill-now-title]")?.textContent !== t, before);
+    }
+    assert.equal(await nowTitle(page), "Speed Trap");
+    await playing(page);
+    await nearEnd(page);
+
+    // Nothing queued: it says so, with no Pause, and stays on the last track.
+    await page.locator("[data-testid=chill-now-playing][data-status=ended]").waitFor({ timeout: 20_000 });
+    await mode.getByText("Queue empty · the next track queued plays").waitFor();
+    assert.equal(await mode.getByRole("button", { name: "Play", exact: true }).isDisabled(), true);
+    assert.equal(await nowTitle(page), "Speed Trap");
+
+    // Rolling back on queues compatible tracks, and the first one starts by itself.
+    await mode.getByRole("switch", { name: "Rolling recommendations", checked: false }).click();
+    await page.waitForFunction(() => document.querySelector("[data-testid=chill-now-title]")?.textContent !== "Speed Trap", null, { timeout: 20_000 });
+    await playing(page);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -230,6 +273,47 @@ test("Chill mode takes a guest request: previews play and move on, fits roll, a 
     assert.equal(accepted.payload.score, score);
     assert.equal(accepted.payload.guest, "Ana");
     await guest.page.getByTestId("guest-mine").getByRole("listitem").filter({ hasText: "Garage Gospel" }).getByText("In the set").waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await guest.context.close();
+    await context.close();
+  }
+});
+
+test("Chill mode started again after End: requests reopen on a new link for the new session, and a guest's request through it reaches the DJ", async () => {
+  const { context, page, errors } = await open("request-restart");
+  const guest = await openPage(browser, { baseURL: BASE_URL, viewport: "mobile", clientId: clientIdFor(`e2e-chill-mode:guest-restart:${RUN}`) });
+  try {
+    let mode = await startChill(page);
+    await playing(page);
+    await page.locator("[data-testid=log-status][data-log=saved]").waitFor();
+    await mode.getByRole("button", { name: "Open requests" }).click();
+    const first = await mode.getByTestId("request-url").textContent();
+    const firstSession = await chillSession(page);
+
+    // End the party, then start Chill mode again from the launcher: a new session.
+    await mode.getByRole("button", { name: "End" }).click();
+    await mode.getByRole("button", { name: "Tap again to end" }).click();
+    await mode.getByRole("button", { name: "Back to the launcher" }).click();
+    await page.getByRole("button", { name: "Start Chill mode" }).click();
+    mode = page.getByRole("dialog", { name: "Chill mode: UKG Peak Hour" });
+    await playing(page);
+    assert.notEqual(await chillSession(page), firstSession);
+
+    // Once the new session is on the server, the QR shows a new link (the old one belongs to the ended party).
+    await page.waitForFunction((old) => {
+      const url = document.querySelector("[data-testid=request-url]")?.textContent;
+      return url && url !== old;
+    }, first, { timeout: 20_000 });
+    const url = new URL(await mode.getByTestId("request-url").textContent());
+    assert.equal(await mode.getByTestId("request-qr").locator("[data-qr]").getAttribute("data-qr"), url.href);
+
+    await guest.page.goto(url.pathname);
+    await guest.page.getByTestId("guest-search").fill("garage gospel");
+    await guest.page.getByTestId("guest-results").getByRole("button").filter({ hasText: "Garage Gospel" }).first().click();
+    await guest.page.getByRole("button", { name: "Send request" }).click();
+    await guest.page.getByTestId("guest-sent").getByText("Sent to the DJ").waitFor();
+    await mode.getByTestId("guest-request").filter({ hasText: "Garage Gospel" }).waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await guest.context.close();
