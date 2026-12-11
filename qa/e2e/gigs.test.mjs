@@ -146,3 +146,59 @@ test("an unknown gig id shows 'Gig not found'", async () => {
     await context.close();
   }
 });
+
+test("saved sets that fail to load say so, with Try again, instead of 'No saved sets yet'", async () => {
+  const key = `set-load:${Date.now()}`;
+  const { context, page } = await open("desktop", key);
+  try {
+    const created = await fetch(`${BASE_URL}/api/gigs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-client-id": clientIdFor(`e2e-gigs:${key}`) },
+      body: JSON.stringify({ name: "Set Load", gig_date: "2026-12-21" }),
+    });
+    assert.equal(created.status, 201);
+    const { gig } = await created.json();
+
+    const setlists = (url) => new URL(url).pathname === "/api/setlists";
+    await page.route(setlists, (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Database unavailable." }) }));
+    await page.goto(`/gigs/${gig.id}/plan`); // the Set card is on the Plan tab
+    const setCard = page.getByRole("region", { name: "Set", exact: true });
+    await setCard.getByRole("alert").getByText("Couldn't load your saved sets.").waitFor();
+    assert.equal(await setCard.getByText("No saved sets yet").count(), 0);
+
+    await page.unroute(setlists);
+    await setCard.getByRole("button", { name: "Try again" }).click();
+    await setCard.getByRole("combobox").selectOption({ label: "Friday Warm-up — Deep & Afro · 6 tracks" });
+    await setCard.getByRole("button", { name: "Link set" }).click();
+    await setCard.getByText("Friday Warm-up — Deep & Afro", { exact: true }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+test("a gig with two linked sets: each row's Perform this set opens that set", async () => {
+  const key = `two-sets:${Date.now()}`;
+  const clientId = clientIdFor(`e2e-gigs:${key}`);
+  const api = (path, init = {}) => fetch(`${BASE_URL}${path}`, { ...init, headers: { "Content-Type": "application/json", "x-client-id": clientId } });
+  const { gig } = await (await api("/api/gigs", { method: "POST", body: JSON.stringify({ name: "Two Sets", gig_date: "2026-12-22" }) })).json();
+  const { setlists } = await (await api("/api/setlists")).json();
+  const names = ["Friday Warm-up — Deep & Afro", "UKG Peak Hour"];
+  // The page only offers linking while a gig has no set; a second one comes from the API.
+  for (const name of names) {
+    const res = await api(`/api/gigs/${gig.id}`, { method: "PATCH", body: JSON.stringify({ link_set_id: setlists.find((s) => s.name === name).id }) });
+    assert.equal(res.status, 200);
+  }
+
+  const { context, page } = await open("desktop", key);
+  try {
+    for (const name of names) {
+      await page.goto(`/gigs/${gig.id}/plan`);
+      const row = page.getByRole("region", { name: "Set", exact: true }).getByRole("listitem").filter({ hasText: name });
+      await row.getByRole("link", { name: "Perform this set" }).click();
+      await page.waitForURL("**/perform?**");
+      await page.getByRole("heading", { level: 2, name }).waitFor();
+    }
+  } finally {
+    await context.close();
+  }
+});

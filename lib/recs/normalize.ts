@@ -25,8 +25,10 @@ const BRACKET_VERSION = new RegExp(`\\s*[([]\\s*(?:${VERSION_WORDS})\\s*[)\\]]`,
 const BRACKET_NOISE =
   /\s*[([][^)\]]*\b(?:rip|free\s*(?:dl|download)|official\s*(?:audio|video|visuali[sz]er)|lyrics?|hq|hd|premiere|out now)\b[^)\]]*[)\]]/gi;
 const PREFIX_NOISE = /^\s*(?:premiere|exclusive|free\s*(?:dl|download))\s*[:|-]\s*/i;
-const DASH_REMIX = /\s+[-–—]\s+[^-–—]*\b(?:remix|rework|re-?edit|bootleg|flip|version)\s*$/i;
-const BRACKET_REMIX = /\s*[([][^)\]]*\b(?:remix|rework|re-?edit|bootleg|flip|version)\s*[)\]]/gi;
+/** A remix credit, wherever the remix word sits in it ("X Remix", "X Remix Edit", "Remix - Radio Edit"). */
+// The credit after the dash stops at a bracket's close: "Song (Artist - Club Remix)" is a bracketed credit, for BRACKET_REMIX.
+const DASH_REMIX = /\s+[-–—]\s+(?:(?!\s[-–—]\s)[^–—)\]])*?\b(?:remix|rework|re-?edit|bootleg|flip|version)\b(?:(?!\s[-–—]\s)[^–—)\]])*$/i;
+const BRACKET_REMIX = /\s*[([][^)\]]*\b(?:remix|rework|re-?edit|bootleg|flip|version)\b[^)\]]*[)\]]/gi;
 
 export function straightenQuotes(value: string): string {
   return QUOTES.reduce((text, [pattern, plain]) => text.replace(pattern, plain), value);
