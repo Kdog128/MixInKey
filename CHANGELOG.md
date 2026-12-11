@@ -6,6 +6,13 @@ User-facing changes, newest first. Each entry names the phase or PR it ships in.
 
 `main` deploys to production on every merge, so every entry under this heading is live at mixinkey.vercel.app once its PR is merged. Open PRs add their entries at the top.
 
+### Unique migration versions (release)
+
+#### For developers
+
+- `20261210010000_tracks_cache_quality.sql` (cache builder, #112) reused version `20261210010000`, which `recs_golden` (#120) already had. It's renamed to `20261210030000_tracks_cache_quality.sql` with the SQL unchanged, and its references are updated.
+- A new unit test (`qa/db/migration-versions.test.ts`) fails if two migration files ever share a version. `qa/db/check-schema.sql` now covers the cache builder's 11 `tracks_cache` columns.
+
 ### Ranking fixes from the code review
 
 Kdog128/MixInKey#133, for the ranking findings in `qa/CODE_REVIEW.md` (Kdog128/MixInKey#52 and #53).

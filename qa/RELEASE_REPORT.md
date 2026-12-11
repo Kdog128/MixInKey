@@ -22,7 +22,9 @@ The release agent (`mixinkey/release-cleanup`), 2026-12-10, 00:07–01:30 UTC so
 | Kdog128/MixInKey#125 | Accessibility: text below AA 26% → 0.6% (desktop) and 35% → 0.2% (phone); focus ring 2.05 → 6.97:1; phone targets under 24 px 183 → 58; skip link; reduced motion | Ready to merge (Macroscope's one finding fixed, re-review passed) |
 | UI PR B1 (gradient/glow) | — | Dropped: the owner's Kdog128/MixInKey#109 does it |
 | `murmur/release-docs` | README, ROADMAP "what's live", this report, log, handoff | Opened last, merge last |
-| Kdog128/MixInKey#154 | Give `tracks_cache_quality` a version of its own: #112 reused `recs_golden`'s `20261210010000`. Also adds a test that fails on any shared version | Opened 00:10 |
+| Kdog128/MixInKey#154 | Give `tracks_cache_quality` a version of its own (#112 reused `recs_golden`'s); add a test that fails on any shared version | **Merged** 00:12; its new version raced #144's, which is fixed by #155 |
+| Kdog128/MixInKey#155 | Move `tracks_cache_quality` to the free `20261210060000` (fixes `pnpm test` on `main`) | Ready to merge |
+| Kdog128/MixInKey#156 | Grant the recs lab's 3 tables to the server: #145's grants missed them (fixes `test:db` on `main`, 298 → 310/310) | Ready to merge, **apply `20261210070000_recs_golden_grants.sql` first** |
 | Kdog128/MixInKey#90, #96 | Sidebar fit | Closed: superseded by the owner's #68 and the dedicated sidebar PR #93 |
 
 Every PR above had a Macroscope review with no open findings, or my own documented review where Macroscope skipped. The 9 findings Macroscope posted on #50 after it merged are fixed in #108.
@@ -64,7 +66,9 @@ Every PR above had a Macroscope review with no open findings, or my own document
 
 To confirm production has every one, run `qa/db/check-schema.sql` (read-only; 52 objects) in the Supabase SQL editor.
 
-**Still pending:** Kdog128/MixInKey#31: `20261209040000_review_share`, `045000_festival_lookups`, `046000_accounts_claim`, `047000_share_scope_set_owner`, `080000_accounts_claim_all_tables`, `090000_backup_restore_replace` and `100000_taste_learned_patch`, in that order, before merging it. Their versions sort before the Dec 10 files above, which is fine: every file is independent and re-runnable.
+**Also merged Dec 11:** `20261210030000_perform_sessions_setlist_owner` (#144), `20261210040000_data_api_grants` (#145, **urgent** on a project with Supabase's new no-default-grants setting), `20261210050000_research_runs_outlive_gig` (#147) and `tracks_cache_quality` (now `20261210060000`, #155).
+
+**Still pending:** Kdog128/MixInKey#156: `20261210070000_recs_golden_grants`, before merging it. Kdog128/MixInKey#31: `20261209040000_review_share`, `045000_festival_lookups`, `046000_accounts_claim`, `047000_share_scope_set_owner`, `080000_accounts_claim_all_tables`, `090000_backup_restore_replace` and `100000_taste_learned_patch`, in that order, before merging it. Their versions sort before the Dec 10 files above, which is fine: every file is independent and re-runnable.
 
 ## Env vars to set
 
