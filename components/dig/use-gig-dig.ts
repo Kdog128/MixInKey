@@ -16,6 +16,7 @@ import {
 import { POLL_MS, type DigView, type Reaction } from "@/lib/dig/model";
 import { sortPool, type PoolSort } from "@/lib/dig/sort";
 import { moveItem, poolIds } from "@/lib/dig/view";
+import { viewOrder } from "@/lib/dig/view-order";
 import { GigsApiError } from "@/lib/gigs/client";
 import type { Gig } from "@/lib/gigs/model";
 
@@ -38,11 +39,15 @@ const failureToast = (err: unknown, fallback: (message: string) => Toast): Toast
  * resumes a run whose worker died). Polls that fail keep the last data, set
  * `stale` ("Your gig is safe…") and keep retrying.
  * Mutations swap in the `DigView` they return, show the API's toast, and
- * highlight a replacement for 2.2 s; polls already in flight when a
- * mutation starts are dropped so they can't undo it.
+ * highlight a replacement for 2.2 s. When polls and mutations overlap, the
+ * newest view wins (`viewOrder`): a slow earlier mutation or a poll that
+ * left before a mutation landed can't undo it, and overlapping mutations
+ * end with one fresh read of the server's view. `setGig` is for a gig the
+ * page just saved: a poll that left before it carries the gig from before
+ * the save, so it doesn't put that one back.
  */
 export function useGigDig(id: string) {
-  const [gig, setGig] = useState<Gig | null>(null);
+  const [gig, setGigState] = useState<Gig | null>(null);
   const [dig, setDig] = useState<DigView | null>(null);
   const [digError, setDigError] = useState<{ code: string; error: string } | null>(null);
   const [load, setLoad] = useState<GigLoad>({ kind: "loading" });
@@ -50,17 +55,19 @@ export function useGigDig(id: string) {
   const [busy, setBusy] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const seq = useRef(0);
+  const [order] = useState(viewOrder);
   const loaded = useRef(false);
   const watchedRefills = useRef(new Set<string>());
+  const gigSaves = useRef(0);
 
   const refresh = useCallback(async () => {
-    const mine = seq.current;
+    const current = order.poll();
+    const saves = gigSaves.current;
     try {
       const res = await fetchGigDig(id);
-      if (mine !== seq.current) return;
+      if (!current()) return;
       loaded.current = true;
-      setGig(res.gig);
+      if (saves === gigSaves.current) setGigState(res.gig);
       setDig(res.dig);
       setDigError(res.dig ? null : res.dig_error);
       setLoad({ kind: "ready" });
@@ -73,7 +80,7 @@ export function useGigDig(id: string) {
     } finally {
       setTick((t) => t + 1);
     }
-  }, [id]);
+  }, [id, order]);
 
   // First load at once, then every POLL_MS while there's something to watch.
   const polling = Boolean(dig?.poll) || stale;
@@ -97,18 +104,29 @@ export function useGigDig(id: string) {
     return () => window.clearTimeout(timer);
   }, [highlight]);
 
+  const setGig = useCallback((saved: Gig) => {
+    gigSaves.current++;
+    setGigState(saved);
+  }, []);
+
   /** Runs a mutation for `key` (a row id, or "pool"/"research"), applies its DigView and toast. */
   const mutate = useCallback(
     async <T extends { dig: DigView; toast?: Toast | null }>(key: string, run: () => Promise<T>, onError: (message: string) => Toast) => {
-      seq.current++;
+      const settle = order.mutation();
       setBusy(key);
       try {
         const res = await run();
-        setDig(res.dig);
-        if (res.dig.refill?.active) watchedRefills.current.add(res.dig.refill.id);
+        const { apply, reconcile } = settle();
+        if (apply) {
+          setDig(res.dig);
+          if (res.dig.refill?.active) watchedRefills.current.add(res.dig.refill.id);
+        }
+        // Overlapping mutations may have been saved in another order: read the server's view once they've all settled.
+        if (reconcile) void refresh();
         if (res.toast) toast(res.toast);
         return res;
       } catch (err) {
+        settle();
         toast(failureToast(err, onError));
         void refresh();
         return null;
@@ -116,7 +134,7 @@ export function useGigDig(id: string) {
         setBusy(null);
       }
     },
-    [refresh]
+    [refresh, order]
   );
 
   const react = async (trackId: string, reaction: Reaction | null) => {
